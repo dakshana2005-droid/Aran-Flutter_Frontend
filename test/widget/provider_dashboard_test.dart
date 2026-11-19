@@ -1,0 +1,2173 @@
+import 'package:aran/modules/nearfix/bookings/screens/job_details_screen.dart';
+import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
+import 'package:aran/modules/nearfix/bookings/screens/request_details_screen.dart';
+import 'package:aran/modules/nearfix/home/models/demo_chat_message.dart';
+import 'package:aran/modules/nearfix/home/screens/demo_chat_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/notifications_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_profile_screen.dart';
+import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
+import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
+import 'package:aran/modules/nearfix/home/widgets/nearfix_tap_spotlight.dart';
+import 'package:aran/modules/nearfix/home/widgets/provider_header.dart';
+import 'package:aran/modules/nearfix/home/widgets/provider_profile_card.dart';
+import 'package:aran/modules/nearfix/quotations/models/demo_quote.dart';
+import 'package:aran/modules/nearfix/quotations/screens/prepare_quote_screen.dart';
+import 'package:aran/modules/nearfix/quotations/screens/quote_details_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  Widget buildTestableWidget() {
+    return const MaterialApp(home: ProviderDashboardScreen());
+  }
+
+  setUp(() {
+    NewRequestsScreen.resetDemoState();
+    DemoQuoteStore.clear();
+  });
+
+  testWidgets(
+    'Provider Dashboard displays all core sections, Image 2 visual elements, and mock data',
+    (WidgetTester tester) async {
+      // Set a phone portrait viewport
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // 1. Verify Header & Brand
+      expect(find.byTooltip('Notifications'), findsOneWidget);
+      expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
+
+      // Verify brand tools logo in header
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName == NearFixAssets.toolsLogo,
+        ),
+        findsOneWidget,
+      );
+
+      // Verify avatars using NearFixAssets.providerAvatar (header + profile card)
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName == NearFixAssets.providerAvatar,
+        ),
+        findsNWidgets(2),
+      );
+
+      // 2. Verify Title and Subtitle
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+      expect(
+        find.text('Manage your jobs and grow your business'),
+        findsOneWidget,
+      );
+
+      // 3. Verify Provider Profile Card with verified badge
+      expect(find.text('Rahul Kumar'), findsOneWidget);
+      expect(find.text('Verified Provider'), findsOneWidget);
+      expect(find.text('Plumbing • Electrical • Home Repair'), findsOneWidget);
+      expect(find.byIcon(Icons.verified), findsOneWidget);
+
+      // 4. Verify 2x2 Metric Cards (LKR currency and single demo badge)
+      expect(find.text('New Requests'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('NEW'), findsOneWidget);
+
+      expect(find.text('Active Jobs'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('ACTIVE'), findsOneWidget);
+
+      expect(find.text('Rating'), findsOneWidget);
+      expect(find.text('4.8'), findsOneWidget);
+      expect(find.text('(120)'), findsOneWidget);
+
+      expect(
+        find.text('Earnings'),
+        findsNWidgets(2),
+      ); // Card label + bottom nav
+      expect(find.text('LKR 12,450'), findsOneWidget);
+      expect(find.text('DEMO'), findsOneWidget);
+
+      // Verify chevrons are rendered
+      expect(
+        find.byIcon(Icons.chevron_right_rounded),
+        findsNWidgets(5),
+      ); // 4 cards + View All
+
+      // 5. Verify Upcoming Today Section
+      expect(find.text('Upcoming Today'), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Colombo, Sri Lanka'), findsOneWidget);
+      expect(find.text('Confirmed'), findsOneWidget);
+
+      // 6. Verify Bottom Navigation Bar
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Jobs'), findsOneWidget);
+      expect(find.text('Profile'), findsOneWidget);
+
+      // 7. Verify Tap Feedback for unbuilt screens shows preview notice
+      // Tap bottom navigation Jobs tab
+      await tester.tap(find.text('Jobs'));
+      await tester.pump();
+      expect(
+        find.textContaining('Jobs: Not available in this preview'),
+        findsOneWidget,
+      );
+
+      // Verify Notification Bell opens NotificationsScreen
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+      expect(find.text('Notifications'), findsWidgets);
+
+      // Verify Back returns to Provider Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+
+      // 8. Verify New Requests navigation and Back action
+      await tester.tap(find.text('New Requests'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+
+      // Verify Back returns to the dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Provider Profile and Header avatars render fallback icons on image error',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                ProviderHeader(onNotificationTap: () {}, onAvatarTap: () {}),
+                ProviderProfileCard(onTap: () {}),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final images = tester.widgetList<Image>(find.byType(Image)).toList();
+      expect(
+        images.length,
+        greaterThanOrEqualTo(2),
+      ); // Header Avatar + Profile Avatar
+      final BuildContext context = tester.element(find.byType(Scaffold));
+
+      for (final img in images) {
+        expect(img.errorBuilder, isNotNull);
+        final fallback = img.errorBuilder!(
+          context,
+          Exception('Simulated load error'),
+          null,
+        );
+        expect(fallback, isNotNull);
+      }
+    },
+  );
+
+  testWidgets(
+    'Provider Dashboard scrolls without overflow on smaller screens',
+    (WidgetTester tester) async {
+      // Constrained small phone viewport
+      tester.view.physicalSize = const Size(360, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // Verify it renders without layout overflow errors
+      expect(tester.takeException(), isNull);
+
+      // Drag to scroll down
+      await tester.drag(
+        find.byType(SingleChildScrollView),
+        const Offset(0, -250),
+      );
+      await tester.pumpAndSettle();
+
+      // Upcoming Today should remain visible and accessible
+      expect(find.text('Upcoming Today'), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Tap Spotlight shows on tap, holds, and clears after animation duration',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      final spotlightFinder = find.byType(NearFixTapSpotlight);
+      expect(spotlightFinder, findsOneWidget);
+
+      final NearFixTapSpotlightState state = tester
+          .state<NearFixTapSpotlightState>(spotlightFinder);
+
+      // Initially no spotlight is active
+      expect(state.activeTarget, isNull);
+      expect(state.isSpotlightActive, isFalse);
+
+      // Tap the New Requests card
+      await tester.tap(find.text('New Requests'));
+      await tester.pump();
+
+      // Spotlight is now active on the card with rounded rect radius 20
+      expect(state.activeTarget, isNotNull);
+      expect(state.activeTarget!.borderRadius, 20.0);
+      expect(state.activeTarget!.isCircle, isFalse);
+      expect(state.isSpotlightActive, isTrue);
+
+      // Advance through peak holding phase (around 240 ms)
+      await tester.pump(const Duration(milliseconds: 240));
+      expect(state.activeTarget, isNotNull);
+
+      // Advance past total duration (520 ms)
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+
+      // Spotlight has cleanly cleared
+      expect(state.activeTarget, isNull);
+      expect(state.isSpotlightActive, isFalse);
+    },
+  );
+
+  testWidgets(
+    'Rapid taps replace previous spotlight leaving only one active spotlight',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      final NearFixTapSpotlightState state = tester
+          .state<NearFixTapSpotlightState>(find.byType(NearFixTapSpotlight));
+
+      // Tap 1: Active Jobs
+      await tester.tap(find.text('Active Jobs'));
+      await tester.pump();
+      final target1 = state.activeTarget;
+      expect(target1, isNotNull);
+
+      // Immediately tap 2 (before tap 1 completes): Rating
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(find.text('Rating'));
+      await tester.pump();
+
+      // The new target replaces target1; only one target exists
+      final target2 = state.activeTarget;
+      expect(target2, isNotNull);
+      expect(target2, isNot(equals(target1)));
+      expect(state.controller.isAnimating, isTrue);
+
+      // Advance past 520 ms
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+
+      expect(state.activeTarget, isNull);
+    },
+  );
+
+  testWidgets(
+    'Dragging over a card does not trigger its callback or tap spotlight',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      final NearFixTapSpotlightState state = tester
+          .state<NearFixTapSpotlightState>(find.byType(NearFixTapSpotlight));
+
+      // Drag vertically starting right on the New Requests card
+      await tester.drag(find.text('New Requests'), const Offset(0, -100));
+      await tester.pump();
+
+      // Neither callback (SnackBar) nor spotlight should be triggered
+      expect(state.activeTarget, isNull);
+      expect(
+        find.textContaining('Not available in this preview'),
+        findsNothing,
+      );
+    },
+  );
+
+  testWidgets(
+    'Circular cutout is used for Notifications bell and avatar, rounded for tabs',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      final NearFixTapSpotlightState state = tester
+          .state<NearFixTapSpotlightState>(find.byType(NearFixTapSpotlight));
+
+      // Tap Notification Bell -> Circular cutout
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pump();
+      expect(state.activeTarget, isNotNull);
+      expect(state.activeTarget!.isCircle, isTrue);
+
+      // Tap Jobs tab -> Rounded cutout with radius 16
+      await tester.tap(find.text('Jobs'));
+      await tester.pump();
+      expect(state.activeTarget, isNotNull);
+      expect(state.activeTarget!.isCircle, isFalse);
+      expect(state.activeTarget!.borderRadius, 16.0);
+
+      // Settle any pending timers before test tear down
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets('Reduced motion runs for ~190 ms without dashboard dimming', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      const MediaQuery(
+        data: MediaQueryData(disableAnimations: true),
+        child: MaterialApp(home: ProviderDashboardScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final NearFixTapSpotlightState state = tester
+        .state<NearFixTapSpotlightState>(find.byType(NearFixTapSpotlight));
+
+    // Tap Active Jobs
+    await tester.tap(find.text('Active Jobs'));
+    await tester.pump();
+
+    expect(state.activeTarget, isNotNull);
+    expect(state.controller.duration, const Duration(milliseconds: 190));
+
+    // After 220 ms, it should already be cleared (since duration is 190 ms)
+    await tester.pump(const Duration(milliseconds: 220));
+    expect(state.activeTarget, isNull);
+  });
+
+  testWidgets(
+    'Tapping New Requests opens NewRequestsScreen, Back returns to dashboard without changing selected tab',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // Verify Home is currently on dashboard
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+
+      // Tap New Requests
+      await tester.tap(find.text('New Requests'));
+      await tester.pumpAndSettle();
+
+      // Verify NewRequestsScreen is open with all demo requests
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('New Requests'), findsWidgets);
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('Urgent'), findsOneWidget);
+      expect(find.text('Normal'), findsOneWidget);
+      expect(find.text('Flexible'), findsOneWidget);
+
+      // Verify View Details opens RequestDetailsScreen
+      await tester.tap(find.text('View Details').first);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Tap Accept Request -> opens confirmation dialog
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      expect(find.text('Accept this request?'), findsOneWidget);
+
+      // Tap Accept in dialog -> opens JobDetailsScreen
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+
+      // Tap Back on JobDetailsScreen to return directly to NewRequestsScreen (not RequestDetailsScreen)
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Tap Repair'), findsNothing);
+
+      // Tap Back button on NewRequestsScreen to return to Provider Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+
+      // Verify returned to Provider Dashboard
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+      expect(find.text('Rahul Kumar'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Scrolling over New Requests card does not open NewRequestsScreen',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // Scroll/drag over New Requests card
+      await tester.drag(find.text('New Requests'), const Offset(0, -120));
+      await tester.pumpAndSettle();
+
+      // Verify NewRequestsScreen was NOT opened
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'New Requests tap displays spotlight for ~250 ms before navigation begins',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      final NearFixTapSpotlightState state = tester
+          .state<NearFixTapSpotlightState>(find.byType(NearFixTapSpotlight));
+
+      // Tap New Requests card
+      await tester.tap(find.text('New Requests'));
+      await tester.pump();
+
+      // Immediately after tap, spotlight is active on the card
+      expect(state.activeTarget, isNotNull);
+      expect(state.isSpotlightActive, isTrue);
+      // NewRequestsScreen is NOT in the tree yet
+      expect(find.byType(NewRequestsScreen), findsNothing);
+
+      // Advance by 150 ms (still in spotlight holding phase)
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(state.activeTarget, isNotNull);
+      expect(find.byType(NewRequestsScreen), findsNothing);
+
+      // Advance by another 100 ms (total 250 ms: delayed completes, spotlight cleared, navigation begins)
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(state.activeTarget, isNull);
+
+      // Finish route transition animation
+      await tester.pumpAndSettle();
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+
+      // Pop back to dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+
+      // Verify returned to dashboard and no leftover overlay
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(state.activeTarget, isNull);
+      expect(state.isSpotlightActive, isFalse);
+    },
+  );
+
+  testWidgets('Rapid double tap on New Requests card opens only one screen', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(buildTestableWidget());
+    await tester.pumpAndSettle();
+
+    // Double tap rapidly on New Requests card
+    await tester.tap(find.text('New Requests'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('New Requests'));
+    await tester.pumpAndSettle();
+
+    // Only one NewRequestsScreen should be present
+    expect(find.byType(NewRequestsScreen), findsOneWidget);
+
+    // A single pop should return straight to the Provider Dashboard
+    await tester.tap(find.bySemanticsLabel('Back'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NewRequestsScreen), findsNothing);
+    expect(find.text('Provider Dashboard'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Reduced motion opens NewRequestsScreen immediately without artificial delay',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: MaterialApp(home: ProviderDashboardScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap New Requests
+      await tester.tap(find.text('New Requests'));
+      // Single pump without advancing simulated clock
+      await tester.pump();
+      await tester.pump();
+
+      // With disableAnimations true, route is pushed immediately
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'NewRequestsScreen displays updated Sri Lanka locations in demo data and UI, and correct service assets',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      // 1. Verify underlying demo data model locations
+      final requests = NewRequestsScreen.mockRequests;
+      expect(requests.length, 3);
+      expect(requests[0].title, 'Tap Repair');
+      expect(requests[0].location, contains('Colombo, Sri Lanka'));
+      expect(requests[0].assetPath, NearFixAssets.serviceTapRepair);
+
+      expect(requests[1].title, 'Light Installation');
+      expect(requests[1].location, contains('Kandy, Sri Lanka'));
+      expect(requests[1].assetPath, isNull);
+      expect(requests[1].icon, Icons.lightbulb_outline_rounded);
+
+      expect(requests[2].title, 'AC Service');
+      expect(requests[2].location, contains('Jaffna, Sri Lanka'));
+      expect(requests[2].assetPath, NearFixAssets.serviceAcService);
+
+      // 2. Verify rendered UI elements in NewRequestsScreen
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Verify all 3 Sri Lanka locations rendered on screen
+      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Kandy, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Jaffna, Sri Lanka'), findsOneWidget);
+      // Ensure Chennai is not in any text
+      expect(find.textContaining('Chennai'), findsNothing);
+
+      // Verify correct image assets rendered for Tap Repair & AC Service
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceTapRepair,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceAcService,
+        ),
+        findsOneWidget,
+      );
+
+      // Verify Light Installation retains lightbulb icon
+      expect(find.byIcon(Icons.lightbulb_outline_rounded), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Tapping different request cards opens their specific RequestDetailsScreen data, Back returns to list, and action buttons show preview notices',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // 1. Tap "Tap Repair" card
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+
+      // Verify on RequestDetailsScreen for Tap Repair
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Request Details'), findsOneWidget);
+      expect(find.text('Plumbing Service'), findsOneWidget);
+      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
+      expect(find.text('Today; 10:00 AM'), findsOneWidget);
+      expect(
+        find.text('Kitchen tap leaking. Need quick repair.'),
+        findsOneWidget,
+      );
+      expect(find.text('Urgent'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceTapRepair,
+        ),
+        findsOneWidget,
+      );
+
+      // Verify Accept Request button opens confirmation dialog and Cancel leaves request unchanged
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      expect(find.text('Accept this request?'), findsOneWidget);
+      expect(
+        find.text('Are you sure you want to accept the Tap Repair request?'),
+        findsOneWidget,
+      );
+
+      // Cancel closes dialog leaving request details open
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Accept this request?'), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Verify Decline button opens confirmation dialog and Cancel leaves request unchanged
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+      expect(find.text('Decline Request?'), findsOneWidget);
+      expect(
+        find.text('Are you sure you want to decline the Tap Repair request?'),
+        findsOneWidget,
+      );
+      // Cancel closes dialog leaving request details open
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Decline Request?'), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Tap Back button -> returns to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+
+      // Advance past snackbar duration
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // 2. Tap "AC Service" card (verify data is NOT hard-coded)
+      await tester.ensureVisible(find.text('AC Service'));
+      await tester.tap(find.text('AC Service'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Appliance Service'), findsOneWidget);
+      expect(find.textContaining('Jaffna, Sri Lanka'), findsOneWidget);
+      expect(find.text('Tomorrow; 11:00 AM'), findsOneWidget);
+      expect(
+        find.text('Annual AC service for 1.5 ton split AC.'),
+        findsOneWidget,
+      );
+      expect(find.text('Flexible'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceAcService,
+        ),
+        findsOneWidget,
+      );
+
+      // Tap Back button -> returns to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // 3. Tap "Light Installation" card
+      await tester.ensureVisible(find.text('Light Installation'));
+      await tester.tap(find.text('Light Installation'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Electrical Work'), findsOneWidget);
+      expect(find.textContaining('Kandy, Sri Lanka'), findsOneWidget);
+      expect(find.text('Today; 1:00 PM'), findsOneWidget);
+      expect(
+        find.text('Need new ceiling light installed in bedroom.'),
+        findsOneWidget,
+      );
+      expect(find.text('Normal'), findsOneWidget);
+      expect(find.byIcon(Icons.lightbulb_outline_rounded), findsOneWidget);
+
+      // Tap Back button -> returns to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Tapping request card displays spotlight for ~250 ms before RequestDetailsScreen opens',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      final NearFixTapSpotlightState state = tester
+          .state<NearFixTapSpotlightState>(find.byType(NearFixTapSpotlight));
+
+      // Tap "Tap Repair" card
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pump();
+
+      // Spotlight active on the card
+      expect(state.activeTarget, isNotNull);
+      expect(state.isSpotlightActive, isTrue);
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // Advance 150 ms (still in spotlight holding phase)
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(state.activeTarget, isNotNull);
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // Advance by another 100 ms (total 250 ms: spotlight clears and route begins)
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(state.activeTarget, isNull);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Tapping in-app Back button displays circular spotlight for ~250 ms before popping',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Open RequestDetailsScreen
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      final NearFixTapSpotlightState state = tester
+          .state<NearFixTapSpotlightState>(
+            find.descendant(
+              of: find.byType(RequestDetailsScreen),
+              matching: find.byType(NearFixTapSpotlight),
+            ),
+          );
+
+      // Tap Back button on RequestDetailsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump();
+
+      // Circular spotlight active on Back button
+      expect(state.activeTarget, isNotNull);
+      expect(state.activeTarget!.isCircle, isTrue);
+      expect(state.isSpotlightActive, isTrue);
+
+      // Advance 150 ms
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(state.activeTarget, isNotNull);
+
+      // Advance to 250 ms -> cleared
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(state.activeTarget, isNull);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Rapid double tap on request card opens only one RequestDetailsScreen',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Double tap rapidly on Tap Repair card
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Single Back pop returns immediately to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Reduced motion skips spotlight dimming and opens RequestDetailsScreen immediately',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: MaterialApp(home: NewRequestsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap Tap Repair
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pump();
+      await tester.pump();
+
+      // Opens immediately without 250 ms delay
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Decline Request flow: Cancel leaves request in list, confirming removes only selected request and returns to existing New Requests list',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Initially all 3 requests are present
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+
+      // 1. Open Tap Repair details
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Tap Decline
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+
+      // Verify Dialog UI elements matching specification
+      expect(find.text('Decline Request?'), findsOneWidget);
+      expect(
+        find.text('Are you sure you want to decline the Tap Repair request?'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Decline Request'), findsOneWidget);
+
+      // 2. Tap Cancel -> closes dialog, leaves request intact
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Decline Request?'), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Tap Decline again
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+      expect(find.text('Decline Request?'), findsOneWidget);
+
+      // 3. Confirm Decline Request
+      await tester.tap(find.text('Decline Request'));
+      await tester.pumpAndSettle();
+
+      // Should return to the existing New Requests list (RequestDetailsScreen closed)
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+
+      // Verify Tap Repair is REMOVED from the list!
+      expect(find.text('Tap Repair'), findsNothing);
+
+      // Verify the other two requests remain!
+      expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+
+      // 4. Decline AC Service as well (verify dynamic service name in dialog)
+      await tester.ensureVisible(find.text('AC Service'));
+      await tester.tap(find.text('AC Service'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+      expect(find.text('Decline Request?'), findsOneWidget);
+      expect(
+        find.text('Are you sure you want to decline the AC Service request?'),
+        findsOneWidget,
+      );
+
+      // Confirm Decline Request
+      await tester.tap(find.text('Decline Request'));
+      await tester.pumpAndSettle();
+
+      // Now only Light Installation remains
+      expect(find.text('Tap Repair'), findsNothing);
+      expect(find.text('AC Service'), findsNothing);
+      expect(find.text('Light Installation'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Dismissing Decline confirmation dialog with Back leaves request in list',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+
+      // Open Decline dialog
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+      expect(find.text('Decline Request?'), findsOneWidget);
+
+      // Dismiss dialog by popping dialog route (simulating Back)
+      Navigator.of(tester.element(find.text('Decline Request?'))).pop();
+      await tester.pumpAndSettle();
+
+      // Dialog is gone, still on RequestDetailsScreen
+      expect(find.text('Decline Request?'), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Return to NewRequestsScreen using in-app Back
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+
+      // Tap Repair is still in the list!
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Decline confirmation dialog displays Tap Spotlight on Cancel and Decline Request buttons',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+
+      // Tap Decline button -> check spotlight on Decline button before dialog opens
+      final NearFixTapSpotlightState screenSpotlight = tester
+          .state<NearFixTapSpotlightState>(
+            find.descendant(
+              of: find.byType(RequestDetailsScreen),
+              matching: find.byType(NearFixTapSpotlight),
+            ),
+          );
+
+      await tester.tap(find.text('Decline'));
+      await tester.pump();
+
+      // Spotlight active on Decline button
+      expect(screenSpotlight.activeTarget, isNotNull);
+      expect(screenSpotlight.isSpotlightActive, isTrue);
+      expect(find.text('Decline Request?'), findsNothing);
+
+      // Advance 250 ms -> dialog opens
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(screenSpotlight.activeTarget, isNull);
+      await tester.pumpAndSettle();
+      expect(find.text('Decline Request?'), findsOneWidget);
+
+      // Locate dialog spotlight
+      final NearFixTapSpotlightState dialogSpotlight = tester
+          .state<NearFixTapSpotlightState>(
+            find.descendant(
+              of: find.byType(Dialog),
+              matching: find.byType(NearFixTapSpotlight),
+            ),
+          );
+
+      // Tap Cancel in dialog
+      await tester.tap(find.text('Cancel'));
+      await tester.pump();
+
+      // Spotlight active on Cancel button
+      expect(dialogSpotlight.activeTarget, isNotNull);
+      expect(dialogSpotlight.isSpotlightActive, isTrue);
+
+      // Advance 250 ms -> dialog closes
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(dialogSpotlight.activeTarget, isNull);
+      await tester.pumpAndSettle();
+      expect(find.text('Decline Request?'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Rapid double tap on Decline button opens only one dialog and rapid tap on Decline Request triggers once',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+
+      // Double tap rapidly on Decline
+      await tester.tap(find.text('Decline'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+
+      // Exactly ONE dialog is open
+      expect(find.text('Decline Request?'), findsOneWidget);
+
+      // Double tap rapidly on Decline Request button
+      await tester.tap(find.text('Decline Request'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Decline Request'));
+      await tester.pumpAndSettle();
+
+      // Returns cleanly to NewRequestsScreen with Tap Repair removed
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Tap Repair'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Reduced motion skips dimming and delay in Decline Request dialog',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: MaterialApp(home: NewRequestsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pump();
+      await tester.pump();
+
+      // Tap Decline -> opens dialog immediately without delay
+      await tester.tap(find.text('Decline'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Decline Request?'), findsOneWidget);
+
+      // Tap Decline Request -> confirms immediately without delay
+      await tester.tap(find.text('Decline Request'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.text('Tap Repair'), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Accept Request navigates to JobDetailsScreen (not PrepareQuoteScreen), showing green banner, service details, and quote not sent card',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Tap "Tap Repair" card
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Tap "Accept Request" -> opens dialog -> tap "Accept"
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      expect(find.text('Accept this request?'), findsOneWidget);
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // Verify immediate destination is JobDetailsScreen, NOT PrepareQuoteScreen
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(find.byType(PrepareQuoteScreen), findsNothing);
+
+      // Verify JobDetailsScreen contents
+      expect(find.text('Job Details'), findsOneWidget);
+      expect(find.text('Request Accepted'), findsOneWidget);
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Plumbing Service'), findsOneWidget);
+      expect(find.text('Requested Time'), findsOneWidget);
+      expect(find.text('Today, 10:00 AM'), findsOneWidget);
+      expect(find.text('Service Area'), findsOneWidget);
+      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
+      expect(find.text('Customer Note'), findsOneWidget);
+      expect(
+        find.text('Kitchen tap leaking. Need quick repair.'),
+        findsOneWidget,
+      );
+      expect(find.text('Quote not sent'), findsOneWidget);
+      expect(
+        find.text('Start work after the customer approves your quote.'),
+        findsOneWidget,
+      );
+      expect(find.text('Prepare Quote'), findsOneWidget);
+
+      // Tap "Prepare Quote" button on JobDetailsScreen
+      await tester.tap(find.text('Prepare Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // Now PrepareQuoteScreen is opened
+      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
+      expect(find.text('Total Quote'), findsOneWidget);
+      expect(find.text('LKR 3,000'), findsOneWidget);
+
+      // Tap Back on PrepareQuoteScreen -> returns to JobDetailsScreen without undoing acceptance
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PrepareQuoteScreen), findsNothing);
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(find.text('Request Accepted'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Another demo request (AC Service) opens its own Job Details and Prepare Quote with distinct data, and Quote draft saves correctly',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      DemoQuoteStore.clear();
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Tap "AC Service" card
+      await tester.ensureVisible(find.text('AC Service'));
+      await tester.tap(find.text('AC Service'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Tap "Accept Request" -> opens dialog -> tap "Accept"
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      expect(find.text('Accept this request?'), findsOneWidget);
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // Verify JobDetailsScreen for AC Service
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(find.byType(PrepareQuoteScreen), findsNothing);
+      expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('Appliance Service'), findsOneWidget);
+      expect(find.text('Tomorrow, 11:00 AM'), findsOneWidget);
+      expect(find.textContaining('Jaffna, Sri Lanka'), findsOneWidget);
+      expect(
+        find.text('Annual AC service for 1.5 ton split AC.'),
+        findsOneWidget,
+      );
+
+      // Advance past acceptance snackbar so it does not intercept tap
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // Tap "Prepare Quote"
+      await tester.tap(find.text('Prepare Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('Total Quote'), findsOneWidget);
+      expect(find.text('LKR 5,000'), findsOneWidget);
+
+      // Edit Labour amount to 4500
+      final labourField = find.byKey(const Key('prepare_quote_labour_input'));
+      await tester.enterText(labourField, '4500');
+      await tester.pump();
+
+      // Total Quote dynamically updates to LKR 5,500
+      expect(find.text('LKR 5,500'), findsOneWidget);
+
+      // Test negative amount rejection
+      await tester.enterText(labourField, '-500');
+      await tester.pump();
+      expect(find.text('Cannot be negative'), findsOneWidget);
+      expect(find.text('Invalid'), findsOneWidget);
+
+      // Fix amount back to valid
+      await tester.enterText(labourField, '4500');
+      await tester.pump();
+      expect(find.text('LKR 5,500'), findsOneWidget);
+
+      // Advance past acceptance snackbar so it does not intercept tap
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // Tap "Send Quote"
+      await tester.ensureVisible(find.text('Send Quote'));
+      await tester.tap(find.text('Send Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(DemoQuoteStore.hasDraft('req_ac_service'), isTrue);
+      final draft = DemoQuoteStore.getDraft('req_ac_service');
+      expect(draft?.labour, 4500.0);
+      expect(draft?.total, 5500.0);
+      expect(draft?.isSent, isTrue);
+      expect(
+        find.textContaining('Demo quote sent — awaiting customer approval.'),
+        findsOneWidget,
+      );
+
+      // Verify QuoteDetailsScreen is opened
+      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
+      expect(find.text('Quote Details'), findsOneWidget);
+
+      // Tap Back returns to JobDetailsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(find.text('Awaiting Customer Approval'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'New Requests cards display View Details as the only card action spanning full width without an Accept button',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Verify all 3 requests initially pending
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+
+      // Verify NO Accept button exists on the cards
+      expect(find.text('Accept'), findsNothing);
+
+      // Verify View Details exists on each card
+      expect(find.text('View Details'), findsNWidgets(3));
+    },
+  );
+
+  testWidgets(
+    'Accept Request opens confirmation dialog, Cancel stays on Request Details, and Accept opens Job Details',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Open Request Details for Tap Repair
+      await tester.tap(find.text('View Details').first);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Tap Accept Request -> opens confirmation dialog
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Accept this request?'), findsOneWidget);
+      expect(
+        find.text('Are you sure you want to accept the Tap Repair request?'),
+        findsOneWidget,
+      );
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Accept'), findsOneWidget);
+
+      // Cancel closes only dialog and stays on Request Details
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Accept this request?'), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // Tap Accept Request again -> tap Accept in dialog
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // Opens Job Details
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(find.text('Request Accepted'), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Job Details back button in both Quote not sent and Awaiting Customer Approval states returns directly to New Requests without Request Details in between, removing accepted request from pending',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // 1. Accept Tap Repair -> State: Quote not sent
+      await tester.tap(find.text('View Details').first);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(find.text('Quote not sent'), findsOneWidget);
+
+      // Back on Job Details returns directly to NewRequestsScreen (RequestDetailsScreen NOT in between)
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+
+      // Tap Repair is no longer pending!
+      expect(find.text('Tap Repair'), findsNothing);
+      expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+
+      // 2. Accept Light Installation -> Send Quote -> State: Awaiting Customer Approval
+      await tester.tap(find.text('View Details').first);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(find.text('Light Installation'), findsOneWidget);
+
+      // Advance past acceptance snackbar so it does not intercept tap
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // Tap Prepare Quote -> Send Quote
+      await tester.tap(find.text('Prepare Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
+
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Send Quote'));
+      await tester.tap(find.text('Send Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
+
+      // Back on QuoteDetailsScreen -> JobDetailsScreen (State: Awaiting Customer Approval)
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(find.text('Awaiting Customer Approval'), findsOneWidget);
+      expect(find.text('View Quote'), findsOneWidget);
+
+      // Back on JobDetailsScreen returns directly to NewRequestsScreen without RequestDetailsScreen in between
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+
+      // Both Tap Repair and Light Installation no longer pending!
+      expect(find.text('Tap Repair'), findsNothing);
+      expect(find.text('Light Installation'), findsNothing);
+      expect(find.text('AC Service'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Rapid double tap on Accept in confirmation dialog triggers acceptance only once',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('View Details').first);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+
+      // Double tap rapidly on Accept
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 30));
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+
+      // Single back pop returns to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Notification Bell tap displays circular spotlight for ~250 ms, opens NotificationsScreen once without leftover overlay, and Back returns to dashboard',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      final NearFixTapSpotlightState state = tester
+          .state<NearFixTapSpotlightState>(find.byType(NearFixTapSpotlight));
+
+      // Tap Notification Bell
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pump();
+
+      // Circular spotlight active on bell
+      expect(state.activeTarget, isNotNull);
+      expect(state.activeTarget!.isCircle, isTrue);
+      expect(state.isSpotlightActive, isTrue);
+      expect(find.byType(NotificationsScreen), findsNothing);
+
+      // Advance 150 ms (still holding)
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(state.activeTarget, isNotNull);
+      expect(find.byType(NotificationsScreen), findsNothing);
+
+      // Advance by another 100 ms (total 250 ms: cleared and navigation begins)
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(state.activeTarget, isNull);
+
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+      expect(find.text('Notifications'), findsWidgets);
+
+      // Tap in-app Back button -> circular spotlight -> returns to Provider Dashboard without leftover overlay
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NotificationsScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+      expect(state.activeTarget, isNull);
+      expect(state.isSpotlightActive, isFalse);
+    },
+  );
+
+  testWidgets(
+    'NotificationsScreen renders grouped Today and Earlier headers, matching demo notifications, peach avatars, dividers, and unread dots on Today only',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NotificationsScreen()));
+      await tester.pumpAndSettle();
+
+      // Verify header and title
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+      // Verify group headers
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Earlier'), findsOneWidget);
+
+      // Verify Today notifications (4 cards: Stefani, Asha, Kavitha, Dilshan)
+      expect(find.text('Stefani'), findsOneWidget);
+      expect(find.text('Hi, can you come at 10 AM?'), findsOneWidget);
+      expect(find.text('5 min ago'), findsOneWidget);
+
+      expect(find.text('Asha'), findsOneWidget);
+      expect(
+        find.text('Can you bring a replacement washer for the kitchen tap?'),
+        findsOneWidget,
+      );
+      expect(find.text('12 min ago'), findsOneWidget);
+
+      expect(find.text('Kavitha'), findsOneWidget);
+      expect(find.text('I’ve sent a photo of the leaking tap.'), findsOneWidget);
+      expect(find.text('25 min ago'), findsOneWidget);
+
+      expect(find.text('Dilshan'), findsOneWidget);
+      expect(
+        find.text('I’ll be home after 2 PM for the light installation.'),
+        findsOneWidget,
+      );
+      expect(find.text('45 min ago'), findsOneWidget);
+
+      // Verify Earlier notifications (4 cards: Suresh, Tharushi, Nimal, Fathima)
+      // Scroll to ensure Earlier notifications are rendered and verified
+      await tester.scrollUntilVisible(find.text('Suresh'), 100);
+      expect(find.text('Suresh'), findsOneWidget);
+      expect(find.text('Thanks, that time works for me.'), findsOneWidget);
+      expect(find.text('1 hr ago'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Tharushi'), 100);
+      expect(find.text('Tharushi'), findsOneWidget);
+      expect(
+        find.text('The AC is running, but it isn’t cooling the room.'),
+        findsOneWidget,
+      );
+      expect(find.text('3 hr ago'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Nimal'), 100);
+      expect(find.text('Nimal'), findsOneWidget);
+      expect(find.text('Please ring the bell when you arrive.'), findsOneWidget);
+
+      await tester.scrollUntilVisible(find.text('Fathima'), 100);
+      expect(find.text('Fathima'), findsOneWidget);
+      expect(
+        find.text('Please message me when you’re on your way.'),
+        findsOneWidget,
+      );
+
+      // Scroll back up to the top
+      await tester.scrollUntilVisible(
+        find.text('Stefani'),
+        -100,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify initial letters in peach avatars use dark navy text color
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.data == 'S' &&
+              w.style?.color == NearFixPalette.navy,
+        ),
+        findsWidgets,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.data == 'A' &&
+              w.style?.color == NearFixPalette.navy,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.data == 'K' &&
+              w.style?.color == NearFixPalette.navy,
+        ),
+        findsOneWidget,
+      );
+
+      // Verify exactly 3 unread dots (Stefani, Asha, Kavitha in Today group only)
+      final unreadDotsFinder = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+            (w.decoration as BoxDecoration).color == NearFixPalette.vividOrange &&
+            w.constraints?.maxWidth == 8.0,
+      );
+      expect(unreadDotsFinder, findsNWidgets(3));
+
+      // Verify unread dot is positioned below the timestamp
+      final stefaniTimePos = tester.getTopLeft(find.text('5 min ago'));
+      final firstDotPos = tester.getTopLeft(unreadDotsFinder.first);
+      expect(firstDotPos.dy, greaterThan(stefaniTimePos.dy));
+    },
+  );
+
+  testWidgets(
+    'Notification message cards open their specific demo conversation, mark unread as read, and isolate replies per conversation ID',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      NotificationsScreen.resetDemoState();
+
+      await tester.pumpWidget(const MaterialApp(home: NotificationsScreen()));
+      await tester.pumpAndSettle();
+
+      // Initially 3 unread dots (Stefani, Asha, Kavitha)
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+              (w.decoration as BoxDecoration).color == NearFixPalette.vividOrange &&
+              w.constraints?.maxWidth == 8.0,
+        ),
+        findsNWidgets(3),
+      );
+
+      // 1. Tap Stefani card -> opens DemoChatScreen for Stefani
+      await tester.tap(find.text('Stefani'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DemoChatScreen), findsOneWidget);
+      expect(find.text('Stefani'), findsOneWidget);
+      expect(find.text('Hi, can you come at 10 AM?'), findsOneWidget);
+
+      // 2. Try sending a blank message -> ignored
+      await tester.enterText(find.byType(TextField), '   ');
+      await tester.tap(find.bySemanticsLabel('Send'));
+      await tester.pump();
+      expect(DemoChatStore.hasReplies('conv_stefani'), isFalse);
+
+      // 3. Send a non-blank reply -> appends to Stefani's conversation
+      await tester.enterText(find.byType(TextField), 'Yes, I will be there at 10 AM.');
+      await tester.tap(find.bySemanticsLabel('Send'));
+      await tester.pump();
+      expect(find.text('Yes, I will be there at 10 AM.'), findsOneWidget);
+      expect(DemoChatStore.hasReplies('conv_stefani'), isTrue);
+
+      // 4. Tap Back -> returns to Notifications list, Stefani dot is gone (2 unread dots left)
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DemoChatScreen), findsNothing);
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+              (w.decoration as BoxDecoration).color == NearFixPalette.vividOrange &&
+              w.constraints?.maxWidth == 8.0,
+        ),
+        findsNWidgets(2),
+      );
+
+      // 5. Tap Kavitha card -> opens DemoChatScreen for Kavitha
+      await tester.tap(find.text('Kavitha'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DemoChatScreen), findsOneWidget);
+      expect(find.text('Kavitha'), findsOneWidget);
+      expect(find.text('I’ve sent a photo of the leaking tap.'), findsOneWidget);
+      // Verify Stefani's reply does NOT appear in Kavitha's chat
+      expect(find.text('Yes, I will be there at 10 AM.'), findsNothing);
+
+      // 6. Return and re-open Stefani's chat -> previous reply is still preserved
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Stefani'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Yes, I will be there at 10 AM.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Rapid double tap on Notification Bell opens only one NotificationsScreen',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // Rapidly double tap Notification Bell
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // Only one NotificationsScreen is opened
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+
+      // Single Back pop returns immediately to Provider Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NotificationsScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Reduced motion opens NotificationsScreen immediately without dimming or artificial delay',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: MaterialApp(home: ProviderDashboardScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap Notification Bell
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pump();
+      await tester.pump();
+
+      // Opens immediately without 250 ms delay
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'View Details still opens RequestDetailsScreen and returns cleanly to list',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // Tap View Details on Tap Repair
+      await tester.tap(find.text('View Details').first);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // Opens RequestDetailsScreen
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Request Details'), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+
+      // Tap Back returns to NewRequestsScreen with Tap Repair still pending
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PrepareQuoteScreen starts with Labour and Materials & Parts only (no Inspection or Travel), Add Item adds optional item and recalculates total, Delete removes item, and rapid double tap on Send Quote submits only once',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      DemoQuoteStore.clear();
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: PrepareQuoteScreen(requestId: 'req_tap_repair'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify compact service header
+      expect(find.text('Prepare Quote'), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Plumbing Service'), findsOneWidget);
+
+      // Verify default rows: Labour & Materials & Parts are present
+      expect(find.text('Labour'), findsOneWidget);
+      expect(find.text('Materials & Parts'), findsOneWidget);
+
+      // Verify optional rows are NOT shown by default
+      expect(find.text('Inspection'), findsNothing);
+      expect(find.text('Travel'), findsNothing);
+
+      // Total Quote is LKR 3,000 initially (2500 + 500)
+      expect(find.text('Total Quote'), findsOneWidget);
+      expect(find.text('LKR 3,000'), findsOneWidget);
+
+      // 1. Tap "+ Add Item"
+      await tester.tap(find.text('Add Item'));
+      await tester.pumpAndSettle();
+
+      // Bottom sheet with Add Quote Item appears
+      expect(find.text('Add Quote Item'), findsOneWidget);
+      expect(find.text('Inspection'), findsOneWidget);
+      expect(find.text('Travel'), findsOneWidget);
+
+      // Tap Inspection to add it
+      await tester.tap(find.text('Inspection'));
+      await tester.pumpAndSettle();
+
+      // Inspection is now added to the quote list!
+      expect(find.text('Inspection'), findsOneWidget);
+      // Total automatically updates: 3000 + 500 = LKR 3,500
+      expect(find.text('LKR 3,500'), findsOneWidget);
+
+      // 2. Delete the Inspection item
+      final deleteInspectionBtn = find.byKey(
+        const Key('delete_item_inspection'),
+      );
+      expect(deleteInspectionBtn, findsOneWidget);
+      await tester.tap(deleteInspectionBtn);
+      await tester.pumpAndSettle();
+
+      // Inspection is removed from the quote list
+      expect(find.text('Inspection'), findsNothing);
+      // Total updates back to LKR 3,000
+      expect(find.text('LKR 3,000'), findsOneWidget);
+
+      // 3. Rapid double tap on Send Quote submits only once
+      final sendBtn = find.byKey(const Key('prepare_quote_send_button'));
+      expect(sendBtn, findsOneWidget);
+
+      await tester.ensureVisible(sendBtn);
+      await tester.tap(sendBtn);
+      await tester.pump(const Duration(milliseconds: 30));
+      await tester.tap(sendBtn);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // Verify submitted successfully and saved draft
+      expect(
+        find.text('Demo quote sent — awaiting customer approval.'),
+        findsOneWidget,
+      );
+      expect(DemoQuoteStore.hasDraft('req_tap_repair'), isTrue);
+      final draft = DemoQuoteStore.getDraft('req_tap_repair');
+      expect(draft?.isSent, isTrue);
+      expect(draft?.total, 3000.0);
+    },
+  );
+
+  testWidgets(
+    'Top-right header avatar and bottom nav Profile tab both open the same ProviderProfileScreen with Profile selected, and Back or Home returns to dashboard',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // 1. Open via top-right header avatar
+      await tester.tap(find.bySemanticsLabel('Provider Profile'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+      expect(find.text('Provider Profile'), findsOneWidget);
+      expect(find.text('Rahul Kumar'), findsOneWidget);
+      expect(find.byIcon(Icons.verified), findsOneWidget);
+      expect(find.text('Verified Provider'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('My Services'), findsOneWidget);
+      expect(find.text('Service Area'), findsOneWidget);
+      expect(find.text('Availability'), findsOneWidget);
+      expect(find.text('Working days, hours & time off'), findsOneWidget);
+      expect(find.text('Account Settings'), findsOneWidget);
+
+      // Verify Profile tab is selected in bottom nav (peach background)
+      final profileTabFinder = find.ancestor(
+        of: find.text('Profile'),
+        matching: find.byWidgetPredicate(
+          (w) =>
+              w is Container &&
+              w.decoration is BoxDecoration &&
+              (w.decoration as BoxDecoration).color == NearFixPalette.peachCream,
+        ),
+      );
+      expect(profileTabFinder, findsOneWidget);
+
+      // 2. Return to dashboard via Back arrow
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+
+      // 3. Open via bottom navigation Profile tab
+      await tester.tap(find.text('Profile'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+      expect(find.text('Rahul Kumar'), findsOneWidget);
+
+      // 4. Return to dashboard via bottom navigation Home tab
+      await tester.tap(find.text('Home'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Tapping Profile tab when already on ProviderProfileScreen does not duplicate the screen',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // Open Profile screen
+      await tester.tap(find.bySemanticsLabel('Provider Profile'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+      // Tap Profile tab again
+      await tester.tap(find.text('Profile'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // Only one screen exists (single Back pop returns to dashboard)
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Rapid double taps on avatar and Profile tab open only one ProviderProfileScreen',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(buildTestableWidget());
+      await tester.pumpAndSettle();
+
+      // Double tap avatar
+      await tester.tap(find.bySemanticsLabel('Provider Profile'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.bySemanticsLabel('Provider Profile'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+      // Single Back returns to Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderProfileScreen), findsNothing);
+
+      // Double tap Profile tab
+      await tester.tap(find.text('Profile'));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(find.text('Profile'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+      // Single Back returns to Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderProfileScreen), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Reduced motion opens ProviderProfileScreen immediately without artificial delay',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MediaQuery(
+          data: MediaQueryData(disableAnimations: true),
+          child: MaterialApp(home: ProviderDashboardScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.bySemanticsLabel('Provider Profile'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Edit Profile and menu rows show preview fallback snackbar',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(home: ProviderProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Edit Profile
+      await tester.tap(find.text('Edit Profile'));
+      await tester.pump();
+      expect(
+        find.textContaining('Edit Profile: Not available in this preview'),
+        findsOneWidget,
+      );
+
+      // 2. My Services
+      await tester.tap(find.text('My Services'));
+      await tester.pump();
+      expect(
+        find.textContaining('My Services: Not available in this preview'),
+        findsOneWidget,
+      );
+
+      // 3. Service Area
+      await tester.tap(find.text('Service Area'));
+      await tester.pump();
+      expect(
+        find.textContaining('Service Area: Not available in this preview'),
+        findsOneWidget,
+      );
+
+      // 4. Availability
+      await tester.tap(find.text('Availability'));
+      await tester.pump();
+      expect(
+        find.textContaining('Availability: Not available in this preview'),
+        findsOneWidget,
+      );
+
+      // 5. Account Settings
+      await tester.tap(find.text('Account Settings'));
+      await tester.pump();
+      expect(
+        find.textContaining('Account Settings: Not available in this preview'),
+        findsOneWidget,
+      );
+    },
+  );
+}
