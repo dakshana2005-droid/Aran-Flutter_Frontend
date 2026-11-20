@@ -22,11 +22,13 @@ import '../widgets/provider_bottom_nav_bar.dart';
 class ProviderProfileScreen extends StatefulWidget {
   final String providerName;
   final bool isVerified;
+  final bool showBottomNav;
 
   const ProviderProfileScreen({
     super.key,
     this.providerName = 'Rahul Kumar',
     this.isVerified = true,
+    this.showBottomNav = true,
   });
 
   @override
@@ -199,10 +201,12 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             ),
           ),
         ),
-        bottomNavigationBar: ProviderBottomNavBar(
-          selectedIndex: 3,
-          onTabSelected: _onBottomNavTapped,
-        ),
+        bottomNavigationBar: widget.showBottomNav
+            ? ProviderBottomNavBar(
+                selectedIndex: 3,
+                onTabSelected: _onBottomNavTapped,
+              )
+            : null,
       ),
     );
   }

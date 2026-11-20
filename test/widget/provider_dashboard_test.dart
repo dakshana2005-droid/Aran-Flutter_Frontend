@@ -9,6 +9,7 @@ import 'package:aran/modules/nearfix/home/screens/provider_profile_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_tap_spotlight.dart';
+import 'package:aran/modules/nearfix/home/widgets/provider_bottom_nav_bar.dart';
 import 'package:aran/modules/nearfix/home/widgets/provider_header.dart';
 import 'package:aran/modules/nearfix/home/widgets/provider_profile_card.dart';
 import 'package:aran/modules/nearfix/quotations/models/demo_quote.dart';
@@ -1957,7 +1958,7 @@ void main() {
   );
 
   testWidgets(
-    'Top-right header avatar and bottom nav Profile tab both open the same ProviderProfileScreen with Profile selected, and Back or Home returns to dashboard',
+    'Top-right header avatar opens ProviderProfileScreen without bottom nav bar, while bottom nav Profile tab keeps bottom nav with Profile highlighted',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -1966,7 +1967,7 @@ void main() {
       await tester.pumpWidget(buildTestableWidget());
       await tester.pumpAndSettle();
 
-      // 1. Open via top-right header avatar
+      // 1. Open via top-right header avatar (standalone profile page without bottom nav)
       await tester.tap(find.bySemanticsLabel('Provider Profile'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -1983,7 +1984,41 @@ void main() {
       expect(find.text('Working days, hours & time off'), findsOneWidget);
       expect(find.text('Account Settings'), findsOneWidget);
 
-      // Verify Profile tab is selected in bottom nav (peach background)
+      // Verify bottom navigation bar is HIDDEN on standalone profile page
+      expect(
+        find.descendant(
+          of: find.byType(ProviderProfileScreen),
+          matching: find.byType(ProviderBottomNavBar),
+        ),
+        findsNothing,
+      );
+
+      // 2. Return to dashboard via Back arrow
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+      // Verify normal bottom nav bar is present on dashboard
+      expect(find.byType(ProviderBottomNavBar), findsOneWidget);
+
+      // 3. In the same session, open via bottom navigation Profile tab (keeps bottom nav)
+      await tester.tap(find.text('Profile'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+      expect(find.text('Rahul Kumar'), findsOneWidget);
+
+      // Verify bottom navigation bar IS present with Profile highlighted
+      expect(
+        find.descendant(
+          of: find.byType(ProviderProfileScreen),
+          matching: find.byType(ProviderBottomNavBar),
+        ),
+        findsOneWidget,
+      );
       final profileTabFinder = find.ancestor(
         of: find.text('Profile'),
         matching: find.byWidgetPredicate(
@@ -1994,22 +2029,6 @@ void main() {
         ),
       );
       expect(profileTabFinder, findsOneWidget);
-
-      // 2. Return to dashboard via Back arrow
-      await tester.tap(find.bySemanticsLabel('Back'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ProviderProfileScreen), findsNothing);
-      expect(find.text('Provider Dashboard'), findsOneWidget);
-
-      // 3. Open via bottom navigation Profile tab
-      await tester.tap(find.text('Profile'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ProviderProfileScreen), findsOneWidget);
-      expect(find.text('Rahul Kumar'), findsOneWidget);
 
       // 4. Return to dashboard via bottom navigation Home tab
       await tester.tap(find.text('Home'));
@@ -2031,8 +2050,8 @@ void main() {
       await tester.pumpWidget(buildTestableWidget());
       await tester.pumpAndSettle();
 
-      // Open Profile screen
-      await tester.tap(find.bySemanticsLabel('Provider Profile'));
+      // Open Profile screen via bottom nav Profile tab
+      await tester.tap(find.text('Profile'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
       expect(find.byType(ProviderProfileScreen), findsOneWidget);

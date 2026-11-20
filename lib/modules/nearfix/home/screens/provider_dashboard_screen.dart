@@ -48,13 +48,14 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
   bool _isNavigatingToProfile = false;
 
-  Future<void> _openProfile() async {
+  Future<void> _openProfile({bool showBottomNav = true}) async {
     if (!mounted || _isNavigatingToProfile) return;
     _isNavigatingToProfile = true;
     try {
       await Navigator.of(context).push<void>(
         MaterialPageRoute(
-          builder: (context) => const ProviderProfileScreen(),
+          builder: (context) =>
+              ProviderProfileScreen(showBottomNav: showBottomNav),
         ),
       );
     } finally {
@@ -98,7 +99,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         _selectedNavIndex = 0;
       });
     } else if (index == 3) {
-      _openProfile();
+      _openProfile(showBottomNav: true);
     } else {
       final tabNames = ['Home', 'Jobs', 'Earnings', 'Profile'];
       _showNotAvailable(context, tabNames[index]);
@@ -127,7 +128,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                 // Top Header (NearFix brand, Notifications with tooltip, Circular Avatar)
                 ProviderHeader(
                   onNotificationTap: _openNotifications,
-                  onAvatarTap: _openProfile,
+                  onAvatarTap: () => _openProfile(showBottomNav: false),
                 ),
 
                 // Main Scrollable Content
