@@ -1,154 +1,303 @@
+import '../widgets/voice_record_card.dart';
 import 'package:flutter/material.dart';
 
-// ======================================
-// OLYMPUS - RESCUELINK LK COLORS
-// ======================================
+import '../widgets/voice_record_card.dart';
 
-class RescuePalette {
-  static const darkTeal = Color(0xFF00A0A0);
-  static const mainTeal = Color(0xFF00B0B0);
+// ========================================
+// RESCUELINK LK - COLOURS
+// ========================================
+
+class RescueColors {
+  static const navy = Color(0xFF002A50);
+  static const teal = Color(0xFF00A0A0);
   static const brightTeal = Color(0xFF00C0B0);
   static const mint = Color(0xFFD0F0F0);
-  static const lightMint = Color(0xFFA0F0E0);
-  static const navy = Color(0xFF002A50);
+  static const paleMint = Color(0xFFE9FAFA);
+  static const background = Color(0xFFF8FCFD);
+  static const border = Color(0xFFD4E5E9);
 }
 
-// ======================================
-// PAGE 1 - REQUEST HELP
-// ======================================
+// ========================================
+// REQUEST HELP SCREEN
+// ========================================
 
 class RequestHelpScreen extends StatefulWidget {
   const RequestHelpScreen({super.key});
 
   @override
-  State<RequestHelpScreen> createState() => _RequestHelpScreenState();
+  State<RequestHelpScreen> createState() =>
+      _RequestHelpScreenState();
 }
 
-class _RequestHelpScreenState extends State<RequestHelpScreen> {
-  final _formKey = GlobalKey<FormState>();
+class _RequestHelpScreenState
+    extends State<RequestHelpScreen> {
+  final _locationController = TextEditingController();
+  final _descriptionController = TextEditingController();
+  final _phoneController = TextEditingController();
 
-  final _location = TextEditingController();
-  final _description = TextEditingController();
-  final _phone = TextEditingController();
+  String _selectedEmergency = 'Flood';
+  bool _hasVoice = false;
 
-  String? _type;
-  String _urgency = 'High';
-  int _people = 1;
+  static const String _logo =
+      'assets/images/rescuelink/rescuelink_logo.png';
 
-  static const _types = <(String, IconData)>[
-    ('Flood', Icons.water),
-    ('Landslide', Icons.landscape),
-    ('Fire', Icons.local_fire_department),
-    ('Medical', Icons.medical_services),
-    ('Food & Water', Icons.restaurant),
-    ('Other', Icons.more_horiz),
-  ];
+  static const String _banner =
+      'assets/images/rescuelink/rescuelink_relief_banner.png';
 
   @override
   void dispose() {
-    _location.dispose();
-    _description.dispose();
-    _phone.dispose();
+    _locationController.dispose();
+    _descriptionController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
-  void _notice(String message) {
+  void _message(String text) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      SnackBar(
+        content: Text(text),
+        backgroundColor: RescueColors.navy,
+        behavior: SnackBarBehavior.floating,
+      ),
     );
   }
 
-  // No backend is connected yet.
-  // Never display successful submission here.
-  void _submit() {
+  void _goBack() {
+    if (Navigator.canPop(context)) {
+      Navigator.pop(context);
+    } else {
+      _message(
+        'Open this page from RescueLink LK Home.',
+      );
+    }
+  }
+
+  void _submitRequest() {
     FocusScope.of(context).unfocus();
 
-    if (_type == null) {
-      _notice('Please select an emergency type.');
-      return;
-    }
-
-    if (!_formKey.currentState!.validate()) {
-      return;
-    }
-
-    _notice(
-      'Not sent. No server connection is configured. '
-      'No emergency assistance has been dispatched.',
+    // Prototype only.
+    // Do not show "Submitted" without server ACK.
+    _message(
+      'Not sent. This is a UI prototype. '
+      'No emergency service has received your request.',
     );
   }
 
-  // UI demonstration only.
-  void _previewStatus() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => RequestStatusScreen(
-          helpType: _type ?? 'Not selected',
-          location: _location.text.trim().isEmpty
-              ? 'Not entered'
-              : _location.text.trim(),
-          people: _people,
-          urgency: _urgency,
+  // ========================================
+  // MAIN SCREEN
+  // ========================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      backgroundColor: RescueColors.background,
+
+      bottomNavigationBar: _bottomNavigation(),
+
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: 480,
+            ),
+            child: Column(
+              children: [
+                // Header stays at top.
+                _header(),
+
+                // Form scrolls without overflow.
+                Expanded(
+                  child: SingleChildScrollView(
+                    physics: const ClampingScrollPhysics(),
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior
+                            .onDrag,
+                    padding: const EdgeInsets.fromLTRB(
+                      12, 0, 12, 16,
+                    ),
+
+                    child: Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment.stretch,
+                      children: [
+                        _heroBanner(),
+
+                        const SizedBox(height: 12),
+
+                        _sectionTitle(
+                          'Emergency Type',
+                          Icons.emergency_rounded,
+                          subtitle:
+                              'Select the type of assistance you need.',
+                        ),
+
+                        const SizedBox(height: 7),
+
+                        _emergencyGrid(),
+
+                        const SizedBox(height: 16),
+
+                        _sectionTitle(
+                          'Your Location',
+                          Icons.location_on_rounded,
+                        ),
+
+                        const SizedBox(height: 7),
+
+                        _locationField(),
+
+                        const SizedBox(height: 15),
+
+                        _sectionTitle(
+                          'Describe Your Need',
+                          Icons.description_outlined,
+                        ),
+
+                        const SizedBox(height: 7),
+
+                        _descriptionField(),
+
+                        const SizedBox(height: 7),
+
+                        _orDivider(),
+
+                        const SizedBox(height: 7),
+
+                        // Real voice recording widget
+                        VoiceRecordCard(
+                          onRecordingChanged: (saved) {
+                            if (!mounted) return;
+
+                            setState(() {
+                              _hasVoice = saved;
+                            });
+                          },
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        _sectionTitle(
+                          'Contact Number',
+                          Icons.call_rounded,
+                        ),
+
+                        const SizedBox(height: 7),
+
+                        _contactField(),
+
+                        const SizedBox(height: 16),
+
+                        _sectionTitle(
+                          'Add Photo (Optional)',
+                          Icons.image_outlined,
+                        ),
+
+                        const SizedBox(height: 7),
+
+                        _photoButton(),
+
+                        const SizedBox(height: 18),
+
+                        _submitButton(),
+
+                        const SizedBox(height: 9),
+
+                        Text(
+                          _hasVoice
+                              ? 'Not sent - Voice saved locally. '
+                                  'No server acknowledgment.'
+                              : 'Not sent - UI prototype. '
+                                  'No rescue dispatch.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: RescueColors.navy,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 11,
+                          ),
+                        ),
+
+                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
-  InputDecoration _fieldDecoration(String hint, {IconData? icon}) {
-    return InputDecoration(
-      hintText: hint,
-      prefixIcon: icon == null ? null : Icon(icon, size: 19),
-      isDense: true,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFD4E4E7)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFFD4E4E7)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: RescuePalette.darkTeal, width: 2),
-      ),
-    );
-  }
+  // ========================================
+  // HEADER
+  // ========================================
 
-  // ======================================
-  // SECTION TITLE
-  // ======================================
-
-  Widget _section(String label, IconData icon, {String? subtitle}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
+  Widget _header() {
+    return SizedBox(
+      height: 62,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          Icon(icon, color: RescuePalette.darkTeal, size: 20),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: RescuePalette.navy,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Image.asset(
+                _logo,
+                width: 45,
+                height: 45,
+                fit: BoxFit.contain,
+                errorBuilder:
+                    (context, error, stackTrace) {
+                  return const Icon(
+                    Icons.health_and_safety,
+                    color: RescueColors.teal,
+                    size: 38,
+                  );
+                },
+              ),
+
+              const SizedBox(width: 8),
+
+              const Flexible(
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: 'RescueLink '),
+                      TextSpan(
+                        text: 'LK',
+                        style: TextStyle(
+                          color: RescueColors.brightTeal,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: RescueColors.navy,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-                if (subtitle != null)
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: RescuePalette.navy,
-                      fontSize: 11,
-                    ),
-                  ),
-              ],
+              ),
+            ],
+          ),
+
+          Positioned(
+            left: 5,
+            child: IconButton(
+              tooltip: 'Back to Home',
+              onPressed: _goBack,
+              icon: const Icon(
+                Icons.arrow_back_rounded,
+                color: RescueColors.teal,
+                size: 26,
+              ),
             ),
           ),
         ],
@@ -156,50 +305,223 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     );
   }
 
-  // ======================================
-  // EMERGENCY TYPE TILE
-  // ======================================
+  // ========================================
+  // REQUEST HELP TITLE + RESCUE IMAGE
+  // ========================================
 
-  Widget _typeTile(String label, IconData icon) {
-    final selected = _type == label;
+  Widget _heroBanner() {
+    return SizedBox(
+      height: 165,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 126,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                _banner,
+                width: double.infinity,
+                fit: BoxFit.cover,
+                alignment: Alignment.bottomCenter,
+                filterQuality: FilterQuality.high,
+                errorBuilder:
+                    (context, error, stackTrace) {
+                  return const ColoredBox(
+                    color: RescueColors.mint,
+                  );
+                },
+              ),
+            ),
+          ),
 
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: '$label emergency type',
+          Positioned(
+            top: 0,
+            left: 3,
+            right: 95,
+            child: Container(
+              padding: const EdgeInsets.only(
+                bottom: 12,
+              ),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    RescueColors.background,
+                    RescueColors.background
+                        .withValues(alpha: 0.95),
+                    RescueColors.background
+                        .withValues(alpha: 0.0),
+                  ],
+                ),
+              ),
+              child: const Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Request Help',
+                    style: TextStyle(
+                      color: RescueColors.navy,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 27,
+                      height: 1.1,
+                    ),
+                  ),
+
+                  SizedBox(height: 4),
+
+                  Text(
+                    'Provide the details of your\n'
+                    'emergency request.',
+                    style: TextStyle(
+                      color: RescueColors.navy,
+                      fontSize: 13,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ========================================
+  // SECTION TITLE
+  // ========================================
+
+  Widget _sectionTitle(
+    String title,
+    IconData icon, {
+    String? subtitle,
+  }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          icon,
+          size: 23,
+          color: RescueColors.teal,
+        ),
+
+        const SizedBox(width: 8),
+
+        Expanded(
+          child: Column(
+            crossAxisAlignment:
+                CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: RescueColors.navy,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+
+              if (subtitle != null)
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                    color: RescueColors.navy,
+                    fontSize: 11.5,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ========================================
+  // EMERGENCY TYPE CARD
+  // ========================================
+
+  Widget _emergencyCard(
+    String title,
+    IconData icon, {
+    required double height,
+  }) {
+    final selected = _selectedEmergency == title;
+
+    return Material(
+      color: selected
+          ? const Color(0xFFE2F9F8)
+          : Colors.white,
+      borderRadius: BorderRadius.circular(12),
       child: InkWell(
+        borderRadius: BorderRadius.circular(12),
         onTap: () {
           setState(() {
-            _type = label;
+            _selectedEmergency = title;
           });
         },
-        borderRadius: BorderRadius.circular(12),
+
         child: Container(
-          constraints: const BoxConstraints(minHeight: 77),
+          height: height,
           decoration: BoxDecoration(
-            color: selected ? RescuePalette.lightMint : Colors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: selected
-                  ? RescuePalette.darkTeal
-                  : const Color(0xFFD5E7EB),
-              width: selected ? 1.7 : 1,
+                  ? RescueColors.teal
+                  : RescueColors.border,
+              width: selected ? 1.5 : 1,
             ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+
+          child: Stack(
             children: [
-              Icon(icon, color: RescuePalette.darkTeal, size: 29),
-              const SizedBox(height: 3),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: RescuePalette.navy,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 5,
+                    horizontal: 2,
+                  ),
+                  child: Column(
+                    mainAxisAlignment:
+                        MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        icon,
+                        color: RescueColors.teal,
+                        size: 26,
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      Text(
+                        title,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: RescueColors.navy,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+
+              if (selected)
+                const Positioned(
+                  top: 2,
+                  right: 2,
+                  child: Icon(
+                    Icons.check_circle,
+                    color: RescueColors.teal,
+                    size: 18,
+                  ),
+                ),
             ],
           ),
         ),
@@ -207,765 +529,475 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     );
   }
 
-  Widget _typeOptions() {
+  // ========================================
+  // SIX EMERGENCY TYPES
+  // ========================================
+
+  Widget _emergencyGrid() {
     return Column(
       children: [
         Row(
           children: [
-            for (var i = 0; i < 4; i++) ...[
-              if (i != 0) const SizedBox(width: 7),
-              Expanded(child: _typeTile(_types[i].$1, _types[i].$2)),
-            ],
+            Expanded(
+              child: _emergencyCard(
+                'Flood',
+                Icons.waves_rounded,
+                height: 82,
+              ),
+            ),
+
+            const SizedBox(width: 7),
+
+            Expanded(
+              child: _emergencyCard(
+                'Landslide',
+                Icons.terrain_rounded,
+                height: 82,
+              ),
+            ),
+
+            const SizedBox(width: 7),
+
+            Expanded(
+              child: _emergencyCard(
+                'Fire',
+                Icons.local_fire_department,
+                height: 82,
+              ),
+            ),
+
+            const SizedBox(width: 7),
+
+            Expanded(
+              child: _emergencyCard(
+                'Medical',
+                Icons.medical_services,
+                height: 82,
+              ),
+            ),
           ],
         ),
 
-        const SizedBox(height: 7),
+        const SizedBox(height: 8),
 
         Row(
           children: [
-            Expanded(child: _typeTile(_types[4].$1, _types[4].$2)),
-            const SizedBox(width: 7),
-            Expanded(child: _typeTile(_types[5].$1, _types[5].$2)),
+            Expanded(
+              child: _emergencyCard(
+                'Food & Water',
+                Icons.restaurant_rounded,
+                height: 64,
+              ),
+            ),
+
+            const SizedBox(width: 8),
+
+            Expanded(
+              child: _emergencyCard(
+                'Other',
+                Icons.more_horiz_rounded,
+                height: 64,
+              ),
+            ),
           ],
         ),
       ],
     );
   }
 
-  // ======================================
-  // VOICE RECORDING UI
-  // ======================================
+  // ========================================
+  // FIELD DECORATION
+  // ========================================
 
-  Widget _voiceCard() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: RescuePalette.mint,
-        borderRadius: BorderRadius.circular(14),
+  InputDecoration _fieldStyle(String hint) {
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: const TextStyle(
+        color: Color(0xFF66758D),
+        fontSize: 12.5,
       ),
-      child: Column(
-        children: [
-          const Icon(Icons.graphic_eq, color: RescuePalette.darkTeal, size: 29),
+      filled: true,
+      fillColor: Colors.white,
+      isDense: true,
+      contentPadding:
+          const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 12,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: RescueColors.border,
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: RescueColors.border,
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: RescueColors.teal,
+          width: 1.5,
+        ),
+      ),
+    );
+  }
 
-          const SizedBox(height: 4),
+  // ========================================
+  // LOCATION FIELD
+  // ========================================
 
-          FilledButton.icon(
-            onPressed: () {
-              _notice('Voice recording is not connected yet.');
-            },
-            style: FilledButton.styleFrom(
-              backgroundColor: RescuePalette.darkTeal,
-              shape: const StadiumBorder(),
-            ),
-            icon: const Icon(Icons.mic_none),
-            label: const Text('Record (UI preview)'),
+  Widget _locationField() {
+    return TextField(
+      controller: _locationController,
+      textInputAction: TextInputAction.next,
+      style: const TextStyle(
+        color: RescueColors.navy,
+        fontSize: 13,
+      ),
+
+      decoration: _fieldStyle(
+        'Enter location, village or landmark',
+      ).copyWith(
+        prefixIcon: const Icon(
+          Icons.my_location_outlined,
+          color: Color(0xFF66758D),
+          size: 21,
+        ),
+
+        suffixIcon: IconButton(
+          tooltip: 'Use GPS location',
+          onPressed: () {
+            _message(
+              'GPS is not connected yet. '
+              'Please enter your location.',
+            );
+          },
+          icon: const Icon(
+            Icons.gps_fixed_rounded,
+            color: RescueColors.teal,
+            size: 22,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ========================================
+  // DESCRIPTION FIELD
+  // ========================================
+
+  Widget _descriptionField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        TextField(
+          controller: _descriptionController,
+          maxLength: 300,
+          minLines: 3,
+          maxLines: 3,
+          onChanged: (_) => setState(() {}),
+          textCapitalization:
+              TextCapitalization.sentences,
+          style: const TextStyle(
+            color: RescueColors.navy,
+            fontSize: 13,
           ),
 
-          const Text(
-            'Voice messages are not recorded or uploaded yet.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: RescuePalette.navy, fontSize: 12),
+          decoration: _fieldStyle(
+            'Type your situation and the help you need...',
+          ).copyWith(
+            counterText: '',
+          ),
+        ),
+
+        const SizedBox(height: 4),
+
+        Text(
+          '${_descriptionController.text.length}/300',
+          style: const TextStyle(
+            color: RescueColors.navy,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ========================================
+  // OR DIVIDER
+  // ========================================
+
+  Widget _orDivider() {
+    return const Row(
+      children: [
+        Expanded(
+          child: Divider(
+            color: RescueColors.border,
+          ),
+        ),
+
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: 12,
+          ),
+          child: Text(
+            'or',
+            style: TextStyle(
+              color: RescueColors.navy,
+              fontSize: 12,
+            ),
+          ),
+        ),
+
+        Expanded(
+          child: Divider(
+            color: RescueColors.border,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ========================================
+  // CONTACT FIELD
+  // ========================================
+
+  Widget _contactField() {
+    return Container(
+      height: 48,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(
+          color: RescueColors.border,
+        ),
+        borderRadius: BorderRadius.circular(12),
+      ),
+
+      child: Row(
+        children: [
+          Container(
+            width: 64,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: RescueColors.mint,
+              borderRadius:
+                  BorderRadius.horizontal(
+                left: Radius.circular(11),
+              ),
+            ),
+            child: const Text(
+              '+94',
+              style: TextStyle(
+                color: RescueColors.teal,
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+
+          Expanded(
+            child: TextField(
+              controller: _phoneController,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.done,
+              style: const TextStyle(
+                color: RescueColors.navy,
+                fontSize: 13,
+              ),
+              decoration: const InputDecoration(
+                hintText: 'Enter your mobile number',
+                hintStyle: TextStyle(
+                  color: Color(0xFF66758D),
+                  fontSize: 12.5,
+                ),
+                border: InputBorder.none,
+                isDense: true,
+                contentPadding:
+                    EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 14,
+                ),
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 
-  // ======================================
-  // BOTTOM NAVIGATION
-  // ======================================
+  // ========================================
+  // ADD PHOTO
+  // ========================================
+
+  Widget _photoButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 70,
+      child: OutlinedButton(
+        onPressed: () {
+          _message(
+            'Photo capture is not connected yet.',
+          );
+        },
+        style: OutlinedButton.styleFrom(
+          backgroundColor: RescueColors.paleMint,
+          side: const BorderSide(
+            color: RescueColors.border,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(13),
+          ),
+        ),
+
+        child: const Column(
+          mainAxisAlignment:
+              MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.add_a_photo_outlined,
+              color: RescueColors.teal,
+              size: 30,
+            ),
+
+            SizedBox(height: 3),
+
+            Text(
+              'Take a Photo',
+              style: TextStyle(
+                color: RescueColors.navy,
+                fontWeight: FontWeight.w900,
+                fontSize: 13,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ========================================
+  // SUBMIT BUTTON
+  // ========================================
+
+  Widget _submitButton() {
+    return SizedBox(
+      width: double.infinity,
+      height: 54,
+      child: FilledButton.icon(
+        onPressed: _submitRequest,
+        style: FilledButton.styleFrom(
+          backgroundColor: RescueColors.teal,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        icon: const Icon(
+          Icons.send_rounded,
+          size: 25,
+        ),
+        label: const Text(
+          'Submit Request',
+          style: TextStyle(
+            fontWeight: FontWeight.w900,
+            fontSize: 18,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ========================================
+  // FIXED BOTTOM NAVIGATION
+  // ========================================
 
   Widget _bottomNavigation() {
     return SafeArea(
       top: false,
-      child: Container(
-        height: 65,
-        color: Colors.white,
-        child: Row(
-          children: [
-            _nav(
-              Icons.home_outlined,
-              'Home',
-              () => Navigator.maybePop(context),
-            ),
-            _nav(
-              Icons.article_outlined,
-              'My Requests',
-              () => _notice('My Requests screen is not connected yet.'),
-            ),
-            _nav(
-              Icons.person_outline,
-              'Profile',
-              () => _notice('Profile screen is not connected yet.'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _nav(IconData icon, String label, VoidCallback onTap) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, color: RescuePalette.navy, size: 24),
-            const SizedBox(height: 3),
-            Text(
-              label,
-              style: const TextStyle(color: RescuePalette.navy, fontSize: 11),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ======================================
-  // REQUEST HELP SCREEN BODY
-  // ======================================
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FCFD),
-      bottomNavigationBar: _bottomNavigation(),
-
-      body: SafeArea(
-        child: Column(
-          children: [
-            _RescueHeader(onBack: () => Navigator.maybePop(context)),
-
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(14, 6, 14, 20),
-
-                child: Form(
-                  key: _formKey,
-
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Request Help',
-                        style: TextStyle(
-                          fontSize: 27,
-                          color: RescuePalette.navy,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-
-                      const Text(
-                        'Provide the details of your emergency request.',
-                        style: TextStyle(
-                          color: RescuePalette.navy,
-                          fontSize: 13,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      // Emergency illustration
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(14),
-                        child: Image.asset(
-                          'assets/images/rescuelink_relief_banner.png',
-                          height: 92,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const ColoredBox(
-                            color: RescuePalette.mint,
-                            child: SizedBox(height: 92),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      _section(
-                        'Emergency Type',
-                        Icons.emergency,
-                        subtitle: 'Select the type of assistance you need.',
-                      ),
-
-                      _typeOptions(),
-
-                      const SizedBox(height: 14),
-
-                      // Affected people and urgency
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _section(
-                                  'People affected',
-                                  Icons.people_outline,
-                                ),
-                                DropdownButtonFormField<int>(
-                                  initialValue: _people,
-                                  decoration: _fieldDecoration('People'),
-                                  items: [1, 2, 3, 4, 5, 10, 20, 50].map((n) {
-                                    return DropdownMenuItem(
-                                      value: n,
-                                      child: Text('$n'),
-                                    );
-                                  }).toList(),
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() {
-                                        _people = value;
-                                      });
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          const SizedBox(width: 12),
-
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _section('Urgency', Icons.priority_high),
-                                DropdownButtonFormField<String>(
-                                  initialValue: _urgency,
-                                  decoration: _fieldDecoration('Urgency'),
-                                  items: ['Critical', 'High', 'Medium', 'Low']
-                                      .map((s) {
-                                        return DropdownMenuItem(
-                                          value: s,
-                                          child: Text(s),
-                                        );
-                                      })
-                                      .toList(),
-                                  onChanged: (value) {
-                                    if (value != null) {
-                                      setState(() {
-                                        _urgency = value;
-                                      });
-                                    }
-                                  },
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      // LOCATION
-                      _section('Your Location', Icons.location_on_outlined),
-
-                      TextFormField(
-                        controller: _location,
-                        decoration:
-                            _fieldDecoration(
-                              'Enter location, village or nearby landmark',
-                              icon: Icons.place_outlined,
-                            ).copyWith(
-                              suffixIcon: IconButton(
-                                tooltip: 'GPS location not connected',
-                                icon: const Icon(
-                                  Icons.my_location,
-                                  color: RescuePalette.darkTeal,
-                                ),
-                                onPressed: () {
-                                  _notice(
-                                    'GPS is not connected. Enter your location manually.',
-                                  );
-                                },
-                              ),
-                            ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please enter your location.';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      // DESCRIPTION
-                      _section(
-                        'Describe Your Need',
-                        Icons.description_outlined,
-                      ),
-
-                      TextFormField(
-                        controller: _description,
-                        maxLength: 300,
-                        minLines: 3,
-                        maxLines: 4,
-                        decoration: _fieldDecoration(
-                          'Type your situation and the help you need...',
-                        ),
-                        validator: (value) {
-                          if (value == null || value.trim().isEmpty) {
-                            return 'Please describe what help you need.';
-                          }
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 3),
-
-                      const Row(
-                        children: [
-                          Expanded(child: Divider()),
-                          Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 10),
-                            child: Text(
-                              'or',
-                              style: TextStyle(color: RescuePalette.navy),
-                            ),
-                          ),
-                          Expanded(child: Divider()),
-                        ],
-                      ),
-
-                      _voiceCard(),
-
-                      const SizedBox(height: 14),
-
-                      // CONTACT NUMBER
-                      _section('Contact Number', Icons.call_outlined),
-
-                      TextFormField(
-                        controller: _phone,
-                        keyboardType: TextInputType.phone,
-                        decoration: _fieldDecoration(
-                          'Mobile number',
-                          icon: Icons.phone_android,
-                        ).copyWith(prefixText: '+94  '),
-                        validator: (value) {
-                          final digits = (value ?? '').replaceAll(
-                            RegExp(r'\D'),
-                            '',
-                          );
-
-                          if (digits.length < 9) {
-                            return 'Enter a valid contact number.';
-                          }
-
-                          return null;
-                        },
-                      ),
-
-                      const SizedBox(height: 14),
-
-                      // OPTIONAL PHOTO
-                      _section('Add Photo (Optional)', Icons.image_outlined),
-
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          _notice(
-                            'Photo selection and upload are not connected yet.',
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: RescuePalette.mint,
-                          side: BorderSide.none,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                        icon: const Icon(
-                          Icons.add_a_photo_outlined,
-                          color: RescuePalette.darkTeal,
-                        ),
-                        label: const Text(
-                          'Take / add photo (UI preview)',
-                          style: TextStyle(color: RescuePalette.navy),
-                        ),
-                      ),
-
-                      const SizedBox(height: 16),
-
-                      // SUBMIT BUTTON
-                      FilledButton.icon(
-                        onPressed: _submit,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: RescuePalette.darkTeal,
-                          minimumSize: const Size.fromHeight(52),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        icon: const Icon(Icons.send_outlined),
-                        label: const Text(
-                          'Submit Request',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      const Text(
-                        'Not sent — this is a UI prototype, not an emergency dispatch service.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: RescuePalette.navy,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-
-                      TextButton(
-                        onPressed: _previewStatus,
-                        child: const Text(
-                          'Preview second screen (Demo — Not sent)',
-                        ),
-                      ),
-                    ],
-                  ),
+      child: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: 480,
+          ),
+          child: Container(
+            height: 64,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              border: Border(
+                top: BorderSide(
+                  color: RescueColors.border,
                 ),
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ======================================
-// PAGE 2 - REQUEST STATUS / RECEIPT
-// ======================================
-
-class RequestStatusScreen extends StatelessWidget {
-  const RequestStatusScreen({
-    super.key,
-    required this.helpType,
-    required this.location,
-    required this.people,
-    required this.urgency,
-    this.serverReceiptId,
-    this.serverReceivedAt,
-  });
-
-  final String helpType;
-  final String location;
-  final int people;
-  final String urgency;
-
-  // These values must come from a real
-  // acknowledged backend response.
-  final String? serverReceiptId;
-  final DateTime? serverReceivedAt;
-
-  bool get acknowledged =>
-      serverReceiptId != null &&
-      serverReceiptId!.trim().isNotEmpty &&
-      serverReceivedAt != null;
-
-  // ======================================
-  // STATUS DETAIL ROW
-  // ======================================
-
-  Widget _detail(IconData icon, String title, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 23, color: RescuePalette.darkTeal),
-
-          const SizedBox(width: 12),
-
-          SizedBox(
-            width: 106,
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: RescuePalette.navy,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-
-          Container(width: 1, height: 29, color: const Color(0xFFD7E6E9)),
-
-          const SizedBox(width: 12),
-
-          Expanded(
-            child: Text(
-              value,
-              style: const TextStyle(
-                color: RescuePalette.navy,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final received = acknowledged;
-
-    final dateText = received
-        ? '${serverReceivedAt!.year}-'
-              '${serverReceivedAt!.month.toString().padLeft(2, '0')}-'
-              '${serverReceivedAt!.day.toString().padLeft(2, '0')} '
-              '${serverReceivedAt!.hour.toString().padLeft(2, '0')}:'
-              '${serverReceivedAt!.minute.toString().padLeft(2, '0')}'
-        : 'Not submitted';
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FCFD),
-
-      body: SafeArea(
-        child: Column(
-          children: [
-            _RescueHeader(onBack: () => Navigator.maybePop(context)),
-
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(22, 24, 22, 18),
-
-                child: Column(
-                  children: [
-                    // STATUS ICON
-                    CircleAvatar(
-                      radius: 45,
-                      backgroundColor: received
-                          ? const Color(0xFFD5F4E9)
-                          : RescuePalette.mint,
-                      child: CircleAvatar(
-                        radius: 34,
-                        backgroundColor: received
-                            ? const Color(0xFF008A72)
-                            : RescuePalette.darkTeal,
-                        child: Icon(
-                          received ? Icons.check : Icons.info_outline,
-                          size: 43,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    Text(
-                      received ? 'Request Received!' : 'Not Sent',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: RescuePalette.navy,
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-
-                    const SizedBox(height: 9),
-
-                    Text(
-                      received
-                          ? 'The server has received your request. This is not a rescue dispatch confirmation.'
-                          : 'Demo screen only. Your request has NOT been sent. No responder has been contacted.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: RescuePalette.navy,
-                        fontSize: 14,
-                        height: 1.4,
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // REQUEST DETAILS
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x17002A50),
-                            blurRadius: 12,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        children: [
-                          _detail(
-                            Icons.receipt_long_outlined,
-                            'Request ID',
-                            received ? serverReceiptId! : 'Not assigned',
-                          ),
-
-                          const Divider(height: 1),
-
-                          _detail(
-                            Icons.medical_services_outlined,
-                            'Help Type',
-                            helpType,
-                          ),
-
-                          const Divider(height: 1),
-
-                          _detail(
-                            Icons.people_outline,
-                            'People / Urgency',
-                            '$people / $urgency',
-                          ),
-
-                          const Divider(height: 1),
-
-                          _detail(
-                            Icons.event_outlined,
-                            'Received At',
-                            dateText,
-                          ),
-
-                          const Divider(height: 1),
-
-                          _detail(
-                            Icons.location_on_outlined,
-                            'Location',
-                            location,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // BOTTOM BUTTONS
-            Padding(
-              padding: const EdgeInsets.fromLTRB(22, 12, 22, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FilledButton.icon(
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'My Requests screen is not connected yet.',
-                          ),
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.article_outlined),
-                    label: const Text('View My Requests'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: RescuePalette.darkTeal,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  OutlinedButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).popUntil((route) => route.isFirst);
-                    },
-                    icon: const Icon(Icons.home_outlined),
-                    label: const Text('Back to Dashboard'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: RescuePalette.darkTeal,
-                      minimumSize: const Size.fromHeight(50),
-                      side: const BorderSide(color: RescuePalette.darkTeal),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ======================================
-// SHARED TOP HEADER
-// ======================================
-
-class _RescueHeader extends StatelessWidget {
-  const _RescueHeader({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 63,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Center(
             child: Row(
-              mainAxisSize: MainAxisSize.min,
               children: [
-                Image.asset(
-                  'assets/images/rescuelink_logo.png',
-                  width: 44,
-                  height: 44,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, _, _) {
-                    return const Icon(
-                      Icons.health_and_safety_outlined,
-                      color: RescuePalette.darkTeal,
-                      size: 35,
+                _navItem(
+                  Icons.home_outlined,
+                  'Home',
+                  _goBack,
+                ),
+
+                _navItem(
+                  Icons.article_outlined,
+                  'My Requests',
+                  () {
+                    _message(
+                      'My Requests is not connected yet.',
                     );
                   },
                 ),
 
-                const SizedBox(width: 7),
-
-                const Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: 'RescueLink '),
-                      TextSpan(
-                        text: 'LK',
-                        style: TextStyle(color: RescuePalette.mainTeal),
-                      ),
-                    ],
-                  ),
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w900,
-                    color: RescuePalette.navy,
-                  ),
+                _navItem(
+                  Icons.person_outline_rounded,
+                  'Profile',
+                  () {
+                    _message(
+                      'Profile is not connected yet.',
+                    );
+                  },
                 ),
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
 
-          Positioned(
-            left: 6,
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: onBack,
-              icon: const Icon(Icons.arrow_back, color: RescuePalette.darkTeal),
+  Widget _navItem(
+    IconData icon,
+    String title,
+    VoidCallback onTap,
+  ) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment:
+              MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              color: RescueColors.navy,
+              size: 26,
             ),
-          ),
-        ],
+
+            const SizedBox(height: 4),
+
+            Text(
+              title,
+              style: const TextStyle(
+                color: RescueColors.navy,
+                fontSize: 11.5,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

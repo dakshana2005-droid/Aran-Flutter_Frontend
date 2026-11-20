@@ -1,8 +1,6 @@
-
 import 'package:flutter/material.dart';
 
-import 'modules/rescuelink/home/screens/rescuelink_home_screen.dart'
-    as rescue;
+import 'modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +15,7 @@ class RescueLinkPreviewApp extends StatelessWidget {
     return const MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'RescueLink LK',
-      home: rescue.RescueLinkHomeScreen(),
+      home: RescueLinkHomeScreen(),
     );
   }
 }
