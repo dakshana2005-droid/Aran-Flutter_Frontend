@@ -13,6 +13,7 @@ import 'package:aran/modules/nearfix/home/screens/provider_profile_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/service_area_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/account_settings_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/change_password_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_tap_spotlight.dart';
@@ -3471,7 +3472,7 @@ void main() {
     );
 
     testWidgets(
-      'settings rows show preview notices for Change Password, Phone, and Notifications',
+      'Change Password navigates to ChangePasswordScreen and back, while Phone and Notifications show preview notices',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -3482,13 +3483,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Change Password
+        // 1. Change Password opens ChangePasswordScreen and Back returns
         await tester.tap(find.text('Change Password'));
-        await tester.pump();
-        expect(
-          find.text('Change Password: Not available in this preview'),
-          findsOneWidget,
-        );
+        await tester.pumpAndSettle();
+        expect(find.byType(ChangePasswordScreen), findsOneWidget);
+
+        // Tap Back button on ChangePasswordScreen
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
 
         // 2. Update Phone Number
         await tester.tap(find.text('Update Phone Number'));
@@ -3580,6 +3583,238 @@ void main() {
         // Verify preview message
         expect(find.text('Logout is not available in this preview.'), findsOneWidget);
         expect(find.byType(AccountSettingsScreen), findsOneWidget);
+      },
+    );
+  });
+
+  group('ChangePasswordScreen Tests', () {
+    testWidgets(
+      'renders initial state matching design reference',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ChangePasswordScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Back button
+        expect(find.text('Change Password'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // Lock hero & subtitle
+        expect(find.byIcon(Icons.lock_outline_rounded), findsNWidgets(4)); // hero + 3 fields
+        expect(find.text('Update your account password'), findsOneWidget);
+
+        // 3 Password fields
+        expect(find.text('Current Password'), findsOneWidget);
+        expect(find.text('Enter current password'), findsOneWidget);
+
+        expect(find.text('New Password'), findsOneWidget);
+        expect(find.text('Enter new password'), findsOneWidget);
+
+        expect(find.text('Confirm New Password'), findsOneWidget);
+        expect(find.text('Confirm new password'), findsOneWidget);
+
+        // Policy Info Card
+        expect(
+          find.text(
+            'Password must be at least 8 characters with a mix of letters, numbers and a special character.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.info_outline_rounded), findsOneWidget);
+
+        // Action button
+        expect(find.text('Update Password'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'independent eye visibility toggles for all 3 password fields',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ChangePasswordScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Initially all 3 text fields are obscured
+        final textFields = tester.widgetList<TextField>(find.byType(TextField)).toList();
+        expect(textFields.length, 3);
+        expect(textFields[0].obscureText, isTrue);
+        expect(textFields[1].obscureText, isTrue);
+        expect(textFields[2].obscureText, isTrue);
+
+        // Toggle 1st field (Current Password)
+        final eyeButtons = find.byType(IconButton);
+        expect(eyeButtons, findsNWidgets(3));
+
+        await tester.tap(eyeButtons.at(0));
+        await tester.pumpAndSettle();
+
+        final afterTap1 = tester.widgetList<TextField>(find.byType(TextField)).toList();
+        expect(afterTap1[0].obscureText, isFalse);
+        expect(afterTap1[1].obscureText, isTrue);
+        expect(afterTap1[2].obscureText, isTrue);
+
+        // Toggle 2nd field (New Password)
+        await tester.tap(eyeButtons.at(1));
+        await tester.pumpAndSettle();
+
+        final afterTap2 = tester.widgetList<TextField>(find.byType(TextField)).toList();
+        expect(afterTap2[0].obscureText, isFalse);
+        expect(afterTap2[1].obscureText, isFalse);
+        expect(afterTap2[2].obscureText, isTrue);
+
+        // Toggle 3rd field (Confirm New Password)
+        await tester.tap(eyeButtons.at(2));
+        await tester.pumpAndSettle();
+
+        final afterTap3 = tester.widgetList<TextField>(find.byType(TextField)).toList();
+        expect(afterTap3[0].obscureText, isFalse);
+        expect(afterTap3[1].obscureText, isFalse);
+        expect(afterTap3[2].obscureText, isFalse);
+      },
+    );
+
+    testWidgets(
+      'validation requires non-empty fields before submitting',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ChangePasswordScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap Update Password with all empty fields
+        await tester.tap(find.text('Update Password'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Please enter your current password.'), findsOneWidget);
+        expect(find.text('Please enter your new password.'), findsOneWidget);
+        expect(find.text('Please confirm your new password.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'validation enforces password policy (at least 8 chars, letter, number, special char)',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ChangePasswordScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final textFields = find.byType(TextField);
+
+        // Current password entered
+        await tester.enterText(textFields.at(0), 'CurrentPass123!');
+
+        // Weak new password (no numbers or special characters)
+        await tester.enterText(textFields.at(1), 'Weakpass');
+        await tester.enterText(textFields.at(2), 'Weakpass');
+
+        await tester.tap(find.text('Update Password'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Please enter your current password.'), findsNothing);
+        expect(
+          find.text('Password must be at least 8 characters with a mix of letters, numbers and a special character.'),
+          findsNWidgets(2), // 1 in info card, 1 as inline error
+        );
+      },
+    );
+
+    testWidgets(
+      'validation enforces new password must differ from current password',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ChangePasswordScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final textFields = find.byType(TextField);
+
+        await tester.enterText(textFields.at(0), 'SecurePass123!');
+        await tester.enterText(textFields.at(1), 'SecurePass123!');
+        await tester.enterText(textFields.at(2), 'SecurePass123!');
+
+        await tester.tap(find.text('Update Password'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('New password must be different from current password.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'validation enforces confirm password matches new password',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ChangePasswordScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final textFields = find.byType(TextField);
+
+        await tester.enterText(textFields.at(0), 'CurrentPass123!');
+        await tester.enterText(textFields.at(1), 'NewSecure123!');
+        await tester.enterText(textFields.at(2), 'Mismatched456!');
+
+        await tester.tap(find.text('Update Password'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Passwords do not match.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'successful validation displays preview notice SnackBar',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ChangePasswordScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final textFields = find.byType(TextField);
+
+        await tester.enterText(textFields.at(0), 'OldSecure123!');
+        await tester.enterText(textFields.at(1), 'NewSecure456@');
+        await tester.enterText(textFields.at(2), 'NewSecure456@');
+
+        await tester.tap(find.text('Update Password'));
+        await tester.pump();
+
+        expect(
+          find.text('Password update is not available in this preview.'),
+          findsOneWidget,
+        );
       },
     );
   });

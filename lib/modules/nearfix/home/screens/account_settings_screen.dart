@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/nearfix_tap_spotlight.dart';
+import 'change_password_screen.dart';
 
 /// In-memory store for account settings preview state.
 class DemoAccountSettingsStore {
@@ -40,11 +41,31 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   static const Color _logoutRed = Color(0xFFEF4444);
 
   late String _currentLanguage;
+  bool _isNavigatingToChangePassword = false;
 
   @override
   void initState() {
     super.initState();
     _currentLanguage = DemoAccountSettingsStore.selectedLanguage;
+  }
+
+  Future<void> _openChangePassword() async {
+    if (!mounted || _isNavigatingToChangePassword) return;
+    _isNavigatingToChangePassword = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const ChangePasswordScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToChangePassword = false;
+      }
+    }
   }
 
   void _showNotice(String featureName) {
@@ -512,7 +533,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             icon: Icons.lock_outline_rounded,
             title: 'Change Password',
             subtitle: 'Update your account password',
-            onTap: () => _showNotice('Change Password'),
+            isNavigation: true,
+            onTap: _openChangePassword,
           ),
           const Divider(height: 1, indent: 72, color: Color(0xFFF1F5F9)),
 
@@ -551,10 +573,11 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     required String title,
     required String subtitle,
     required VoidCallback onTap,
+    bool isNavigation = false,
   }) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
-      isNavigation: false,
+      isNavigation: isNavigation,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
