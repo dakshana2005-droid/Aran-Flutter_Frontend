@@ -38,6 +38,10 @@ class DemoRequest {
   String get effectiveId =>
       id.isNotEmpty ? id : title.toLowerCase().replaceAll(' ', '_');
 
+  /// Resolves the corresponding 3D service illustration path.
+  String get service3DAssetPath =>
+      NearFixAssets.get3DServiceAsset('$effectiveId $title $service ${assetPath ?? ''}');
+
   static DemoRequest? findById(String id, [List<DemoRequest>? list]) {
     final pool = list ?? NewRequestsScreen.mockRequests;
     for (final req in pool) {
@@ -104,7 +108,7 @@ class NewRequestsScreen extends StatefulWidget {
       id: 'req_tap_repair',
       title: 'Tap Repair',
       service: 'Plumbing Service',
-      assetPath: NearFixAssets.serviceTapRepair,
+      assetPath: NearFixAssets.serviceTapRepair3D,
       icon: Icons.plumbing_rounded,
       badge: 'Urgent',
       badgeBg: Color(0xFFFDEEE6),
@@ -117,6 +121,7 @@ class NewRequestsScreen extends StatefulWidget {
       id: 'req_light_installation',
       title: 'Light Installation',
       service: 'Electrical Work',
+      assetPath: NearFixAssets.serviceLightInstallation3D,
       icon: Icons.lightbulb_outline_rounded,
       badge: 'Normal',
       badgeBg: Color(0xFFFFF6E5),
@@ -129,7 +134,7 @@ class NewRequestsScreen extends StatefulWidget {
       id: 'req_ac_service',
       title: 'AC Service',
       service: 'Appliance Service',
-      assetPath: NearFixAssets.serviceAcService,
+      assetPath: NearFixAssets.serviceAcService3D,
       icon: Icons.hvac_rounded,
       badge: 'Flexible',
       badgeBg: Color(0xFFF0F7EB),
@@ -321,138 +326,67 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Top Row: Service Icon Tile + Service Name & Category + Urgency Badge
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: const BoxDecoration(
-                    color: NearFixPalette.peachCream,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: request.assetPath != null
-                        ? Image.asset(
-                            request.assetPath!,
-                            width: 24,
-                            height: 24,
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) => Icon(
-                              request.icon ?? Icons.build_rounded,
-                              size: 22,
-                              color: NearFixPalette.vividOrange,
-                            ),
-                          )
-                        : Icon(
-                            request.icon,
-                            size: 22,
-                            color: NearFixPalette.vividOrange,
-                          ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
+            // Responsive Card Header: Cream Illustration Tile + Service Info
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 320;
+                if (isNarrow) {
+                  return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        request.title,
-                        style: const TextStyle(
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.w900,
-                          color: NearFixPalette.navy,
-                          letterSpacing: -0.3,
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildIllustrationTile(request),
+                          _buildPriorityBadge(request),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        request.service,
-                        style: const TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                          color: NearFixPalette.slate,
-                        ),
-                      ),
+                      const SizedBox(height: 10),
+                      _buildServiceInfo(request, showBadge: false),
                     ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: request.badgeBg,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    request.badge,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: request.badgeColor,
-                      letterSpacing: 0.2,
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildIllustrationTile(request),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _buildServiceInfo(request, showBadge: true),
                     ),
+                  ],
+                );
+              },
+            ),
+
+            // Notes / Description in Soft Cream Strip (if available)
+            if (request.description.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: NearFixPalette.cream,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  request.description,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: NearFixPalette.navy,
+                    height: 1.35,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
             const SizedBox(height: 14),
 
-            // Location & Distance
-            Text(
-              request.location,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-                color: NearFixPalette.navy,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Scheduled Time
-            Row(
-              children: [
-                const Icon(
-                  Icons.access_time_rounded,
-                  size: 16,
-                  color: NearFixPalette.vividOrange,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  request.time,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: NearFixPalette.navy,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Notes / Description Box
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: NearFixPalette.cream,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                request.description,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500,
-                  color: NearFixPalette.navy,
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Action Button: View Details (Full Width)
+            // Action Button: View Details (Full Width Orange Outline)
             NearFixTapSpotlightTarget(
               borderRadius: 24,
               isNavigation: true,
@@ -460,6 +394,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
+                  color: NearFixPalette.white,
                   border: Border.all(
                     color: NearFixPalette.vividOrange,
                     width: 1.5,
@@ -482,6 +417,143 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  /// Compact rounded cream illustration tile on the left of each request card.
+  Widget _buildIllustrationTile(DemoRequest request) {
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: NearFixPalette.peachCream,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Center(
+          child: _buildServicePicture(request),
+        ),
+      ),
+    );
+  }
+
+  /// Maps the request to its corresponding 3D service illustration.
+  Widget _buildServicePicture(DemoRequest request) {
+    return Image.asset(
+      request.service3DAssetPath,
+      width: 72,
+      height: 72,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => Icon(
+        request.icon ?? Icons.build_rounded,
+        size: 34,
+        color: NearFixPalette.vividOrange,
+      ),
+    );
+  }
+
+  /// Priority badge positioned at the top right of the card.
+  Widget _buildPriorityBadge(DemoRequest request) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 4.5,
+      ),
+      decoration: BoxDecoration(
+        color: request.badgeBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        request.badge,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: request.badgeColor,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+
+  /// Service information column containing title, category, location, distance, and scheduled time.
+  Widget _buildServiceInfo(DemoRequest request, {required bool showBadge}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                request.title,
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w900,
+                  color: NearFixPalette.navy,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+            if (showBadge) ...[
+              const SizedBox(width: 8),
+              _buildPriorityBadge(request),
+            ],
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          request.service,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: NearFixPalette.slate,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.location_on_rounded,
+              size: 14,
+              color: NearFixPalette.vividOrange,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                request.location,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: NearFixPalette.navy,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            const Icon(
+              Icons.access_time_rounded,
+              size: 14,
+              color: NearFixPalette.vividOrange,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                request.time,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: NearFixPalette.navy,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

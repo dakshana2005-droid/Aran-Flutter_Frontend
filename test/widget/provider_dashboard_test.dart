@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:aran/modules/nearfix/bookings/screens/job_details_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/request_details_screen.dart';
 import 'package:aran/modules/nearfix/home/models/demo_chat_message.dart';
 import 'package:aran/modules/nearfix/home/screens/demo_chat_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/edit_provider_profile_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/notifications_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_profile_screen.dart';
@@ -26,6 +29,7 @@ void main() {
   setUp(() {
     NewRequestsScreen.resetDemoState();
     DemoQuoteStore.clear();
+    DemoProfileStore.reset();
   });
 
   testWidgets(
@@ -581,16 +585,16 @@ void main() {
       expect(requests.length, 3);
       expect(requests[0].title, 'Tap Repair');
       expect(requests[0].location, contains('Colombo, Sri Lanka'));
-      expect(requests[0].assetPath, NearFixAssets.serviceTapRepair);
+      expect(requests[0].assetPath, NearFixAssets.serviceTapRepair3D);
 
       expect(requests[1].title, 'Light Installation');
       expect(requests[1].location, contains('Kandy, Sri Lanka'));
-      expect(requests[1].assetPath, isNull);
+      expect(requests[1].assetPath, NearFixAssets.serviceLightInstallation3D);
       expect(requests[1].icon, Icons.lightbulb_outline_rounded);
 
       expect(requests[2].title, 'AC Service');
       expect(requests[2].location, contains('Jaffna, Sri Lanka'));
-      expect(requests[2].assetPath, NearFixAssets.serviceAcService);
+      expect(requests[2].assetPath, NearFixAssets.serviceAcService3D);
 
       // 2. Verify rendered UI elements in NewRequestsScreen
       await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
@@ -603,14 +607,14 @@ void main() {
       // Ensure Chennai is not in any text
       expect(find.textContaining('Chennai'), findsNothing);
 
-      // Verify correct image assets rendered for Tap Repair & AC Service
+      // Verify correct 3D image illustrations rendered for all three services
       expect(
         find.byWidgetPredicate(
           (w) =>
               w is Image &&
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceTapRepair,
+                  NearFixAssets.serviceTapRepair3D,
         ),
         findsOneWidget,
       );
@@ -620,13 +624,20 @@ void main() {
               w is Image &&
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceAcService,
+                  NearFixAssets.serviceLightInstallation3D,
         ),
         findsOneWidget,
       );
-
-      // Verify Light Installation retains lightbulb icon
-      expect(find.byIcon(Icons.lightbulb_outline_rounded), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceAcService3D,
+        ),
+        findsOneWidget,
+      );
     },
   );
 
@@ -661,7 +672,7 @@ void main() {
               w is Image &&
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceTapRepair,
+                  NearFixAssets.serviceTapRepair3D,
         ),
         findsOneWidget,
       );
@@ -725,7 +736,7 @@ void main() {
               w is Image &&
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceAcService,
+                  NearFixAssets.serviceAcService3D,
         ),
         findsOneWidget,
       );
@@ -749,7 +760,16 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Normal'), findsOneWidget);
-      expect(find.byIcon(Icons.lightbulb_outline_rounded), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLightInstallation3D,
+        ),
+        findsOneWidget,
+      );
 
       // Tap Back button -> returns to NewRequestsScreen
       await tester.tap(find.bySemanticsLabel('Back'));
@@ -2137,7 +2157,7 @@ void main() {
   );
 
   testWidgets(
-    'Edit Profile and menu rows show preview fallback snackbar',
+    'Profile menu rows show preview fallback snackbar',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -2148,15 +2168,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. Edit Profile
-      await tester.tap(find.text('Edit Profile'));
-      await tester.pump();
-      expect(
-        find.textContaining('Edit Profile: Not available in this preview'),
-        findsOneWidget,
-      );
-
-      // 2. My Services
+      // 1. My Services
       await tester.tap(find.text('My Services'));
       await tester.pump();
       expect(
@@ -2164,7 +2176,7 @@ void main() {
         findsOneWidget,
       );
 
-      // 3. Service Area
+      // 2. Service Area
       await tester.tap(find.text('Service Area'));
       await tester.pump();
       expect(
@@ -2172,7 +2184,7 @@ void main() {
         findsOneWidget,
       );
 
-      // 4. Availability
+      // 3. Availability
       await tester.tap(find.text('Availability'));
       await tester.pump();
       expect(
@@ -2180,11 +2192,541 @@ void main() {
         findsOneWidget,
       );
 
-      // 5. Account Settings
+      // 4. Account Settings
       await tester.tap(find.text('Account Settings'));
       await tester.pump();
       expect(
         find.textContaining('Account Settings: Not available in this preview'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Edit Profile button navigates to EditProviderProfileScreen and Back returns',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(home: ProviderProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap Edit Profile button on Provider Profile
+      await tester.tap(find.text('Edit Profile'));
+      await tester.pumpAndSettle();
+
+      // Verify EditProviderProfileScreen is displayed
+      expect(find.byType(EditProviderProfileScreen), findsOneWidget);
+      expect(find.text('Edit Profile'), findsWidgets);
+      expect(find.text('Full Name'), findsOneWidget);
+      expect(find.text('About Me'), findsOneWidget);
+      expect(find.text('Save Changes'), findsOneWidget);
+
+      // Tap circular Back button
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+
+      // Verify we returned to ProviderProfileScreen
+      expect(find.byType(EditProviderProfileScreen), findsNothing);
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'EditProviderProfileScreen opens Change Photo bottom sheet with 4 options in order',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(home: EditProviderProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      // 1. Open from "Change Photo" button
+      await tester.tap(find.text('Change Photo'));
+      await tester.pumpAndSettle();
+
+      // Verify bottom sheet title
+      expect(find.text('Change Profile Photo'), findsOneWidget);
+
+      // Verify all 4 action items in order
+      final takePhotoFinder = find.text('Take Photo');
+      final chooseGalleryFinder = find.text('Choose from Gallery');
+      final removePhotoFinder = find.text('Remove Current Photo');
+      final cancelFinder = find.text('Cancel');
+
+      expect(takePhotoFinder, findsOneWidget);
+      expect(chooseGalleryFinder, findsOneWidget);
+      expect(removePhotoFinder, findsOneWidget);
+      expect(cancelFinder, findsOneWidget);
+
+      // Verify relative vertical ordering
+      final takePhotoY = tester.getTopLeft(takePhotoFinder).dy;
+      final chooseGalleryY = tester.getTopLeft(chooseGalleryFinder).dy;
+      final removePhotoY = tester.getTopLeft(removePhotoFinder).dy;
+      final cancelY = tester.getTopLeft(cancelFinder).dy;
+
+      expect(takePhotoY < chooseGalleryY, isTrue);
+      expect(chooseGalleryY < removePhotoY, isTrue);
+      expect(removePhotoY < cancelY, isTrue);
+
+      // Tap Cancel to dismiss
+      await tester.tap(cancelFinder);
+      await tester.pumpAndSettle();
+      expect(find.text('Change Profile Photo'), findsNothing);
+
+      // 2. Open from avatar camera badge
+      await tester.tap(find.byIcon(Icons.camera_alt_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Change Profile Photo'), findsOneWidget);
+
+      // Tap Cancel to dismiss again
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change Profile Photo'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Change Profile Photo Take Photo shows notice without crashing',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(home: EditProviderProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Change Photo'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Take Photo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Change Profile Photo'), findsNothing);
+      expect(
+        find.textContaining('Camera capture is not supported in this preview.'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Change Profile Photo Remove Current Photo updates draft and commits on Save',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      // Set a custom avatar in store first
+      DemoProfileStore.avatarBytes = Uint8List.fromList([1, 2, 3, 4]);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: EditProviderProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Change Photo'));
+      await tester.pumpAndSettle();
+
+      // Tap Remove Current Photo
+      await tester.tap(find.text('Remove Current Photo'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Change Profile Photo'), findsNothing);
+      expect(
+        find.textContaining('Photo removed. Save Changes to apply.'),
+        findsOneWidget,
+      );
+
+      // Store should remain unchanged before Save Changes
+      expect(DemoProfileStore.avatarBytes, isNotNull);
+
+      // Tap Save Changes
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+
+      // Now store avatar should be cleared
+      expect(DemoProfileStore.avatarBytes, isNull);
+    },
+  );
+
+  testWidgets(
+    'EditProviderProfileScreen validates name and saves updates to DemoProfileStore',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(
+        const MaterialApp(home: EditProviderProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      // Enter blank name to test validation
+      final nameField = find.byType(TextField).first;
+      await tester.enterText(nameField, '   ');
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Full Name cannot be blank'), findsNothing);
+      expect(find.text('Full name cannot be blank'), findsOneWidget);
+
+      // Enter valid name and bio
+      await tester.enterText(nameField, 'Vikram Sharma');
+      final bioField = find.byType(TextField).last;
+      await tester.enterText(bioField, 'Licensed electrician with 10+ years experience.');
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+
+      expect(DemoProfileStore.name, equals('Vikram Sharma'));
+      expect(
+        DemoProfileStore.bio,
+        equals('Licensed electrician with 10+ years experience.'),
+      );
+    },
+  );
+
+  testWidgets(
+    'Discard on Back without saving leaves DemoProfileStore unchanged',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      DemoProfileStore.name = 'Rahul Kumar';
+      DemoProfileStore.bio = 'Original Bio';
+
+      await tester.pumpWidget(
+        const MaterialApp(home: EditProviderProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      final nameField = find.byType(TextField).first;
+      await tester.enterText(nameField, 'Unsaved Name');
+
+      // Tap Back without saving
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+
+      expect(DemoProfileStore.name, equals('Rahul Kumar'));
+      expect(DemoProfileStore.bio, equals('Original Bio'));
+    },
+  );
+
+  testWidgets(
+    'Tap Repair flow displays 3D tap image across Request Details, Job Details, Prepare Quote, and Quote Details',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      DemoQuoteStore.clear();
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // 1. Verify New Requests shows 3D tap repair image
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceTapRepair3D,
+        ),
+        findsOneWidget,
+      );
+
+      // 2. Open Request Details for Tap Repair
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceTapRepair3D,
+        ),
+        findsOneWidget,
+      );
+
+      // 3. Accept Request -> opens Job Details
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceTapRepair3D,
+        ),
+        findsOneWidget,
+      );
+
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // 4. Tap Prepare Quote -> opens Prepare Quote
+      await tester.tap(find.text('Prepare Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceTapRepair3D,
+        ),
+        findsOneWidget,
+      );
+
+      // Advance past snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // 5. Send Quote -> opens Quote Details
+      await tester.ensureVisible(find.text('Send Quote'));
+      await tester.tap(find.text('Send Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceTapRepair3D,
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'Light Installation flow displays 3D light image across Request Details, Job Details, Prepare Quote, and Quote Details',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      DemoQuoteStore.clear();
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // 1. Verify New Requests shows 3D light installation image
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLightInstallation3D,
+        ),
+        findsOneWidget,
+      );
+
+      // 2. Open Request Details for Light Installation
+      await tester.ensureVisible(find.text('Light Installation'));
+      await tester.tap(find.text('Light Installation'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLightInstallation3D,
+        ),
+        findsOneWidget,
+      );
+
+      // 3. Accept Request -> opens Job Details
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLightInstallation3D,
+        ),
+        findsOneWidget,
+      );
+
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // 4. Tap Prepare Quote -> opens Prepare Quote
+      await tester.tap(find.text('Prepare Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLightInstallation3D,
+        ),
+        findsOneWidget,
+      );
+
+      // Advance past snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // 5. Send Quote -> opens Quote Details
+      await tester.ensureVisible(find.text('Send Quote'));
+      await tester.tap(find.text('Send Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLightInstallation3D,
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
+    'AC Service flow displays 3D AC image across Request Details, Job Details, Prepare Quote, and Quote Details',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      DemoQuoteStore.clear();
+
+      await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+      await tester.pumpAndSettle();
+
+      // 1. Verify New Requests shows 3D AC service image
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceAcService3D,
+        ),
+        findsOneWidget,
+      );
+
+      // 2. Open Request Details for AC Service
+      await tester.ensureVisible(find.text('AC Service'));
+      await tester.tap(find.text('AC Service'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceAcService3D,
+        ),
+        findsOneWidget,
+      );
+
+      // 3. Accept Request -> opens Job Details
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceAcService3D,
+        ),
+        findsOneWidget,
+      );
+
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // 4. Tap Prepare Quote -> opens Prepare Quote
+      await tester.tap(find.text('Prepare Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceAcService3D,
+        ),
+        findsOneWidget,
+      );
+
+      // Advance past snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // 5. Send Quote -> opens Quote Details
+      await tester.ensureVisible(find.text('Send Quote'));
+      await tester.tap(find.text('Send Quote'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceAcService3D,
+        ),
         findsOneWidget,
       );
     },
