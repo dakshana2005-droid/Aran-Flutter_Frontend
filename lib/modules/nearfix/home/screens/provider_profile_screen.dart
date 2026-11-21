@@ -4,6 +4,7 @@ import '../widgets/nearfix_assets.dart';
 import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
+import 'edit_provider_profile_screen.dart';
 
 /// Screen: Provider Profile (Provider Preview)
 ///
@@ -20,13 +21,13 @@ import '../widgets/provider_bottom_nav_bar.dart';
 /// - Persistent bottom navigation bar with Profile tab highlighted
 /// - Safe return to dashboard via Back arrow or Home bottom nav tab
 class ProviderProfileScreen extends StatefulWidget {
-  final String providerName;
+  final String? providerName;
   final bool isVerified;
   final bool showBottomNav;
 
   const ProviderProfileScreen({
     super.key,
-    this.providerName = 'Rahul Kumar',
+    this.providerName,
     this.isVerified = true,
     this.showBottomNav = true,
   });
@@ -36,6 +37,38 @@ class ProviderProfileScreen extends StatefulWidget {
 }
 
 class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
+  late String _displayedName;
+  bool _isNavigatingToEdit = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.providerName != null && widget.providerName!.isNotEmpty) {
+      DemoProfileStore.name = widget.providerName!;
+    }
+    _displayedName = DemoProfileStore.name;
+  }
+
+  Future<void> _openEditProfile() async {
+    if (!mounted || _isNavigatingToEdit) return;
+    _isNavigatingToEdit = true;
+    try {
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => const EditProviderProfileScreen(),
+        ),
+      );
+      if (saved == true && mounted) {
+        setState(() {
+          _displayedName = DemoProfileStore.name;
+        });
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToEdit = false;
+      }
+    }
+  }
   void _showNotAvailable(BuildContext context, [String? featureName]) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -235,14 +268,23 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
               ),
             ),
             child: ClipOval(
-              child: Image.asset(
-                NearFixAssets.providerAvatar,
-                width: 82,
-                height: 82,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) =>
-                    _buildFallbackAvatar(),
-              ),
+              child: DemoProfileStore.avatarBytes != null
+                  ? Image.memory(
+                      DemoProfileStore.avatarBytes!,
+                      width: 82,
+                      height: 82,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          _buildFallbackAvatar(),
+                    )
+                  : Image.asset(
+                      NearFixAssets.providerAvatar,
+                      width: 82,
+                      height: 82,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) =>
+                          _buildFallbackAvatar(),
+                    ),
             ),
           ),
           const SizedBox(height: 12),
@@ -254,7 +296,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             children: [
               Flexible(
                 child: Text(
-                  widget.providerName,
+                  _displayedName,
                   style: const TextStyle(
                     fontSize: 21,
                     fontWeight: FontWeight.w900,
@@ -311,8 +353,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           // Outlined Edit Profile Button
           NearFixTapSpotlightTarget(
             borderRadius: 12,
-            isNavigation: false,
-            onTap: () => _showNotAvailable(context, 'Edit Profile'),
+            isNavigation: true,
+            onTap: _openEditProfile,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 9),
               decoration: BoxDecoration(

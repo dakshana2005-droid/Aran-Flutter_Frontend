@@ -729,22 +729,23 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                             BorderRadius.circular(16),
                                       ),
                                       clipBehavior: Clip.antiAlias,
-                                      child: _request.assetPath != null
-                                          ? Image.asset(
-                                              _request.assetPath!,
-                                              width: 52,
-                                              height: 52,
-                                              fit: BoxFit.cover,
-                                            )
-                                          : Center(
-                                              child: Icon(
-                                                _request.icon ??
-                                                    Icons.build_rounded,
-                                                color:
-                                                    NearFixPalette.vividOrange,
-                                                size: 28,
-                                              ),
-                                            ),
+                                      child: Image.asset(
+                                        _request.service3DAssetPath,
+                                        width: 52,
+                                        height: 52,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                Center(
+                                          child: Icon(
+                                            _request.icon ??
+                                                Icons.build_rounded,
+                                            color:
+                                                NearFixPalette.vividOrange,
+                                            size: 28,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                     const SizedBox(width: 14),
                                     Container(

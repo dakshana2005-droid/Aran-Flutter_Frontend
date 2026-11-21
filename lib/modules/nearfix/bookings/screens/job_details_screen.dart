@@ -224,21 +224,21 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     borderRadius: BorderRadius.circular(16),
                                   ),
                                   clipBehavior: Clip.antiAlias,
-                                  child: widget.request.assetPath != null
-                                      ? Image.asset(
-                                          widget.request.assetPath!,
-                                          width: 52,
-                                          height: 52,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : Center(
-                                          child: Icon(
-                                            widget.request.icon ??
-                                                Icons.build_rounded,
-                                            color: NearFixPalette.vividOrange,
-                                            size: 28,
-                                          ),
-                                        ),
+                                  child: Image.asset(
+                                    widget.request.service3DAssetPath,
+                                    width: 52,
+                                    height: 52,
+                                    fit: BoxFit.cover,
+                                    errorBuilder:
+                                        (context, error, stackTrace) => Center(
+                                      child: Icon(
+                                        widget.request.icon ??
+                                            Icons.build_rounded,
+                                        color: NearFixPalette.vividOrange,
+                                        size: 28,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(width: 14),
                                 Container(

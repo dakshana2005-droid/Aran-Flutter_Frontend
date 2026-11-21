@@ -516,30 +516,21 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                                     color: NearFixPalette.peachCream,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: Center(
-                                    child: widget.request.assetPath != null
-                                        ? Image.asset(
-                                            widget.request.assetPath!,
-                                            width: 26,
-                                            height: 26,
-                                            fit: BoxFit.contain,
-                                            errorBuilder:
-                                                (context, error, stackTrace) =>
-                                                    Icon(
-                                              widget.request.icon ??
-                                                  Icons.build_rounded,
-                                              size: 24,
-                                              color:
-                                                  NearFixPalette.vividOrange,
-                                            ),
-                                          )
-                                        : Icon(
-                                            widget.request.icon ??
-                                                Icons.build_rounded,
-                                            size: 24,
-                                            color:
-                                                NearFixPalette.vividOrange,
-                                          ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Image.asset(
+                                    widget.request.service3DAssetPath,
+                                    width: 48,
+                                    height: 48,
+                                    fit: BoxFit.cover,
+                                    errorBuilder:
+                                        (context, error, stackTrace) => Center(
+                                      child: Icon(
+                                        widget.request.icon ??
+                                            Icons.build_rounded,
+                                        size: 24,
+                                        color: NearFixPalette.vividOrange,
+                                      ),
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 14),

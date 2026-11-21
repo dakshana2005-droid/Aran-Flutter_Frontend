@@ -204,22 +204,23 @@ class QuoteDetailsScreen extends StatelessWidget {
                                             BorderRadius.circular(16),
                                       ),
                                       clipBehavior: Clip.antiAlias,
-                                      child: effectiveRequest.assetPath != null
-                                          ? Image.asset(
-                                              effectiveRequest.assetPath!,
-                                              width: 52,
-                                              height: 52,
-                                              fit: BoxFit.cover,
-                                            )
-                                          : Center(
-                                              child: Icon(
-                                                effectiveRequest.icon ??
-                                                    Icons.build_rounded,
-                                                color:
-                                                    NearFixPalette.vividOrange,
-                                                size: 28,
-                                              ),
-                                            ),
+                                      child: Image.asset(
+                                        effectiveRequest.service3DAssetPath,
+                                        width: 52,
+                                        height: 52,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                Center(
+                                          child: Icon(
+                                            effectiveRequest.icon ??
+                                                Icons.build_rounded,
+                                            color:
+                                                NearFixPalette.vividOrange,
+                                            size: 28,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                     const SizedBox(width: 14),
                                     Container(
