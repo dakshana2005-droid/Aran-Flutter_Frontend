@@ -1,21 +1,10 @@
 name: aran
-
-description: "Olympus Flutter Application - NearFix and RescueLink LK"
-
+description: "A new Flutter project."
 publish_to: 'none'
-
 version: 1.0.0+1
-
-# ==========================================
-# DART SDK
-# ==========================================
 
 environment:
   sdk: ^3.13.5
-
-# ==========================================
-# PROJECT DEPENDENCIES
-# ==========================================
 
 dependencies:
   flutter:
@@ -24,33 +13,16 @@ dependencies:
   flutter_localizations:
     sdk: flutter
 
-  # Flutter UI
   cupertino_icons: ^1.0.8
-
-  # State Management
   flutter_riverpod: ^3.5.0
-
-  # Navigation
   go_router: ^18.1.4
-
-  # API Requests
   dio: ^5.11.1
-
-  # Location and Permissions
   geolocator: ^14.0.1
   permission_handler: ^13.0.2
-
-  # Secure Storage
   flutter_secure_storage: ^11.2.0
-
-  # Internet Connectivity
   connectivity_plus: ^7.3.2
-
-  # Maps
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
-
-  # Date and Time
   intl: ^0.20.3
 
   # RescueLink LK Voice Recording
@@ -59,24 +31,15 @@ dependencies:
   path_provider: ^2.1.6
   camera: ^0.12.2
 
-# ==========================================
-# DEVELOPMENT DEPENDENCIES
-# ==========================================
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^6.0.0
 
-# ==========================================
-# FLUTTER CONFIGURATION
-# ==========================================
-
 flutter:
   uses-material-design: true
 
-  # Image Assets
   assets:
     - assets/images/
     - assets/images/rescuelink/
