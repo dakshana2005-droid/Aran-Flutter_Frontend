@@ -5,6 +5,7 @@ import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
 import 'edit_provider_profile_screen.dart';
+import 'my_services_screen.dart';
 
 /// Screen: Provider Profile (Provider Preview)
 ///
@@ -39,6 +40,7 @@ class ProviderProfileScreen extends StatefulWidget {
 class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   late String _displayedName;
   bool _isNavigatingToEdit = false;
+  bool _isNavigatingToMyServices = false;
 
   @override
   void initState() {
@@ -47,6 +49,25 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       DemoProfileStore.name = widget.providerName!;
     }
     _displayedName = DemoProfileStore.name;
+  }
+
+  Future<void> _openMyServices() async {
+    if (!mounted || _isNavigatingToMyServices) return;
+    _isNavigatingToMyServices = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const MyServicesScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToMyServices = false;
+      }
+    }
   }
 
   Future<void> _openEditProfile() async {
@@ -395,7 +416,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             context: context,
             icon: Icons.handyman_rounded,
             title: 'My Services',
-            onTap: () => _showNotAvailable(context, 'My Services'),
+            onTap: _openMyServices,
             isFirst: true,
           ),
           const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),

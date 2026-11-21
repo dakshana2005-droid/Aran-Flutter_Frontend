@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../home/screens/provider_dashboard_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../quotations/models/demo_quote.dart';
-import '../../quotations/screens/prepare_quote_screen.dart';
-import '../../quotations/screens/quote_details_screen.dart';
 import 'new_requests_screen.dart';
 
 /// Screen 04: Job Details (Provider Preview)
@@ -16,7 +15,7 @@ import 'new_requests_screen.dart';
 /// - Selected request's service icon/image, name, and category
 /// - Requested Time, Service Area, and Customer Note
 /// - Dynamic quote status: "Quote not sent" before sending, "Awaiting Customer Approval" after sending
-/// - Action button: "Prepare Quote" before sending, "View Quote" leading to [QuoteDetailsScreen] after sending
+/// - Action button: "Done" navigating directly to Provider Home Dashboard
 class JobDetailsScreen extends StatefulWidget {
   final DemoRequest request;
 
@@ -42,31 +41,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     }
   }
 
-  Future<void> _handleQuoteAction(BuildContext context) async {
-    final draft = DemoQuoteStore.getDraft(widget.request.effectiveId);
-    if (draft != null && draft.isSent) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => QuoteDetailsScreen(
-            requestId: widget.request.effectiveId,
-            request: widget.request,
-            quote: draft,
-          ),
-        ),
-      );
-    } else {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PrepareQuoteScreen(
-            requestId: widget.request.effectiveId,
-            request: widget.request,
-          ),
-        ),
-      );
-    }
-    if (mounted) {
-      setState(() {});
-    }
+  void _handleDone(BuildContext context) {
+    Navigator.of(context).pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const ProviderDashboardScreen(),
+      ),
+      (route) => false,
+    );
   }
 
   @override
@@ -537,7 +518,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             ),
                           ),
 
-                          // 5. Action Button: View Quote (if sent) / Prepare Quote (if not sent)
+                          // 5. Action Button: Done
                           Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 20,
@@ -546,7 +527,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             child: NearFixTapSpotlightTarget(
                               borderRadius: 16,
                               isNavigation: true,
-                              onTap: () => _handleQuoteAction(context),
+                              onTap: () => _handleDone(context),
                               child: Container(
                                 width: double.infinity,
                                 height: 52,
@@ -567,12 +548,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     ),
                                   ],
                                 ),
-                                child: Center(
+                                child: const Center(
                                   child: Text(
-                                    isQuoteSent
-                                        ? 'View Quote'
-                                        : 'Prepare Quote',
-                                    style: const TextStyle(
+                                    'Done',
+                                    style: TextStyle(
                                       color: Colors.white,
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,

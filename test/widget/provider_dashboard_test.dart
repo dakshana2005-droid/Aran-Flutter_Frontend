@@ -6,6 +6,7 @@ import 'package:aran/modules/nearfix/bookings/screens/request_details_screen.dar
 import 'package:aran/modules/nearfix/home/models/demo_chat_message.dart';
 import 'package:aran/modules/nearfix/home/screens/demo_chat_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/edit_provider_profile_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/my_services_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/notifications_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_profile_screen.dart';
@@ -30,6 +31,7 @@ void main() {
     NewRequestsScreen.resetDemoState();
     DemoQuoteStore.clear();
     DemoProfileStore.reset();
+    DemoServicesStore.reset();
   });
 
   testWidgets(
@@ -1167,7 +1169,7 @@ void main() {
   );
 
   testWidgets(
-    'Accept Request navigates to JobDetailsScreen (not PrepareQuoteScreen), showing green banner, service details, and quote not sent card',
+    'Accept Request navigates to JobDetailsScreen (not PrepareQuoteScreen), showing green banner, service details, and Done button navigating directly to Provider Home Dashboard',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -1213,31 +1215,33 @@ void main() {
         find.text('Start work after the customer approves your quote.'),
         findsOneWidget,
       );
-      expect(find.text('Prepare Quote'), findsOneWidget);
+      // Verify "Done" button is displayed and "Prepare Quote" is NOT displayed
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Prepare Quote'), findsNothing);
 
-      // Tap "Prepare Quote" button on JobDetailsScreen
-      await tester.tap(find.text('Prepare Quote'));
-      await tester.pump(const Duration(milliseconds: 250));
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
-      // Now PrepareQuoteScreen is opened
-      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
-      expect(find.text('Total Quote'), findsOneWidget);
-      expect(find.text('LKR 3,000'), findsOneWidget);
-
-      // Tap Back on PrepareQuoteScreen -> returns to JobDetailsScreen without undoing acceptance
-      await tester.tap(find.bySemanticsLabel('Back'));
+      // Tap "Done" button on JobDetailsScreen -> navigates directly to Provider Home Dashboard
+      await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
 
       expect(find.byType(PrepareQuoteScreen), findsNothing);
-      expect(find.byType(JobDetailsScreen), findsOneWidget);
-      expect(find.text('Request Accepted'), findsOneWidget);
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+      expect(
+        Navigator.of(tester.element(find.byType(ProviderDashboardScreen))).canPop(),
+        isFalse,
+      );
     },
   );
 
   testWidgets(
-    'Another demo request (AC Service) opens its own Job Details and Prepare Quote with distinct data, and Quote draft saves correctly',
+    'Another demo request (AC Service) opens its own Job Details with distinct data, Done navigates directly to Provider Home Dashboard',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -1278,65 +1282,24 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
-      // Tap "Prepare Quote"
-      await tester.tap(find.text('Prepare Quote'));
+      // Verify "Done" button is displayed and "Prepare Quote" is NOT displayed
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Prepare Quote'), findsNothing);
+
+      // Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
 
-      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
-      expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('Total Quote'), findsOneWidget);
-      expect(find.text('LKR 5,000'), findsOneWidget);
-
-      // Edit Labour amount to 4500
-      final labourField = find.byKey(const Key('prepare_quote_labour_input'));
-      await tester.enterText(labourField, '4500');
-      await tester.pump();
-
-      // Total Quote dynamically updates to LKR 5,500
-      expect(find.text('LKR 5,500'), findsOneWidget);
-
-      // Test negative amount rejection
-      await tester.enterText(labourField, '-500');
-      await tester.pump();
-      expect(find.text('Cannot be negative'), findsOneWidget);
-      expect(find.text('Invalid'), findsOneWidget);
-
-      // Fix amount back to valid
-      await tester.enterText(labourField, '4500');
-      await tester.pump();
-      expect(find.text('LKR 5,500'), findsOneWidget);
-
-      // Advance past acceptance snackbar so it does not intercept tap
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-
-      // Tap "Send Quote"
-      await tester.ensureVisible(find.text('Send Quote'));
-      await tester.tap(find.text('Send Quote'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-
-      expect(DemoQuoteStore.hasDraft('req_ac_service'), isTrue);
-      final draft = DemoQuoteStore.getDraft('req_ac_service');
-      expect(draft?.labour, 4500.0);
-      expect(draft?.total, 5500.0);
-      expect(draft?.isSent, isTrue);
+      expect(find.byType(PrepareQuoteScreen), findsNothing);
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
       expect(
-        find.textContaining('Demo quote sent — awaiting customer approval.'),
-        findsOneWidget,
+        Navigator.of(tester.element(find.byType(ProviderDashboardScreen))).canPop(),
+        isFalse,
       );
-
-      // Verify QuoteDetailsScreen is opened
-      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
-      expect(find.text('Quote Details'), findsOneWidget);
-
-      // Tap Back returns to JobDetailsScreen
-      await tester.tap(find.bySemanticsLabel('Back'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-      expect(find.byType(JobDetailsScreen), findsOneWidget);
-      expect(find.text('Awaiting Customer Approval'), findsOneWidget);
     },
   );
 
@@ -1450,7 +1413,7 @@ void main() {
       expect(find.text('Light Installation'), findsOneWidget);
       expect(find.text('AC Service'), findsOneWidget);
 
-      // 2. Accept Light Installation -> Send Quote -> State: Awaiting Customer Approval
+      // 2. Accept Light Installation -> State: Quote not sent -> Back returns directly to New Requests
       await tester.tap(find.text('View Details').first);
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -1463,36 +1426,13 @@ void main() {
 
       expect(find.byType(JobDetailsScreen), findsOneWidget);
       expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('Done'), findsOneWidget);
 
       // Advance past acceptance snackbar so it does not intercept tap
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
-      // Tap Prepare Quote -> Send Quote
-      await tester.tap(find.text('Prepare Quote'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
-
-      // Advance past acceptance snackbar
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Send Quote'));
-      await tester.tap(find.text('Send Quote'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
-
-      // Back on QuoteDetailsScreen -> JobDetailsScreen (State: Awaiting Customer Approval)
-      await tester.tap(find.bySemanticsLabel('Back'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-      expect(find.byType(JobDetailsScreen), findsOneWidget);
-      expect(find.text('Awaiting Customer Approval'), findsOneWidget);
-      expect(find.text('View Quote'), findsOneWidget);
-
-      // Back on JobDetailsScreen returns directly to NewRequestsScreen without RequestDetailsScreen in between
+      // Back on Job Details returns directly to NewRequestsScreen (back arrow unchanged)
       await tester.tap(find.bySemanticsLabel('Back'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -1505,6 +1445,31 @@ void main() {
       expect(find.text('Tap Repair'), findsNothing);
       expect(find.text('Light Installation'), findsNothing);
       expect(find.text('AC Service'), findsOneWidget);
+
+      // 3. Accept AC Service -> tap "Done" navigates directly to Provider Home Dashboard
+      await tester.tap(find.text('View Details').first);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Done'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
     },
   );
 
@@ -2157,7 +2122,7 @@ void main() {
   );
 
   testWidgets(
-    'Profile menu rows show preview fallback snackbar',
+    'Profile menu rows: My Services navigates to MyServicesScreen and other rows show fallback snackbar',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -2168,13 +2133,16 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // 1. My Services
+      // 1. My Services opens MyServicesScreen and Back returns
       await tester.tap(find.text('My Services'));
-      await tester.pump();
-      expect(
-        find.textContaining('My Services: Not available in this preview'),
-        findsOneWidget,
-      );
+      await tester.pumpAndSettle();
+      expect(find.byType(MyServicesScreen), findsOneWidget);
+      expect(find.text('Select Your Services'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(MyServicesScreen), findsNothing);
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
 
       // 2. Service Area
       await tester.tap(find.text('Service Area'));
@@ -2422,7 +2390,7 @@ void main() {
   );
 
   testWidgets(
-    'Tap Repair flow displays 3D tap image across Request Details, Job Details, Prepare Quote, and Quote Details',
+    'Tap Repair flow displays 3D tap image across Request Details and Job Details, Done navigates directly to Provider Home Dashboard',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -2483,49 +2451,25 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
-      // 4. Tap Prepare Quote -> opens Prepare Quote
-      await tester.tap(find.text('Prepare Quote'));
+      // 4. Verify "Done" button is displayed and "Prepare Quote" is not displayed
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Prepare Quote'), findsNothing);
+
+      // Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
 
-      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Image &&
-              w.image is AssetImage &&
-              (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceTapRepair3D,
-        ),
-        findsOneWidget,
-      );
-
-      // Advance past snackbar
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-
-      // 5. Send Quote -> opens Quote Details
-      await tester.ensureVisible(find.text('Send Quote'));
-      await tester.tap(find.text('Send Quote'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Image &&
-              w.image is AssetImage &&
-              (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceTapRepair3D,
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(PrepareQuoteScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'Light Installation flow displays 3D light image across Request Details, Job Details, Prepare Quote, and Quote Details',
+    'Light Installation flow displays 3D light image across Request Details and Job Details, Done navigates directly to Provider Home Dashboard',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -2587,49 +2531,25 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
-      // 4. Tap Prepare Quote -> opens Prepare Quote
-      await tester.tap(find.text('Prepare Quote'));
+      // 4. Verify "Done" button is displayed and "Prepare Quote" is not displayed
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Prepare Quote'), findsNothing);
+
+      // Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
 
-      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Image &&
-              w.image is AssetImage &&
-              (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceLightInstallation3D,
-        ),
-        findsOneWidget,
-      );
-
-      // Advance past snackbar
-      await tester.pump(const Duration(seconds: 3));
-      await tester.pumpAndSettle();
-
-      // 5. Send Quote -> opens Quote Details
-      await tester.ensureVisible(find.text('Send Quote'));
-      await tester.tap(find.text('Send Quote'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
-      expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Image &&
-              w.image is AssetImage &&
-              (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceLightInstallation3D,
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(PrepareQuoteScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
     },
   );
 
   testWidgets(
-    'AC Service flow displays 3D AC image across Request Details, Job Details, Prepare Quote, and Quote Details',
+    'AC Service flow displays 3D AC image across Request Details and Job Details, Done navigates directly to Provider Home Dashboard',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -2691,44 +2611,395 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
-      // 4. Tap Prepare Quote -> opens Prepare Quote
-      await tester.tap(find.text('Prepare Quote'));
+      // 4. Verify "Done" button is displayed and "Prepare Quote" is not displayed
+      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Prepare Quote'), findsNothing);
+
+      // Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
 
-      expect(find.byType(PrepareQuoteScreen), findsOneWidget);
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(PrepareQuoteScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Provider Profile Card on Home is non-clickable, while header profile avatar remains functional',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+      await tester.pumpAndSettle();
+
+      // Verify card content is rendered
+      expect(find.text('Rahul Kumar'), findsOneWidget);
+      expect(find.text('Verified Provider'), findsOneWidget);
+
+      // Tap on Rahul Kumar (Provider Profile Card)
+      await tester.tap(find.text('Rahul Kumar'));
+      await tester.pumpAndSettle();
+
+      // Verify NO snackbar or navigation was triggered
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(ProviderProfileScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+
+      // Verify header avatar still opens ProviderProfileScreen
+      await tester.tap(find.bySemanticsLabel('Provider Profile'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Upcoming Today Tap Repair card is non-clickable, while View All remains functional',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Upcoming Today'), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+
+      // Tap on Tap Repair booking card under Upcoming Today
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+
+      // Verify NO snackbar or navigation was triggered
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+
+      // Tap "View All" on Upcoming Today -> triggers action
+      await tester.tap(find.text('View All'));
+      await tester.pumpAndSettle();
       expect(
-        find.byWidgetPredicate(
-          (w) =>
-              w is Image &&
-              w.image is AssetImage &&
-              (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceAcService3D,
-        ),
+        find.text("Today's Schedule: Not available in this preview"),
         findsOneWidget,
       );
+    },
+  );
 
-      // Advance past snackbar
-      await tester.pump(const Duration(seconds: 3));
+  testWidgets(
+    'QuoteDetailsScreen renders 3D service asset correctly when displayed',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      final quote = DemoQuoteDraft(
+        requestId: 'req_tap_repair',
+        serviceTitle: 'Tap Repair',
+        items: const [
+          DemoQuoteItem(
+            id: '1',
+            category: 'Labour',
+            description: 'Tap repair work',
+            amount: 2500,
+          ),
+          DemoQuoteItem(
+            id: '2',
+            category: 'Materials',
+            description: 'Replacement washer',
+            amount: 500,
+          ),
+        ],
+        total: 3000,
+        savedAt: DateTime.now(),
+        isSent: true,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: QuoteDetailsScreen(
+            requestId: 'req_tap_repair',
+            quote: quote,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
-      // 5. Send Quote -> opens Quote Details
-      await tester.ensureVisible(find.text('Send Quote'));
-      await tester.tap(find.text('Send Quote'));
-      await tester.pump(const Duration(milliseconds: 250));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(QuoteDetailsScreen), findsOneWidget);
+      expect(find.text('Quote Details'), findsOneWidget);
       expect(
         find.byWidgetPredicate(
           (w) =>
               w is Image &&
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
-                  NearFixAssets.serviceAcService3D,
+                  NearFixAssets.serviceTapRepair3D,
         ),
         findsOneWidget,
       );
     },
   );
+
+  testWidgets(
+    'Full flow: Provider Dashboard -> New Requests -> Request Details -> Job Details -> Done -> Provider Home Dashboard',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      NewRequestsScreen.resetDemoState();
+
+      await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+      await tester.pumpAndSettle();
+
+      // 1. From Dashboard, tap "New Requests" stat card
+      await tester.tap(find.text('New Requests'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+
+      // 2. Open Tap Repair details
+      await tester.tap(find.text('Tap Repair'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+      // 3. Accept Request -> opens Job Details
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // 4. Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.tap(find.text('Done'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      // 5. Verify on ProviderDashboardScreen, Home tab selected, and completed routes removed
+      expect(find.byType(JobDetailsScreen), findsNothing);
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+      expect(find.byType(NewRequestsScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
+
+      // 6. Verify back action cannot reopen completed Job Details route
+      expect(
+        Navigator.of(tester.element(find.byType(ProviderDashboardScreen))).canPop(),
+        isFalse,
+      );
+    },
+  );
+
+  group('MyServicesScreen Tests', () {
+    testWidgets(
+      'renders initial state matching design reference and DemoServicesStore defaults',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: MyServicesScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Tabs
+        expect(find.text('My Services'), findsOneWidget);
+        expect(find.text('Services'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // Section titles & subtitles
+        expect(find.text('Select Your Services'), findsOneWidget);
+        expect(find.text('Choose the services you provide'), findsOneWidget);
+        expect(find.text('Years of Experience'), findsOneWidget);
+        expect(find.text('About You'), findsOneWidget);
+        expect(find.text('Brief bio'), findsOneWidget);
+
+        // 6 Service Options
+        expect(find.text('Plumbing'), findsOneWidget);
+        expect(find.text('Electrical Work'), findsOneWidget);
+        expect(find.text('AC Service & Repair'), findsOneWidget);
+        expect(find.text('Home Appliances'), findsOneWidget);
+        expect(find.text('Carpentry'), findsOneWidget);
+        expect(find.text('Painting'), findsOneWidget);
+
+        // Initial selection: 3 checked (Plumbing, Electrical Work, Carpentry)
+        expect(find.byIcon(Icons.check_rounded), findsNWidgets(3));
+
+        // Experience dropdown
+        expect(find.text('5 - 10 years'), findsOneWidget);
+
+        // Bio counter
+        expect(find.text('119/500'), findsOneWidget);
+
+        // Save button
+        expect(find.text('Save'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'toggles service selection correctly',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: MyServicesScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.check_rounded), findsNWidgets(3));
+
+        // Select Painting (previously unchecked)
+        await tester.tap(find.text('Painting'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.check_rounded), findsNWidgets(4));
+
+        // Deselect Plumbing (previously checked)
+        await tester.tap(find.text('Plumbing'));
+        await tester.pumpAndSettle();
+        expect(find.byIcon(Icons.check_rounded), findsNWidgets(3));
+      },
+    );
+
+    testWidgets(
+      'updates experience dropdown selection',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: MyServicesScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap the dropdown
+        await tester.tap(find.text('5 - 10 years'));
+        await tester.pumpAndSettle();
+
+        // Select 'More than 10 years'
+        await tester.tap(find.text('More than 10 years').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('More than 10 years'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'updates bio text and live counter',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: MyServicesScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final textField = find.byType(TextField);
+        expect(textField, findsOneWidget);
+
+        await tester.enterText(textField, 'Short test bio');
+        await tester.pumpAndSettle();
+
+        expect(find.text('14/500'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'validation: requires at least one service selected before saving',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: MyServicesScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Deselect all 3 default services
+        await tester.tap(find.text('Plumbing'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Electrical Work'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Carpentry'));
+        await tester.pumpAndSettle();
+
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
+
+        // Tap Save
+        await tester.ensureVisible(find.text('Save'));
+        await tester.tap(find.text('Save'));
+        await tester.pump();
+
+        // Validation snackbar should be displayed
+        expect(find.text('Please select at least one service.'), findsOneWidget);
+        // Should still be on MyServicesScreen
+        expect(find.byType(MyServicesScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'saves changes to DemoServicesStore and persists across reopenings',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ProviderProfileScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Open My Services
+        await tester.tap(find.text('My Services'));
+        await tester.pumpAndSettle();
+        expect(find.byType(MyServicesScreen), findsOneWidget);
+
+        // Toggle AC Service & Repair on
+        await tester.tap(find.text('AC Service & Repair'));
+        await tester.pumpAndSettle();
+
+        // Update bio
+        await tester.enterText(
+          find.byType(TextField),
+          'Certified specialist with modern equipment.',
+        );
+        await tester.pumpAndSettle();
+
+        // Tap Save
+        await tester.ensureVisible(find.text('Save'));
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        // Should return to ProviderProfileScreen
+        expect(find.byType(MyServicesScreen), findsNothing);
+        expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+        // Verify DemoServicesStore updated
+        expect(DemoServicesStore.selectedServices.contains('AC Service & Repair'), isTrue);
+        expect(DemoServicesStore.bio, 'Certified specialist with modern equipment.');
+
+        // Reopen My Services to verify state is preserved in session
+        await tester.tap(find.text('My Services'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Certified specialist with modern equipment.'), findsOneWidget);
+        expect(find.text('${'Certified specialist with modern equipment.'.length}/500'), findsOneWidget);
+      },
+    );
+  });
 }
