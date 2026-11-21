@@ -6,6 +6,9 @@ import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
 import 'edit_provider_profile_screen.dart';
 import 'my_services_screen.dart';
+import 'service_area_screen.dart';
+import 'availability_screen.dart';
+import 'account_settings_screen.dart';
 
 /// Screen: Provider Profile (Provider Preview)
 ///
@@ -41,6 +44,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   late String _displayedName;
   bool _isNavigatingToEdit = false;
   bool _isNavigatingToMyServices = false;
+  bool _isNavigatingToServiceArea = false;
+  bool _isNavigatingToAvailability = false;
+  bool _isNavigatingToAccountSettings = false;
 
   @override
   void initState() {
@@ -66,6 +72,63 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     } finally {
       if (mounted) {
         _isNavigatingToMyServices = false;
+      }
+    }
+  }
+
+  Future<void> _openServiceArea() async {
+    if (!mounted || _isNavigatingToServiceArea) return;
+    _isNavigatingToServiceArea = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const ServiceAreaScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToServiceArea = false;
+      }
+    }
+  }
+
+  Future<void> _openAvailability() async {
+    if (!mounted || _isNavigatingToAvailability) return;
+    _isNavigatingToAvailability = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const AvailabilityScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToAvailability = false;
+      }
+    }
+  }
+
+  Future<void> _openAccountSettings() async {
+    if (!mounted || _isNavigatingToAccountSettings) return;
+    _isNavigatingToAccountSettings = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const AccountSettingsScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToAccountSettings = false;
       }
     }
   }
@@ -426,7 +489,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             context: context,
             icon: Icons.location_on_rounded,
             title: 'Service Area',
-            onTap: () => _showNotAvailable(context, 'Service Area'),
+            onTap: _openServiceArea,
           ),
           const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
 
@@ -436,7 +499,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             icon: Icons.calendar_month_rounded,
             title: 'Availability',
             subtitle: 'Working days, hours & time off',
-            onTap: () => _showNotAvailable(context, 'Availability'),
+            onTap: _openAvailability,
           ),
           const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
 
@@ -445,7 +508,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             context: context,
             icon: Icons.settings_rounded,
             title: 'Account Settings',
-            onTap: () => _showNotAvailable(context, 'Account Settings'),
+            onTap: _openAccountSettings,
             isLast: true,
           ),
         ],
