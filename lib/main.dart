@@ -1,7 +1,6 @@
-
 import 'package:flutter/material.dart';
 
-// Import RescueLink Home Screen
+import 'modules/rescuelink/donations/donor_home_screen.dart';
 import 'modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 
 void main() {
@@ -16,11 +15,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'RescueLink LK',
-
-      // Hide DEBUG banner
       debugShowCheckedModeBanner: false,
-
-      // Application theme
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -29,8 +24,58 @@ class MyApp extends StatelessWidget {
         scaffoldBackgroundColor: Colors.white,
       ),
 
-      // Launch RescueLink Home Screen
-      home: RescueLinkHomeScreen(),
+      // Your donor screen opens first.
+      home: const DonorHomeScreen(),
+
+      // Develop branch home remains available through this route.
+      routes: {
+        '/rescuelink-home': (context) => RescueLinkHomeScreen(),
+      },
+    );
+  }
+}
+
+// Existing counter demo retained.
+class MyHomePage extends StatefulWidget {
+  const MyHomePage({
+    super.key,
+    required this.title,
+  });
+
+  final String title;
+
+  @override
+  State<MyHomePage> createState() => _MyHomePageState();
+}
+
+class _MyHomePageState extends State<MyHomePage> {
+  int _counter = 0;
+
+  void _incrementCounter() {
+    setState(() {
+      _counter++;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+        title: Text(widget.title),
+      ),
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Text('You have pushed the button this many times:'),
+            Text(
+              '$_counter',
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
