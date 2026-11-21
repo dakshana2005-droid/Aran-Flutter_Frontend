@@ -10,6 +10,9 @@ import 'package:aran/modules/nearfix/home/screens/my_services_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/notifications_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_profile_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/service_area_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/account_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_tap_spotlight.dart';
@@ -32,6 +35,9 @@ void main() {
     DemoQuoteStore.clear();
     DemoProfileStore.reset();
     DemoServicesStore.reset();
+    DemoServiceAreaStore.reset();
+    DemoAvailabilityStore.reset();
+    DemoAccountSettingsStore.reset();
   });
 
   testWidgets(
@@ -2144,29 +2150,41 @@ void main() {
       expect(find.byType(MyServicesScreen), findsNothing);
       expect(find.byType(ProviderProfileScreen), findsOneWidget);
 
-      // 2. Service Area
+      // 2. Service Area opens ServiceAreaScreen and Back returns
       await tester.tap(find.text('Service Area'));
-      await tester.pump();
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceAreaScreen), findsOneWidget);
       expect(
-        find.textContaining('Service Area: Not available in this preview'),
+        find.text('Set the locations where you offer\nyour services.'),
         findsOneWidget,
       );
 
-      // 3. Availability
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ServiceAreaScreen), findsNothing);
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+      // 3. Availability opens AvailabilityScreen and Back returns
       await tester.tap(find.text('Availability'));
-      await tester.pump();
-      expect(
-        find.textContaining('Availability: Not available in this preview'),
-        findsOneWidget,
-      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AvailabilityScreen), findsOneWidget);
+      expect(find.text('Working Days'), findsOneWidget);
 
-      // 4. Account Settings
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AvailabilityScreen), findsNothing);
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+      // 4. Account Settings opens AccountSettingsScreen and Back returns
       await tester.tap(find.text('Account Settings'));
-      await tester.pump();
-      expect(
-        find.textContaining('Account Settings: Not available in this preview'),
-        findsOneWidget,
-      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountSettingsScreen), findsOneWidget);
+      expect(find.text('Change Password'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountSettingsScreen), findsNothing);
+      expect(find.byType(ProviderProfileScreen), findsOneWidget);
     },
   );
 
@@ -2999,6 +3017,569 @@ void main() {
 
         expect(find.text('Certified specialist with modern equipment.'), findsOneWidget);
         expect(find.text('${'Certified specialist with modern equipment.'.length}/500'), findsOneWidget);
+      },
+    );
+  });
+
+  group('ServiceAreaScreen Tests', () {
+    testWidgets(
+      'renders initial state matching design reference and DemoServiceAreaStore defaults',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ServiceAreaScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Back button
+        expect(find.text('Service Area'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // Subtitle / Description
+        expect(
+          find.text('Set the locations where you offer\nyour services.'),
+          findsOneWidget,
+        );
+
+        // Service Radius Card
+        expect(find.text('Service Radius'), findsOneWidget);
+        expect(
+          find.text('Receive jobs within this distance\nfrom your location.'),
+          findsOneWidget,
+        );
+        expect(find.byType(Slider), findsOneWidget);
+        expect(find.text('15 km'), findsOneWidget);
+
+        // Selected Areas Card
+        expect(find.text('Selected Areas (3)'), findsOneWidget);
+        expect(find.text('+ Add Area'), findsOneWidget);
+
+        // Initial 3 demo areas
+        expect(find.text('Colombo 05'), findsOneWidget);
+        expect(find.text('Colombo 06'), findsOneWidget);
+        expect(find.text('Dehiwala'), findsOneWidget);
+        expect(find.byIcon(Icons.delete_outline_rounded), findsNWidgets(3));
+
+        // Save Changes button
+        expect(find.text('Save Changes'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'removes area when delete icon is tapped and updates count',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ServiceAreaScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Selected Areas (3)'), findsOneWidget);
+        expect(find.text('Colombo 05'), findsOneWidget);
+
+        // Tap the delete icon of the first area
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+        await tester.pumpAndSettle();
+
+        // Should now have 2 areas and Colombo 05 removed
+        expect(find.text('Selected Areas (2)'), findsOneWidget);
+        expect(find.text('Colombo 05'), findsNothing);
+        expect(find.text('Colombo 06'), findsOneWidget);
+        expect(find.text('Dehiwala'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'adds area via dialog with validation for empty and duplicate entries',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ServiceAreaScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Open Add Area dialog
+        await tester.tap(find.text('+ Add Area'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Add Service Area'), findsOneWidget);
+
+        // Try adding with empty input
+        await tester.tap(find.text('Add Area'));
+        await tester.pumpAndSettle();
+        expect(find.text('Please enter an area name.'), findsOneWidget);
+
+        // Try adding a duplicate name (case-insensitive)
+        final inputFinder = find.byType(TextField);
+        await tester.enterText(inputFinder, 'colombo 06');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Add Area'));
+        await tester.pumpAndSettle();
+        expect(find.text('This area has already been added.'), findsOneWidget);
+
+        // Enter a valid unique area name
+        await tester.enterText(inputFinder, 'Mount Lavinia');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Add Area'));
+        await tester.pumpAndSettle();
+
+        // Dialog should be dismissed
+        expect(find.text('Add Service Area'), findsNothing);
+
+        // Area list should now show 4 areas
+        expect(find.text('Selected Areas (4)'), findsOneWidget);
+        expect(find.text('Mount Lavinia'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'validation: requires at least one service area before saving',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ServiceAreaScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Remove all 3 areas
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Selected Areas (0)'), findsOneWidget);
+        expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
+
+        // Tap Save Changes
+        await tester.ensureVisible(find.text('Save Changes'));
+        await tester.tap(find.text('Save Changes'));
+        await tester.pump();
+
+        // Validation snackbar should be displayed
+        expect(
+          find.text('Please select at least one service area.'),
+          findsOneWidget,
+        );
+        // Should still be on ServiceAreaScreen
+        expect(find.byType(ServiceAreaScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'saves changes to DemoServiceAreaStore and persists across reopenings',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ProviderProfileScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Open Service Area
+        await tester.tap(find.text('Service Area'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ServiceAreaScreen), findsOneWidget);
+
+        // Remove Colombo 05
+        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+        await tester.pumpAndSettle();
+
+        // Tap Save Changes
+        await tester.ensureVisible(find.text('Save Changes'));
+        await tester.tap(find.text('Save Changes'));
+        await tester.pumpAndSettle();
+
+        // Should return to ProviderProfileScreen
+        expect(find.byType(ServiceAreaScreen), findsNothing);
+        expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+        // Verify DemoServiceAreaStore updated
+        expect(DemoServiceAreaStore.selectedAreas.contains('Colombo 05'), isFalse);
+        expect(DemoServiceAreaStore.selectedAreas.length, 2);
+
+        // Reopen Service Area to verify session persistence
+        await tester.tap(find.text('Service Area'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Selected Areas (2)'), findsOneWidget);
+        expect(find.text('Colombo 05'), findsNothing);
+        expect(find.text('Colombo 06'), findsOneWidget);
+        expect(find.text('Dehiwala'), findsOneWidget);
+      },
+    );
+  });
+
+  group('AvailabilityScreen Tests', () {
+    testWidgets(
+      'renders initial state matching design reference and DemoAvailabilityStore defaults',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AvailabilityScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Back button
+        expect(find.text('Availability'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // Working Days Card
+        expect(find.text('Working Days'), findsOneWidget);
+        expect(find.text('Select the days you are available'), findsOneWidget);
+        expect(find.text('6 days active'), findsOneWidget);
+
+        // Working Hours Card
+        expect(find.text('Working Hours'), findsOneWidget);
+        expect(find.text('Set your available time slots'), findsOneWidget);
+        expect(find.text('9:00 AM'), findsOneWidget);
+        expect(find.text('7:00 PM'), findsOneWidget);
+
+        // Vacation Mode Card
+        expect(find.text('Vacation Mode'), findsOneWidget);
+        expect(
+          find.text('Temporarily hide your profile from new booking requests.'),
+          findsOneWidget,
+        );
+
+        // Set Vacation Dates (Optional) Card
+        expect(find.text('Set Vacation Dates (Optional)'), findsOneWidget);
+        expect(find.text('From'), findsOneWidget);
+        expect(find.text('To'), findsOneWidget);
+        expect(find.text('Select date'), findsNWidgets(2));
+
+        // Emergency Pause Card
+        expect(find.text('Emergency Pause'), findsOneWidget);
+        expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
+        expect(
+          find.text('Stop receiving new requests immediately (use in case of emergency).'),
+          findsOneWidget,
+        );
+
+        // Save Button
+        expect(find.text('Save'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'toggles working days and updates active count dynamically',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AvailabilityScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('6 days active'), findsOneWidget);
+
+        // Tap Sunday (unselected by default)
+        await tester.tap(find.byKey(const ValueKey('day_Sunday')));
+        await tester.pumpAndSettle();
+        expect(find.text('7 days active'), findsOneWidget);
+
+        // Tap Sunday again to deselect
+        await tester.tap(find.byKey(const ValueKey('day_Sunday')));
+        await tester.pumpAndSettle();
+        expect(find.text('6 days active'), findsOneWidget);
+
+        // Tap Monday to deselect
+        await tester.tap(find.byKey(const ValueKey('day_Monday')));
+        await tester.pumpAndSettle();
+        expect(find.text('5 days active'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'toggles Vacation Mode and Emergency Pause switches',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AvailabilityScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final switches = find.byType(Switch);
+        expect(switches, findsNWidgets(2));
+
+        // Both switches initially false
+        expect(tester.widget<Switch>(switches.at(0)).value, isFalse);
+        expect(tester.widget<Switch>(switches.at(1)).value, isFalse);
+
+        // Toggle Vacation Mode switch
+        await tester.tap(switches.at(0));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Switch>(switches.at(0)).value, isTrue);
+
+        // Toggle Emergency Pause switch
+        await tester.ensureVisible(switches.at(1));
+        await tester.tap(switches.at(1));
+        await tester.pumpAndSettle();
+        expect(tester.widget<Switch>(switches.at(1)).value, isTrue);
+      },
+    );
+
+    testWidgets(
+      'validation: requires at least one working day before saving',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AvailabilityScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Deselect all 6 active days
+        await tester.tap(find.byKey(const ValueKey('day_Monday')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('day_Tuesday')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('day_Wednesday')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('day_Thursday')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('day_Friday')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('day_Saturday')));
+        await tester.pumpAndSettle();
+
+        expect(find.text('0 days active'), findsOneWidget);
+
+        // Tap Save
+        await tester.ensureVisible(find.text('Save'));
+        await tester.tap(find.text('Save'));
+        await tester.pump();
+
+        // Validation snackbar should be displayed
+        expect(find.text('Please select at least one working day.'), findsOneWidget);
+        // Should still be on AvailabilityScreen
+        expect(find.byType(AvailabilityScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'saves changes to DemoAvailabilityStore and persists across reopenings',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ProviderProfileScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Open Availability
+        await tester.tap(find.text('Availability'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AvailabilityScreen), findsOneWidget);
+
+        // Select Sunday so all 7 days active
+        await tester.tap(find.byKey(const ValueKey('day_Sunday')));
+        await tester.pumpAndSettle();
+        expect(find.text('7 days active'), findsOneWidget);
+
+        // Toggle Vacation Mode on
+        await tester.tap(find.byType(Switch).first);
+        await tester.pumpAndSettle();
+
+        // Tap Save
+        await tester.ensureVisible(find.text('Save'));
+        await tester.tap(find.text('Save'));
+        await tester.pumpAndSettle();
+
+        // Should return to ProviderProfileScreen
+        expect(find.byType(AvailabilityScreen), findsNothing);
+        expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+        // Verify DemoAvailabilityStore updated
+        expect(DemoAvailabilityStore.selectedDays.contains(7), isTrue);
+        expect(DemoAvailabilityStore.selectedDays.length, 7);
+        expect(DemoAvailabilityStore.vacationMode, isTrue);
+
+        // Reopen Availability to verify session persistence
+        await tester.tap(find.text('Availability'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('7 days active'), findsOneWidget);
+        expect(tester.widget<Switch>(find.byType(Switch).first).value, isTrue);
+      },
+    );
+  });
+
+  group('AccountSettingsScreen Tests', () {
+    testWidgets(
+      'renders initial state matching design reference and DemoAccountSettingsStore defaults',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AccountSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Back button
+        expect(find.text('Account Settings'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // 4 Settings Rows
+        expect(find.text('Change Password'), findsOneWidget);
+        expect(find.text('Update your account password'), findsOneWidget);
+
+        expect(find.text('Update Phone Number'), findsOneWidget);
+        expect(find.text('Change your contact number'), findsOneWidget);
+
+        expect(find.text('Notification Preferences'), findsOneWidget);
+        expect(find.text('Choose what updates to receive'), findsOneWidget);
+
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('English / සිංහල / தமிழ்'), findsOneWidget);
+
+        // Logout Card
+        expect(find.text('Logout'), findsOneWidget);
+        expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'settings rows show preview notices for Change Password, Phone, and Notifications',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AccountSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Change Password
+        await tester.tap(find.text('Change Password'));
+        await tester.pump();
+        expect(
+          find.text('Change Password: Not available in this preview'),
+          findsOneWidget,
+        );
+
+        // 2. Update Phone Number
+        await tester.tap(find.text('Update Phone Number'));
+        await tester.pump();
+        expect(
+          find.text('Update Phone Number: Not available in this preview'),
+          findsOneWidget,
+        );
+
+        // 3. Notification Preferences
+        await tester.tap(find.text('Notification Preferences'));
+        await tester.pump();
+        expect(
+          find.text('Notification Preferences: Not available in this preview'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Language dialog displays English, Sinhala, and Tamil choices and updates selection',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AccountSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Open Language dialog
+        await tester.tap(find.text('Language'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Choose your app language'), findsOneWidget);
+        expect(find.text('English'), findsOneWidget);
+        expect(find.text('සිංහල'), findsOneWidget);
+        expect(find.text('தமிழ்'), findsOneWidget);
+
+        // Select Sinhala
+        await tester.tap(find.text('සිංහල'));
+        await tester.pumpAndSettle();
+
+        // Save Language
+        await tester.tap(find.text('Save Language'));
+        await tester.pumpAndSettle();
+
+        // Dialog dismissed and notice displayed
+        expect(find.text('Choose your app language'), findsNothing);
+        expect(find.text('Language set to සිංහල (Preview only)'), findsOneWidget);
+        expect(DemoAccountSettingsStore.selectedLanguage, 'සිංහල');
+      },
+    );
+
+    testWidgets(
+      'Logout card shows confirmation dialog, Cancel dismisses, and Logout shows preview message',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AccountSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap Logout
+        await tester.tap(find.text('Logout'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Are you sure you want to log out?'), findsOneWidget);
+
+        // Tap Cancel
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Are you sure you want to log out?'), findsNothing);
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+
+        // Tap Logout again and confirm
+        await tester.tap(find.text('Logout'));
+        await tester.pumpAndSettle();
+
+        // Tap confirm Logout in dialog
+        await tester.tap(find.widgetWithText(TextButton, 'Logout'));
+        await tester.pumpAndSettle();
+
+        // Verify preview message
+        expect(find.text('Logout is not available in this preview.'), findsOneWidget);
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
       },
     );
   });
