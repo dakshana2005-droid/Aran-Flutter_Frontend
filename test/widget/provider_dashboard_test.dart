@@ -2822,7 +2822,7 @@ void main() {
         expect(find.text('Choose the services you provide'), findsOneWidget);
         expect(find.text('Years of Experience'), findsOneWidget);
         expect(find.text('About You'), findsOneWidget);
-        expect(find.text('Brief bio for customer profile'), findsOneWidget);
+        expect(find.text('Brief bio'), findsOneWidget);
 
         // 6 Service Options
         expect(find.text('Plumbing'), findsOneWidget);

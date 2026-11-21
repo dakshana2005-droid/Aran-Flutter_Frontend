@@ -201,12 +201,14 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           children: [
             Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
             SizedBox(width: 8),
-            Text(
-              'Services updated successfully',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
+            Expanded(
+              child: Text(
+                'Services updated successfully',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
               ),
             ),
           ],
@@ -611,7 +613,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
   Widget _buildSaveButton(BuildContext context) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
-      isNavigation: true,
+      isNavigation: false,
       onTap: _handleSave,
       child: Container(
         width: double.infinity,
