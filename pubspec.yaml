@@ -1,4 +1,3 @@
-
 name: aran
 
 description: "Olympus Flutter Application - NearFix and RescueLink LK"
@@ -80,3 +79,4 @@ flutter:
   assets:
     - assets/images/
     - assets/images/rescuelink/
+    - assets/images/nearfix/
