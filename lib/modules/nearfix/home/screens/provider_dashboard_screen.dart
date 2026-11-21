@@ -161,12 +161,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         const SizedBox(height: 16),
 
                         // Provider Profile Card (larger photo, thin divider, verified check)
-                        ProviderProfileCard(
+                        const ProviderProfileCard(
                           providerName: 'Rahul Kumar',
                           trades: 'Plumbing • Electrical • Home Repair',
                           isVerified: true,
-                          onTap: () =>
-                              _showNotAvailable(context, 'Provider Profile'),
                         ),
                         const SizedBox(height: 16),
 
@@ -229,8 +227,6 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                           jobTitle: 'Tap Repair',
                           location: 'Colombo, Sri Lanka',
                           statusText: 'Confirmed',
-                          onTap: () =>
-                              _showNotAvailable(context, 'Job Details'),
                           onViewAllTap: () =>
                               _showNotAvailable(context, "Today's Schedule"),
                         ),
