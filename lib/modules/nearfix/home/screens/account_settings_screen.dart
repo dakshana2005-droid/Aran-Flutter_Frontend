@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/nearfix_tap_spotlight.dart';
 import 'change_password_screen.dart';
+import 'notification_preferences_screen.dart';
 import 'update_phone_number_screen.dart';
 
 /// In-memory store for account settings preview state.
@@ -44,6 +45,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   late String _currentLanguage;
   bool _isNavigatingToChangePassword = false;
   bool _isNavigatingToUpdatePhone = false;
+  bool _isNavigatingToNotificationPreferences = false;
 
   @override
   void initState() {
@@ -89,25 +91,23 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     }
   }
 
-  void _showNotice(String featureName) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: _darkNavy,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: Text(
-          '$featureName: Not available in this preview',
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
-          ),
+  Future<void> _openNotificationPreferences() async {
+    if (!mounted || _isNavigatingToNotificationPreferences) return;
+    _isNavigatingToNotificationPreferences = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const NotificationPreferencesScreen(),
         ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToNotificationPreferences = false;
+      }
+    }
   }
 
   Future<void> _showLanguageDialog() async {
@@ -574,7 +574,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             icon: Icons.notifications_none_rounded,
             title: 'Notification Preferences',
             subtitle: 'Choose what updates to receive',
-            onTap: () => _showNotice('Notification Preferences'),
+            isNavigation: true,
+            onTap: _openNotificationPreferences,
           ),
           const Divider(height: 1, indent: 72, color: Color(0xFFF1F5F9)),
 
