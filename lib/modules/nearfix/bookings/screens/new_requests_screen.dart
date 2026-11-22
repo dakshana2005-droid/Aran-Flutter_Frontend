@@ -1,0 +1,559 @@
+import 'package:flutter/material.dart';
+
+import '../../home/widgets/nearfix_assets.dart';
+import '../../home/widgets/nearfix_palette.dart';
+import '../../home/widgets/nearfix_tap_spotlight.dart';
+import 'request_details_screen.dart';
+
+/// Data model representing a mock customer request.
+class DemoRequest {
+  final String id;
+  final String title;
+  final String service;
+  final String? assetPath;
+  final IconData? icon;
+  final String badge;
+  final Color badgeBg;
+  final Color badgeColor;
+  final String location;
+  final String time;
+  final String description;
+  final bool isAccepted;
+
+  const DemoRequest({
+    this.id = '',
+    required this.title,
+    required this.service,
+    this.assetPath,
+    this.icon,
+    required this.badge,
+    required this.badgeBg,
+    required this.badgeColor,
+    required this.location,
+    required this.time,
+    required this.description,
+    this.isAccepted = false,
+  });
+
+  String get effectiveId =>
+      id.isNotEmpty ? id : title.toLowerCase().replaceAll(' ', '_');
+
+  /// Resolves the corresponding 3D service illustration path.
+  String get service3DAssetPath =>
+      NearFixAssets.get3DServiceAsset('$effectiveId $title $service ${assetPath ?? ''}');
+
+  static DemoRequest? findById(String id, [List<DemoRequest>? list]) {
+    final pool = list ?? NewRequestsScreen.mockRequests;
+    for (final req in pool) {
+      if (req.effectiveId == id || req.id == id) {
+        return req;
+      }
+    }
+    return null;
+  }
+
+  DemoRequest copyWith({
+    String? id,
+    String? title,
+    String? service,
+    String? assetPath,
+    IconData? icon,
+    String? badge,
+    Color? badgeBg,
+    Color? badgeColor,
+    String? location,
+    String? time,
+    String? description,
+    bool? isAccepted,
+  }) {
+    return DemoRequest(
+      id: id ?? this.id,
+      title: title ?? this.title,
+      service: service ?? this.service,
+      assetPath: assetPath ?? this.assetPath,
+      icon: icon ?? this.icon,
+      badge: badge ?? this.badge,
+      badgeBg: badgeBg ?? this.badgeBg,
+      badgeColor: badgeColor ?? this.badgeColor,
+      location: location ?? this.location,
+      time: time ?? this.time,
+      description: description ?? this.description,
+      isAccepted: isAccepted ?? this.isAccepted,
+    );
+  }
+}
+
+/// Screen 02: New Requests (Provider Workflow Preview)
+///
+/// Matches the New Request Service Cards design reference:
+/// - Circular back button
+/// - "New Requests" header
+/// - Scrollable list of clearly labelled mock requests
+/// - View Details and Accept action buttons showing preview notice
+class NewRequestsScreen extends StatefulWidget {
+  final List<DemoRequest>? initialRequests;
+
+  const NewRequestsScreen({super.key, this.initialRequests});
+
+  /// Tracks accepted request IDs in demo state so they do not reappear as pending.
+  static final Set<String> acceptedRequestIds = {};
+
+  /// Resets demo state (useful for tests).
+  static void resetDemoState() {
+    acceptedRequestIds.clear();
+  }
+
+  static const List<DemoRequest> mockRequests = [
+    DemoRequest(
+      id: 'req_tap_repair',
+      title: 'Tap Repair',
+      service: 'Plumbing Service',
+      assetPath: NearFixAssets.serviceTapRepair3D,
+      icon: Icons.plumbing_rounded,
+      badge: 'Urgent',
+      badgeBg: Color(0xFFFDEEE6),
+      badgeColor: Color(0xFFE85A1C),
+      location: 'Colombo, Sri Lanka  -  2.3 km away',
+      time: 'Today; 10:00 AM',
+      description: 'Kitchen tap leaking. Need quick repair.',
+    ),
+    DemoRequest(
+      id: 'req_light_installation',
+      title: 'Light Installation',
+      service: 'Electrical Work',
+      assetPath: NearFixAssets.serviceLightInstallation3D,
+      icon: Icons.lightbulb_outline_rounded,
+      badge: 'Normal',
+      badgeBg: Color(0xFFFFF6E5),
+      badgeColor: Color(0xFFD9780A),
+      location: 'Kandy, Sri Lanka  -  4.1 km away',
+      time: 'Today; 1:00 PM',
+      description: 'Need new ceiling light installed in bedroom.',
+    ),
+    DemoRequest(
+      id: 'req_ac_service',
+      title: 'AC Service',
+      service: 'Appliance Service',
+      assetPath: NearFixAssets.serviceAcService3D,
+      icon: Icons.hvac_rounded,
+      badge: 'Flexible',
+      badgeBg: Color(0xFFF0F7EB),
+      badgeColor: Color(0xFF5E8B3E),
+      location: 'Jaffna, Sri Lanka  -  6.8 km away',
+      time: 'Tomorrow; 11:00 AM',
+      description: 'Annual AC service for 1.5 ton split AC.',
+    ),
+  ];
+
+  @override
+  State<NewRequestsScreen> createState() => _NewRequestsScreenState();
+}
+
+class _NewRequestsScreenState extends State<NewRequestsScreen> {
+  late List<DemoRequest> _requests;
+
+  @override
+  void initState() {
+    super.initState();
+    _requests = List<DemoRequest>.from(
+      (widget.initialRequests ?? NewRequestsScreen.mockRequests).where(
+        (r) =>
+            !NewRequestsScreen.acceptedRequestIds.contains(r.effectiveId) &&
+            !r.isAccepted,
+      ),
+    );
+  }
+
+  Future<void> _openRequestDetails(
+    BuildContext context,
+    DemoRequest request,
+  ) async {
+    final dynamic result = await Navigator.of(context).push<dynamic>(
+      MaterialPageRoute(
+        builder: (context) => RequestDetailsScreen(
+          request: request,
+          onDeclineConfirmed: () {
+            if (mounted) {
+              setState(() {
+                _requests.removeWhere(
+                  (r) =>
+                      r.effectiveId == request.effectiveId ||
+                      r.title == request.title,
+                );
+              });
+            }
+          },
+          onAcceptConfirmed: () {
+            NewRequestsScreen.acceptedRequestIds.add(request.effectiveId);
+            if (mounted) {
+              setState(() {
+                _requests.removeWhere(
+                  (r) =>
+                      r.effectiveId == request.effectiveId ||
+                      r.title == request.title,
+                );
+              });
+            }
+          },
+        ),
+      ),
+    );
+
+    if (mounted) {
+      setState(() {
+        _requests.removeWhere(
+          (r) =>
+              NewRequestsScreen.acceptedRequestIds.contains(r.effectiveId) ||
+              r.isAccepted ||
+              (result == true &&
+                  (r.effectiveId == request.effectiveId ||
+                      r.title == request.title)),
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return NearFixTapSpotlight(
+      child: Scaffold(
+        backgroundColor: NearFixPalette.offWhite,
+        body: SafeArea(
+          child: Column(
+            children: [
+              // Top Bar: Circular Back Button & Title
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    Semantics(
+                      label: 'Back',
+                      button: true,
+                      child: NearFixTapSpotlightTarget(
+                        isCircle: true,
+                        isNavigation: true,
+                        onTap: () => Navigator.of(context).pop(),
+                        child: Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: NearFixPalette.vividOrange.withValues(
+                                alpha: 0.6,
+                              ),
+                              width: 1.5,
+                            ),
+                          ),
+                          child: const Center(
+                            child: Icon(
+                              Icons.arrow_back_rounded,
+                              color: NearFixPalette.navy,
+                              size: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const Expanded(
+                      child: Center(
+                        child: Text(
+                          'New Requests',
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: NearFixPalette.navy,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 40), // Balance back button
+                  ],
+                ),
+              ),
+
+              // Scrollable List of Demo Requests
+              Expanded(
+                child: _requests.isEmpty
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 40),
+                          child: Text(
+                            'No new requests at this time',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: NearFixPalette.slate,
+                            ),
+                          ),
+                        ),
+                      )
+                    : ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                        itemCount: _requests.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: 16),
+                        itemBuilder: (context, index) {
+                          final request = _requests[index];
+                          return _buildRequestCard(context, request);
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRequestCard(BuildContext context, DemoRequest request) {
+    return NearFixTapSpotlightTarget(
+      borderRadius: 20,
+      isNavigation: true,
+      onTap: () => _openRequestDetails(context, request),
+      child: Container(
+        decoration: BoxDecoration(
+          color: NearFixPalette.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: NearFixPalette.cardShadow,
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Responsive Card Header: Cream Illustration Tile + Service Info
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final isNarrow = constraints.maxWidth < 320;
+                if (isNarrow) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildIllustrationTile(request),
+                          _buildPriorityBadge(request),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _buildServiceInfo(request, showBadge: false),
+                    ],
+                  );
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildIllustrationTile(request),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _buildServiceInfo(request, showBadge: true),
+                    ),
+                  ],
+                );
+              },
+            ),
+
+            // Notes / Description in Soft Cream Strip (if available)
+            if (request.description.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: NearFixPalette.cream,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  request.description,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: NearFixPalette.navy,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 14),
+
+            // Action Button: View Details (Full Width Orange Outline)
+            NearFixTapSpotlightTarget(
+              borderRadius: 24,
+              isNavigation: true,
+              onTap: () => _openRequestDetails(context, request),
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: NearFixPalette.white,
+                  border: Border.all(
+                    color: NearFixPalette.vividOrange,
+                    width: 1.5,
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: const Center(
+                  child: Text(
+                    'View Details',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: NearFixPalette.navy,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Compact rounded cream illustration tile on the left of each request card.
+  Widget _buildIllustrationTile(DemoRequest request) {
+    return Container(
+      width: 72,
+      height: 72,
+      decoration: BoxDecoration(
+        color: NearFixPalette.peachCream,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Center(
+          child: _buildServicePicture(request),
+        ),
+      ),
+    );
+  }
+
+  /// Maps the request to its corresponding 3D service illustration.
+  Widget _buildServicePicture(DemoRequest request) {
+    return Image.asset(
+      request.service3DAssetPath,
+      width: 72,
+      height: 72,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => Icon(
+        request.icon ?? Icons.build_rounded,
+        size: 34,
+        color: NearFixPalette.vividOrange,
+      ),
+    );
+  }
+
+  /// Priority badge positioned at the top right of the card.
+  Widget _buildPriorityBadge(DemoRequest request) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 4.5,
+      ),
+      decoration: BoxDecoration(
+        color: request.badgeBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        request.badge,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          color: request.badgeColor,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+
+  /// Service information column containing title, category, location, distance, and scheduled time.
+  Widget _buildServiceInfo(DemoRequest request, {required bool showBadge}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                request.title,
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w900,
+                  color: NearFixPalette.navy,
+                  letterSpacing: -0.3,
+                ),
+              ),
+            ),
+            if (showBadge) ...[
+              const SizedBox(width: 8),
+              _buildPriorityBadge(request),
+            ],
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          request.service,
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: NearFixPalette.slate,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(
+              Icons.location_on_rounded,
+              size: 14,
+              color: NearFixPalette.vividOrange,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                request.location,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: NearFixPalette.navy,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Row(
+          children: [
+            const Icon(
+              Icons.access_time_rounded,
+              size: 14,
+              color: NearFixPalette.vividOrange,
+            ),
+            const SizedBox(width: 4),
+            Expanded(
+              child: Text(
+                request.time,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: NearFixPalette.navy,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
