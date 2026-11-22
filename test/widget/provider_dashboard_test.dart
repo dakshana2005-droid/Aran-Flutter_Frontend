@@ -14,6 +14,7 @@ import 'package:aran/modules/nearfix/home/screens/service_area_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/account_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/change_password_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/notification_preferences_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
@@ -40,6 +41,7 @@ void main() {
     DemoServiceAreaStore.reset();
     DemoAvailabilityStore.reset();
     DemoAccountSettingsStore.reset();
+    DemoNotificationPreferencesStore.reset();
   });
 
   testWidgets(
@@ -3473,7 +3475,7 @@ void main() {
     );
 
     testWidgets(
-      'Change Password and Update Phone Number navigate to their respective screens and back, while Notifications shows preview notice',
+      'Change Password, Update Phone Number, and Notification Preferences navigate to their respective screens and back',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -3504,13 +3506,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AccountSettingsScreen), findsOneWidget);
 
-        // 3. Notification Preferences
+        // 3. Notification Preferences opens NotificationPreferencesScreen and Back returns
         await tester.tap(find.text('Notification Preferences'));
-        await tester.pump();
-        expect(
-          find.text('Notification Preferences: Not available in this preview'),
-          findsOneWidget,
-        );
+        await tester.pumpAndSettle();
+        expect(find.byType(NotificationPreferencesScreen), findsOneWidget);
+
+        // Tap Back button on NotificationPreferencesScreen
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
       },
     );
 
@@ -4012,6 +4016,147 @@ void main() {
 
         // Verify current phone number remained untouched
         expect(find.text('+94 77 123 4567'), findsOneWidget);
+      },
+    );
+  });
+
+  group('NotificationPreferencesScreen Tests', () {
+    testWidgets(
+      'renders initial state with exactly two options and no Promotions & Tips',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: NotificationPreferencesScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Back button
+        expect(find.text('Notification Preferences'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // Hero bell & subtitle
+        expect(find.byIcon(Icons.notifications_none_rounded), findsOneWidget);
+        expect(find.text('Choose what updates to receive'), findsOneWidget);
+
+        // Option 1: Job Updates
+        expect(find.text('Job Updates'), findsOneWidget);
+        expect(find.text('Booking, quote and job status updates'), findsOneWidget);
+        expect(find.byIcon(Icons.calendar_today_outlined), findsOneWidget);
+
+        // Option 2: Messages
+        expect(find.text('Messages'), findsOneWidget);
+        expect(find.text('Messages from customers'), findsOneWidget);
+        expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsOneWidget);
+
+        // Ensure "Promotions & Tips" and its description are completely absent
+        expect(find.text('Promotions & Tips'), findsNothing);
+        expect(find.text('Service tips and app updates'), findsNothing);
+
+        // Exactly two Switch widgets exist and both start ON (true)
+        final switches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+        expect(switches.length, 2);
+        expect(switches[0].value, isTrue);
+        expect(switches[1].value, isTrue);
+
+        // Action button
+        expect(find.text('Save Preferences'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'toggles Job Updates independently',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: NotificationPreferencesScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final switchFinders = find.byType(Switch);
+
+        // Toggle Job Updates to OFF
+        await tester.tap(switchFinders.at(0));
+        await tester.pumpAndSettle();
+
+        final updatedSwitches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+        expect(updatedSwitches[0].value, isFalse);
+        expect(updatedSwitches[1].value, isTrue);
+      },
+    );
+
+    testWidgets(
+      'toggles Messages independently',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: NotificationPreferencesScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final switchFinders = find.byType(Switch);
+
+        // Toggle Messages to OFF
+        await tester.tap(switchFinders.at(1));
+        await tester.pumpAndSettle();
+
+        final updatedSwitches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+        expect(updatedSwitches[0].value, isTrue);
+        expect(updatedSwitches[1].value, isFalse);
+      },
+    );
+
+    testWidgets(
+      'Save Preferences persists selections to DemoNotificationPreferencesStore and returns',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: AccountSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Open Notification Preferences from Account Settings
+        await tester.tap(find.text('Notification Preferences'));
+        await tester.pumpAndSettle();
+        expect(find.byType(NotificationPreferencesScreen), findsOneWidget);
+
+        final switchFinders = find.byType(Switch);
+
+        // Turn Job Updates OFF
+        await tester.tap(switchFinders.at(0));
+        await tester.pumpAndSettle();
+
+        // Tap Save Preferences
+        await tester.tap(find.text('Save Preferences'));
+        await tester.pumpAndSettle();
+
+        // Verify popped back to AccountSettingsScreen
+        expect(find.byType(NotificationPreferencesScreen), findsNothing);
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+
+        // Verify store values
+        expect(DemoNotificationPreferencesStore.jobUpdates, isFalse);
+        expect(DemoNotificationPreferencesStore.messages, isTrue);
+
+        // Re-open screen and verify persisted state
+        await tester.tap(find.text('Notification Preferences'));
+        await tester.pumpAndSettle();
+
+        final reloadedSwitches = tester.widgetList<Switch>(find.byType(Switch)).toList();
+        expect(reloadedSwitches.length, 2);
+        expect(reloadedSwitches[0].value, isFalse);
+        expect(reloadedSwitches[1].value, isTrue);
       },
     );
   });
