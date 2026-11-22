@@ -14,6 +14,7 @@ import 'package:aran/modules/nearfix/home/screens/service_area_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/account_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/change_password_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_tap_spotlight.dart';
@@ -3472,7 +3473,7 @@ void main() {
     );
 
     testWidgets(
-      'Change Password navigates to ChangePasswordScreen and back, while Phone and Notifications show preview notices',
+      'Change Password and Update Phone Number navigate to their respective screens and back, while Notifications shows preview notice',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -3493,13 +3494,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(AccountSettingsScreen), findsOneWidget);
 
-        // 2. Update Phone Number
+        // 2. Update Phone Number opens UpdatePhoneNumberScreen and Back returns
         await tester.tap(find.text('Update Phone Number'));
-        await tester.pump();
-        expect(
-          find.text('Update Phone Number: Not available in this preview'),
-          findsOneWidget,
-        );
+        await tester.pumpAndSettle();
+        expect(find.byType(UpdatePhoneNumberScreen), findsOneWidget);
+
+        // Tap Back button on UpdatePhoneNumberScreen
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
 
         // 3. Notification Preferences
         await tester.tap(find.text('Notification Preferences'));
@@ -3815,6 +3818,200 @@ void main() {
           find.text('Password update is not available in this preview.'),
           findsOneWidget,
         );
+      },
+    );
+  });
+
+  group('UpdatePhoneNumberScreen Tests', () {
+    testWidgets(
+      'renders initial state matching design reference with default demo phone number',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: UpdatePhoneNumberScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Back button
+        expect(find.text('Update Phone Number'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // Hero icon & subtitle
+        expect(find.byIcon(Icons.phone_outlined), findsNWidgets(3)); // hero + current + new
+        expect(find.text('Change your contact number'), findsOneWidget);
+
+        // Current Phone Number
+        expect(find.text('Current Phone Number'), findsOneWidget);
+        expect(find.text('+94 77 123 4567'), findsOneWidget);
+
+        // New Phone Number
+        expect(find.text('New Phone Number'), findsOneWidget);
+        expect(find.text('Enter new phone number'), findsOneWidget);
+
+        // Action button
+        expect(find.text('Update Number'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'renders custom initial phone number when provided',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: UpdatePhoneNumberScreen(initialPhoneNumber: '+94 71 555 8899'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('+94 71 555 8899'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'validation requires non-empty new phone number',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: UpdatePhoneNumberScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap Update Number with empty field
+        await tester.tap(find.text('Update Number'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Please enter your new phone number.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'validation rejects invalid characters or malformed phone number',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: UpdatePhoneNumberScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final textField = find.byType(TextField);
+
+        // Short / incomplete number
+        await tester.enterText(textField, '12345');
+        await tester.tap(find.text('Update Number'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Please enter a valid Sri Lankan mobile number (e.g. 077 123 4567).'),
+          findsOneWidget,
+        );
+
+        // Letters / invalid characters
+        await tester.enterText(textField, 'invalidphone');
+        await tester.tap(find.text('Update Number'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Please enter a valid Sri Lankan mobile number (e.g. 077 123 4567).'),
+          findsOneWidget,
+        );
+
+        // Landline number (starts with 011 instead of mobile 07X)
+        await tester.enterText(textField, '0112345678');
+        await tester.tap(find.text('Update Number'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Please enter a valid Sri Lankan mobile number (e.g. 077 123 4567).'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'validation rejects new phone number identical to current phone number across different formats',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: UpdatePhoneNumberScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final textField = find.byType(TextField);
+
+        // Standard local format (0771234567) identical to (+94 77 123 4567)
+        await tester.enterText(textField, '0771234567');
+        await tester.tap(find.text('Update Number'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('New phone number must be different from current phone number.'),
+          findsOneWidget,
+        );
+
+        // International format with spaces (+94 77 123 4567)
+        await tester.enterText(textField, '+94 77 123 4567');
+        await tester.tap(find.text('Update Number'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('New phone number must be different from current phone number.'),
+          findsOneWidget,
+        );
+
+        // Compact 9-digit format (771234567)
+        await tester.enterText(textField, '771234567');
+        await tester.tap(find.text('Update Number'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('New phone number must be different from current phone number.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'successful validation displays preview notice SnackBar without mutating state',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: UpdatePhoneNumberScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        final textField = find.byType(TextField);
+
+        // Valid different Sri Lankan mobile number
+        await tester.enterText(textField, '071 987 6543');
+        await tester.tap(find.text('Update Number'));
+        await tester.pump();
+
+        expect(
+          find.text('Phone number updating is not available in this preview.'),
+          findsOneWidget,
+        );
+
+        // Verify current phone number remained untouched
+        expect(find.text('+94 77 123 4567'), findsOneWidget);
       },
     );
   });

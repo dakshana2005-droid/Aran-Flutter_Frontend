@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/nearfix_tap_spotlight.dart';
 import 'change_password_screen.dart';
+import 'update_phone_number_screen.dart';
 
 /// In-memory store for account settings preview state.
 class DemoAccountSettingsStore {
@@ -42,6 +43,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
 
   late String _currentLanguage;
   bool _isNavigatingToChangePassword = false;
+  bool _isNavigatingToUpdatePhone = false;
 
   @override
   void initState() {
@@ -64,6 +66,25 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     } finally {
       if (mounted) {
         _isNavigatingToChangePassword = false;
+      }
+    }
+  }
+
+  Future<void> _openUpdatePhoneNumber() async {
+    if (!mounted || _isNavigatingToUpdatePhone) return;
+    _isNavigatingToUpdatePhone = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const UpdatePhoneNumberScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToUpdatePhone = false;
       }
     }
   }
@@ -543,7 +564,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             icon: Icons.phone_outlined,
             title: 'Update Phone Number',
             subtitle: 'Change your contact number',
-            onTap: () => _showNotice('Update Phone Number'),
+            isNavigation: true,
+            onTap: _openUpdatePhoneNumber,
           ),
           const Divider(height: 1, indent: 72, color: Color(0xFFF1F5F9)),
 
