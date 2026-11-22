@@ -13,102 +13,45 @@ class AppColors {
   static const Color emergency = Color(0xFFFF7043);
 }
 
-/// Reusable application theme.
+/// App theme defining the visual language and NearFix brand tokens.
 class AppTheme {
   AppTheme._();
 
-  static ThemeData get lightTheme {
-    final colorScheme =
-        ColorScheme.fromSeed(
-          seedColor: AppColors.primary,
-          brightness: Brightness.light,
-        ).copyWith(
-          primary: AppColors.primary,
-          secondary: AppColors.turquoise,
-          surface: AppColors.white,
-          error: AppColors.emergency,
-          onPrimary: AppColors.white,
-          onSurface: AppColors.navy,
-        );
+  // Brand Colors
+  static const Color primaryOrange = Color(0xFFFE5800);
+  static const Color deepOrange = Color(0xFFE64E00);
+  static const Color darkNavy = Color(0xFF0F172A);
+  static const Color slateMuted = Color(0xFF64748B);
+  static const Color lightGrey = Color(0xFF94A3B8);
+  static const Color surfaceWhite = Color(0xFFFFFFFF);
+  static const Color scaffoldBg = Color(0xFFF8F9FA);
+  static const Color borderGrey = Color(0xFFE2E8F0);
 
+  // Gradient for Hero Banner
+  static const LinearGradient heroBannerGradient = LinearGradient(
+    begin: Alignment.bottomLeft,
+    end: Alignment.topRight,
+    colors: [Color(0xFFFE6B00), Color(0xFFFFA000), Color(0xFFFFB72B)],
+  );
+
+  static ThemeData get lightTheme {
     return ThemeData(
       useMaterial3: true,
-      scaffoldBackgroundColor: AppColors.background,
-      colorScheme: colorScheme,
-
+      scaffoldBackgroundColor: scaffoldBg,
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: primaryOrange,
+        primary: primaryOrange,
+        surface: surfaceWhite,
+      ),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.background,
-        foregroundColor: AppColors.navy,
+        backgroundColor: Colors.transparent,
         elevation: 0,
-        centerTitle: false,
-      ),
-
-      textTheme: const TextTheme(
-        headlineLarge: TextStyle(
-          fontSize: 28,
-          fontWeight: FontWeight.w700,
-          color: AppColors.navy,
-          fontFamily: 'PlusJakartaSans',
-        ),
-        titleLarge: TextStyle(
-          fontSize: 21,
-          fontWeight: FontWeight.w600,
-          color: AppColors.navy,
-          fontFamily: 'PlusJakartaSans',
-        ),
-        titleMedium: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-          color: AppColors.navy,
-          fontFamily: 'PlusJakartaSans',
-        ),
-        bodyMedium: TextStyle(
-          fontSize: 14,
-          height: 1.5,
-          color: AppColors.navy,
-          fontFamily: 'Inter',
-        ),
-        bodySmall: TextStyle(
-          fontSize: 12,
-          height: 1.4,
-          color: AppColors.navy,
-          fontFamily: 'Inter',
-        ),
-      ),
-
-      cardTheme: CardThemeData(
-        color: AppColors.white,
-        elevation: 2,
-        shadowColor: AppColors.navy.withValues(alpha: 0.06),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-
-      elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.white,
-          minimumSize: const Size(0, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: const TextStyle(
-            fontFamily: 'PlusJakartaSans',
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: AppColors.white,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.lightAqua),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        scrolledUnderElevation: 0,
+        iconTheme: IconThemeData(color: darkNavy),
+        titleTextStyle: TextStyle(
+          color: darkNavy,
+          fontSize: 18,
+          fontWeight: FontWeight.bold,
         ),
       ),
     );

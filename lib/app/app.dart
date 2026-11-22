@@ -1,1 +1,30 @@
-// TODO: Define the common application widget.
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import 'routes/app_router.dart';
+import 'theme/app_theme.dart';
+
+/// Common application widget configuring router, theme, and localizations.
+class AranApp extends StatelessWidget {
+  const AranApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp.router(
+      title: 'Aran - NearFix',
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.lightTheme,
+      routerConfig: AppRouter.router,
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: const [
+        Locale('en', ''),
+        Locale('si', ''),
+        Locale('ta', ''),
+      ],
+    );
+  }
+}

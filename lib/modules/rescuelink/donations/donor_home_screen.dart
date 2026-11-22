@@ -35,10 +35,9 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   static const _secondary = Color(0xFF4A5568);
 
   // Add your illustration files to this folder.
-static const _logoAsset = 'assets/images/rescuelink_logo.png';
-static const _foodAsset = 'assets/images/food_packs.png';
-static const _waterAsset = 'assets/images/water_bottles.png';
-static const _suppliesAsset = 'assets/images/offer_supplies.png';
+  static const _foodAsset = 'assets/images/food_packs.png';
+  static const _waterAsset = 'assets/images/water_bottles.png';
+  static const _suppliesAsset = 'assets/images/offer_supplies.png';
 
   final Set<String> _selected = {
     'Food packs',
