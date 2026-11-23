@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import 'change_password_screen.dart';
+import 'language_settings_screen.dart';
 import 'notification_preferences_screen.dart';
 import 'update_phone_number_screen.dart';
 
@@ -12,6 +14,7 @@ class DemoAccountSettingsStore {
   /// Reset the account settings state to initial preview defaults.
   static void reset() {
     selectedLanguage = 'English';
+    NearFixLocaleNotifier.setLanguage('English');
   }
 }
 
@@ -36,22 +39,15 @@ class AccountSettingsScreen extends StatefulWidget {
 
 class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
   static const Color _primaryOrange = Color(0xFFEA900B);
-  static const Color _goldenYellow = Color(0xFFF8B51E);
   static const Color _darkNavy = Color(0xFF161B35);
   static const Color _offWhite = Color(0xFFF9F8F5);
   static const Color _slateGrey = Color(0xFF64748B);
   static const Color _logoutRed = Color(0xFFEF4444);
 
-  late String _currentLanguage;
   bool _isNavigatingToChangePassword = false;
   bool _isNavigatingToUpdatePhone = false;
   bool _isNavigatingToNotificationPreferences = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentLanguage = DemoAccountSettingsStore.selectedLanguage;
-  }
+  bool _isNavigatingToLanguage = false;
 
   Future<void> _openChangePassword() async {
     if (!mounted || _isNavigatingToChangePassword) return;
@@ -110,253 +106,27 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     }
   }
 
-  Future<void> _showLanguageDialog() async {
-    String tempLanguage = _currentLanguage;
-
-    final result = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return Dialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF5EB),
-                            borderRadius: BorderRadius.circular(11),
-                          ),
-                          child: const Icon(
-                            Icons.translate_rounded,
-                            color: _primaryOrange,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Language',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w800,
-                                  color: _darkNavy,
-                                  letterSpacing: -0.3,
-                                ),
-                              ),
-                              SizedBox(height: 2),
-                              Text(
-                                'Choose your app language',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: _slateGrey,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    _buildLanguageOption(
-                      title: 'English',
-                      subtitle: null,
-                      value: 'English',
-                      groupValue: tempLanguage,
-                      onChanged: (val) {
-                        setDialogState(() => tempLanguage = val!);
-                      },
-                    ),
-                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                    _buildLanguageOption(
-                      title: 'සිංහල',
-                      subtitle: 'Sinhala',
-                      value: 'සිංහල',
-                      groupValue: tempLanguage,
-                      onChanged: (val) {
-                        setDialogState(() => tempLanguage = val!);
-                      },
-                    ),
-                    const Divider(height: 1, color: Color(0xFFF1F5F9)),
-                    _buildLanguageOption(
-                      title: 'தமிழ்',
-                      subtitle: 'Tamil',
-                      value: 'தமிழ்',
-                      groupValue: tempLanguage,
-                      onChanged: (val) {
-                        setDialogState(() => tempLanguage = val!);
-                      },
-                    ),
-                    const SizedBox(height: 18),
-                    NearFixTapSpotlightTarget(
-                      borderRadius: 14,
-                      isNavigation: false,
-                      onTap: () {
-                        Navigator.of(dialogContext).pop(tempLanguage);
-                      },
-                      child: Container(
-                        width: double.infinity,
-                        height: 46,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [_primaryOrange, _goldenYellow],
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _primaryOrange.withValues(alpha: 0.3),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: Text(
-                            'Save Language',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    TextButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      child: const Text(
-                        'Cancel',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                          color: _slateGrey,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-
-    if (result != null) {
-      setState(() {
-        _currentLanguage = result;
-        DemoAccountSettingsStore.selectedLanguage = result;
-      });
-
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: const Color(0xFF16A34A),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          content: Text(
-            'Language set to $result (Preview only)',
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-          duration: const Duration(seconds: 2),
+  Future<void> _openLanguageSettings() async {
+    if (!mounted || _isNavigatingToLanguage) return;
+    _isNavigatingToLanguage = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const LanguageSettingsScreen(),
         ),
       );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToLanguage = false;
+      }
     }
   }
 
-  Widget _buildLanguageOption({
-    required String title,
-    String? subtitle,
-    required String value,
-    required String groupValue,
-    required ValueChanged<String?> onChanged,
-  }) {
-    final isSelected = value == groupValue;
-
-    return InkWell(
-      onTap: () => onChanged(value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: isSelected ? _primaryOrange : const Color(0xFFCBD5E1),
-                  width: 2,
-                ),
-              ),
-              child: isSelected
-                  ? Center(
-                      child: Container(
-                        width: 12,
-                        height: 12,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: _primaryOrange,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Row(
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                      color: _darkNavy,
-                    ),
-                  ),
-                  if (subtitle != null) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      '($subtitle)',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: _slateGrey,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _showLogoutDialog() async {
+    final l10n = NearFixLocalizations.of(context);
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
@@ -365,18 +135,18 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
-          title: const Text(
-            'Logout',
-            style: TextStyle(
+          title: Text(
+            l10n.logoutConfirmationTitle,
+            style: const TextStyle(
               fontSize: 19,
               fontWeight: FontWeight.w800,
               color: _darkNavy,
               letterSpacing: -0.3,
             ),
           ),
-          content: const Text(
-            'Are you sure you want to log out?',
-            style: TextStyle(
+          content: Text(
+            l10n.logoutConfirmationMessage,
+            style: const TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w500,
               color: _slateGrey,
@@ -386,9 +156,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text(
-                'Cancel',
-                style: TextStyle(
+              child: Text(
+                l10n.cancel,
+                style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w600,
                   color: _slateGrey,
@@ -397,9 +167,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text(
-                'Logout',
-                style: TextStyle(
+              child: Text(
+                l10n.logout,
+                style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w800,
                   color: _logoutRed,
@@ -419,9 +189,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           backgroundColor: _darkNavy,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          content: const Text(
-            'Logout is not available in this preview.',
-            style: TextStyle(
+          content: Text(
+            l10n.logoutPreviewNotice,
+            style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w600,
               fontSize: 14,
@@ -435,6 +205,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: _offWhite,
@@ -459,7 +230,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 SafeArea(
                   child: Column(
                     children: [
-                      _buildHeader(context),
+                      _buildHeader(context, l10n),
                       Expanded(
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -467,9 +238,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildMainSettingsCard(),
+                              _buildMainSettingsCard(l10n),
                               const SizedBox(height: 18),
-                              _buildLogoutCard(),
+                              _buildLogoutCard(l10n),
                             ],
                           ),
                         ),
@@ -485,13 +256,13 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, NearFixLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
       child: Row(
         children: [
           Semantics(
-            label: 'Back',
+            label: l10n.back,
             button: true,
             child: NearFixTapSpotlightTarget(
               borderRadius: 21,
@@ -516,10 +287,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
             ),
           ),
           const SizedBox(width: 16),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Account Settings',
-              style: TextStyle(
+              l10n.accountSettings,
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
                 color: _darkNavy,
@@ -532,7 +303,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     );
   }
 
-  Widget _buildMainSettingsCard() {
+  Widget _buildMainSettingsCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -552,8 +323,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           // Row 1 — Change Password
           _buildSettingRow(
             icon: Icons.lock_outline_rounded,
-            title: 'Change Password',
-            subtitle: 'Update your account password',
+            title: l10n.changePassword,
+            subtitle: l10n.changePasswordSubtitle,
             isNavigation: true,
             onTap: _openChangePassword,
           ),
@@ -562,8 +333,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           // Row 2 — Update Phone Number
           _buildSettingRow(
             icon: Icons.phone_outlined,
-            title: 'Update Phone Number',
-            subtitle: 'Change your contact number',
+            title: l10n.updatePhoneNumber,
+            subtitle: l10n.updatePhoneNumberSubtitle,
             isNavigation: true,
             onTap: _openUpdatePhoneNumber,
           ),
@@ -572,8 +343,8 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           // Row 3 — Notification Preferences
           _buildSettingRow(
             icon: Icons.notifications_none_rounded,
-            title: 'Notification Preferences',
-            subtitle: 'Choose what updates to receive',
+            title: l10n.notificationPreferences,
+            subtitle: l10n.notificationPreferencesSubtitle,
             isNavigation: true,
             onTap: _openNotificationPreferences,
           ),
@@ -582,9 +353,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
           // Row 4 — Language
           _buildSettingRow(
             icon: Icons.translate_rounded,
-            title: 'Language',
-            subtitle: 'English / සිංහල / தமிழ்',
-            onTap: _showLanguageDialog,
+            title: l10n.language,
+            subtitle: l10n.languageSubtitle,
+            isNavigation: true,
+            onTap: _openLanguageSettings,
           ),
         ],
       ),
@@ -664,7 +436,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     );
   }
 
-  Widget _buildLogoutCard() {
+  Widget _buildLogoutCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -703,9 +475,9 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
                 ),
               ),
               const SizedBox(width: 14),
-              const Text(
-                'Logout',
-                style: TextStyle(
+              Text(
+                l10n.logout,
+                style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
                   color: _logoutRed,

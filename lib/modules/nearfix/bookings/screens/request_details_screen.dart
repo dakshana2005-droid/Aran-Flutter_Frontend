@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../l10n/nearfix_localizations.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import 'job_details_screen.dart';
@@ -111,6 +112,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   }
 
   Future<bool?> _showAcceptDialog() {
+    final l10n = NearFixLocalizations.of(context);
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
@@ -156,9 +158,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                   const SizedBox(height: 18),
 
                   // Dark navy "Accept this request?" heading
-                  const Text(
-                    'Accept this request?',
-                    style: TextStyle(
+                  Text(
+                    l10n.acceptConfirmTitle,
+                    style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
                       color: NearFixPalette.navy,
@@ -170,7 +172,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
                   // Dynamic message inserting the selected request's service name
                   Text(
-                    'Are you sure you want to accept the ${widget.request.title} request?',
+                    l10n.acceptConfirmMessage(widget.request.title),
                     style: const TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w500,
@@ -201,12 +203,12 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                                 width: 1.5,
                               ),
                             ),
-                            child: const Center(
+                            child: Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Cancel',
-                                  style: TextStyle(
+                                  l10n.cancel,
+                                  style: const TextStyle(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w700,
                                     color: NearFixPalette.slate,
@@ -239,12 +241,12 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                                 ),
                               ],
                             ),
-                            child: const Center(
+                            child: Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Accept',
-                                  style: TextStyle(
+                                  l10n.accept,
+                                  style: const TextStyle(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white,
@@ -267,6 +269,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   }
 
   Future<void> _showDeclineDialog() async {
+    final l10n = NearFixLocalizations.of(context);
     final bool? confirmed = await showDialog<bool>(
       context: context,
       barrierDismissible: true,
@@ -312,9 +315,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                   const SizedBox(height: 18),
 
                   // Dark navy "Decline Request?" heading
-                  const Text(
-                    'Decline Request?',
-                    style: TextStyle(
+                  Text(
+                    l10n.declineConfirmTitle,
+                    style: const TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
                       color: NearFixPalette.navy,
@@ -326,7 +329,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
                   // Dynamic message inserting the selected request's service name
                   Text(
-                    'Are you sure you want to decline the ${widget.request.title} request?',
+                    l10n.declineConfirmMessage(widget.request.title),
                     style: const TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w500,
@@ -357,12 +360,12 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                                 width: 1.5,
                               ),
                             ),
-                            child: const Center(
+                            child: Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Cancel',
-                                  style: TextStyle(
+                                  l10n.cancel,
+                                  style: const TextStyle(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w700,
                                     color: NearFixPalette.slate,
@@ -395,12 +398,12 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                                 ),
                               ],
                             ),
-                            child: const Center(
+                            child: Center(
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Decline Request',
-                                  style: TextStyle(
+                                  l10n.declineRequest,
+                                  style: const TextStyle(
                                     fontSize: 14.5,
                                     fontWeight: FontWeight.w800,
                                     color: Colors.white,
@@ -429,6 +432,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: NearFixPalette.offWhite,
@@ -441,7 +445,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                 child: Row(
                   children: [
                     Semantics(
-                      label: 'Back',
+                      label: l10n.back,
                       button: true,
                       child: NearFixTapSpotlightTarget(
                         isCircle: true,
@@ -467,11 +471,11 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                         ),
                       ),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Center(
                         child: Text(
-                          'Request Details',
-                          style: TextStyle(
+                          l10n.requestDetails,
+                          style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                             color: NearFixPalette.navy,
@@ -588,7 +592,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                             // Location Section
                             _buildSectionHeader(
                               icon: Icons.location_on_outlined,
-                              label: 'Location',
+                              label: l10n.location,
                             ),
                             const SizedBox(height: 6),
                             Padding(
@@ -611,7 +615,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                             // Scheduled Time Section
                             _buildSectionHeader(
                               icon: Icons.access_time_rounded,
-                              label: 'Requested Time',
+                              label: l10n.requestedTime,
                             ),
                             const SizedBox(height: 6),
                             Padding(
@@ -634,7 +638,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                             // Customer Request Notes Section
                             _buildSectionHeader(
                               icon: Icons.notes_rounded,
-                              label: 'Customer Request Notes',
+                              label: l10n.customerRequestNotes,
                             ),
                             const SizedBox(height: 10),
                             Container(
@@ -680,10 +684,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                               ),
                             ],
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text(
-                              'Accept Request',
-                              style: TextStyle(
+                              l10n.acceptRequest,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
                                 fontWeight: FontWeight.w800,
@@ -711,10 +715,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                               width: 1.5,
                             ),
                           ),
-                          child: const Center(
+                          child: Center(
                             child: Text(
-                              'Decline',
-                              style: TextStyle(
+                              l10n.decline,
+                              style: const TextStyle(
                                 color: NearFixPalette.slate,
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w700,

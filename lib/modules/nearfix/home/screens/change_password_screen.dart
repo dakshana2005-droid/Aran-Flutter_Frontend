@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// Screen: Change Password (Provider Preview)
@@ -59,6 +60,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   }
 
   void _handleUpdatePassword() {
+    final l10n = NearFixLocalizations.of(context);
     setState(() {
       _currentError = null;
       _newError = null;
@@ -74,7 +76,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     // 1. Current Password validation
     if (currentPass.isEmpty) {
       setState(() {
-        _currentError = 'Please enter your current password.';
+        _currentError = l10n.errEnterCurrentPassword;
       });
       hasError = true;
     }
@@ -82,18 +84,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     // 2. New Password validation
     if (newPass.isEmpty) {
       setState(() {
-        _newError = 'Please enter your new password.';
+        _newError = l10n.errEnterNewPassword;
       });
       hasError = true;
     } else if (!_isPasswordPolicyMet(newPass)) {
       setState(() {
-        _newError =
-            'Password must be at least 8 characters with a mix of letters, numbers and a special character.';
+        _newError = l10n.passwordPolicyInfo;
       });
       hasError = true;
     } else if (currentPass.isNotEmpty && newPass == currentPass) {
       setState(() {
-        _newError = 'New password must be different from current password.';
+        _newError = l10n.errNewPasswordDifferent;
       });
       hasError = true;
     }
@@ -101,12 +102,12 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     // 3. Confirm Password validation
     if (confirmPass.isEmpty) {
       setState(() {
-        _confirmError = 'Please confirm your new password.';
+        _confirmError = l10n.errConfirmNewPassword;
       });
       hasError = true;
     } else if (newPass.isNotEmpty && confirmPass != newPass) {
       setState(() {
-        _confirmError = 'Passwords do not match.';
+        _confirmError = l10n.errPasswordsDoNotMatch;
       });
       hasError = true;
     }
@@ -122,9 +123,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         backgroundColor: _darkNavy,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: const Text(
-          'Password update is not available in this preview.',
-          style: TextStyle(
+        content: Text(
+          l10n.passwordPreviewNotice,
+          style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w600,
             fontSize: 14,
@@ -137,6 +138,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: _offWhite,
@@ -161,7 +163,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 SafeArea(
                   child: Column(
                     children: [
-                      _buildHeader(context),
+                      _buildHeader(context, l10n),
                       Expanded(
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -169,11 +171,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              _buildLockHero(),
+                              _buildLockHero(l10n),
                               const SizedBox(height: 24),
                               _buildPasswordField(
-                                label: 'Current Password',
-                                hintText: 'Enter current password',
+                                label: l10n.currentPassword,
+                                hintText: l10n.currentPasswordHint,
                                 controller: _currentPasswordController,
                                 obscureText: _obscureCurrent,
                                 errorText: _currentError,
@@ -190,8 +192,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               ),
                               const SizedBox(height: 18),
                               _buildPasswordField(
-                                label: 'New Password',
-                                hintText: 'Enter new password',
+                                label: l10n.newPassword,
+                                hintText: l10n.newPasswordHint,
                                 controller: _newPasswordController,
                                 obscureText: _obscureNew,
                                 errorText: _newError,
@@ -208,8 +210,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                               ),
                               const SizedBox(height: 18),
                               _buildPasswordField(
-                                label: 'Confirm New Password',
-                                hintText: 'Confirm new password',
+                                label: l10n.confirmNewPassword,
+                                hintText: l10n.confirmNewPasswordHint,
                                 controller: _confirmPasswordController,
                                 obscureText: _obscureConfirm,
                                 errorText: _confirmError,
@@ -225,9 +227,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                                 },
                               ),
                               const SizedBox(height: 20),
-                              _buildInfoCard(),
+                              _buildInfoCard(l10n),
                               const SizedBox(height: 28),
-                              _buildUpdatePasswordButton(context),
+                              _buildUpdatePasswordButton(context, l10n),
                             ],
                           ),
                         ),
@@ -243,13 +245,13 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, NearFixLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
       child: Row(
         children: [
           Semantics(
-            label: 'Back',
+            label: l10n.back,
             button: true,
             child: NearFixTapSpotlightTarget(
               borderRadius: 21,
@@ -274,10 +276,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ),
           ),
           const SizedBox(width: 16),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Change Password',
-              style: TextStyle(
+              l10n.changePassword,
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
                 color: _darkNavy,
@@ -290,7 +292,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 
-  Widget _buildLockHero() {
+  Widget _buildLockHero(NearFixLocalizations l10n) {
     return Column(
       children: [
         Container(
@@ -309,9 +311,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Update your account password',
-          style: TextStyle(
+        Text(
+          l10n.changePasswordSubtitle,
+          style: const TextStyle(
             fontSize: 15.5,
             fontWeight: FontWeight.w600,
             color: _darkNavy,
@@ -427,7 +429,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 
-  Widget _buildInfoCard() {
+  Widget _buildInfoCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -435,10 +437,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         borderRadius: BorderRadius.circular(14),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
+          const Padding(
             padding: EdgeInsets.only(top: 1),
             child: Icon(
               Icons.info_outline_rounded,
@@ -446,11 +448,11 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               size: 20,
             ),
           ),
-          SizedBox(width: 10),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Password must be at least 8 characters with a mix of letters, numbers and a special character.',
-              style: TextStyle(
+              l10n.passwordPolicyInfo,
+              style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: _darkNavy,
@@ -463,7 +465,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     );
   }
 
-  Widget _buildUpdatePasswordButton(BuildContext context) {
+  Widget _buildUpdatePasswordButton(BuildContext context, NearFixLocalizations l10n) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
       isNavigation: false,
@@ -484,10 +486,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             ),
           ],
         ),
-        child: const Center(
+        child: Center(
           child: Text(
-            'Update Password',
-            style: TextStyle(
+            l10n.updatePassword,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 16.5,
               fontWeight: FontWeight.w800,

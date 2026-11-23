@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../../bookings/screens/new_requests_screen.dart';
 import '../widgets/dashboard_stat_card.dart';
 import '../widgets/dashboard_wave_painter.dart';
@@ -108,6 +109,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       key: _spotlightKey,
       child: Scaffold(
@@ -140,9 +142,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Stronger Dashboard Title & Slate-grey Subtitle
-                        const Text(
-                          'Provider Dashboard',
-                          style: TextStyle(
+                        Text(
+                          l10n.providerDashboard,
+                          style: const TextStyle(
                             fontSize: 29,
                             fontWeight: FontWeight.w900,
                             color: NearFixPalette.navy,
@@ -150,9 +152,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                           ),
                         ),
                         const SizedBox(height: 3),
-                        const Text(
-                          'Manage your jobs and grow your business',
-                          style: TextStyle(
+                        Text(
+                          l10n.dashboardSubtitle,
+                          style: const TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w500,
                             color: NearFixPalette.slate,
@@ -174,9 +176,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             Expanded(
                               child: DashboardStatCard(
                                 icon: Icons.assignment_outlined,
-                                badgeText: 'NEW',
+                                badgeText: l10n.badgeNew,
                                 valueText: '5',
-                                label: 'New Requests',
+                                label: l10n.statNewRequests,
                                 isNavigation: true,
                                 onTap: _openNewRequests,
                               ),
@@ -185,9 +187,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             Expanded(
                               child: DashboardStatCard(
                                 icon: Icons.build_outlined,
-                                badgeText: 'ACTIVE',
+                                badgeText: l10n.badgeActive,
                                 valueText: '3',
-                                label: 'Active Jobs',
+                                label: l10n.statActiveJobs,
                                 onTap: () =>
                                     _showNotAvailable(context, 'Active Jobs'),
                               ),
@@ -202,7 +204,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                 icon: Icons.star_rounded,
                                 valueText: '4.8',
                                 subValueText: '(120)',
-                                label: 'Rating',
+                                label: l10n.statRating,
                                 onTap: () => _showNotAvailable(
                                     context, 'Ratings & Reviews'),
                               ),
@@ -213,7 +215,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                 icon: Icons.account_balance_wallet_outlined,
                                 badgeText: 'DEMO',
                                 valueText: 'LKR 12,450',
-                                label: 'Earnings',
+                                label: l10n.statEarnings,
                                 onTap: () => _showNotAvailable(
                                     context, 'Earnings Dashboard'),
                               ),
@@ -226,7 +228,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         UpcomingScheduleCard(
                           jobTitle: 'Tap Repair',
                           location: 'Colombo, Sri Lanka',
-                          statusText: 'Confirmed',
+                          statusText: l10n.statusConfirmed,
                           onViewAllTap: () =>
                               _showNotAvailable(context, "Today's Schedule"),
                         ),

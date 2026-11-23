@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// In-memory store for provider services preview state.
@@ -161,6 +162,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
   }
 
   void _handleSave() {
+    final l10n = NearFixLocalizations.of(context);
     if (_selectedServices.isEmpty) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -169,9 +171,9 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           backgroundColor: _darkNavy,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          content: const Text(
-            'Please select at least one service.',
-            style: TextStyle(
+          content: Text(
+            l10n.errSelectAtLeastOneService,
+            style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w600,
               fontSize: 14,
@@ -197,14 +199,14 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         backgroundColor: const Color(0xFF16A34A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-            SizedBox(width: 8),
+            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Services updated successfully',
-                style: TextStyle(
+                l10n.msgServicesSavedSuccess,
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
@@ -222,6 +224,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: _offWhite,
@@ -229,7 +232,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           bottom: false,
           child: Column(
             children: [
-              _buildHeader(context),
+              _buildHeader(context, l10n),
               Expanded(
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
@@ -237,13 +240,13 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildSelectServicesSection(),
+                      _buildSelectServicesSection(l10n),
                       const SizedBox(height: 22),
-                      _buildExperienceSection(),
+                      _buildExperienceSection(l10n),
                       const SizedBox(height: 22),
-                      _buildAboutYouSection(),
+                      _buildAboutYouSection(l10n),
                       const SizedBox(height: 28),
-                      _buildSaveButton(context),
+                      _buildSaveButton(context, l10n),
                     ],
                   ),
                 ),
@@ -255,7 +258,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, NearFixLocalizations l10n) {
     return Column(
       children: [
         Padding(
@@ -266,7 +269,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
               Align(
                 alignment: Alignment.centerLeft,
                 child: Semantics(
-                  label: 'Back',
+                  label: l10n.back,
                   button: true,
                   child: NearFixTapSpotlightTarget(
                     borderRadius: 22,
@@ -289,9 +292,9 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                   ),
                 ),
               ),
-              const Text(
-                'My Services',
-                style: TextStyle(
+              Text(
+                l10n.myServices,
+                style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
                   color: _darkNavy,
@@ -306,9 +309,9 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Services',
-              style: TextStyle(
+            Text(
+              l10n.services,
+              style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
                 color: _primaryOrange,
@@ -335,13 +338,13 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     );
   }
 
-  Widget _buildSelectServicesSection() {
+  Widget _buildSelectServicesSection(NearFixLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Select Your Services',
-          style: TextStyle(
+        Text(
+          l10n.selectServicesHero,
+          style: const TextStyle(
             fontSize: 18.5,
             fontWeight: FontWeight.w900,
             color: _darkNavy,
@@ -349,9 +352,9 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           ),
         ),
         const SizedBox(height: 3),
-        const Text(
-          'Choose the services you provide',
-          style: TextStyle(
+        Text(
+          l10n.chooseServicesProvided,
+          style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
             color: _slateGrey,
@@ -362,14 +365,14 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           final isSelected = _selectedServices.contains(service.title);
           return Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: _buildServiceRow(service, isSelected),
+            child: _buildServiceRow(service, isSelected, l10n),
           );
         }),
       ],
     );
   }
 
-  Widget _buildServiceRow(_ServiceOption service, bool isSelected) {
+  Widget _buildServiceRow(_ServiceOption service, bool isSelected, NearFixLocalizations l10n) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _toggleService(service.title),
@@ -412,7 +415,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
             // Service Name
             Expanded(
               child: Text(
-                service.title,
+                l10n.serviceTitle(service.title),
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
@@ -445,13 +448,13 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     );
   }
 
-  Widget _buildExperienceSection() {
+  Widget _buildExperienceSection(NearFixLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Years of Experience',
-          style: TextStyle(
+        Text(
+          l10n.yearsOfExperience,
+          style: const TextStyle(
             fontSize: 16.5,
             fontWeight: FontWeight.w800,
             color: _darkNavy,
@@ -493,7 +496,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                 return DropdownMenuItem<String>(
                   value: choice,
                   child: Text(
-                    choice,
+                    l10n.experienceChoice(choice),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
@@ -516,17 +519,17 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     );
   }
 
-  Widget _buildAboutYouSection() {
+  Widget _buildAboutYouSection(NearFixLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Row(
+        Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Text(
-              'About You',
-              style: TextStyle(
+              l10n.aboutYou,
+              style: const TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w800,
                 color: _darkNavy,
@@ -534,8 +537,8 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
               ),
             ),
             Text(
-              'Brief bio',
-              style: TextStyle(
+              l10n.briefBio,
+              style: const TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
                 color: _slateGrey,
@@ -574,12 +577,12 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                   maxLength,
                 }) =>
                     null,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   border: InputBorder.none,
                   isDense: true,
                   contentPadding: EdgeInsets.zero,
-                  hintText: 'Tell customers about your experience and skills...',
-                  hintStyle: TextStyle(
+                  hintText: l10n.aboutYouHint,
+                  hintStyle: const TextStyle(
                     fontSize: 14,
                     color: Color(0xFF94A3B8),
                   ),
@@ -610,7 +613,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     );
   }
 
-  Widget _buildSaveButton(BuildContext context) {
+  Widget _buildSaveButton(BuildContext context, NearFixLocalizations l10n) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
       isNavigation: false,
@@ -631,10 +634,10 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
             ),
           ],
         ),
-        child: const Center(
+        child: Center(
           child: Text(
-            'Save',
-            style: TextStyle(
+            l10n.save,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 17,
               fontWeight: FontWeight.w800,

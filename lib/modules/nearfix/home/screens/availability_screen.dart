@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// In-memory store for provider availability preview state.
@@ -226,9 +227,10 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   }
 
   void _handleSave() {
+    final l10n = NearFixLocalizations.of(context);
     // 1. Validate working days
     if (_selectedDays.isEmpty) {
-      _showError('Please select at least one working day.');
+      _showError(l10n.errSelectAtLeastOneDay);
       return;
     }
 
@@ -236,7 +238,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     final startMinutes = _startTime.hour * 60 + _startTime.minute;
     final endMinutes = _endTime.hour * 60 + _endTime.minute;
     if (endMinutes <= startMinutes) {
-      _showError('End time must be later than start time.');
+      _showError(l10n.errEndTimeLater);
       return;
     }
 
@@ -244,11 +246,11 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     final hasStart = _vacationStartDate != null;
     final hasEnd = _vacationEndDate != null;
     if ((hasStart && !hasEnd) || (!hasStart && hasEnd)) {
-      _showError('Please select both vacation start and end dates.');
+      _showError(l10n.errVacationBothDates);
       return;
     }
     if (hasStart && hasEnd && _vacationEndDate!.isBefore(_vacationStartDate!)) {
-      _showError('Vacation end date cannot be earlier than start date.');
+      _showError(l10n.errVacationEndBeforeStart);
       return;
     }
 
@@ -271,14 +273,14 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
         backgroundColor: const Color(0xFF16A34A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-            SizedBox(width: 8),
+            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Availability settings updated successfully',
-                style: TextStyle(
+                l10n.msgAvailabilitySavedSuccess,
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
@@ -295,7 +297,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   }
 
   @override
+  @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: _offWhite,
@@ -320,7 +324,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                 SafeArea(
                   child: Column(
                     children: [
-                      _buildHeader(context),
+                      _buildHeader(context, l10n),
                       Expanded(
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -328,17 +332,17 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildWorkingDaysCard(),
+                              _buildWorkingDaysCard(l10n),
                               const SizedBox(height: 16),
-                              _buildWorkingHoursCard(),
+                              _buildWorkingHoursCard(l10n),
                               const SizedBox(height: 16),
-                              _buildVacationModeCard(),
+                              _buildVacationModeCard(l10n),
                               const SizedBox(height: 16),
-                              _buildVacationDatesCard(),
+                              _buildVacationDatesCard(l10n),
                               const SizedBox(height: 16),
-                              _buildEmergencyPauseCard(),
+                              _buildEmergencyPauseCard(l10n),
                               const SizedBox(height: 24),
-                              _buildSaveButton(context),
+                              _buildSaveButton(context, l10n),
                             ],
                           ),
                         ),
@@ -354,13 +358,13 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, NearFixLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
       child: Row(
         children: [
           Semantics(
-            label: 'Back',
+            label: l10n.back,
             button: true,
             child: NearFixTapSpotlightTarget(
               borderRadius: 21,
@@ -385,10 +389,10 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             ),
           ),
           const SizedBox(width: 16),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Availability',
-              style: TextStyle(
+              l10n.availability,
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
                 color: _darkNavy,
@@ -401,9 +405,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     );
   }
 
-  Widget _buildWorkingDaysCard() {
+  Widget _buildWorkingDaysCard(NearFixLocalizations l10n) {
     final activeCount = _selectedDays.length;
-    final activeText = activeCount == 1 ? '1 day active' : '$activeCount days active';
+    final activeText = l10n.daysActiveCount(activeCount);
 
     return Container(
       width: double.infinity,
@@ -427,23 +431,23 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Working Days',
-                      style: TextStyle(
+                      l10n.workingDays,
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: _darkNavy,
                         letterSpacing: -0.2,
                       ),
                     ),
-                    SizedBox(height: 3),
+                    const SizedBox(height: 3),
                     Text(
-                      'Select the days you are available',
-                      style: TextStyle(
+                      l10n.selectDaysAvailable,
+                      style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
                         color: _slateGrey,
@@ -475,9 +479,11 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: _days.map((day) {
               final isSelected = _selectedDays.contains(day.id);
+              final localizedLetter = l10n.dayLetter(day.id);
+              final localizedFullName = l10n.dayName(day.id);
               return Semantics(
                 key: ValueKey('day_${day.fullName}'),
-                label: day.fullName,
+                label: localizedFullName,
                 selected: isSelected,
                 button: true,
                 child: GestureDetector(
@@ -501,7 +507,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                     ),
                     child: Center(
                       child: Text(
-                        day.label,
+                        localizedLetter.isNotEmpty ? localizedLetter : day.label,
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w800,
@@ -519,7 +525,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     );
   }
 
-  Widget _buildWorkingHoursCard() {
+  Widget _buildWorkingHoursCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -538,9 +544,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Working Hours',
-            style: TextStyle(
+          Text(
+            l10n.workingHours,
+            style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
               color: _darkNavy,
@@ -548,9 +554,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             ),
           ),
           const SizedBox(height: 3),
-          const Text(
-            'Set your available time slots',
-            style: TextStyle(
+          Text(
+            l10n.setWorkingHoursHero,
+            style: const TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w500,
               color: _slateGrey,
@@ -561,7 +567,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             children: [
               Expanded(
                 child: _buildTimePickerField(
-                  label: 'Start Time',
+                  label: l10n.startTime,
                   timeString: _formatTime(_startTime),
                   onTap: _pickStartTime,
                 ),
@@ -569,7 +575,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
               const SizedBox(width: 14),
               Expanded(
                 child: _buildTimePickerField(
-                  label: 'End Time',
+                  label: l10n.endTime,
                   timeString: _formatTime(_endTime),
                   onTap: _pickEndTime,
                 ),
@@ -639,7 +645,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     );
   }
 
-  Widget _buildVacationModeCard() {
+  Widget _buildVacationModeCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -657,23 +663,23 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       child: Row(
         children: [
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Vacation Mode',
-                  style: TextStyle(
+                  l10n.vacationMode,
+                  style: const TextStyle(
                     fontSize: 16.5,
                     fontWeight: FontWeight.w800,
                     color: _darkNavy,
                     letterSpacing: -0.2,
                   ),
                 ),
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
                 Text(
-                  'Temporarily hide your profile from new booking requests.',
-                  style: TextStyle(
+                  l10n.vacationModeSubtitle,
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: _slateGrey,
@@ -701,7 +707,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     );
   }
 
-  Widget _buildVacationDatesCard() {
+  Widget _buildVacationDatesCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -720,9 +726,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Set Vacation Dates (Optional)',
-            style: TextStyle(
+          Text(
+            l10n.setVacationDates,
+            style: const TextStyle(
               fontSize: 16.5,
               fontWeight: FontWeight.w800,
               color: _darkNavy,
@@ -734,16 +740,20 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             children: [
               Expanded(
                 child: _buildDatePickerTile(
-                  label: 'From',
-                  dateString: _formatDate(_vacationStartDate),
+                  label: l10n.from,
+                  dateString: _vacationStartDate != null
+                      ? _formatDate(_vacationStartDate)
+                      : l10n.selectDate,
                   onTap: _pickVacationStartDate,
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: _buildDatePickerTile(
-                  label: 'To',
-                  dateString: _formatDate(_vacationEndDate),
+                  label: l10n.to,
+                  dateString: _vacationEndDate != null
+                      ? _formatDate(_vacationEndDate)
+                      : l10n.selectDate,
                   onTap: _pickVacationEndDate,
                 ),
               ),
@@ -794,12 +804,10 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                     dateString,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
-                      color: dateString == 'Select date'
-                          ? _slateGrey
-                          : _darkNavy,
+                      color: _darkNavy,
                     ),
                   ),
                 ],
@@ -816,7 +824,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     );
   }
 
-  Widget _buildEmergencyPauseCard() {
+  Widget _buildEmergencyPauseCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -846,10 +854,10 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                       size: 20,
                     ),
                     const SizedBox(width: 6),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Emergency Pause',
-                        style: TextStyle(
+                        l10n.emergencyPause,
+                        style: const TextStyle(
                           fontSize: 16.5,
                           fontWeight: FontWeight.w800,
                           color: _darkNavy,
@@ -860,9 +868,9 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
                   ],
                 ),
                 const SizedBox(height: 4),
-                const Text(
-                  'Stop receiving new requests immediately (use in case of emergency).',
-                  style: TextStyle(
+                Text(
+                  l10n.emergencyPauseSubtitle,
+                  style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                     color: _slateGrey,
@@ -890,7 +898,7 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     );
   }
 
-  Widget _buildSaveButton(BuildContext context) {
+  Widget _buildSaveButton(BuildContext context, NearFixLocalizations l10n) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
       isNavigation: false,
@@ -911,10 +919,10 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
             ),
           ],
         ),
-        child: const Center(
+        child: Center(
           child: Text(
-            'Save',
-            style: TextStyle(
+            l10n.save,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 17,
               fontWeight: FontWeight.w800,

@@ -14,6 +14,7 @@ import 'package:aran/modules/nearfix/home/screens/service_area_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/account_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/change_password_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/language_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/notification_preferences_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
@@ -3519,7 +3520,7 @@ void main() {
     );
 
     testWidgets(
-      'Language dialog displays English, Sinhala, and Tamil choices and updates selection',
+      'Language option navigates to LanguageSettingsScreen, disables Sinhala with Coming Soon, allows selecting Tamil, and Save Language automatically returns to AccountSettingsScreen',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -3530,27 +3531,62 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Open Language dialog
+        // 1. Open Language screen and verify initial options
         await tester.tap(find.text('Language'));
         await tester.pumpAndSettle();
 
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
         expect(find.text('Choose your app language'), findsOneWidget);
         expect(find.text('English'), findsOneWidget);
-        expect(find.text('සිංහල'), findsOneWidget);
-        expect(find.text('தமிழ்'), findsOneWidget);
+        expect(find.text('සිංහල (Sinhala)'), findsOneWidget);
+        expect(find.text('Coming Soon'), findsOneWidget);
+        expect(find.text('தமிழ் (Tamil)'), findsOneWidget);
 
-        // Select Sinhala
-        await tester.tap(find.text('සිංහල'));
+        // Initially English is saved and selected; Save Language is not shown
+        expect(find.text('Save Language'), findsNothing);
+
+        // 2. Tapping disabled Sinhala shows notice, does NOT select it, does not show Save, does not leave
+        await tester.tap(find.text('සිංහල (Sinhala)'));
         await tester.pumpAndSettle();
 
-        // Save Language
+        expect(find.text('Sinhala language is not available yet.'), findsOneWidget);
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.text('Save Language'), findsNothing);
+        expect(DemoAccountSettingsStore.selectedLanguage, 'English');
+
+        // 3. Select Tamil (supported, different from saved) -> Save Language appears
+        await tester.tap(find.text('தமிழ் (Tamil)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Save Language'), findsOneWidget);
+
+        // Tap Save Language -> returns to AccountSettingsScreen
         await tester.tap(find.text('Save Language'));
         await tester.pumpAndSettle();
 
-        // Dialog dismissed and notice displayed
-        expect(find.text('Choose your app language'), findsNothing);
-        expect(find.text('Language set to සිංහල (Preview only)'), findsOneWidget);
-        expect(DemoAccountSettingsStore.selectedLanguage, 'සිංහල');
+        expect(find.byType(LanguageSettingsScreen), findsNothing);
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+        expect(DemoAccountSettingsStore.selectedLanguage, 'தமிழ் (Tamil)');
+
+        // 4. Re-open Language: Tamil is now saved; Account Settings displays "மொழி"
+        expect(find.text('மொழி'), findsOneWidget);
+        await tester.tap(find.text('மொழி'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.text('மொழியைச் சேமிக்கவும்'), findsNothing);
+
+        // Select English (different from saved Tamil) -> Save Language appears
+        await tester.tap(find.text('English'));
+        await tester.pumpAndSettle();
+        expect(find.text('மொழியைச் சேமிக்கவும்'), findsOneWidget);
+
+        await tester.tap(find.text('மொழியைச் சேமிக்கவும்'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageSettingsScreen), findsNothing);
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+        expect(DemoAccountSettingsStore.selectedLanguage, 'English');
+        expect(find.text('Language'), findsOneWidget);
       },
     );
 
@@ -4157,6 +4193,189 @@ void main() {
         expect(reloadedSwitches.length, 2);
         expect(reloadedSwitches[0].value, isFalse);
         expect(reloadedSwitches[1].value, isTrue);
+      },
+    );
+  });
+
+  group('LanguageSettingsScreen Tests', () {
+    testWidgets(
+      'renders initial state matching design reference with default English, disabled Sinhala with Coming Soon badge, and no Save button when unchanged',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: LanguageSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Back button
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // Hero translation icon & subtitle
+        expect(find.byIcon(Icons.translate_rounded), findsOneWidget);
+        expect(find.text('Choose your app language'), findsOneWidget);
+
+        // Three options
+        expect(find.text('English'), findsOneWidget);
+        expect(find.text('සිංහල (Sinhala)'), findsOneWidget);
+        expect(find.text('Coming Soon'), findsOneWidget);
+        expect(find.text('தமிழ் (Tamil)'), findsOneWidget);
+
+        // Save Language button is NOT shown when selection has not changed from saved preference
+        expect(find.text('Save Language'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'tapping disabled Sinhala row shows Coming Soon notice without selecting it or showing Save button',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: LanguageSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap disabled Sinhala
+        await tester.tap(find.text('සිංහල (Sinhala)'));
+        await tester.pumpAndSettle();
+
+        // Short message appears
+        expect(
+          find.text('Sinhala language is not available yet.'),
+          findsOneWidget,
+        );
+
+        // Save Language button must NOT appear
+        expect(find.text('Save Language'), findsNothing);
+
+        // Store remains unchanged
+        expect(DemoAccountSettingsStore.selectedLanguage, 'English');
+      },
+    );
+
+    testWidgets(
+      'selecting supported Tamil option shows Save Language button, saving updates store and shows feedback',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: LanguageSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Initially no Save Language button
+        expect(find.text('Save Language'), findsNothing);
+
+        // Select Tamil
+        await tester.tap(find.text('தமிழ் (Tamil)'));
+        await tester.pumpAndSettle();
+
+        // Save Language button now visible
+        expect(find.text('Save Language'), findsOneWidget);
+
+        // Tap Save Language
+        await tester.tap(find.text('Save Language'));
+        await tester.pump();
+
+        // Verify notice displayed
+        expect(
+          find.text('Language set to தமிழ் (Tamil)'),
+          findsOneWidget,
+        );
+
+        // Verify store updated
+        expect(DemoAccountSettingsStore.selectedLanguage, 'தமிழ் (Tamil)');
+      },
+    );
+
+    testWidgets(
+      'normalizes and defaults to English if store was previously set to Sinhala',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        DemoAccountSettingsStore.selectedLanguage = 'සිංහල (Sinhala)';
+
+        await tester.pumpWidget(
+          const MaterialApp(home: LanguageSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Sinhala cannot be the selected language; defaults safely to English
+        // No Save Language button when unchanged
+        expect(find.text('Save Language'), findsNothing);
+
+        // Tapping Sinhala still shows Coming Soon notice
+        await tester.tap(find.text('සිංහල (Sinhala)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sinhala language is not available yet.'), findsOneWidget);
+        expect(find.text('Save Language'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'verifies Language label and screen title in both English ("Language") and Tamil ("மொழி")',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // 1. In English mode:
+        DemoAccountSettingsStore.selectedLanguage = 'English';
+        await tester.pumpWidget(
+          const MaterialApp(home: AccountSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('English / සිංහල / தமிழ்'), findsOneWidget);
+
+        await tester.tap(find.text('Language'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('Save Language'), findsNothing);
+
+        await tester.tap(find.text('தமிழ் (Tamil)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Save Language'), findsOneWidget);
+
+        await tester.tap(find.text('Save Language'));
+        await tester.pumpAndSettle();
+
+        // 2. In Tamil mode:
+        expect(DemoAccountSettingsStore.selectedLanguage, 'தமிழ் (Tamil)');
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+        expect(find.text('மொழி'), findsOneWidget);
+        expect(find.text('English / සිංහල / தமிழ்'), findsOneWidget);
+
+        await tester.tap(find.text('மொழி'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.text('மொழி'), findsOneWidget);
+        expect(find.text('மொழியைச் சேமிக்கவும்'), findsNothing);
+
+        await tester.tap(find.text('English'));
+        await tester.pumpAndSettle();
+        expect(find.text('மொழியைச் சேமிக்கவும்'), findsOneWidget);
+
+        await tester.tap(find.text('மொழியைச் சேமிக்கவும்'));
+        await tester.pumpAndSettle();
+
+        expect(DemoAccountSettingsStore.selectedLanguage, 'English');
+        expect(find.text('Language'), findsOneWidget);
       },
     );
   });

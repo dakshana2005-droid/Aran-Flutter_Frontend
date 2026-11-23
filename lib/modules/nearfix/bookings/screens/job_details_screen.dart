@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../l10n/nearfix_localizations.dart';
 import '../../home/screens/provider_dashboard_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
@@ -52,6 +53,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     final draft = DemoQuoteStore.getDraft(widget.request.effectiveId);
     final bool isQuoteSent = draft != null && draft.isSent;
 
@@ -82,7 +84,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                     child: Row(
                       children: [
                         Semantics(
-                          label: 'Back',
+                          label: l10n.back,
                           button: true,
                           child: NearFixTapSpotlightTarget(
                             isCircle: true,
@@ -109,11 +111,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             ),
                           ),
                         ),
-                        const Expanded(
+                        Expanded(
                           child: Center(
                             child: Text(
-                              'Job Details',
-                              style: TextStyle(
+                              l10n.jobDetails,
+                              style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
                                 color: NearFixPalette.navy,
@@ -169,9 +171,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 10),
-                                  const Text(
-                                    'Request Accepted',
-                                    style: TextStyle(
+                                  Text(
+                                    l10n.jobAccepted,
+                                    style: const TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFF166534),
@@ -298,9 +300,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const Text(
-                                            'Requested Time',
-                                            style: TextStyle(
+                                          Text(
+                                            l10n.requestedTime,
+                                            style: const TextStyle(
                                               fontSize: 15.5,
                                               fontWeight: FontWeight.w800,
                                               color: NearFixPalette.navy,
@@ -355,9 +357,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const Text(
-                                            'Service Area',
-                                            style: TextStyle(
+                                          Text(
+                                            l10n.serviceArea,
+                                            style: const TextStyle(
                                               fontSize: 15.5,
                                               fontWeight: FontWeight.w800,
                                               color: NearFixPalette.navy,
@@ -406,9 +408,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 14),
-                                    const Text(
-                                      'Customer Note',
-                                      style: TextStyle(
+                                    Text(
+                                      l10n.customerNote,
+                                      style: const TextStyle(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w800,
                                         color: NearFixPalette.navy,
@@ -491,8 +493,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     children: [
                                       Text(
                                         isQuoteSent
-                                            ? 'Awaiting Customer Approval'
-                                            : 'Quote not sent',
+                                            ? l10n.awaitingCustomerApproval
+                                            : l10n.quoteNotSent,
                                         style: const TextStyle(
                                           fontSize: 15.5,
                                           fontWeight: FontWeight.w800,
@@ -548,10 +550,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     ),
                                   ],
                                 ),
-                                child: const Center(
+                                child: Center(
                                   child: Text(
-                                    'Done',
-                                    style: TextStyle(
+                                    l10n.done,
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 16,
                                       fontWeight: FontWeight.w800,

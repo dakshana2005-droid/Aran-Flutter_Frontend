@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// In-memory store for provider service area preview state.
@@ -127,6 +128,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
   }
 
   Future<void> _showAddAreaDialog() async {
+    final l10n = NearFixLocalizations.of(context);
     final textController = TextEditingController();
     String? errorMessage;
 
@@ -139,7 +141,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
               final raw = textController.text.trim();
               if (raw.isEmpty) {
                 setDialogState(() {
-                  errorMessage = 'Please enter an area name.';
+                  errorMessage = l10n.errAreaNameEmpty;
                 });
                 return;
               }
@@ -150,7 +152,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
 
               if (isDuplicate) {
                 setDialogState(() {
-                  errorMessage = 'This area has already been added.';
+                  errorMessage = l10n.errAreaDuplicate;
                 });
                 return;
               }
@@ -189,10 +191,10 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                           ),
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
+                        Expanded(
                           child: Text(
-                            'Add Service Area',
-                            style: TextStyle(
+                            l10n.addServiceAreaDialogTitle,
+                            style: const TextStyle(
                               fontSize: 18,
                               fontWeight: FontWeight.w800,
                               color: _darkNavy,
@@ -203,9 +205,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Enter the name of the area or suburb you offer services in.',
-                      style: TextStyle(
+                    Text(
+                      l10n.enterAreaNameDescription,
+                      style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
                         color: _slateGrey,
@@ -218,7 +220,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                       autofocus: true,
                       textCapitalization: TextCapitalization.words,
                       decoration: InputDecoration(
-                        hintText: 'e.g. Colombo 03, Mount Lavinia',
+                        hintText: l10n.areaNameExampleHint,
                         hintStyle: const TextStyle(
                           fontSize: 14,
                           color: Color(0xFF94A3B8),
@@ -262,9 +264,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                       children: [
                         TextButton(
                           onPressed: () => Navigator.of(dialogContext).pop(),
-                          child: const Text(
-                            'Cancel',
-                            style: TextStyle(
+                          child: Text(
+                            l10n.cancel,
+                            style: const TextStyle(
                               fontSize: 14.5,
                               fontWeight: FontWeight.w600,
                               color: _slateGrey,
@@ -294,9 +296,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                                 ),
                               ],
                             ),
-                            child: const Text(
-                              'Add Area',
-                              style: TextStyle(
+                            child: Text(
+                              l10n.addArea,
+                              style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 14.5,
                                 fontWeight: FontWeight.w700,
@@ -317,6 +319,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
   }
 
   void _handleSave() {
+    final l10n = NearFixLocalizations.of(context);
     if (_selectedAreas.isEmpty) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -325,9 +328,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
           backgroundColor: _darkNavy,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          content: const Text(
-            'Please select at least one service area.',
-            style: TextStyle(
+          content: Text(
+            l10n.errSelectAtLeastOneArea,
+            style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w600,
               fontSize: 14,
@@ -351,14 +354,14 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
         backgroundColor: const Color(0xFF16A34A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-            SizedBox(width: 8),
+            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Service area updated successfully',
-                style: TextStyle(
+                l10n.msgServiceAreaSavedSuccess,
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
@@ -376,6 +379,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: _offWhite,
@@ -400,7 +404,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                 SafeArea(
                   child: Column(
                     children: [
-                      _buildHeader(context),
+                      _buildHeader(context, l10n),
                       Expanded(
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -408,13 +412,13 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _buildDescription(),
+                              _buildDescription(l10n),
                               const SizedBox(height: 18),
-                              _buildServiceRadiusCard(),
+                              _buildServiceRadiusCard(l10n),
                               const SizedBox(height: 18),
-                              _buildSelectedAreasCard(),
+                              _buildSelectedAreasCard(l10n),
                               const SizedBox(height: 28),
-                              _buildSaveButton(context),
+                              _buildSaveButton(context, l10n),
                             ],
                           ),
                         ),
@@ -430,13 +434,13 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, NearFixLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
       child: Row(
         children: [
           Semantics(
-            label: 'Back',
+            label: l10n.back,
             button: true,
             child: NearFixTapSpotlightTarget(
               borderRadius: 21,
@@ -461,9 +465,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
             ),
           ),
           const SizedBox(width: 16),
-          const Text(
-            'Service Area',
-            style: TextStyle(
+          Text(
+            l10n.serviceArea,
+            style: const TextStyle(
               fontSize: 22,
               fontWeight: FontWeight.w900,
               color: _darkNavy,
@@ -475,10 +479,10 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     );
   }
 
-  Widget _buildDescription() {
-    return const Text(
-      'Set the locations where you offer\nyour services.',
-      style: TextStyle(
+  Widget _buildDescription(NearFixLocalizations l10n) {
+    return Text(
+      l10n.setLocationsDescription,
+      style: const TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w600,
         color: _darkNavy,
@@ -488,7 +492,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     );
   }
 
-  Widget _buildServiceRadiusCard() {
+  Widget _buildServiceRadiusCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -526,23 +530,23 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Service Radius',
-                      style: TextStyle(
+                      l10n.serviceRadius,
+                      style: const TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
                         color: _darkNavy,
                         letterSpacing: -0.2,
                       ),
                     ),
-                    SizedBox(height: 3),
+                    const SizedBox(height: 3),
                     Text(
-                      'Receive jobs within this distance\nfrom your location.',
-                      style: TextStyle(
+                      l10n.withinServiceRadius,
+                      style: const TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
                         color: _slateGrey,
@@ -604,7 +608,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     );
   }
 
-  Widget _buildSelectedAreasCard() {
+  Widget _buildSelectedAreasCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -637,7 +641,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Selected Areas (${_selectedAreas.length})',
+                        '${l10n.selectedAreas} (${_selectedAreas.length})',
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -660,9 +664,9 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                     color: const Color(0xFFFFF3E5),
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: const Text(
-                    '+ Add Area',
-                    style: TextStyle(
+                  child: Text(
+                    '+ ${l10n.addArea}',
+                    style: const TextStyle(
                       color: _primaryOrange,
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
@@ -677,10 +681,10 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
             Container(
               padding: const EdgeInsets.symmetric(vertical: 20),
               alignment: Alignment.center,
-              child: const Text(
-                'No service areas selected.\nPlease add at least one area.',
+              child: Text(
+                l10n.noAreasSelected,
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
                   color: _slateGrey,
@@ -756,7 +760,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
     );
   }
 
-  Widget _buildSaveButton(BuildContext context) {
+  Widget _buildSaveButton(BuildContext context, NearFixLocalizations l10n) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
       isNavigation: false,
@@ -777,19 +781,19 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
             ),
           ],
         ),
-        child: const Center(
+        child: Center(
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              const Icon(
                 Icons.check_rounded,
                 color: Colors.white,
                 size: 20,
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Text(
-                'Save Changes',
-                style: TextStyle(
+                l10n.saveChanges,
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16.5,
                   fontWeight: FontWeight.w800,

@@ -1,0 +1,907 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+
+import '../modules/nearfix/home/screens/account_settings_screen.dart';
+
+/// Supported locale notifier that updates the entire application's locale reactively.
+class NearFixLocaleNotifier {
+  static final ValueNotifier<Locale> localeNotifier =
+      ValueNotifier<Locale>(_initialLocale());
+
+  static Locale get currentLocale => localeNotifier.value;
+
+  static Locale _initialLocale() {
+    final language = DemoAccountSettingsStore.selectedLanguage;
+    return languageToLocale(language);
+  }
+
+  static Locale languageToLocale(String language) {
+    if (language.startsWith('සිංහල') || language == 'si') {
+      return const Locale('si');
+    }
+    if (language.startsWith('தமிழ்') || language == 'ta') {
+      return const Locale('ta');
+    }
+    return const Locale('en');
+  }
+
+  static String localeToLanguage(Locale locale) {
+    switch (locale.languageCode) {
+      case 'si':
+        return 'සිංහල (Sinhala)';
+      case 'ta':
+        return 'தமிழ் (Tamil)';
+      default:
+        return 'English';
+    }
+  }
+
+  static void setLocale(Locale newLocale) {
+    localeNotifier.value = newLocale;
+    NearFixLocalizations._current = NearFixLocalizations(newLocale);
+    DemoAccountSettingsStore.selectedLanguage = localeToLanguage(newLocale);
+  }
+
+  static void setLanguage(String language) {
+    final loc = languageToLocale(language);
+    setLocale(loc);
+  }
+
+  static void reset() {
+    setLocale(const Locale('en'));
+  }
+}
+
+/// Complete Trilingual Localizations for NearFix Provider App.
+/// Supports English (en), Sinhala (si), and Tamil (ta).
+class NearFixLocalizations {
+  final Locale locale;
+
+  NearFixLocalizations(this.locale);
+
+  static NearFixLocalizations _current =
+      NearFixLocalizations(NearFixLocaleNotifier.currentLocale);
+
+  static NearFixLocalizations get current => _current;
+
+  static NearFixLocalizations of([BuildContext? context]) {
+    if (context != null) {
+      final loc =
+          Localizations.of<NearFixLocalizations>(context, NearFixLocalizations);
+      if (loc != null) return loc;
+    }
+    final storeLang = DemoAccountSettingsStore.selectedLanguage;
+    final storeLocale = NearFixLocaleNotifier.languageToLocale(storeLang);
+    if (_current.locale != storeLocale) {
+      _current = NearFixLocalizations(storeLocale);
+    }
+    return _current;
+  }
+
+  static const LocalizationsDelegate<NearFixLocalizations> delegate =
+      _NearFixLocalizationsDelegate();
+
+  static const List<Locale> supportedLocales = [
+    Locale('en'),
+    Locale('si'),
+    Locale('ta'),
+  ];
+
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates = [
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ];
+
+  String get languageCode => locale.languageCode;
+  bool get isSinhala => languageCode == 'si';
+  bool get isTamil => languageCode == 'ta';
+
+  // --- Common / Navigation ---
+  String get home => isTamil
+      ? 'முகப்பு'
+      : (isSinhala ? 'මුල් පිටුව' : 'Home');
+  String get jobs => isTamil
+      ? 'பணிகள்'
+      : (isSinhala ? 'රැකියා' : 'Jobs');
+  String get myJobs => isTamil
+      ? 'எனது பணிகள்'
+      : (isSinhala ? 'මගේ රැකියා' : 'My Jobs');
+  String get profile => isTamil
+      ? 'சுயவிவரம்'
+      : (isSinhala ? 'පැතිකඩ' : 'Profile');
+  String get back => isTamil
+      ? 'பின்செல்'
+      : (isSinhala ? 'ආපසු' : 'Back');
+  String get cancel => isTamil
+      ? 'ரத்துசெய்'
+      : (isSinhala ? 'අවලංගු කරන්න' : 'Cancel');
+  String get save => isTamil
+      ? 'சேமிக்கவும்'
+      : (isSinhala ? 'සුරකින්න' : 'Save');
+  String get saveChanges => isTamil
+      ? 'மாற்றங்களைச் சேமிக்கவும்'
+      : (isSinhala ? 'වෙනස්කම් සුරකින්න' : 'Save Changes');
+  String get viewAll => isTamil
+      ? 'அனைத்தையும் பார்க்க'
+      : (isSinhala ? 'සියල්ල බලන්න' : 'View All');
+  String get viewDetails => isTamil
+      ? 'விவரங்களைப் பார்க்க'
+      : (isSinhala ? 'විස්තර බලන්න' : 'View Details');
+  String get notifications => isTamil
+      ? 'அறிவிப்புகள்'
+      : (isSinhala ? 'දැනුම්දීම්' : 'Notifications');
+  String get done => isTamil
+      ? 'முடிந்தது'
+      : (isSinhala ? 'අවසන්' : 'Done');
+
+  // --- Provider Dashboard ---
+  String get providerDashboard => isTamil
+      ? 'சேவை வழங்குநர் முகப்புப்பலகை'
+      : (isSinhala ? 'සේවා සපයන්නාගේ පුවරුව' : 'Provider Dashboard');
+  String get dashboardSubtitle => isTamil
+      ? 'உங்கள் பணிகளை நிர்வகித்து வியாபாரத்தை வளர்க்கவும்'
+      : (isSinhala
+          ? 'ඔබේ රැකියා කළමනාකරණය කර ව්‍යාපාරය දියුණු කරගන්න'
+          : 'Manage your jobs and grow your business');
+  String get verifiedProvider => isTamil
+      ? 'சரிபார்க்கப்பட்ட வழங்குநர்'
+      : (isSinhala ? 'තහවුරු කළ සේවා සපයන්නා' : 'Verified Provider');
+  String get statNewRequests => isTamil
+      ? 'புதிய கோரிக்கைகள்'
+      : (isSinhala ? 'නව ඉල්ලීම්' : 'New Requests');
+  String get badgeNew => isTamil
+      ? 'புதியது'
+      : (isSinhala ? 'නව' : 'NEW');
+  String get statActiveJobs => isTamil
+      ? 'செயலில் உள்ள பணிகள்'
+      : (isSinhala ? 'ක්‍රියාකාරී රැකියා' : 'Active Jobs');
+  String get badgeActive => isTamil
+      ? 'செயலில்'
+      : (isSinhala ? 'ක්‍රියාකාරී' : 'ACTIVE');
+  String get statEarnings => isTamil
+      ? 'வருமானம்'
+      : (isSinhala ? 'ඉපැයීම්' : 'Earnings');
+  String get badgeThisMonth => isTamil
+      ? 'இந்த மாதம்'
+      : (isSinhala ? 'මෙම මස' : 'THIS MONTH');
+  String get statRating => isTamil
+      ? 'மதிப்பீடு'
+      : (isSinhala ? 'ශ්‍රේණිගත කිරීම' : 'Rating');
+  String get badgeRating => isTamil
+      ? 'மதிப்பீடு'
+      : (isSinhala ? 'ශ්‍රේණිගතය' : 'RATING');
+  String reviewsCount(int count) => isTamil
+      ? '($count மதிப்புரைகள்)'
+      : (isSinhala ? '($count සමාලෝචන)' : '($count reviews)');
+  String get upcomingToday => isTamil
+      ? 'இன்று வரவிருப்பவை'
+      : (isSinhala ? 'අද ඉදිරියට ඇති දේ' : 'Upcoming Today');
+  String get statusConfirmed => isTamil
+      ? 'உறுதிப்படுத்தப்பட்டது'
+      : (isSinhala ? 'තහවුරු කර ඇත' : 'Confirmed');
+
+  // --- Provider Profile ---
+  String get providerProfile => isTamil
+      ? 'சேவை வழங்குநர் சுயவிவரம்'
+      : (isSinhala ? 'සේවා සපයන්නාගේ පැතිකඩ' : 'Provider Profile');
+  String get editProfile => isTamil
+      ? 'சுயவிவரத்தைத் திருத்து'
+      : (isSinhala ? 'පැතිකඩ සංස්කරණය' : 'Edit Profile');
+  String get myServices => isTamil
+      ? 'எனது சேவைகள்'
+      : (isSinhala ? 'මගේ සේවාවන්' : 'My Services');
+  String get myServicesSubtitle => isTamil
+      ? 'வழங்கப்படும் சேவைகள் மற்றும் திறன்களை நிர்வகிக்கவும்'
+      : (isSinhala
+          ? 'ලබා දෙන සේවාවන් සහ කුසලතා කළමනාකරණය කරන්න'
+          : 'Manage services and skills offered');
+  String get serviceArea => isTamil
+      ? 'சேவை பகுதி'
+      : (isSinhala ? 'සේවා ප්‍රදේශය' : 'Service Area');
+  String get serviceAreaSubtitle => isTamil
+      ? 'சேவை எல்லை ஆரம் மற்றும் செயலில் உள்ள பகுதிகள்'
+      : (isSinhala
+          ? 'සේවා ආවරණ සීමාව සහ සක්‍රිය කලාප'
+          : 'Coverage radius and active zones');
+  String get availability => isTamil
+      ? 'பணி நேரம்'
+      : (isSinhala ? 'ලබා ගත හැකි වේලාවන්' : 'Availability');
+  String get availabilitySubtitle => isTamil
+      ? 'வேலை நாட்கள், நேரம் மற்றும் விடுப்பு'
+      : (isSinhala
+          ? 'වැඩ කරන දින, වේලාවන් සහ නිවාඩු'
+          : 'Working days, hours & time off');
+  String get accountSettings => isTamil
+      ? 'கணக்கு அமைப்புகள்'
+      : (isSinhala ? 'ගිණුම් සැකසීම්' : 'Account Settings');
+  String get accountSettingsSubtitle => isTamil
+      ? 'பாதுகாப்பு, விருப்பத்தேர்வுகள், மொழி மற்றும் வெளியேறுதல்'
+      : (isSinhala
+          ? 'ආරක්ෂාව, මනාප, භාෂාව සහ ඉවත් වීම'
+          : 'Security, preferences, language and logout');
+
+  // --- Edit Profile ---
+  String get changePhoto => isTamil
+      ? 'புகைப்படத்தை மாற்றவும்'
+      : (isSinhala ? 'ඡායාරූපය වෙනස් කරන්න' : 'Change Photo');
+  String get changeProfilePhoto => isTamil
+      ? 'சுயவிவரப் புகைப்படத்தை மாற்றவும்'
+      : (isSinhala ? 'පැතිකඩ ඡායාරූපය වෙනස් කරන්න' : 'Change Profile Photo');
+  String get fullName => isTamil
+      ? 'முழு பெயர்'
+      : (isSinhala ? 'සම්පූර්ණ නම' : 'Full Name');
+  String get fullNameHint => isTamil
+      ? 'உங்கள் முழு பெயரை உள்ளிடவும்'
+      : (isSinhala ? 'ඔබේ සම්පූර්ණ නම ඇතුළත් කරන්න' : 'Enter your full name');
+  String get aboutMe => isTamil
+      ? 'என்னைப் பற்றி'
+      : (isSinhala ? 'මා ගැන' : 'About Me');
+  String get aboutMeHint => isTamil
+      ? 'உங்கள் அனுபவம் மற்றும் சிறப்புத் திறன்களை விவரிக்கவும்'
+      : (isSinhala
+          ? 'ඔබගේ පළපුරුද්ද සහ විශේෂතා විස්තර කරන්න'
+          : 'Describe your experience and specialties');
+  String get professionalBio => isTamil
+      ? 'தொழில்முறை சுயவிவரக்குறிப்பு'
+      : (isSinhala ? 'වෘත්තීය විස්තරය' : 'Professional Bio');
+  String get professionalBioHint => isTamil
+      ? 'உங்கள் அனுபவம் மற்றும் சிறப்புத் திறன்களை விவரிக்கவும்'
+      : (isSinhala
+          ? 'ඔබගේ පළපුරුද්ද සහ විශේෂතා විස්තර කරන්න'
+          : 'Describe your experience and specialties');
+  String get chooseFromGallery => isTamil
+      ? 'கேலரியில் இருந்து தேர்ந்தெடுக்கவும்'
+      : (isSinhala ? 'ගැලරියෙන් තෝරන්න' : 'Choose from Gallery');
+  String get takePhoto => isTamil
+      ? 'புகைப்படம் எடுக்கவும்'
+      : (isSinhala ? 'ඡායාරූපයක් ගන්න' : 'Take Photo');
+  String get removeCurrentPhoto => isTamil
+      ? 'தற்போதைய புகைப்படத்தை நீக்கவும்'
+      : (isSinhala ? 'වත්මන් ඡායාරූපය ඉවත් කරන්න' : 'Remove Current Photo');
+
+  // --- My Services ---
+  String get selectServicesHero => isTamil
+      ? 'நீங்கள் வழங்கும் சேவைகளைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala
+          ? 'ඔබ සපයන සේවාවන් තෝරන්න'
+          : 'Select Your Services');
+  String get yearsOfExperience => isTamil
+      ? 'அனுபவ ஆண்டுகள்'
+      : (isSinhala ? 'පළපුරුදු වසර ගණන' : 'Years of Experience');
+  String get shortBioNotes => isTamil
+      ? 'சுருக்கமான சுயவிவரம் / குறிப்புகள்'
+      : (isSinhala ? 'කෙටි විස්තරය / සටහන්' : 'Short Bio / Notes');
+  String get shortBioHint => isTamil
+      ? 'வாடிக்கையாளர்களுக்கு உங்கள் திறன்கள் மற்றும் அனுபவத்தைப் பற்றி பகிருங்கள்'
+      : (isSinhala
+          ? 'පාරිභෝගිකයින්ට ඔබේ කුසලතා සහ පළපුරුද්ද ගැන කියන්න'
+          : 'Tell customers about your skills and experience');
+  String get saveServices => isTamil
+      ? 'சேவைகளைச் சேமிக்கவும்'
+      : (isSinhala ? 'සේවාවන් සුරකින්න' : 'Save Services');
+  String get errSelectAtLeastOneService => isTamil
+      ? 'குறைந்தது ஒரு சேவையையாவது தேர்ந்தெடுக்கவும்.'
+      : (isSinhala
+          ? 'කරුණාකර අවම වශයෙන් එක් සේවාවක්වත් තෝරන්න.'
+          : 'Please select at least one service.');
+  String get msgServicesSavedSuccess => isTamil
+      ? 'சேவைகள் வெற்றிகரமாக புதுப்பிக்கப்பட்டன'
+      : (isSinhala
+          ? 'සේවාවන් සාර්ථකව යාවත්කාලීන කරන ලදී'
+          : 'Services updated successfully');
+
+  String serviceTitle(String key) {
+    switch (key) {
+      case 'Plumbing':
+        return isTamil ? 'பிளம்பிங்' : (isSinhala ? 'නල කාර්මික' : 'Plumbing');
+      case 'Electrical Work':
+        return isTamil ? 'மின்சார வேலை' : (isSinhala ? 'විදුලි වැඩ' : 'Electrical Work');
+      case 'AC Service & Repair':
+        return isTamil
+            ? 'ஏசி சேவை மற்றும் பழுதுபார்ப்பு'
+            : (isSinhala ? 'වායුසමීකරණ සේවා සහ අලුත්වැඩියාව' : 'AC Service & Repair');
+      case 'Home Appliances':
+        return isTamil ? 'வீட்டு உபகரணங்கள்' : (isSinhala ? 'ගෘහ උපකරණ' : 'Home Appliances');
+      case 'Carpentry':
+        return isTamil ? 'தச்சு வேலை' : (isSinhala ? 'වඩු වැඩ' : 'Carpentry');
+      case 'Painting':
+        return isTamil ? 'வண்ணம் பூசுதல்' : (isSinhala ? 'තීන්ත ආලේප කිරීම' : 'Painting');
+      default:
+        return key;
+    }
+  }
+
+  // --- Service Area ---
+  String get setCoverageAreaHero => isTamil
+      ? 'உங்கள் சேவை எல்லையை அமைக்கவும்'
+      : (isSinhala
+          ? 'ඔබේ සේවා ආවරණ සීමාව සකසන්න'
+          : 'Set your coverage area');
+  String get serviceRadius => isTamil
+      ? 'சேவை எல்லை ஆரம்'
+      : (isSinhala ? 'සේවා ආවරණ සීමාව' : 'Service Radius');
+  String get selectedAreas => isTamil
+      ? 'தேர்ந்தெடுக்கப்பட்ட பகுதிகள்'
+      : (isSinhala ? 'තෝරාගත් ප්‍රදේශ' : 'Selected Areas');
+  String get addArea => isTamil
+      ? 'பகுதியைச் சேர்க்க'
+      : (isSinhala ? 'ප්‍රදේශයක් එක් කරන්න' : 'Add Area');
+  String get addServiceAreaDialogTitle => isTamil
+      ? 'சேவை பகுதியைச் சேர்க்கவும்'
+      : (isSinhala ? 'සේවා ප්‍රදේශයක් එක් කරන්න' : 'Add Service Area');
+  String get areaNameHint => isTamil
+      ? 'பகுதியின் பெயர்'
+      : (isSinhala ? 'ප්‍රදේශයේ නම' : 'Area Name');
+  String get add => isTamil
+      ? 'சேர்'
+      : (isSinhala ? 'එක් කරන්න' : 'Add');
+  String get saveArea => isTamil
+      ? 'பகுதியைச் சேமிக்கவும்'
+      : (isSinhala ? 'ප්‍රදේශය සුරකින්න' : 'Save Area');
+  String get errSelectAtLeastOneArea => isTamil
+      ? 'குறைந்தது ஒரு சேவை பகுதியையாவது தேர்ந்தெடுக்கவும்.'
+      : (isSinhala
+          ? 'කරුණාකර අවම වශයෙන් එක් සේවා ප්‍රදේශයක්වත් තෝරන්න.'
+          : 'Please select at least one service area.');
+  String get msgServiceAreaSavedSuccess => isTamil
+      ? 'சேவை பகுதி வெற்றிகரமாக புதுப்பிக்கப்பட்டது'
+      : (isSinhala
+          ? 'සේවා ප්‍රදේශය සාර්ථකව යාවත්කාලීන කරන ලදී'
+          : 'Service area updated successfully');
+
+  // --- Availability ---
+  String get setWorkingHoursHero => isTamil
+      ? 'உங்கள் வேலை நேரத்தை அமைக்கவும்'
+      : (isSinhala
+          ? 'ඔබේ වැඩ කරන වේලාවන් සකසන්න'
+          : 'Set your available time slots');
+  String get workingDays => isTamil
+      ? 'வேலை நாட்கள்'
+      : (isSinhala ? 'වැඩ කරන දින' : 'Working Days');
+  String daysActiveCount(int count) => isTamil
+      ? '$count நாட்கள் செயலில்'
+      : (isSinhala ? 'දින $countක් සක්‍රියයි' : '$count days active');
+  String get workingHours => isTamil
+      ? 'வேலை நேரம்'
+      : (isSinhala ? 'වැඩ කරන වේලාවන්' : 'Working Hours');
+  String get startTime => isTamil
+      ? 'தொடக்க நேரம்'
+      : (isSinhala ? 'ආරම්භක වේලාව' : 'Start Time');
+  String get endTime => isTamil
+      ? 'முடிவு நேரம்'
+      : (isSinhala ? 'අවසන් වන වේලාව' : 'End Time');
+  String get vacationMode => isTamil
+      ? 'விடுமுறை முறை'
+      : (isSinhala ? 'නිවාඩු ප්‍රකාරය' : 'Vacation Mode');
+  String get vacationModeSubtitle => isTamil
+      ? 'அனைத்து புதிய முன்பதிவு கோரிக்கைகளையும் தற்காலிகமாக இடைநிறுத்தவும்'
+      : (isSinhala
+          ? 'සියලුම නව වෙන්කිරීම් ඉල්ලීම් තාවකාලිකව නවත්වන්න'
+          : 'Temporarily hide your profile from new booking requests.');
+  String get emergencyPause => isTamil
+      ? 'அவசர இடைநிறுத்தம்'
+      : (isSinhala ? 'හදිසි විරාමය' : 'Emergency Pause');
+  String get emergencyPauseSubtitle => isTamil
+      ? 'அவசர காலங்களில் புதிய கோரிக்கைகள் வருவதை உடனடியாக நிறுத்தவும்.'
+      : (isSinhala
+          ? 'හදිසි අවස්ථාවකදී නව ඉල්ලීම් ලැබීම වහාම නවත්වන්න.'
+          : 'Stop receiving new requests immediately (use in case of emergency).');
+  String get saveAvailability => isTamil
+      ? 'பணி நேர அமைப்புகளைச் சேமிக்கவும்'
+      : (isSinhala ? 'ලබා ගත හැකි වේලාවන් සුරකින්න' : 'Save Availability');
+  String get errSelectAtLeastOneDay => isTamil
+      ? 'குறைந்தது ஒரு வேலை நாளையாவது தேர்ந்தெடுக்கவும்.'
+      : (isSinhala
+          ? 'කරුණාකර අවම වශයෙන් එක් වැඩ කරන දිනයක්වත් තෝරන්න.'
+          : 'Please select at least one working day.');
+  String get msgAvailabilitySavedSuccess => isTamil
+      ? 'பணி நேர அமைப்புகள் வெற்றிகரமாக புதுப்பிக்கப்பட்டன'
+      : (isSinhala
+          ? 'ලබා ගත හැකි වේලාවන් සාර්ථකව යාවත්කාලීන කරන ලදී'
+          : 'Availability settings updated successfully');
+
+  // --- Account Settings ---
+  String get changePassword => isTamil
+      ? 'கடவுச்சொல்லை மாற்றவும்'
+      : (isSinhala ? 'මුරපදය වෙනස් කරන්න' : 'Change Password');
+  String get changePasswordSubtitle => isTamil
+      ? 'உங்கள் கணக்கின் கடவுச்சொல்லைப் புதுப்பிக்கவும்'
+      : (isSinhala
+          ? 'ඔබේ ගිණුමේ මුරපදය යාවත්කාලීන කරන්න'
+          : 'Update your account password');
+  String get updatePhoneNumber => isTamil
+      ? 'தொலைபேசி எண்ணைப் புதுப்பிக்கவும்'
+      : (isSinhala
+          ? 'දුරකථන අංකය යාවත්කාලීන කරන්න'
+          : 'Update Phone Number');
+  String get updatePhoneNumberSubtitle => isTamil
+      ? 'உங்கள் தொடர்பு எண்ணை மாற்றவும்'
+      : (isSinhala
+          ? 'ඔබේ සම්බන්ධතා අංකය වෙනස් කරන්න'
+          : 'Change your contact number');
+  String get notificationPreferences => isTamil
+      ? 'அறிவிப்பு விருப்பத்தேர்வுகள்'
+      : (isSinhala ? 'දැනුම්දීම් මනාප' : 'Notification Preferences');
+  String get notificationPreferencesSubtitle => isTamil
+      ? 'பெற வேண்டிய அறிவிப்புகளைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala
+          ? 'ලැබිය යුතු යාවත්කාලීන තෝරන්න'
+          : 'Choose what updates to receive');
+  String get language => isTamil
+      ? 'மொழி'
+      : (isSinhala ? 'භාෂාව' : 'Language');
+  String get languageSubtitle => 'English / සිංහල / தமிழ்';
+  String get logout => isTamil
+      ? 'வெளியேறு'
+      : (isSinhala ? 'ඉවත් වන්න' : 'Logout');
+  String get logoutSubtitle => isTamil
+      ? 'உங்கள் கணக்கிலிருந்து வெளியேறவும்'
+      : (isSinhala ? 'ඔබේ ගිණුමෙන් ඉවත් වන්න' : 'Sign out of your account');
+  String get logoutConfirmationTitle => isTamil
+      ? 'வெளியேறு'
+      : (isSinhala ? 'ඉවත් වන්න' : 'Logout');
+  String get logoutConfirmationMessage => isTamil
+      ? 'நிச்சயமாக வெளியேற விரும்புகிறீர்களா?'
+      : (isSinhala
+          ? 'ඔබට නිසැකවම ඉවත් වීමට අවශ්‍යද?'
+          : 'Are you sure you want to log out?');
+  String get logoutPreviewNotice => isTamil
+      ? 'இந்த மாதிரியில் வெளியேறுதல் கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'මෙම පෙරදසුනෙහි ඉවත් වීම ලබා ගත නොහැක.'
+          : 'Logout is not available in this preview.');
+
+  // --- Change Password ---
+  String get currentPassword => isTamil
+      ? 'தற்போதைய கடவுச்சொல்'
+      : (isSinhala ? 'වත්මන් මුරපදය' : 'Current Password');
+  String get currentPasswordHint => isTamil
+      ? 'தற்போதைய கடவுச்சொல்லை உள்ளிடவும்'
+      : (isSinhala
+          ? 'වත්මන් මුරපදය ඇතුළත් කරන්න'
+          : 'Enter current password');
+  String get newPassword => isTamil
+      ? 'புதிய கடவுச்சொல்'
+      : (isSinhala ? 'නව මුරපදය' : 'New Password');
+  String get newPasswordHint => isTamil
+      ? 'புதிய கடவுச்சொல்லை உள்ளிடவும்'
+      : (isSinhala ? 'නව මුරපදය ඇතුළත් කරන්න' : 'Enter new password');
+  String get confirmNewPassword => isTamil
+      ? 'புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும்'
+      : (isSinhala
+          ? 'නව මුරපදය තහවුරු කරන්න'
+          : 'Confirm New Password');
+  String get confirmNewPasswordHint => isTamil
+      ? 'புதிய கடவுச்சொல்லை மீண்டும் உள்ளிடவும்'
+      : (isSinhala
+          ? 'නව මුරපදය නැවත ඇතුළත් කරන්න'
+          : 'Confirm new password');
+  String get passwordPolicyInfo => isTamil
+      ? 'கடவுச்சொல் குறைந்தது 8 எழுத்துக்கள் கொண்டதாகவும், எழுத்துக்கள், எண்கள் மற்றும் சிறப்பு குறியீடுகளின் கலவையாகவும் இருக்க வேண்டும்.'
+      : (isSinhala
+          ? 'මුරපදය අවම වශයෙන් අකුරු, අංක සහ විශේෂ අක්ෂර මිශ්‍රණයකින් යුත් අක්ෂර 8ක් විය යුතුය.'
+          : 'Password must be at least 8 characters with a mix of letters, numbers and a special character.');
+  String get updatePassword => isTamil
+      ? 'கடவுச்சொல்லைப் புதுப்பிக்கவும்'
+      : (isSinhala ? 'මුරපදය යාවත්කාලීන කරන්න' : 'Update Password');
+  String get errEnterCurrentPassword => isTamil
+      ? 'உங்கள் தற்போதைய கடவுச்சொல்லை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'කරුණාකර ඔබගේ වත්මන් මුරපදය ඇතුළත් කරන්න.'
+          : 'Please enter your current password.');
+  String get errEnterNewPassword => isTamil
+      ? 'உங்கள் புதிய கடவுச்சொல்லை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'කරුණාකර ඔබගේ නව මුරපදය ඇතුළත් කරන්න.'
+          : 'Please enter your new password.');
+  String get errConfirmNewPassword => isTamil
+      ? 'உங்கள் புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும்.'
+      : (isSinhala
+          ? 'කරුණාකර ඔබගේ නව මුරපදය තහවුරු කරන්න.'
+          : 'Please confirm your new password.');
+  String get errNewPasswordDifferent => isTamil
+      ? 'புதிய கடவுச்சொல் தற்போதைய கடவுச்சொல்லில் இருந்து வேறுபட்டதாக இருக்க வேண்டும்.'
+      : (isSinhala
+          ? 'නව මුරපදය වත්මන් මුරපදයට වඩා වෙනස් විය යුතුය.'
+          : 'New password must be different from current password.');
+  String get errPasswordsDoNotMatch => isTamil
+      ? 'கடவுச்சொற்கள் பொருந்தவில்லை.'
+      : (isSinhala ? 'මුරපද නොගැලපේ.' : 'Passwords do not match.');
+  String get passwordPreviewNotice => isTamil
+      ? 'இந்த மாதிரியில் கடவுச்சொல் புதுப்பித்தல் கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'මෙම පෙරදසුනෙහි මුරපදය යාවත්කාලීන කිරීම ලබා ගත නොහැක.'
+          : 'Password update is not available in this preview.');
+
+  // --- Update Phone Number ---
+  String get currentPhoneNumber => isTamil
+      ? 'தற்போதைய தொலைபேசி எண்'
+      : (isSinhala ? 'වත්මන් දුරකථන අංකය' : 'Current Phone Number');
+  String get newPhoneNumber => isTamil
+      ? 'புதிய தொலைபேசி எண்'
+      : (isSinhala ? 'නව දුරකථන අංකය' : 'New Phone Number');
+  String get enterNewPhoneNumber => isTamil
+      ? 'புதிய தொலைபேசி எண்ணை உள்ளிடவும்'
+      : (isSinhala
+          ? 'නව දුරකථන අංකය ඇතුළත් කරන්න'
+          : 'Enter new phone number');
+  String get updateNumber => isTamil
+      ? 'எண்ணைப் புதுப்பிக்கவும்'
+      : (isSinhala ? 'අංකය යාවත්කාලීන කරන්න' : 'Update Number');
+  String get errEnterNewPhone => isTamil
+      ? 'உங்கள் புதிய தொலைபேசி எண்ணை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'කරුණාකර ඔබගේ නව දුරකථන අංකය ඇතුළත් කරන්න.'
+          : 'Please enter your new phone number.');
+  String get errEnterValidSriLankanPhone => isTamil
+      ? 'சரியான இலங்கை மொபைல் எண்ணை உள்ளிடவும் (எ.கா. 077 123 4567).'
+      : (isSinhala
+          ? 'කරුණාකර වලංගු ශ්‍රී ලාංකික ජංගම දුරකථන අංකයක් ඇතුළත් කරන්න (උදා. 077 123 4567).'
+          : 'Please enter a valid Sri Lankan mobile number (e.g. 077 123 4567).');
+  String get errNewPhoneDifferent => isTamil
+      ? 'புதிய தொலைபேசி எண் தற்போதைய எண்ணில் இருந்து வேறுபட்டதாக இருக்க வேண்டும்.'
+      : (isSinhala
+          ? 'නව දුරකථන අංකය වත්මන් දුරකථන අංකයට වඩා වෙනස් විය යුතුය.'
+          : 'New phone number must be different from current phone number.');
+  String get phonePreviewNotice => isTamil
+      ? 'இந்த மாதிரியில் தொலைபேசி எண் புதுப்பித்தல் கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'මෙම පෙරදසුනෙහි දුරකථන අංකය යාවත්කාලීන කිරීම ලබා ගත නොහැක.'
+          : 'Phone number updating is not available in this preview.');
+
+  // --- Notification Preferences ---
+  String get chooseUpdatesHero => isTamil
+      ? 'பெற வேண்டிய அறிவிப்புகளைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala
+          ? 'ලැබිය යුතු යාවත්කාලීන තෝරන්න'
+          : 'Choose what updates to receive');
+  String get jobUpdates => isTamil
+      ? 'பணி புதுப்பிப்புகள்'
+      : (isSinhala ? 'රැකියා යාවත්කාලීන' : 'Job Updates');
+  String get jobUpdatesSubtitle => isTamil
+      ? 'முன்பதிவு, விலை மதிப்பீடு மற்றும் பணி நிலை புதுப்பிப்புகள்'
+      : (isSinhala
+          ? 'වෙන්කිරීම්, මිල ගණන් සහ රැකියා තත්ත්ව යාවත්කාලීන'
+          : 'Booking, quote and job status updates');
+  String get messages => isTamil
+      ? 'செய்திகள்'
+      : (isSinhala ? 'පණිවිඩ' : 'Messages');
+  String get messagesSubtitle => isTamil
+      ? 'வாடிக்கையாளர்களிடமிருந்து வரும் செய்திகள்'
+      : (isSinhala
+          ? 'පාරිභෝගිකයින්ගෙන් ලැබෙන පණිවිඩ'
+          : 'Messages from customers');
+  String get savePreferences => isTamil
+      ? 'விருப்பத்தேர்வுகளைச் சேமிக்கவும்'
+      : (isSinhala ? 'මනාප සුරකින්න' : 'Save Preferences');
+  String get msgNotificationPreferencesSaved => isTamil
+      ? 'அறிவிப்பு விருப்பத்தேர்வுகள் வெற்றிகரமாக சேமிக்கப்பட்டன'
+      : (isSinhala
+          ? 'දැනුම්දීම් මනාප සාර්ථකව සුරකින ලදී'
+          : 'Notification preferences saved successfully');
+
+  // --- Language Settings ---
+  String get chooseAppLanguage => isTamil
+      ? 'செயலியின் மொழியைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala
+          ? 'යෙදුමේ භාෂාව තෝරන්න'
+          : 'Choose your app language');
+  String get saveLanguage => isTamil
+      ? 'மொழியைச் சேமிக்கவும்'
+      : (isSinhala ? 'භාෂාව සුරකින්න' : 'Save Language');
+  String msgLanguageUpdated(String lang) => isTamil
+      ? 'மொழி தமிழுக்கு மாற்றப்பட்டது'
+      : (isSinhala
+          ? 'භාෂාව සිංහලට යාවත්කාලීන කරන ලදී'
+          : 'Language updated to $lang');
+
+  // --- Bookings / New Requests ---
+  String get customerRequestsWaiting => isTamil
+      ? 'விலை மதிப்பீட்டிற்காக காத்திருக்கும் வாடிக்கையாளர் கோரிக்கைகள்'
+      : (isSinhala
+          ? 'මිල ගණන් අපේක්ෂාවෙන් ඇති පාරිභෝගික ඉල්ලීම්'
+          : 'Customer requests waiting for quote');
+  String get noNewRequests => isTamil
+      ? 'தற்போது புதிய கோரிக்கைகள் இல்லை'
+      : (isSinhala
+          ? 'දැනට නව ඉල්ලීම් නොමැත'
+          : 'No new requests right now');
+  String get declineRequest => isTamil
+      ? 'கோரிக்கையை நிராகரிக்கவும்'
+      : (isSinhala ? 'ඉල්ලීම ප්‍රතික්ෂේප කරන්න' : 'Decline Request');
+  String get decline => isTamil
+      ? 'நிராகரி'
+      : (isSinhala ? 'ප්‍රතික්ෂේප කරන්න' : 'Decline');
+  String get declineConfirmTitle => isTamil
+      ? 'கோரிக்கையை நிராகரிக்கவா?'
+      : (isSinhala ? 'ඉල්ලීම ප්‍රතික්ෂේප කරන්නද?' : 'Decline Request?');
+  String declineConfirmMessage(String name) => isTamil
+      ? '$name கோரிக்கையை நிச்சயமாக நிராகரிக்க விரும்புகிறீர்களா?'
+      : (isSinhala
+          ? 'ඔබට $name ඉල්ලීම ප්‍රතික්ෂේප කිරීමට අවශ්‍ය බව නිසැකද?'
+          : 'Are you sure you want to decline the $name request?');
+  String get requestDetails => isTamil
+      ? 'கோரிக்கை விவரங்கள்'
+      : (isSinhala ? 'ඉල්ලීම් විස්තර' : 'Request Details');
+  String get serviceRequested => isTamil
+      ? 'கோரப்பட்ட சேவை'
+      : (isSinhala ? 'ඉල්ලූ සේවාව' : 'Service Requested');
+  String get customerInformation => isTamil
+      ? 'வாடிக்கையாளர் தகவல்'
+      : (isSinhala ? 'පාරිභෝගික තොරතුරු' : 'Customer Information');
+  String get location => isTamil
+      ? 'இடம்'
+      : (isSinhala ? 'ස්ථානය' : 'Location');
+  String get description => isTamil
+      ? 'விளக்கம்'
+      : (isSinhala ? 'විස්තරය' : 'Description');
+  String get photos => isTamil
+      ? 'புகைப்படங்கள்'
+      : (isSinhala ? 'ඡායාරූප' : 'Photos');
+  String get requestedTime => isTamil
+      ? 'கோரப்பட்ட நேரம்'
+      : (isSinhala ? 'ඉල්ලූ වේලාව' : 'Requested Time');
+  String get customerRequestNotes => isTamil
+      ? 'வாடிக்கையாளர் கோரிக்கை குறிப்புகள்'
+      : (isSinhala ? 'පාරිභෝගික ඉල්ලීම් සටහන්' : 'Customer Request Notes');
+  String get prepareQuote => isTamil
+      ? 'விலை மதிப்பீடு தயார் செய்க'
+      : (isSinhala ? 'මිල ගණන් සකසන්න' : 'Prepare Quote');
+  String get acceptRequest => isTamil
+      ? 'கோரிக்கையை ஏற்கவும்'
+      : (isSinhala ? 'ඉල්ලීම භාරගන්න' : 'Accept Request');
+  String get accept => isTamil
+      ? 'ஏற்க'
+      : (isSinhala ? 'භාරගන්න' : 'Accept');
+  String get acceptConfirmTitle => isTamil
+      ? 'பணி கோரிக்கையை ஏற்கவா?'
+      : (isSinhala ? 'රැකියා ඉල්ලීම භාරගන්නද?' : 'Accept this request?');
+  String acceptConfirmMessage(String title) => isTamil
+      ? '$title பணி கோரிக்கையை ஏற்க விரும்புகிறீர்களா?'
+      : (isSinhala
+          ? 'ඔබට $title රැකියා ඉල්ලීම භාරගැනීමට අවශ්‍යද?'
+          : 'Are you sure you want to accept the $title request?');
+
+  // --- Job Details ---
+  String get jobDetails => isTamil
+      ? 'பணி விவரங்கள்'
+      : (isSinhala ? 'රැකියා විස්තර' : 'Job Details');
+  String get jobAccepted => isTamil
+      ? 'கோரிக்கை ஏற்றுக்கொள்ளப்பட்டது'
+      : (isSinhala ? 'ඉල්ලීම භාර ගන්නා ලදී' : 'Request Accepted');
+  String get customerNote => isTamil
+      ? 'வாடிக்கையாளர் குறிப்பு'
+      : (isSinhala ? 'පාරිභෝගික සටහන' : 'Customer Note');
+  String get awaitingCustomerApproval => isTamil
+      ? 'வாடிக்கையாளர் ஒப்புதலுக்காக காத்திருக்கிறது'
+      : (isSinhala
+          ? 'පාරිභෝගික අනුමැතිය අපේක්ෂාවෙන්'
+          : 'Awaiting Customer Approval');
+  String get quoteNotSent => isTamil
+      ? 'மதிப்பீடு அனுப்பப்படவில்லை'
+      : (isSinhala ? 'මිල ගණන් යවා නැත' : 'Quote not sent');
+  String get sendQuote => isTamil
+      ? 'விலை மதிப்பீட்டை அனுப்பவும்'
+      : (isSinhala ? 'මිල ගණන් යවන්න' : 'Send Quote');
+  String get callCustomer => isTamil
+      ? 'அழைக்கவும்'
+      : (isSinhala ? 'අමතන්න' : 'Call Customer');
+  String get messageCustomer => isTamil
+      ? 'செய்தி அனுப்பவும்'
+      : (isSinhala ? 'පණිවිඩයක් යවන්න' : 'Message');
+
+  // --- Quotations ---
+  String get itemizedQuote => isTamil
+      ? 'பொருள் வாரியான மதிப்பீடு'
+      : (isSinhala ? 'අයිතමගත මිල ගණන' : 'Itemized Quote');
+  String get labour => isTamil
+      ? 'கூலி / உழைப்பு'
+      : (isSinhala ? 'ශ්‍රම ගාස්තු' : 'Labour');
+  String get materialsAndParts => isTamil
+      ? 'பொருட்கள் மற்றும் பாகங்கள்'
+      : (isSinhala ? 'ද්‍රව්‍ය සහ අමතර කොටස්' : 'Materials & Parts');
+  String get addItem => isTamil
+      ? '+ பொருளைச் சேர்க்க'
+      : (isSinhala ? '+ අයිතමයක් එක් කරන්න' : '+ Add Item');
+  String get totalQuote => isTamil
+      ? 'மொத்த மதிப்பீடு'
+      : (isSinhala ? 'මුළු මිල ගණන' : 'Total Quote');
+  String get quoteDetails => isTamil
+      ? 'மதிப்பீட்டு விவரங்கள்'
+      : (isSinhala ? 'මිල ගණන් විස්තර' : 'Quote Details');
+
+  // --- Notifications Screen ---
+  String get today => isTamil
+      ? 'இன்று'
+      : (isSinhala ? 'අද' : 'Today');
+  String get earlier => isTamil
+      ? 'முந்தையவை'
+      : (isSinhala ? 'පෙර' : 'Earlier');
+  String get markAllAsRead => isTamil
+      ? 'அனைத்தையும் படித்ததாகக் குறிக்கவும்'
+      : (isSinhala ? 'සියල්ල කියවූ ලෙස සලකුණු කරන්න' : 'Mark all as read');
+
+  // --- Extended helpers for My Services, Service Area, Availability ---
+  String get services => isTamil
+      ? 'சேவைகள்'
+      : (isSinhala ? 'සේවාවන්' : 'Services');
+  String get chooseServicesProvided => isTamil
+      ? 'நீங்கள் வழங்கும் சேவைகளைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala
+          ? 'ඔබ සපයන සේවාවන් තෝරන්න'
+          : 'Choose the services you provide');
+  String get aboutYou => isTamil
+      ? 'உங்களைப் பற்றி'
+      : (isSinhala ? 'ඔබ ගැන' : 'About You');
+  String get aboutYouHint => isTamil
+      ? 'வாடிக்கையாளர்களுக்கு உங்களை அறிமுகப்படுத்த சுருக்கமான குறிப்பை எழுதவும்'
+      : (isSinhala
+          ? 'පාරිභෝගිකයින්ට ඔබව හඳුන්වා දීමට කෙටි විස්තරයක් ලියන්න'
+          : 'Write a short bio to introduce yourself to customers');
+  String experienceChoice(String choice) {
+    if (choice == 'Less than 1 year') {
+      return isTamil
+          ? '1 வருடத்திற்கும் குறைவு'
+          : (isSinhala ? 'වසර 1කට අඩු' : 'Less than 1 year');
+    }
+    if (choice == '1 - 2 years') {
+      return isTamil
+          ? '1 - 2 ஆண்டுகள்'
+          : (isSinhala ? 'වසර 1 - 2' : '1 - 2 years');
+    }
+    if (choice == '3 - 5 years') {
+      return isTamil
+          ? '3 - 5 ஆண்டுகள்'
+          : (isSinhala ? 'වසර 3 - 5' : '3 - 5 years');
+    }
+    if (choice == '5 - 10 years') {
+      return isTamil
+          ? '5 - 10 ஆண்டுகள்'
+          : (isSinhala ? 'වසර 5 - 10' : '5 - 10 years');
+    }
+    if (choice == 'More than 10 years') {
+      return isTamil
+          ? '10 ஆண்டுகளுக்கும் மேல்'
+          : (isSinhala ? 'වසර 10කට වැඩි' : 'More than 10 years');
+    }
+    return choice;
+  }
+
+  String get briefBio => isTamil
+      ? 'சுருக்கமான சுயவிவரம்'
+      : (isSinhala ? 'කෙටි විස්තරය' : 'Brief bio');
+  String get setLocationsDescription => isTamil
+      ? 'நீங்கள் சேவை வழங்கும் இடங்களை\nஅமைக்கவும்.'
+      : (isSinhala
+          ? 'ඔබ සේවාවන් සපයන ප්‍රදේශ\nසකසන්න.'
+          : 'Set the locations where you offer\nyour services.');
+  String get noAreasSelected => isTamil
+      ? 'சேவை பகுதிகள் எதுவும் தேர்ந்தெடுக்கப்படவில்லை.'
+      : (isSinhala
+          ? 'තවමත් සේවා ප්‍රදේශ තෝරාගෙන නොමැත.'
+          : 'No service areas selected yet.');
+  String get withinServiceRadius => isTamil
+      ? 'தேர்ந்தெடுக்கப்பட்ட சேவை எல்லைக்குள்'
+      : (isSinhala
+          ? 'තෝරාගත් සේවා සීමාව තුළ'
+          : 'Receive jobs within this distance\nfrom your location.');
+  String get enterAreaNameDescription => isTamil
+      ? 'நீங்கள் சேவை வழங்கும் பகுதி அல்லது புறநகரின் பெயரை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'ඔබ සේවාවන් සපයන ප්‍රදේශයේ හෝ උපනගරයේ නම ඇතුළත් කරන්න.'
+          : 'Enter the name of the area or suburb you offer services in.');
+  String get areaNameExampleHint => isTamil
+      ? 'எ.கா. கொழும்பு 03, கல்கிசை'
+      : (isSinhala
+          ? 'උදා. කොළඹ 03, ගල්කිස්ස'
+          : 'e.g. Colombo 03, Mount Lavinia');
+  String get errAreaNameEmpty => isTamil
+      ? 'தயவுசெய்து பகுதியின் பெயரை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'කරුණාකර ප්‍රදේශයේ නම ඇතුළත් කරන්න.'
+          : 'Please enter an area name.');
+  String get errAreaDuplicate => isTamil
+      ? 'இந்த பகுதி ஏற்கனவே சேர்க்கப்பட்டுள்ளது.'
+      : (isSinhala
+          ? 'මෙම ප්‍රදේශය දැනටමත් එක් කර ඇත.'
+          : 'This area has already been added.');
+
+  String get selectDaysAvailable => isTamil
+      ? 'நீங்கள் இருக்கும் நாட்களைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala
+          ? 'ඔබ ලබා ගත හැකි දින තෝරන්න'
+          : 'Select the days you are available');
+  String dayName(int id) {
+    switch (id) {
+      case 1:
+        return isTamil ? 'திங்கள்' : (isSinhala ? 'සඳුදා' : 'Monday');
+      case 2:
+        return isTamil ? 'செவ்வாய்' : (isSinhala ? 'අඟහරුවාදා' : 'Tuesday');
+      case 3:
+        return isTamil ? 'புதன்' : (isSinhala ? 'බදාදා' : 'Wednesday');
+      case 4:
+        return isTamil ? 'வியாழன்' : (isSinhala ? 'බ්‍රහස්පතින්දා' : 'Thursday');
+      case 5:
+        return isTamil ? 'வெள்ளி' : (isSinhala ? 'සිකුරාදා' : 'Friday');
+      case 6:
+        return isTamil ? 'சனி' : (isSinhala ? 'සෙනසුරාදා' : 'Saturday');
+      case 7:
+        return isTamil ? 'ஞாயிறு' : (isSinhala ? 'ඉරිදා' : 'Sunday');
+      default:
+        return '';
+    }
+  }
+
+  String dayLetter(int id) {
+    switch (id) {
+      case 1:
+        return isTamil ? 'தி' : (isSinhala ? 'ස' : 'M');
+      case 2:
+        return isTamil ? 'செ' : (isSinhala ? 'අ' : 'T');
+      case 3:
+        return isTamil ? 'பு' : (isSinhala ? 'බ' : 'W');
+      case 4:
+        return isTamil ? 'வி' : (isSinhala ? 'බ්‍ර' : 'T');
+      case 5:
+        return isTamil ? 'வெ' : (isSinhala ? 'සි' : 'F');
+      case 6:
+        return isTamil ? 'ச' : (isSinhala ? 'සෙ' : 'S');
+      case 7:
+        return isTamil ? 'ஞா' : (isSinhala ? 'ඉ' : 'S');
+      default:
+        return '';
+    }
+  }
+
+  String get setVacationDates => isTamil
+      ? 'விடுமுறை நாட்களை அமைக்கவும் (விருப்பத்தேர்வு)'
+      : (isSinhala
+          ? 'නිවාඩු දින සකසන්න (විකල්ප)'
+          : 'Set Vacation Dates (Optional)');
+  String get from => isTamil ? 'இருந்து' : (isSinhala ? 'සිට' : 'From');
+  String get to => isTamil ? 'வரை' : (isSinhala ? 'දක්වා' : 'To');
+  String get selectDate => isTamil
+      ? 'தேதியைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala ? 'දිනය තෝරන්න' : 'Select date');
+  String get errEndTimeLater => isTamil
+      ? 'முடிவு நேரம் தொடக்க நேரத்திற்குப் பிறகு இருக்க வேண்டும்.'
+      : (isSinhala
+          ? 'අවසන් වන වේලාව ආරම්භක වේලාවට පසුව විය යුතුය.'
+          : 'End time must be later than start time.');
+  String get errVacationBothDates => isTamil
+      ? 'தயவுசெய்து விடுமுறையின் தொடக்க மற்றும் முடிவு ஆகிய இரண்டு தேதிகளையும் தேர்ந்தெடுக்கவும்.'
+      : (isSinhala
+          ? 'කරුණාකර නිවාඩු ආරම්භක සහ අවසන් දින දෙකම තෝරන්න.'
+          : 'Please select both vacation start and end dates.');
+  String get errVacationEndBeforeStart => isTamil
+      ? 'விடுமுறை முடிவு தேதி தொடக்க தேதிக்கு முந்தையதாக இருக்க முடியாது.'
+      : (isSinhala
+          ? 'නිවාඩු අවසන් දිනය ආරම්භක දිනයට පෙර විය නොහැක.'
+          : 'Vacation end date cannot be earlier than start date.');
+  String get viewQuote => isTamil
+      ? 'மதிப்பீட்டைப் பார்க்க'
+      : (isSinhala ? 'මිල ගණන් බලන්න' : 'View Quote');
+}
+
+class _NearFixLocalizationsDelegate
+    extends LocalizationsDelegate<NearFixLocalizations> {
+  const _NearFixLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) =>
+      ['en', 'si', 'ta'].contains(locale.languageCode);
+
+  @override
+  Future<NearFixLocalizations> load(Locale locale) {
+    final instance = NearFixLocalizations(locale);
+    NearFixLocalizations._current = instance;
+    return SynchronousFuture<NearFixLocalizations>(instance);
+  }
+
+  @override
+  bool shouldReload(_NearFixLocalizationsDelegate old) => true;
+}
+
