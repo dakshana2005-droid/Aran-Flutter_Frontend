@@ -69,7 +69,20 @@ class NearFixLocalizations {
     if (context != null) {
       final loc =
           Localizations.of<NearFixLocalizations>(context, NearFixLocalizations);
-      if (loc != null) return loc;
+      if (loc != null) {
+        _current = loc;
+        return loc;
+      }
+      final app = context.findAncestorWidgetOfExactType<MaterialApp>();
+      if (app?.locale != null) {
+        _current = NearFixLocalizations(app!.locale!);
+        return _current;
+      }
+      final locale = Localizations.maybeLocaleOf(context);
+      if (locale != null && locale.languageCode != 'en') {
+        _current = NearFixLocalizations(locale);
+        return _current;
+      }
     }
     final storeLang = DemoAccountSettingsStore.selectedLanguage;
     final storeLocale = NearFixLocaleNotifier.languageToLocale(storeLang);
@@ -624,6 +637,54 @@ class NearFixLocalizations {
   String get declineRequest => isTamil
       ? 'கோரிக்கையை நிராகரிக்கவும்'
       : (isSinhala ? 'ඉල්ලීම ප්‍රතික්ෂේප කරන්න' : 'Decline Request');
+  String get cancelRequest => isTamil
+      ? 'கோரிக்கையை ரத்து செய்'
+      : (isSinhala ? 'ඉල්ලීම අවලංගු කරන්න' : 'Cancel Request');
+  String get cancelRequestTitle => isTamil
+      ? 'கோரிக்கையை ரத்து செய்யவா?'
+      : (isSinhala ? 'ඉල්ලීම අවලංගු කරන්නද?' : 'Cancel Request?');
+  String get cancelRequestConfirmMessage => isTamil
+      ? 'இந்த சேவை கோரிக்கையை நிச்சயமாக நிராகரிக்க விரும்புகிறீர்களா?'
+      : (isSinhala
+          ? 'ඔබට මෙම සේවා ඉල්ලීම ප්‍රතික්ෂේප කිරීමට අවශ්‍ය බව නිසැකද?'
+          : 'Are you sure you want to decline this service request?');
+  String get keepRequest => isTamil
+      ? 'கோரிக்கையை வைத்திரு'
+      : (isSinhala ? 'ඉල්ලීම තබා ගන්න' : 'Keep Request');
+  String get confirmCancel => isTamil
+      ? 'ரத்து செய்வதை உறுதிப்படுத்து'
+      : (isSinhala ? 'අවලංගු කිරීම තහවුරු කරන්න' : 'Confirm Cancel');
+  String get reasonForCancellation => isTamil
+      ? 'ரத்து செய்வதற்கான காரணம்'
+      : (isSinhala ? 'අවලංගු කිරීමට හේතුව' : 'Reason for cancellation');
+  String get msgRequestDeclinedSuccess => isTamil
+      ? 'கோரிக்கை வெற்றிகரமாக நிராகரிக்கப்பட்டது.'
+      : (isSinhala
+          ? 'ඉල්ලීම සාර්ථකව ප්‍රතික්ෂේප කරන ලදී.'
+          : 'Request declined successfully.');
+  String get reasonNotAvailable => isTamil
+      ? 'கிடைக்கவில்லை'
+      : (isSinhala ? 'ලබා ගත නොහැක' : 'Not available');
+  String get reasonOutsideArea => isTamil
+      ? 'எனது சேவை பகுதிக்கு வெளியே'
+      : (isSinhala ? 'මගේ සේවා ප්‍රදේශයෙන් පිටත' : 'Outside my service area');
+  String get reasonServiceNotSupported => isTamil
+      ? 'சேவை ஆதரிக்கப்படவில்லை'
+      : (isSinhala ? 'සේවාව සහාය නොදක්වයි' : 'Service not supported');
+  String get reasonScheduleConflict => isTamil
+      ? 'நேர முரண்பாடு'
+      : (isSinhala ? 'කාලසටහන් ගැටුම' : 'Schedule conflict');
+  String get reasonOther => isTamil
+      ? 'மற்றவை'
+      : (isSinhala ? 'වෙනත්' : 'Other');
+  String get enterReasonHint => isTamil
+      ? 'தயவுசெய்து காரணத்தை உள்ளிடவும்'
+      : (isSinhala ? 'කරුණාකර හේතුව ඇතුළත් කරන්න' : 'Please enter reason');
+  String get errCancellationFailed => isTamil
+      ? 'கோரிக்கையை நிராகரிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'
+      : (isSinhala
+          ? 'ඉල්ලීම ප්‍රතික්ෂේප කිරීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.'
+          : 'Failed to decline request. Please try again.');
   String get decline => isTamil
       ? 'நிராகரி'
       : (isSinhala ? 'ප්‍රතික්ෂේප කරන්න' : 'Decline');

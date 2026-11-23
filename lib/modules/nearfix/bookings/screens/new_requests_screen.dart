@@ -88,6 +88,21 @@ class DemoRequest {
   }
 }
 
+/// Record representing a declined or cancelled service request.
+class DemoRequestCancellationRecord {
+  final String requestId;
+  final String providerId;
+  final DateTime timestamp;
+  final String reason;
+
+  const DemoRequestCancellationRecord({
+    required this.requestId,
+    required this.providerId,
+    required this.timestamp,
+    required this.reason,
+  });
+}
+
 /// Screen 02: New Requests (Provider Workflow Preview)
 ///
 /// Matches the New Request Service Cards design reference:
@@ -106,6 +121,12 @@ class NewRequestsScreen extends StatefulWidget {
   /// Tracks declined request IDs in demo state so they do not reappear as pending.
   static final Set<String> declinedRequestIds = {};
 
+  /// Records of provider-initiated cancellations / declines for audit and tracking.
+  static final List<DemoRequestCancellationRecord> cancellationRecords = [];
+
+  /// Simulated failure flag for testing error handling.
+  static bool simulateFailure = false;
+
   /// Active count of pending new requests based on the demo requests data source.
   static int get pendingRequestCount => mockRequests
       .where(
@@ -120,6 +141,8 @@ class NewRequestsScreen extends StatefulWidget {
   static void resetDemoState() {
     acceptedRequestIds.clear();
     declinedRequestIds.clear();
+    cancellationRecords.clear();
+    simulateFailure = false;
   }
 
   static const List<DemoRequest> mockRequests = [
@@ -261,6 +284,401 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
     }
   }
 
+  bool _isProcessingCancel = false;
+
+  Future<void> _handleCancelRequest(DemoRequest request) async {
+    if (_isProcessingCancel) return;
+
+    final String? reason =
+        await _showCancelConfirmationDialog(context, request);
+    if (reason == null || !mounted) return;
+
+    setState(() {
+      _isProcessingCancel = true;
+    });
+
+    try {
+      if (NewRequestsScreen.simulateFailure) {
+        throw Exception('Simulated cancellation failure');
+      }
+
+      // Record decline and cancellation details in demo state
+      NewRequestsScreen.declinedRequestIds.add(request.effectiveId);
+      NewRequestsScreen.cancellationRecords.add(
+        DemoRequestCancellationRecord(
+          requestId: request.effectiveId,
+          providerId: 'provider_rahul',
+          timestamp: DateTime.now(),
+          reason: reason,
+        ),
+      );
+
+      // Remove only that request from the active list
+      if (!mounted) return;
+      setState(() {
+        _requests.removeWhere(
+          (r) =>
+              r.effectiveId == request.effectiveId ||
+              r.title == request.title,
+        );
+      });
+
+      // Display success message
+      final l10n = NearFixLocalizations.of(context);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: NearFixPalette.navy,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: Text(
+            l10n.msgRequestDeclinedSuccess,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      final l10n = NearFixLocalizations.of(context);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFDC2626),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: Text(
+            l10n.errCancellationFailed,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isProcessingCancel = false;
+        });
+      }
+    }
+  }
+
+  Future<String?> _showCancelConfirmationDialog(
+    BuildContext context,
+    DemoRequest request,
+  ) {
+    final l10n = NearFixLocalizations.of(context);
+    String? selectedReasonKey;
+    final otherController = TextEditingController();
+
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: const Color(0x66161B35),
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final reasonOptions = [
+              ('not_available', l10n.reasonNotAvailable),
+              ('outside_area', l10n.reasonOutsideArea),
+              ('service_not_supported', l10n.reasonServiceNotSupported),
+              ('schedule_conflict', l10n.reasonScheduleConflict),
+              ('other', l10n.reasonOther),
+            ];
+
+            final bool isOther = selectedReasonKey == 'other';
+            final bool isValid = selectedReasonKey != null &&
+                (!isOther || otherController.text.trim().isNotEmpty);
+
+            return Dialog(
+              backgroundColor: Colors.transparent,
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical: 24,
+              ),
+              child: NearFixTapSpotlight(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 20),
+                  decoration: BoxDecoration(
+                    color: NearFixPalette.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33161B35),
+                        blurRadius: 24,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Red circular warning icon
+                        Center(
+                          child: Container(
+                            width: 56,
+                            height: 56,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFFEE2E2),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Center(
+                              child: Icon(
+                                Icons.warning_amber_rounded,
+                                color: Color(0xFFDC2626),
+                                size: 30,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+
+                        // Title: Cancel Request?
+                        Text(
+                          l10n.cancelRequestTitle,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: NearFixPalette.navy,
+                            letterSpacing: -0.4,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Message: Are you sure you want to decline this service request?
+                        Text(
+                          l10n.cancelRequestConfirmMessage,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: NearFixPalette.slate,
+                            height: 1.35,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 18),
+
+                        // Section Title: Reason for cancellation
+                        Text(
+                          l10n.reasonForCancellation,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: NearFixPalette.navy,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+
+                        // Radio / Option List
+                        for (final opt in reasonOptions) ...[
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: () {
+                              setDialogState(() {
+                                selectedReasonKey = opt.$1;
+                              });
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 6,
+                                horizontal: 4,
+                              ),
+                              child: Row(
+                                children: [
+                                  Radio<String>(
+                                    value: opt.$1,
+                                    // ignore: deprecated_member_use
+                                    groupValue: selectedReasonKey,
+                                    activeColor: const Color(0xFFDC2626),
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                    // ignore: deprecated_member_use
+                                    onChanged: (val) {
+                                      setDialogState(() {
+                                        selectedReasonKey = val;
+                                      });
+                                    },
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      opt.$2,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: selectedReasonKey == opt.$1
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                        color: NearFixPalette.navy,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+
+                        // Custom reason text field if 'Other' is selected
+                        if (isOther) ...[
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: otherController,
+                            maxLines: 2,
+                            onChanged: (_) {
+                              setDialogState(() {});
+                            },
+                            decoration: InputDecoration(
+                              hintText: l10n.enterReasonHint,
+                              hintStyle: const TextStyle(
+                                fontSize: 13,
+                                color: NearFixPalette.slate,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFCBD5E1),
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFDC2626),
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 22),
+
+                        // Action Buttons: Keep Request & Confirm Cancel
+                        Row(
+                          children: [
+                            // Keep Request Button
+                            Expanded(
+                              child: NearFixTapSpotlightTarget(
+                                borderRadius: 16,
+                                isNavigation: false,
+                                onTap: () {
+                                  Navigator.of(dialogContext).pop(null);
+                                },
+                                child: Container(
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    color: Colors.transparent,
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: const Color(0xFFCBD5E1),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        l10n.keepRequest,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w700,
+                                          color: NearFixPalette.slate,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+
+                            // Confirm Cancel Button
+                            Expanded(
+                              child: NearFixTapSpotlightTarget(
+                                borderRadius: 16,
+                                isNavigation: false,
+                                onTap: isValid
+                                    ? () {
+                                        final matched = reasonOptions
+                                            .firstWhere(
+                                              (o) => o.$1 == selectedReasonKey,
+                                            )
+                                            .$2;
+                                        final finalReason = isOther
+                                            ? otherController.text.trim()
+                                            : matched;
+                                        Navigator.of(dialogContext)
+                                            .pop(finalReason);
+                                      }
+                                    : null,
+                                child: Opacity(
+                                  opacity: isValid ? 1.0 : 0.45,
+                                  child: Container(
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDC2626),
+                                      borderRadius: BorderRadius.circular(16),
+                                      boxShadow: isValid
+                                          ? [
+                                              BoxShadow(
+                                                color: const Color(0xFFDC2626)
+                                                    .withValues(alpha: 0.3),
+                                                blurRadius: 8,
+                                                offset: const Offset(0, 3),
+                                              ),
+                                            ]
+                                          : null,
+                                    ),
+                                    child: Center(
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          l10n.confirmCancel,
+                                          style: const TextStyle(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = NearFixLocalizations.of(context);
@@ -330,27 +748,54 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                 child: _requests.isEmpty
                     ? Center(
                         child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 40),
-                          child: Text(
-                            l10n.noNewRequests,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: NearFixPalette.slate,
-                            ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 40,
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 64,
+                                height: 64,
+                                decoration: const BoxDecoration(
+                                  color: Color(0xFFFFF7ED),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.inbox_rounded,
+                                    size: 32,
+                                    color: NearFixPalette.vividOrange,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                l10n.noNewRequests,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: NearFixPalette.navy,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       )
-                    : ListView.separated(
+                    : SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                        itemCount: _requests.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 16),
-                        itemBuilder: (context, index) {
-                          final request = _requests[index];
-                          return _buildRequestCard(context, request, l10n);
-                        },
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < _requests.length; i++) ...[
+                              _buildRequestCard(context, _requests[i], l10n),
+                              if (i < _requests.length - 1)
+                                const SizedBox(height: 16),
+                            ],
+                          ],
+                        ),
                       ),
               ),
             ],
@@ -458,6 +903,36 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: NearFixPalette.navy,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // Action Button: Cancel Request (Full Width Red Outline)
+            NearFixTapSpotlightTarget(
+              borderRadius: 24,
+              isNavigation: false,
+              onTap: () => _handleCancelRequest(request),
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: NearFixPalette.white,
+                  border: Border.all(
+                    color: const Color(0xFFDC2626),
+                    width: 1.5,
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                child: Center(
+                  child: Text(
+                    l10n.cancelRequest,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFFDC2626),
                     ),
                   ),
                 ),

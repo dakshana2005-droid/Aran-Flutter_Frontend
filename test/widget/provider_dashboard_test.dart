@@ -1421,16 +1421,18 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
       await tester.pumpAndSettle();
 
-      // Verify all 3 requests initially pending
+      // Verify all 5 requests initially pending
       expect(find.text('Tap Repair'), findsOneWidget);
       expect(find.text('Light Installation'), findsOneWidget);
       expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
 
       // Verify NO Accept button exists on the cards
       expect(find.text('Accept'), findsNothing);
 
       // Verify View Details exists on each card
-      expect(find.text('View Details'), findsNWidgets(3));
+      expect(find.text('View Details'), findsNWidgets(5));
     },
   );
 
@@ -4519,6 +4521,10 @@ void main() {
 
       expect(find.byType(JobDetailsScreen), findsOneWidget);
 
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
       // Tap Done on Job Details -> returns to Dashboard
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
@@ -4556,8 +4562,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-      // Count is now 3
-      expect(find.text('3'), findsOneWidget);
+      // Count is now 3 (both New Requests and Active Jobs display 3)
+      expect(find.text('3'), findsNWidgets(2));
+      expect(NewRequestsScreen.pendingRequestCount, 3);
     },
   );
 
@@ -4724,6 +4731,7 @@ void main() {
         expect(find.text('Arun Kumar'), findsNothing); // 5-star excluded
 
         // 3. Filter by 3 Stars
+        await tester.ensureVisible(find.text('3 Stars'));
         await tester.tap(find.text('3 Stars'));
         await tester.pumpAndSettle();
         expect(find.text('Showing 5 of 6 reviews'), findsOneWidget);
@@ -4889,6 +4897,374 @@ void main() {
         expect(find.text('சமீபத்தியவை'), findsOneWidget);
         expect(find.text('மேலும் கருத்துகளைக் காண்க'), findsOneWidget);
         expect(find.text('அனைத்தும்'), findsOneWidget);
+      },
+    );
+  });
+
+  group('New Requests Screen Cancel Request Tests', () {
+    testWidgets(
+      'All five request cards display Cancel Request and View Details remains functional',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // Check for 5 request cards and their View Details / Cancel Request buttons
+        for (final title in [
+          'Tap Repair',
+          'Light Installation',
+          'AC Service',
+          'Washing Machine Repair',
+          'Door Lock Repair',
+        ]) {
+          await tester.ensureVisible(find.text(title));
+          expect(find.text(title), findsOneWidget);
+        }
+
+        // Verify Cancel Request button is present on the cards
+        expect(find.text('Cancel Request'), findsWidgets);
+        expect(find.text('View Details'), findsWidgets);
+
+        // Tap View Details on Tap Repair -> opens RequestDetailsScreen
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('View Details').first);
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+        // Back returns to NewRequestsScreen
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RequestDetailsScreen), findsNothing);
+        expect(find.byType(NewRequestsScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Cancel Request opens confirmation dialog, Keep Request preserves request',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Tap Cancel Request on Tap Repair
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        // 2. Dialog elements displayed
+        expect(find.text('Cancel Request?'), findsOneWidget);
+        expect(
+          find.text('Are you sure you want to decline this service request?'),
+          findsOneWidget,
+        );
+        expect(find.text('Reason for cancellation'), findsOneWidget);
+        expect(find.text('Not available'), findsOneWidget);
+        expect(find.text('Outside my service area'), findsOneWidget);
+        expect(find.text('Service not supported'), findsOneWidget);
+        expect(find.text('Schedule conflict'), findsOneWidget);
+        expect(find.text('Other'), findsOneWidget);
+        expect(find.text('Keep Request'), findsOneWidget);
+        expect(find.text('Confirm Cancel'), findsOneWidget);
+
+        // 3. Confirm Cancel is disabled initially
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+        // Dialog remains open because no reason was selected
+        expect(find.text('Cancel Request?'), findsOneWidget);
+
+        // 4. Tap Keep Request -> closes dialog and leaves request intact
+        await tester.tap(find.text('Keep Request'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cancel Request?'), findsNothing);
+        expect(find.text('Tap Repair'), findsOneWidget);
+        expect(NewRequestsScreen.cancellationRecords.isEmpty, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Selecting a reason enables Confirm Cancel, declines request and records cancellation details',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Tap Cancel Request on Tap Repair
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        // 2. Select 'Outside my service area'
+        await tester.tap(find.text('Outside my service area'));
+        await tester.pumpAndSettle();
+
+        // 3. Confirm Cancel
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // 4. Success message shown
+        expect(find.text('Request declined successfully.'), findsOneWidget);
+
+        // 5. Tap Repair is removed, others remain
+        expect(find.text('Tap Repair'), findsNothing);
+        expect(find.text('Light Installation'), findsOneWidget);
+
+        // 6. Cancellation record added
+        expect(NewRequestsScreen.cancellationRecords.length, 1);
+        expect(
+          NewRequestsScreen.cancellationRecords.first.requestId,
+          'req_tap_repair',
+        );
+        expect(
+          NewRequestsScreen.cancellationRecords.first.reason,
+          'Outside my service area',
+        );
+      },
+    );
+
+    testWidgets(
+      'Selecting Other requires text entry before Confirm Cancel is enabled',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Tap Cancel Request on Light Installation
+        await tester.ensureVisible(find.text('Light Installation'));
+        final cancelFinders = find.text('Cancel Request');
+        await tester.tap(cancelFinders.at(1));
+        await tester.pumpAndSettle();
+
+        // 2. Select 'Other'
+        await tester.tap(find.text('Other'));
+        await tester.pumpAndSettle();
+
+        // TextField appears with hint
+        expect(find.byType(TextField), findsOneWidget);
+        expect(find.text('Please enter reason'), findsOneWidget);
+
+        // Confirm Cancel is still disabled while text field is empty
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cancel Request?'), findsOneWidget);
+
+        // Enter custom text
+        await tester.enterText(
+          find.byType(TextField),
+          'Need specialized heavy equipment',
+        );
+        await tester.pumpAndSettle();
+
+        // Now Confirm Cancel is enabled
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // Removed from screen
+        expect(find.text('Light Installation'), findsNothing);
+        expect(NewRequestsScreen.cancellationRecords.length, 1);
+        expect(
+          NewRequestsScreen.cancellationRecords.first.reason,
+          'Need specialized heavy equipment',
+        );
+      },
+    );
+
+    testWidgets(
+      'Dashboard New Requests count synchronizes automatically as requests are declined',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        // 1. Initially Dashboard displays 5 New Requests
+        await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('New Requests'), findsOneWidget);
+        expect(find.text('5'), findsOneWidget);
+
+        // 2. Open NewRequestsScreen
+        await tester.tap(find.text('New Requests'));
+        await tester.pumpAndSettle();
+
+        // Decline first request
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Schedule conflict'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // Return to Dashboard
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+        // Count decreased to 4
+        expect(find.text('4'), findsOneWidget);
+
+        // 3. Re-open NewRequestsScreen and decline another
+        await tester.tap(find.text('New Requests'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Not available'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // Return to Dashboard
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+
+        // Count decreased to 3 (both New Requests and Active Jobs display 3)
+        expect(find.text('3'), findsNWidgets(2));
+        expect(NewRequestsScreen.pendingRequestCount, 3);
+      },
+    );
+
+    testWidgets(
+      'Failed cancellation retains request and displays error message',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+        NewRequestsScreen.simulateFailure = true;
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Not available'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // Error message displayed and request retained
+        expect(
+          find.text('Failed to decline request. Please try again.'),
+          findsOneWidget,
+        );
+        expect(find.text('Tap Repair'), findsOneWidget);
+
+        NewRequestsScreen.simulateFailure = false;
+      },
+    );
+
+    testWidgets(
+      'Declining all requests displays empty state',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // Pre-populate declined IDs for all 5 requests
+        NewRequestsScreen.resetDemoState();
+        for (final req in NewRequestsScreen.mockRequests) {
+          NewRequestsScreen.declinedRequestIds.add(req.effectiveId);
+        }
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // Empty state is rendered
+        expect(find.text('No new requests right now'), findsOneWidget);
+        expect(find.byIcon(Icons.inbox_rounded), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Cancel Request dialog localization: English and Tamil',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        // 1. English
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: Locale('en'),
+            home: NewRequestsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cancel Request?'), findsOneWidget);
+        expect(
+          find.text('Are you sure you want to decline this service request?'),
+          findsOneWidget,
+        );
+        expect(find.text('Reason for cancellation'), findsOneWidget);
+        expect(find.text('Keep Request'), findsOneWidget);
+        expect(find.text('Confirm Cancel'), findsOneWidget);
+
+        await tester.tap(find.text('Keep Request'));
+        await tester.pumpAndSettle();
+
+        // 2. Tamil
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: Locale('ta'),
+            home: NewRequestsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('கோரிக்கையை ரத்து செய்').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('கோரிக்கையை ரத்து செய்யவா?'), findsOneWidget);
+        expect(
+          find.text('இந்த சேவை கோரிக்கையை நிச்சயமாக நிராகரிக்க விரும்புகிறீர்களா?'),
+          findsOneWidget,
+        );
+        expect(find.text('ரத்து செய்வதற்கான காரணம்'), findsOneWidget);
+        expect(find.text('கிடைக்கவில்லை'), findsOneWidget);
+        expect(find.text('கோரிக்கையை வைத்திரு'), findsOneWidget);
+        expect(find.text('ரத்து செய்வதை உறுதிப்படுத்து'), findsOneWidget);
       },
     );
   });
