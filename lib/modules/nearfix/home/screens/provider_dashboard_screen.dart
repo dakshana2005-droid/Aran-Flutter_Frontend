@@ -45,6 +45,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         builder: (context) => const NewRequestsScreen(),
       ),
     );
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   bool _isNavigatingToProfile = false;
@@ -177,7 +180,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                               child: DashboardStatCard(
                                 icon: Icons.assignment_outlined,
                                 badgeText: l10n.badgeNew,
-                                valueText: '5',
+                                valueText:
+                                    '${NewRequestsScreen.pendingRequestCount}',
                                 label: l10n.statNewRequests,
                                 isNavigation: true,
                                 onTap: _openNewRequests,

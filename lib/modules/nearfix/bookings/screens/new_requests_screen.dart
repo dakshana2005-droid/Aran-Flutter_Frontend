@@ -41,7 +41,11 @@ class DemoRequest {
 
   /// Resolves the corresponding 3D service illustration path.
   String get service3DAssetPath =>
-      NearFixAssets.get3DServiceAsset('$effectiveId $title $service ${assetPath ?? ''}');
+      (assetPath != null && assetPath!.isNotEmpty)
+          ? assetPath!
+          : NearFixAssets.get3DServiceAsset(
+              '$effectiveId $title $service ${assetPath ?? ''}',
+            );
 
   static DemoRequest? findById(String id, [List<DemoRequest>? list]) {
     final pool = list ?? NewRequestsScreen.mockRequests;
@@ -99,9 +103,23 @@ class NewRequestsScreen extends StatefulWidget {
   /// Tracks accepted request IDs in demo state so they do not reappear as pending.
   static final Set<String> acceptedRequestIds = {};
 
+  /// Tracks declined request IDs in demo state so they do not reappear as pending.
+  static final Set<String> declinedRequestIds = {};
+
+  /// Active count of pending new requests based on the demo requests data source.
+  static int get pendingRequestCount => mockRequests
+      .where(
+        (r) =>
+            !acceptedRequestIds.contains(r.effectiveId) &&
+            !declinedRequestIds.contains(r.effectiveId) &&
+            !r.isAccepted,
+      )
+      .length;
+
   /// Resets demo state (useful for tests).
   static void resetDemoState() {
     acceptedRequestIds.clear();
+    declinedRequestIds.clear();
   }
 
   static const List<DemoRequest> mockRequests = [
@@ -144,6 +162,32 @@ class NewRequestsScreen extends StatefulWidget {
       time: 'Tomorrow; 11:00 AM',
       description: 'Annual AC service for 1.5 ton split AC.',
     ),
+    DemoRequest(
+      id: 'req_washing_machine_repair',
+      title: 'Washing Machine Repair',
+      service: 'Appliance Service',
+      assetPath: NearFixAssets.serviceApplianceRepair,
+      icon: Icons.local_laundry_service_rounded,
+      badge: 'Urgent',
+      badgeBg: Color(0xFFFDEEE6),
+      badgeColor: Color(0xFFE85A1C),
+      location: 'Galle, Sri Lanka  -  3.5 km away',
+      time: 'Today; 3:30 PM',
+      description: 'Washing machine drum not spinning during rinse cycle.',
+    ),
+    DemoRequest(
+      id: 'req_door_lock_repair',
+      title: 'Door Lock Repair',
+      service: 'Locksmith Service',
+      assetPath: NearFixAssets.serviceLockRepair,
+      icon: Icons.lock_outline_rounded,
+      badge: 'Normal',
+      badgeBg: Color(0xFFFFF6E5),
+      badgeColor: Color(0xFFD9780A),
+      location: 'Battaramulla, Sri Lanka  -  1.8 km away',
+      time: 'Tomorrow; 9:00 AM',
+      description: 'Main entrance door lock jammed. Key not turning smoothly.',
+    ),
   ];
 
   @override
@@ -160,6 +204,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
       (widget.initialRequests ?? NewRequestsScreen.mockRequests).where(
         (r) =>
             !NewRequestsScreen.acceptedRequestIds.contains(r.effectiveId) &&
+            !NewRequestsScreen.declinedRequestIds.contains(r.effectiveId) &&
             !r.isAccepted,
       ),
     );
@@ -174,6 +219,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
         builder: (context) => RequestDetailsScreen(
           request: request,
           onDeclineConfirmed: () {
+            NewRequestsScreen.declinedRequestIds.add(request.effectiveId);
             if (mounted) {
               setState(() {
                 _requests.removeWhere(
@@ -205,6 +251,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
         _requests.removeWhere(
           (r) =>
               NewRequestsScreen.acceptedRequestIds.contains(r.effectiveId) ||
+              NewRequestsScreen.declinedRequestIds.contains(r.effectiveId) ||
               r.isAccepted ||
               (result == true &&
                   (r.effectiveId == request.effectiveId ||
