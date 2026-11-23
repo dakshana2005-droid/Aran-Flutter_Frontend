@@ -896,6 +896,83 @@ class NearFixLocalizations {
   String get viewQuote => isTamil
       ? 'மதிப்பீட்டைப் பார்க்க'
       : (isSinhala ? 'මිල ගණන් බලන්න' : 'View Quote');
+
+  // --- Ratings & Reviews ---
+  String get ratingsAndReviews => isTamil
+      ? 'மதிப்பீடுகள் மற்றும் கருத்துகள்'
+      : (isSinhala ? 'ශ්‍රේණිගත කිරීම් සහ සමාලෝචන' : 'Ratings & Reviews');
+
+  String get customerReviews => isTamil
+      ? 'வாடிக்கையாளர் கருத்துகள்'
+      : (isSinhala ? 'පාරිභෝගික සමාලෝචන' : 'Customer Reviews');
+
+  String get overallRating => isTamil
+      ? 'மொத்த மதிப்பீடு'
+      : (isSinhala ? 'සමස්ත ශ්‍රේණිගත කිරීම' : 'Overall Rating');
+
+  String get completed => isTamil
+      ? 'முடிக்கப்பட்டது'
+      : (isSinhala ? 'සම්පූර්ණ කරන ලදී' : 'Completed');
+
+  String get mostRecent => isTamil
+      ? 'சமீபத்தியவை'
+      : (isSinhala ? 'වඩාත්ම මෑත' : 'Most Recent');
+
+  String get oldestFirst => isTamil
+      ? 'பழமையானவை'
+      : (isSinhala ? 'පැරණිතම පළමුව' : 'Oldest First');
+
+  String get highestRating => isTamil
+      ? 'அதிக மதிப்பீடு'
+      : (isSinhala ? 'ඉහළම ශ්‍රේණිගත කිරීම' : 'Highest Rating');
+
+  String get lowestRating => isTamil
+      ? 'குறைந்த மதிப்பீடு'
+      : (isSinhala ? 'අඩුම ශ්‍රේණිගත කිරීම' : 'Lowest Rating');
+
+  String get loadMoreReviews => isTamil
+      ? 'மேலும் கருத்துகளைக் காண்க'
+      : (isSinhala ? 'තවත් සමාලෝචන පෙන්වන්න' : 'Load More Reviews');
+
+  String get all => isTamil
+      ? 'அனைத்தும்'
+      : (isSinhala ? 'සියල්ල' : 'All');
+
+  String get noReviewsYet => isTamil
+      ? 'இதுவரை கருத்துகள் இல்லை'
+      : (isSinhala ? 'තවමත් සමාලෝචන නොමැත' : 'No Reviews Yet');
+
+  String get noReviewsYetSubtitle => isTamil
+      ? 'முடிக்கப்பட்ட சேவைகள் மதிப்பாய்வு செய்யப்பட்ட பிறகு வாடிக்கையாளர் கருத்துகள் இங்கு தோன்றும்.'
+      : (isSinhala
+          ? 'සම්පූර්ණ කරන ලද සේවාවන් සමාලෝචනය කිරීමෙන් පසු පාරිභෝගික සමාලෝචන මෙහි දිස්වනු ඇත.'
+          : 'Customer reviews will appear here after completed services are reviewed.');
+
+  String get noReviewsFoundForRating => isTamil
+      ? 'இந்த மதிப்பீட்டிற்கு கருத்துகள் எதுவும் காணப்படவில்லை.'
+      : (isSinhala
+          ? 'මෙම ශ්‍රේණිගත කිරීම සඳහා සමාලෝචන හමු නොවීය.'
+          : 'No reviews found for this rating.');
+
+  String get clearFilter => isTamil
+      ? 'வடிப்பானை நீக்கு'
+      : (isSinhala ? 'පෙරහන ඉවත් කරන්න' : 'Clear Filter');
+
+  String showingReviewsCount(int count, int total) => isTamil
+      ? '$total இல் $count கருத்துகள் காட்டப்படுகின்றன'
+      : (isSinhala
+          ? 'සමාලෝචන $total න් $count ක් පෙන්වයි'
+          : 'Showing $count of $total reviews');
+
+  String starsCount(int stars) => isTamil
+      ? (stars == 1 ? '1 நட்சத்திரம்' : '$stars நட்சத்திரங்கள்')
+      : (isSinhala
+          ? (stars == 1 ? 'තරු 1' : 'තරු $stars')
+          : (stars == 1 ? '1 Star' : '$stars Stars'));
+
+  String totalReviewsText(int count) => isTamil
+      ? '$count மதிப்பீடுகள்'
+      : (isSinhala ? 'සමාලෝචන $count' : '$count reviews');
 }
 
 class _NearFixLocalizationsDelegate

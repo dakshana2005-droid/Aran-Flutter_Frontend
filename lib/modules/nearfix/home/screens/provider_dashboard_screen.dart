@@ -11,6 +11,8 @@ import '../widgets/provider_profile_card.dart';
 import '../widgets/upcoming_schedule_card.dart';
 import 'notifications_screen.dart';
 import 'provider_profile_screen.dart';
+import '../models/demo_review.dart';
+import 'ratings_reviews_screen.dart';
 
 /// Screen 01: NearFix Provider Dashboard
 ///
@@ -43,6 +45,18 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => const NewRequestsScreen(),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _openRatingsReviews() async {
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const RatingsReviewsScreen(),
       ),
     );
     if (mounted) {
@@ -206,11 +220,13 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             Expanded(
                               child: DashboardStatCard(
                                 icon: Icons.star_rounded,
-                                valueText: '4.8',
-                                subValueText: '(120)',
+                                valueText: DemoReviewsStore.averageRating
+                                    .toStringAsFixed(1),
+                                subValueText:
+                                    '(${DemoReviewsStore.totalReviews})',
                                 label: l10n.statRating,
-                                onTap: () => _showNotAvailable(
-                                    context, 'Ratings & Reviews'),
+                                isNavigation: true,
+                                onTap: _openRatingsReviews,
                               ),
                             ),
                             const SizedBox(width: 14),
