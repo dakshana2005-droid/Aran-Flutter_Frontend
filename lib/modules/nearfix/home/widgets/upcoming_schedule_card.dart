@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'nearfix_palette.dart';
 import 'nearfix_tap_spotlight.dart';
 
@@ -21,6 +22,7 @@ class UpcomingScheduleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     final Widget jobCard = Container(
       decoration: BoxDecoration(
         color: NearFixPalette.white,
@@ -144,10 +146,10 @@ class UpcomingScheduleCard extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Upcoming Today',
-                style: TextStyle(
+                l10n.upcomingToday,
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
                   color: NearFixPalette.navy,
@@ -161,14 +163,14 @@ class UpcomingScheduleCard extends StatelessWidget {
             NearFixTapSpotlightTarget(
               onTap: onViewAllTap,
               borderRadius: 6,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'View All',
-                      style: TextStyle(
+                      l10n.viewAll,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                         color: NearFixPalette.vividOrange,

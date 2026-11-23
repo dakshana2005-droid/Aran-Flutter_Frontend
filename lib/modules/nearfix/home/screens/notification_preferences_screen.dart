@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// In-memory store for provider notification preferences preview state.
@@ -57,6 +58,7 @@ class _NotificationPreferencesScreenState
   }
 
   void _handleSave() {
+    final l10n = NearFixLocalizations.of(context);
     DemoNotificationPreferencesStore.update(
       newJobUpdates: _jobUpdates,
       newMessages: _messages,
@@ -69,14 +71,14 @@ class _NotificationPreferencesScreenState
         backgroundColor: const Color(0xFF16A34A),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
-            SizedBox(width: 8),
+            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'Notification preferences saved successfully',
-                style: TextStyle(
+                l10n.msgNotificationPreferencesSaved,
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
                   fontSize: 14,
@@ -96,6 +98,7 @@ class _NotificationPreferencesScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: _offWhite,
@@ -120,7 +123,7 @@ class _NotificationPreferencesScreenState
                 SafeArea(
                   child: Column(
                     children: [
-                      _buildHeader(context),
+                      _buildHeader(context, l10n),
                       Expanded(
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -128,11 +131,11 @@ class _NotificationPreferencesScreenState
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              _buildBellHero(),
+                              _buildBellHero(l10n),
                               const SizedBox(height: 28),
-                              _buildPreferencesCard(),
+                              _buildPreferencesCard(l10n),
                               const SizedBox(height: 32),
-                              _buildSaveButton(context),
+                              _buildSaveButton(context, l10n),
                             ],
                           ),
                         ),
@@ -148,13 +151,13 @@ class _NotificationPreferencesScreenState
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, NearFixLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
       child: Row(
         children: [
           Semantics(
-            label: 'Back',
+            label: l10n.back,
             button: true,
             child: NearFixTapSpotlightTarget(
               borderRadius: 21,
@@ -179,10 +182,10 @@ class _NotificationPreferencesScreenState
             ),
           ),
           const SizedBox(width: 16),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Notification Preferences',
-              style: TextStyle(
+              l10n.notificationPreferences,
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
                 color: _darkNavy,
@@ -195,7 +198,7 @@ class _NotificationPreferencesScreenState
     );
   }
 
-  Widget _buildBellHero() {
+  Widget _buildBellHero(NearFixLocalizations l10n) {
     return Column(
       children: [
         Container(
@@ -214,9 +217,9 @@ class _NotificationPreferencesScreenState
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Choose what updates to receive',
-          style: TextStyle(
+        Text(
+          l10n.chooseUpdatesHero,
+          style: const TextStyle(
             fontSize: 15.5,
             fontWeight: FontWeight.w600,
             color: _darkNavy,
@@ -227,7 +230,7 @@ class _NotificationPreferencesScreenState
     );
   }
 
-  Widget _buildPreferencesCard() {
+  Widget _buildPreferencesCard(NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -247,8 +250,8 @@ class _NotificationPreferencesScreenState
           // Row 1 — Job Updates
           _buildPreferenceRow(
             icon: Icons.calendar_today_outlined,
-            title: 'Job Updates',
-            subtitle: 'Booking, quote and job status updates',
+            title: l10n.jobUpdates,
+            subtitle: l10n.jobUpdatesSubtitle,
             value: _jobUpdates,
             onChanged: (val) {
               setState(() => _jobUpdates = val);
@@ -259,8 +262,8 @@ class _NotificationPreferencesScreenState
           // Row 2 — Messages
           _buildPreferenceRow(
             icon: Icons.chat_bubble_outline_rounded,
-            title: 'Messages',
-            subtitle: 'Messages from customers',
+            title: l10n.messages,
+            subtitle: l10n.messagesSubtitle,
             value: _messages,
             onChanged: (val) {
               setState(() => _messages = val);
@@ -342,7 +345,7 @@ class _NotificationPreferencesScreenState
     );
   }
 
-  Widget _buildSaveButton(BuildContext context) {
+  Widget _buildSaveButton(BuildContext context, NearFixLocalizations l10n) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
       isNavigation: false,
@@ -363,10 +366,10 @@ class _NotificationPreferencesScreenState
             ),
           ],
         ),
-        child: const Center(
+        child: Center(
           child: Text(
-            'Save Preferences',
-            style: TextStyle(
+            l10n.savePreferences,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 16.5,
               fontWeight: FontWeight.w800,

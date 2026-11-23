@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/nearfix_localizations.dart';
 import '../../home/widgets/nearfix_assets.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
@@ -215,6 +216,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: NearFixPalette.offWhite,
@@ -230,7 +232,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                 child: Row(
                   children: [
                     Semantics(
-                      label: 'Back',
+                      label: l10n.back,
                       button: true,
                       child: NearFixTapSpotlightTarget(
                         isCircle: true,
@@ -258,11 +260,11 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                         ),
                       ),
                     ),
-                    const Expanded(
+                    Expanded(
                       child: Center(
                         child: Text(
-                          'New Requests',
-                          style: TextStyle(
+                          l10n.statNewRequests,
+                          style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
                             color: NearFixPalette.navy,
@@ -279,12 +281,12 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
               // Scrollable List of Demo Requests
               Expanded(
                 child: _requests.isEmpty
-                    ? const Center(
+                    ? Center(
                         child: Padding(
-                          padding: EdgeInsets.symmetric(vertical: 40),
+                          padding: const EdgeInsets.symmetric(vertical: 40),
                           child: Text(
-                            'No new requests at this time',
-                            style: TextStyle(
+                            l10n.noNewRequests,
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: NearFixPalette.slate,
@@ -300,7 +302,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                             const SizedBox(height: 16),
                         itemBuilder: (context, index) {
                           final request = _requests[index];
-                          return _buildRequestCard(context, request);
+                          return _buildRequestCard(context, request, l10n);
                         },
                       ),
               ),
@@ -311,7 +313,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
     );
   }
 
-  Widget _buildRequestCard(BuildContext context, DemoRequest request) {
+  Widget _buildRequestCard(BuildContext context, DemoRequest request, NearFixLocalizations l10n) {
     return NearFixTapSpotlightTarget(
       borderRadius: 20,
       isNavigation: true,
@@ -402,10 +404,10 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                   borderRadius: BorderRadius.circular(24),
                 ),
                 padding: const EdgeInsets.symmetric(vertical: 11),
-                child: const Center(
+                child: Center(
                   child: Text(
-                    'View Details',
-                    style: TextStyle(
+                    l10n.viewDetails,
+                    style: const TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w800,
                       color: NearFixPalette.navy,

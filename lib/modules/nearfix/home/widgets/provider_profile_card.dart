@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'nearfix_assets.dart';
 import 'nearfix_palette.dart';
 import 'nearfix_tap_spotlight.dart';
@@ -24,6 +25,7 @@ class ProviderProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     final Widget cardContent = Container(
       decoration: BoxDecoration(
         color: NearFixPalette.white,
@@ -103,13 +105,13 @@ class ProviderProfileCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Flexible(
+                        Flexible(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              'Verified Provider',
-                              style: TextStyle(
+                              l10n.verifiedProvider,
+                              style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: NearFixPalette.verifiedGreen,

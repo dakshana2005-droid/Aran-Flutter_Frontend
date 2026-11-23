@@ -1,7 +1,7 @@
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_assets.dart';
 import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
@@ -190,6 +190,7 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
   }
 
   Widget _buildChangePhotoBottomSheet(BuildContext bottomSheetContext) {
+    final l10n = NearFixLocalizations.of(context);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520),
@@ -216,9 +217,9 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                 const SizedBox(height: 18),
 
                 // 2. Centered title: Change Profile Photo
-                const Text(
-                  'Change Profile Photo',
-                  style: TextStyle(
+                Text(
+                  l10n.changeProfilePhoto,
+                  style: const TextStyle(
                     fontSize: 18.5,
                     fontWeight: FontWeight.w900,
                     color: NearFixPalette.navy,
@@ -231,28 +232,28 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                 // 1. Take Photo — camera icon
                 _buildPhotoActionRow(
                   icon: Icons.photo_camera_rounded,
-                  label: 'Take Photo',
+                  label: l10n.takePhoto,
                   onTap: () => _handleTakePhoto(bottomSheetContext),
                 ),
 
                 // 2. Choose from Gallery — image icon
                 _buildPhotoActionRow(
                   icon: Icons.image_rounded,
-                  label: 'Choose from Gallery',
+                  label: l10n.chooseFromGallery,
                   onTap: () => _handleChooseFromGallery(bottomSheetContext),
                 ),
 
                 // 3. Remove Current Photo — trash icon
                 _buildPhotoActionRow(
                   icon: Icons.delete_outline_rounded,
-                  label: 'Remove Current Photo',
+                  label: l10n.removeCurrentPhoto,
                   onTap: () => _handleRemoveCurrentPhoto(bottomSheetContext),
                 ),
 
                 // 4. Cancel — close icon
                 _buildPhotoActionRow(
                   icon: Icons.close_rounded,
-                  label: 'Cancel',
+                  label: l10n.cancel,
                   onTap: () => _handleCancelPhotoSheet(bottomSheetContext),
                 ),
               ],
@@ -340,6 +341,7 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: NearFixPalette.offWhite,
@@ -373,7 +375,7 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                         child: Row(
                           children: [
                             Semantics(
-                              label: 'Back',
+                              label: l10n.back,
                               button: true,
                               child: NearFixTapSpotlightTarget(
                                 isCircle: true,
@@ -401,11 +403,11 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                 ),
                               ),
                             ),
-                            const Expanded(
+                            Expanded(
                               child: Center(
                                 child: Text(
-                                  'Edit Profile',
-                                  style: TextStyle(
+                                  l10n.editProfile,
+                                  style: const TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w900,
                                     color: NearFixPalette.navy,
@@ -500,7 +502,7 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                         bottom: 0,
                                         right: 0,
                                         child: Semantics(
-                                          label: 'Change Photo',
+                                          label: l10n.changePhoto,
                                           button: true,
                                           child: NearFixTapSpotlightTarget(
                                             isCircle: true,
@@ -553,9 +555,9 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                           width: 1.5,
                                         ),
                                       ),
-                                      child: const Text(
-                                        'Change Photo',
-                                        style: TextStyle(
+                                      child: Text(
+                                        l10n.changePhoto,
+                                        style: const TextStyle(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w700,
                                           color: NearFixPalette.vividOrange,
@@ -567,9 +569,9 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                 const SizedBox(height: 24),
 
                                 // 3. "Full Name" Field
-                                const Text(
-                                  'Full Name',
-                                  style: TextStyle(
+                                Text(
+                                  l10n.fullName,
+                                  style: const TextStyle(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: NearFixPalette.navy,
@@ -591,7 +593,7 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                       horizontal: 16,
                                       vertical: 14,
                                     ),
-                                    hintText: 'Enter your full name',
+                                    hintText: l10n.fullNameHint,
                                     hintStyle: const TextStyle(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500,
@@ -651,17 +653,17 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
 
                                 // 4. "About Me" Field (Optional)
                                 Row(
-                                  children: const [
+                                  children: [
                                     Text(
-                                      'About Me',
-                                      style: TextStyle(
+                                      l10n.aboutMe,
+                                      style: const TextStyle(
                                         fontSize: 14,
                                         fontWeight: FontWeight.w700,
                                         color: NearFixPalette.navy,
                                       ),
                                     ),
-                                    SizedBox(width: 6),
-                                    Text(
+                                    const SizedBox(width: 6),
+                                    const Text(
                                       '(Optional)',
                                       style: TextStyle(
                                         fontSize: 12.5,
@@ -689,7 +691,7 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                       horizontal: 16,
                                       vertical: 14,
                                     ),
-                                    hintText: 'Tell customers about your experience, services, or specializations...',
+                                    hintText: l10n.aboutMeHint,
                                     hintStyle: const TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w500,
@@ -747,10 +749,10 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                         ),
                                       ],
                                     ),
-                                    child: const Center(
+                                    child: Center(
                                       child: Text(
-                                        'Save Changes',
-                                        style: TextStyle(
+                                        l10n.saveChanges,
+                                        style: const TextStyle(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w800,
                                           color: Colors.white,

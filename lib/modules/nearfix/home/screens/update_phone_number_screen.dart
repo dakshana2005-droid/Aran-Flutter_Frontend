@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// Screen: Update Phone Number (Provider Preview)
@@ -79,6 +80,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
   }
 
   void _handleUpdatePhone() {
+    final l10n = NearFixLocalizations.of(context);
     setState(() {
       _phoneError = null;
     });
@@ -88,7 +90,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     // 1. Empty check
     if (raw.isEmpty) {
       setState(() {
-        _phoneError = 'Please enter your new phone number.';
+        _phoneError = l10n.errEnterNewPhone;
       });
       return;
     }
@@ -97,8 +99,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     final normalizedNew = _normalizeSriLankanNumber(raw);
     if (normalizedNew == null) {
       setState(() {
-        _phoneError =
-            'Please enter a valid Sri Lankan mobile number (e.g. 077 123 4567).';
+        _phoneError = l10n.errEnterValidSriLankanPhone;
       });
       return;
     }
@@ -107,8 +108,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     final normalizedCurrent = _normalizeSriLankanNumber(_currentPhone);
     if (normalizedCurrent != null && normalizedNew == normalizedCurrent) {
       setState(() {
-        _phoneError =
-            'New phone number must be different from current phone number.';
+        _phoneError = l10n.errNewPhoneDifferent;
       });
       return;
     }
@@ -123,9 +123,9 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
         backgroundColor: _darkNavy,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: const Text(
-          'Phone number updating is not available in this preview.',
-          style: TextStyle(
+        content: Text(
+          l10n.phonePreviewNotice,
+          style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w600,
             fontSize: 14,
@@ -138,6 +138,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: _offWhite,
@@ -162,7 +163,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
                 SafeArea(
                   child: Column(
                     children: [
-                      _buildHeader(context),
+                      _buildHeader(context, l10n),
                       Expanded(
                         child: SingleChildScrollView(
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -170,13 +171,13 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              _buildPhoneHero(),
+                              _buildPhoneHero(l10n),
                               const SizedBox(height: 28),
-                              _buildCurrentPhoneSection(),
+                              _buildCurrentPhoneSection(l10n),
                               const SizedBox(height: 20),
-                              _buildNewPhoneSection(),
+                              _buildNewPhoneSection(l10n),
                               const SizedBox(height: 32),
-                              _buildUpdateNumberButton(context),
+                              _buildUpdateNumberButton(context, l10n),
                             ],
                           ),
                         ),
@@ -192,13 +193,13 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, NearFixLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 4),
       child: Row(
         children: [
           Semantics(
-            label: 'Back',
+            label: l10n.back,
             button: true,
             child: NearFixTapSpotlightTarget(
               borderRadius: 21,
@@ -223,10 +224,10 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
             ),
           ),
           const SizedBox(width: 16),
-          const Expanded(
+          Expanded(
             child: Text(
-              'Update Phone Number',
-              style: TextStyle(
+              l10n.updatePhoneNumber,
+              style: const TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.w900,
                 color: _darkNavy,
@@ -239,7 +240,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     );
   }
 
-  Widget _buildPhoneHero() {
+  Widget _buildPhoneHero(NearFixLocalizations l10n) {
     return Column(
       children: [
         Container(
@@ -258,9 +259,9 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
-          'Change your contact number',
-          style: TextStyle(
+        Text(
+          l10n.updatePhoneNumberSubtitle,
+          style: const TextStyle(
             fontSize: 15.5,
             fontWeight: FontWeight.w600,
             color: _darkNavy,
@@ -271,13 +272,13 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     );
   }
 
-  Widget _buildCurrentPhoneSection() {
+  Widget _buildCurrentPhoneSection(NearFixLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Current Phone Number',
-          style: TextStyle(
+        Text(
+          l10n.currentPhoneNumber,
+          style: const TextStyle(
             fontSize: 14.5,
             fontWeight: FontWeight.w800,
             color: _darkNavy,
@@ -316,13 +317,13 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     );
   }
 
-  Widget _buildNewPhoneSection() {
+  Widget _buildNewPhoneSection(NearFixLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'New Phone Number',
-          style: TextStyle(
+        Text(
+          l10n.newPhoneNumber,
+          style: const TextStyle(
             fontSize: 14.5,
             fontWeight: FontWeight.w800,
             color: _darkNavy,
@@ -364,12 +365,12 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
                     fontWeight: FontWeight.w600,
                     color: _darkNavy,
                   ),
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(vertical: 12),
-                    hintText: 'Enter new phone number',
-                    hintStyle: TextStyle(
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                    hintText: l10n.enterNewPhoneNumber,
+                    hintStyle: const TextStyle(
                       fontSize: 14,
                       color: Color(0xFF94A3B8),
                       fontWeight: FontWeight.w500,
@@ -404,7 +405,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     );
   }
 
-  Widget _buildUpdateNumberButton(BuildContext context) {
+  Widget _buildUpdateNumberButton(BuildContext context, NearFixLocalizations l10n) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
       isNavigation: false,
@@ -425,10 +426,10 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
             ),
           ],
         ),
-        child: const Center(
+        child: Center(
           child: Text(
-            'Update Number',
-            style: TextStyle(
+            l10n.updateNumber,
+            style: const TextStyle(
               color: Colors.white,
               fontSize: 16.5,
               fontWeight: FontWeight.w800,
