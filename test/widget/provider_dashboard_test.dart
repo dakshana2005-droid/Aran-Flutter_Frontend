@@ -1421,16 +1421,18 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
       await tester.pumpAndSettle();
 
-      // Verify all 3 requests initially pending
+      // Verify all 5 requests initially pending
       expect(find.text('Tap Repair'), findsOneWidget);
       expect(find.text('Light Installation'), findsOneWidget);
       expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
 
       // Verify NO Accept button exists on the cards
       expect(find.text('Accept'), findsNothing);
 
       // Verify View Details exists on each card
-      expect(find.text('View Details'), findsNWidgets(3));
+      expect(find.text('View Details'), findsNWidgets(5));
     },
   );
 
@@ -4519,6 +4521,10 @@ void main() {
 
       expect(find.byType(JobDetailsScreen), findsOneWidget);
 
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
       // Tap Done on Job Details -> returns to Dashboard
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
@@ -4556,8 +4562,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-      // Count is now 3
-      expect(find.text('3'), findsOneWidget);
+      // Count is now 3 (both New Requests and Active Jobs display 3)
+      expect(find.text('3'), findsNWidgets(2));
+      expect(NewRequestsScreen.pendingRequestCount, 3);
     },
   );
 
@@ -4724,6 +4731,7 @@ void main() {
         expect(find.text('Arun Kumar'), findsNothing); // 5-star excluded
 
         // 3. Filter by 3 Stars
+        await tester.ensureVisible(find.text('3 Stars'));
         await tester.tap(find.text('3 Stars'));
         await tester.pumpAndSettle();
         expect(find.text('Showing 5 of 6 reviews'), findsOneWidget);
@@ -5104,9 +5112,8 @@ void main() {
         await tester.tap(find.text('New Requests'));
         await tester.pumpAndSettle();
 
-        // Decline AC Service
-        await tester.ensureVisible(find.text('AC Service'));
-        await tester.tap(find.text('Cancel Request').at(2));
+        // Decline first request
+        await tester.tap(find.text('Cancel Request').first);
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Schedule conflict'));
@@ -5127,8 +5134,7 @@ void main() {
         await tester.tap(find.text('New Requests'));
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Washing Machine Repair'));
-        await tester.tap(find.text('Cancel Request').at(2));
+        await tester.tap(find.text('Cancel Request').first);
         await tester.pumpAndSettle();
 
         await tester.tap(find.text('Not available'));
@@ -5141,8 +5147,9 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Back'));
         await tester.pumpAndSettle();
 
-        // Count decreased to 3
-        expect(find.text('3'), findsOneWidget);
+        // Count decreased to 3 (both New Requests and Active Jobs display 3)
+        expect(find.text('3'), findsNWidgets(2));
+        expect(NewRequestsScreen.pendingRequestCount, 3);
       },
     );
 

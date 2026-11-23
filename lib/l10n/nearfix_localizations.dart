@@ -69,7 +69,20 @@ class NearFixLocalizations {
     if (context != null) {
       final loc =
           Localizations.of<NearFixLocalizations>(context, NearFixLocalizations);
-      if (loc != null) return loc;
+      if (loc != null) {
+        _current = loc;
+        return loc;
+      }
+      final app = context.findAncestorWidgetOfExactType<MaterialApp>();
+      if (app?.locale != null) {
+        _current = NearFixLocalizations(app!.locale!);
+        return _current;
+      }
+      final locale = Localizations.maybeLocaleOf(context);
+      if (locale != null && locale.languageCode != 'en') {
+        _current = NearFixLocalizations(locale);
+        return _current;
+      }
     }
     final storeLang = DemoAccountSettingsStore.selectedLanguage;
     final storeLocale = NearFixLocaleNotifier.languageToLocale(storeLang);

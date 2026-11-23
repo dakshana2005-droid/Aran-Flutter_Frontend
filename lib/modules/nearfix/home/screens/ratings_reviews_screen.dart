@@ -240,13 +240,16 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
           ),
           Expanded(
             child: Center(
-              child: Text(
-                l10n.ratingsAndReviews,
-                style: const TextStyle(
-                  fontSize: 21,
-                  fontWeight: FontWeight.w900,
-                  color: NearFixPalette.navy,
-                  letterSpacing: -0.4,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  l10n.ratingsAndReviews,
+                  style: const TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                    color: NearFixPalette.navy,
+                    letterSpacing: -0.4,
+                  ),
                 ),
               ),
             ),
@@ -273,7 +276,7 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
         borderRadius: BorderRadius.circular(20),
         boxShadow: NearFixPalette.cardShadow,
       ),
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -281,45 +284,57 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               // Large Numeric Rating
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    avgString,
-                    style: const TextStyle(
-                      fontSize: 46,
-                      fontWeight: FontWeight.w900,
-                      color: NearFixPalette.navy,
-                      height: 1.0,
-                      letterSpacing: -1.0,
+              Flexible(
+                flex: 4,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      avgString,
+                      style: const TextStyle(
+                        fontSize: 44,
+                        fontWeight: FontWeight.w900,
+                        color: NearFixPalette.navy,
+                        height: 1.0,
+                        letterSpacing: -1.0,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  _buildStarsRow(avg.round(), size: 20),
-                  const SizedBox(height: 6),
-                  Text(
-                    '${l10n.overallRating}: $avgString / 5',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: NearFixPalette.navy,
+                    const SizedBox(height: 6),
+                    _buildStarsRow(avg.round(), size: 18),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '${l10n.overallRating}: $avgString / 5',
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: NearFixPalette.navy,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    l10n.totalReviewsText(total),
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
-                      color: NearFixPalette.slate,
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        l10n.totalReviewsText(total),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: NearFixPalette.slate,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 12),
 
               // Rating Breakdown Horizontal Bars (5 to 1 Star)
-              Expanded(
+              Flexible(
+                flex: 5,
                 child: Column(
                   children: [
                     for (var star = 5; star >= 1; star--)
@@ -344,7 +359,7 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
       child: Row(
         children: [
           SizedBox(
-            width: 48,
+            width: 36,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -391,7 +406,7 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
           ),
           const SizedBox(width: 8),
           SizedBox(
-            width: 28,
+            width: 24,
             child: Text(
               '$count',
               textAlign: TextAlign.end,
@@ -415,15 +430,19 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          l10n.customerReviews,
-          style: const TextStyle(
-            fontSize: 18.5,
-            fontWeight: FontWeight.w900,
-            color: NearFixPalette.navy,
-            letterSpacing: -0.3,
+        Expanded(
+          child: Text(
+            l10n.customerReviews,
+            style: const TextStyle(
+              fontSize: 18.5,
+              fontWeight: FontWeight.w900,
+              color: NearFixPalette.navy,
+              letterSpacing: -0.3,
+            ),
+            overflow: TextOverflow.ellipsis,
           ),
         ),
+        const SizedBox(width: 8),
         PopupMenuButton<ReviewSortOption>(
           initialValue: _sortOption,
           onSelected: _onSortSelected,
@@ -502,14 +521,14 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
             isSelected: _selectedStarFilter == null,
             onTap: () => _onFilterSelected(null),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           for (var star = 5; star >= 1; star--) ...[
             _buildFilterChip(
               label: l10n.starsCount(star),
               isSelected: _selectedStarFilter == star,
               onTap: () => _onFilterSelected(star),
             ),
-            if (star > 1) const SizedBox(width: 8),
+            if (star > 1) const SizedBox(width: 6),
           ],
         ],
       ),
@@ -526,7 +545,7 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
       isNavigation: false,
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
         decoration: BoxDecoration(
           color: isSelected
               ? NearFixPalette.vividOrange
@@ -684,12 +703,15 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
                   color: NearFixPalette.slate,
                 ),
                 const SizedBox(width: 5),
-                Text(
-                  review.serviceName,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: NearFixPalette.navy,
+                Flexible(
+                  child: Text(
+                    review.serviceName,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: NearFixPalette.navy,
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
               ],

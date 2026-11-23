@@ -286,10 +286,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
 
   bool _isProcessingCancel = false;
 
-  Future<void> _handleCancelRequest(
-    BuildContext context,
-    DemoRequest request,
-  ) async {
+  Future<void> _handleCancelRequest(DemoRequest request) async {
     if (_isProcessingCancel) return;
 
     final String? reason =
@@ -317,64 +314,60 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
       );
 
       // Remove only that request from the active list
-      if (mounted) {
-        setState(() {
-          _requests.removeWhere(
-            (r) =>
-                r.effectiveId == request.effectiveId ||
-                r.title == request.title,
-          );
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _requests.removeWhere(
+          (r) =>
+              r.effectiveId == request.effectiveId ||
+              r.title == request.title,
+        );
+      });
 
       // Display success message
       final l10n = NearFixLocalizations.of(context);
-      if (mounted) {
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: NearFixPalette.navy,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            content: Text(
-              l10n.msgRequestDeclinedSuccess,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
-            ),
-            duration: const Duration(seconds: 2),
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: NearFixPalette.navy,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
-        );
-      }
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: Text(
+            l10n.msgRequestDeclinedSuccess,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } catch (e) {
-      if (mounted) {
-        final l10n = NearFixLocalizations.of(context);
-        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: const Color(0xFFDC2626),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
-            margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            content: Text(
-              l10n.errCancellationFailed,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-              ),
-            ),
-            duration: const Duration(seconds: 2),
+      if (!mounted) return;
+      final l10n = NearFixLocalizations.of(context);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: const Color(0xFFDC2626),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
-        );
-      }
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: Text(
+            l10n.errCancellationFailed,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -511,10 +504,12 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                                 children: [
                                   Radio<String>(
                                     value: opt.$1,
+                                    // ignore: deprecated_member_use
                                     groupValue: selectedReasonKey,
                                     activeColor: const Color(0xFFDC2626),
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.shrinkWrap,
+                                    // ignore: deprecated_member_use
                                     onChanged: (val) {
                                       setDialogState(() {
                                         selectedReasonKey = val;
@@ -789,16 +784,18 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                           ),
                         ),
                       )
-                    : ListView.separated(
+                    : SingleChildScrollView(
                         physics: const AlwaysScrollableScrollPhysics(),
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                        itemCount: _requests.length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(height: 16),
-                        itemBuilder: (context, index) {
-                          final request = _requests[index];
-                          return _buildRequestCard(context, request, l10n);
-                        },
+                        child: Column(
+                          children: [
+                            for (int i = 0; i < _requests.length; i++) ...[
+                              _buildRequestCard(context, _requests[i], l10n),
+                              if (i < _requests.length - 1)
+                                const SizedBox(height: 16),
+                            ],
+                          ],
+                        ),
                       ),
               ),
             ],
@@ -917,7 +914,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
             NearFixTapSpotlightTarget(
               borderRadius: 24,
               isNavigation: false,
-              onTap: () => _handleCancelRequest(context, request),
+              onTap: () => _handleCancelRequest(request),
               child: Container(
                 width: double.infinity,
                 decoration: BoxDecoration(
