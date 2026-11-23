@@ -27,6 +27,14 @@ class NearFixAssets {
   /// Legacy alias for AC Service illustration, now pointing to the 3D asset.
   static const String serviceAcService = serviceAcService3D;
 
+  /// Service illustration: washing machine / appliance repair
+  static const String serviceApplianceRepair =
+      'assets/images/nearfix/action_appliance.jpg';
+
+  /// Service illustration: door lock repair / locksmith
+  static const String serviceLockRepair =
+      'assets/images/nearfix/action_locksmith.jpg';
+
   /// High-resolution circular provider portrait (Rahul Kumar)
   static const String providerAvatar =
       'assets/images/nearfix/provider_avatar.png';
@@ -40,6 +48,10 @@ class NearFixAssets {
       return serviceLightInstallation3D;
     } else if (key.contains('ac') || key.contains('air')) {
       return serviceAcService3D;
+    } else if (key.contains('wash') || key.contains('appliance')) {
+      return serviceApplianceRepair;
+    } else if (key.contains('lock') || key.contains('door')) {
+      return serviceLockRepair;
     }
     return serviceTapRepair3D;
   }

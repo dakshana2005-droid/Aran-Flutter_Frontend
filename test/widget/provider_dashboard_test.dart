@@ -425,9 +425,11 @@ void main() {
       expect(find.text('Tap Repair'), findsOneWidget);
       expect(find.text('Light Installation'), findsOneWidget);
       expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('Urgent'), findsOneWidget);
-      expect(find.text('Normal'), findsOneWidget);
-      expect(find.text('Flexible'), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
+      expect(find.text('Urgent'), findsWidgets);
+      expect(find.text('Normal'), findsWidgets);
+      expect(find.text('Flexible'), findsWidgets);
 
       // Verify View Details opens RequestDetailsScreen
       await tester.tap(find.text('View Details').first);
@@ -595,7 +597,7 @@ void main() {
 
       // 1. Verify underlying demo data model locations
       final requests = NewRequestsScreen.mockRequests;
-      expect(requests.length, 3);
+      expect(requests.length, 5);
       expect(requests[0].title, 'Tap Repair');
       expect(requests[0].location, contains('Colombo, Sri Lanka'));
       expect(requests[0].assetPath, NearFixAssets.serviceTapRepair3D);
@@ -609,18 +611,30 @@ void main() {
       expect(requests[2].location, contains('Jaffna, Sri Lanka'));
       expect(requests[2].assetPath, NearFixAssets.serviceAcService3D);
 
+      expect(requests[3].title, 'Washing Machine Repair');
+      expect(requests[3].location, contains('Galle, Sri Lanka'));
+      expect(requests[3].assetPath, NearFixAssets.serviceApplianceRepair);
+      expect(requests[3].icon, Icons.local_laundry_service_rounded);
+
+      expect(requests[4].title, 'Door Lock Repair');
+      expect(requests[4].location, contains('Battaramulla, Sri Lanka'));
+      expect(requests[4].assetPath, NearFixAssets.serviceLockRepair);
+      expect(requests[4].icon, Icons.lock_outline_rounded);
+
       // 2. Verify rendered UI elements in NewRequestsScreen
       await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
       await tester.pumpAndSettle();
 
-      // Verify all 3 Sri Lanka locations rendered on screen
+      // Verify Sri Lanka locations rendered on screen
       expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
       expect(find.textContaining('Kandy, Sri Lanka'), findsOneWidget);
       expect(find.textContaining('Jaffna, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Galle, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Battaramulla, Sri Lanka'), findsOneWidget);
       // Ensure Chennai is not in any text
       expect(find.textContaining('Chennai'), findsNothing);
 
-      // Verify correct 3D image illustrations rendered for all three services
+      // Verify correct 3D / image illustrations rendered for all services
       expect(
         find.byWidgetPredicate(
           (w) =>
@@ -648,6 +662,26 @@ void main() {
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
                   NearFixAssets.serviceAcService3D,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceApplianceRepair,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLockRepair,
         ),
         findsOneWidget,
       );
@@ -780,6 +814,66 @@ void main() {
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
                   NearFixAssets.serviceLightInstallation3D,
+        ),
+        findsOneWidget,
+      );
+
+      // Tap Back button -> returns to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // 4. Tap "Washing Machine Repair" card
+      await tester.ensureVisible(find.text('Washing Machine Repair'));
+      await tester.tap(find.text('Washing Machine Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Appliance Service'), findsOneWidget);
+      expect(find.textContaining('Galle, Sri Lanka'), findsOneWidget);
+      expect(find.text('Today; 3:30 PM'), findsOneWidget);
+      expect(
+        find.text('Washing machine drum not spinning during rinse cycle.'),
+        findsOneWidget,
+      );
+      expect(find.text('Urgent'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceApplianceRepair,
+        ),
+        findsOneWidget,
+      );
+
+      // Tap Back button -> returns to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // 5. Tap "Door Lock Repair" card
+      await tester.ensureVisible(find.text('Door Lock Repair'));
+      await tester.tap(find.text('Door Lock Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Locksmith Service'), findsOneWidget);
+      expect(find.textContaining('Battaramulla, Sri Lanka'), findsOneWidget);
+      expect(find.text('Tomorrow; 9:00 AM'), findsOneWidget);
+      expect(
+        find.text('Main entrance door lock jammed. Key not turning smoothly.'),
+        findsOneWidget,
+      );
+      expect(find.text('Normal'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLockRepair,
         ),
         findsOneWidget,
       );
@@ -4379,4 +4473,88 @@ void main() {
       },
     );
   });
+
+  testWidgets(
+    'Dashboard initial count is 5, opens NewRequestsScreen with 5 requests, accepting and declining update count dynamically',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      NewRequestsScreen.resetDemoState();
+
+      // 1. Initially Dashboard displays 5 New Requests
+      await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New Requests'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+
+      // 2. Tap New Requests card -> opens NewRequestsScreen
+      await tester.tap(find.text('New Requests'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
+
+      // 3. Open Washing Machine Repair and Accept it
+      await tester.ensureVisible(find.text('Washing Machine Repair'));
+      await tester.tap(find.text('Washing Machine Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+
+      // Tap Done on Job Details -> returns to Dashboard
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      // Count is now 4
+      expect(find.text('4'), findsOneWidget);
+
+      // 4. Open New Requests again -> 4 remain, Washing Machine Repair is gone
+      await tester.tap(find.text('New Requests'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsNothing);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
+
+      // 5. Open Door Lock Repair and Decline it
+      await tester.ensureVisible(find.text('Door Lock Repair'));
+      await tester.tap(find.text('Door Lock Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Decline Request'));
+      await tester.pumpAndSettle();
+
+      // Returns to NewRequestsScreen with Door Lock Repair removed
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsNothing);
+
+      // Tap Back button -> returns to Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      // Count is now 3
+      expect(find.text('3'), findsOneWidget);
+    },
+  );
 }

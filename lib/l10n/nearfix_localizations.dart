@@ -309,6 +309,18 @@ class NearFixLocalizations {
         return isTamil ? 'தச்சு வேலை' : (isSinhala ? 'වඩු වැඩ' : 'Carpentry');
       case 'Painting':
         return isTamil ? 'வண்ணம் பூசுதல்' : (isSinhala ? 'තීන්ත ආලේප කිරීම' : 'Painting');
+      case 'Washing Machine Repair':
+        return isTamil
+            ? 'சலவை இயந்திர பழுதுபார்ப்பு'
+            : (isSinhala ? 'රෙදි සෝදන යන්ත්‍ර අලුත්වැඩියාව' : 'Washing Machine Repair');
+      case 'Door Lock Repair':
+        return isTamil
+            ? 'கதவு பூட்டு பழுதுபார்ப்பு'
+            : (isSinhala ? 'දොර අගුළු අලුත්වැඩියාව' : 'Door Lock Repair');
+      case 'Locksmith Service':
+        return isTamil
+            ? 'பூட்டு பழுதுபார்க்கும் சேவை'
+            : (isSinhala ? 'යතුරු අලුත්වැඩියා සේවාව' : 'Locksmith Service');
       default:
         return key;
     }

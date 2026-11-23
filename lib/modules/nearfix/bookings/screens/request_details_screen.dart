@@ -426,6 +426,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
     if (confirmed == true && mounted) {
       widget.onDeclineConfirmed?.call();
+      NewRequestsScreen.declinedRequestIds.add(widget.request.effectiveId);
       Navigator.of(context).pop(true);
     }
   }
