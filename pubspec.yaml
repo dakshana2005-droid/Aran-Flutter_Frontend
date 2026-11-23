@@ -42,5 +42,11 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/images/rescuelink/
     - assets/images/nearfix/
+    - assets/icons/nearfix/
+    - assets/icons/nearfix/nearfix_tools_logo.png
+    - assets/images/nearfix/technician_cutout.png
+    - assets/images/nearfix/technician_banner_fallback.png
+    - assets/images/nearfix/provider_avatar.png
+    - assets/images/nearfix/nearfix_logo.png
+    - assets/images/rescuelink/
