@@ -12,10 +12,12 @@ import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart
 import 'package:aran/modules/nearfix/home/screens/provider_profile_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/service_area_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
+import 'package:aran/modules/nearfix/home/models/demo_review.dart';
 import 'package:aran/modules/nearfix/home/screens/account_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/change_password_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/language_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/notification_preferences_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/ratings_reviews_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
@@ -43,6 +45,7 @@ void main() {
     DemoAvailabilityStore.reset();
     DemoAccountSettingsStore.reset();
     DemoNotificationPreferencesStore.reset();
+    DemoReviewsStore.reset();
   });
 
   testWidgets(
@@ -4557,4 +4560,336 @@ void main() {
       expect(find.text('3'), findsOneWidget);
     },
   );
+
+  group('Ratings & Reviews Screen Tests', () {
+    testWidgets(
+      'Dashboard Rating card navigates to RatingsReviewsScreen and back button returns to Dashboard',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Verify Rating card on Home Dashboard displays initial demo values
+        expect(find.text('Rating'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
+        expect(find.text('(120)'), findsOneWidget);
+
+        // 2. Tap the Rating card anywhere
+        await tester.tap(find.text('Rating'));
+        await tester.pumpAndSettle();
+
+        // 3. Ratings & Reviews screen opens
+        expect(find.byType(RatingsReviewsScreen), findsOneWidget);
+        expect(find.text('Ratings & Reviews'), findsOneWidget);
+
+        // 4. Back button returns to Home Dashboard
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RatingsReviewsScreen), findsNothing);
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen calculates summary values and breakdown accurately from DemoReviewsStore',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Overall Rating summary
+        expect(find.text('4.8'), findsOneWidget);
+        expect(find.text('Overall Rating: 4.8 / 5'), findsOneWidget);
+        expect(find.text('120 reviews'), findsOneWidget);
+
+        // 2. Rating breakdown matching requirements:
+        // 5 Stars - 102
+        // 4 Stars - 12
+        // 3 Stars - 6
+        // 2 Stars - 0
+        // 1 Star - 0
+        expect(find.text('102'), findsOneWidget);
+        expect(find.text('12'), findsOneWidget);
+        expect(find.text('6'), findsOneWidget);
+        expect(find.text('0'), findsNWidgets(2)); // 2 Stars and 1 Star counts
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen displays initial 5 historical demo reviews with required details',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // Review 1: Arun Kumar
+        expect(find.text('Arun Kumar'), findsOneWidget);
+        expect(find.text('AK'), findsOneWidget);
+        expect(find.text('Ceiling Fan Repair'), findsOneWidget);
+        expect(find.text('18 November 2026'), findsOneWidget);
+        expect(
+          find.text('Excellent service. My ceiling fan is working perfectly now.'),
+          findsOneWidget,
+        );
+
+        // Review 2: Priya S.
+        expect(find.text('Priya S.'), findsOneWidget);
+        expect(find.text('PS'), findsOneWidget);
+        expect(find.text('Water Pipe Replacement'), findsOneWidget);
+        expect(find.text('15 November 2026'), findsOneWidget);
+
+        // Review 3: Mohamed Rizwan
+        expect(find.text('Mohamed Rizwan'), findsOneWidget);
+        expect(find.text('MR'), findsOneWidget);
+        expect(find.text('Electrical Socket Repair'), findsOneWidget);
+        expect(find.text('12 November 2026'), findsOneWidget);
+
+        // Review 4: Nirosha Perera
+        expect(find.text('Nirosha Perera'), findsOneWidget);
+        expect(find.text('NP'), findsOneWidget);
+        expect(find.text('Bathroom Leakage Repair'), findsOneWidget);
+        expect(find.text('8 November 2026'), findsOneWidget);
+
+        // Review 5: Karthik R.
+        expect(find.text('Karthik R.'), findsOneWidget);
+        expect(find.text('KR'), findsOneWidget);
+        expect(find.text('Refrigerator Repair'), findsOneWidget);
+        expect(find.text('4 November 2026'), findsOneWidget);
+
+        // Completed badges
+        expect(find.text('Completed'), findsWidgets);
+
+        // Showing 5 of 120 reviews counter
+        expect(find.text('Showing 5 of 120 reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen pagination: Load More Reviews loads next 5 reviews and updates counter',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // Initially 5 of 120
+        expect(find.text('Showing 5 of 120 reviews'), findsOneWidget);
+        expect(find.text('Load More Reviews'), findsOneWidget);
+
+        // Tap Load More Reviews
+        await tester.ensureVisible(find.text('Load More Reviews'));
+        await tester.tap(find.text('Load More Reviews'));
+        await tester.pumpAndSettle();
+
+        // Updates to 10 of 120
+        expect(find.text('Showing 10 of 120 reviews'), findsOneWidget);
+        expect(find.text('Load More Reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen star filters: All, 5 Stars, 4 Stars, 3 Stars, and empty 2 Stars with Clear Filter',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Filter by 5 Stars
+        await tester.tap(find.text('5 Stars'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 5 of 102 reviews'), findsOneWidget);
+        expect(find.text('Arun Kumar'), findsOneWidget);
+        expect(find.text('Mohamed Rizwan'), findsNothing); // 4-star excluded
+
+        // 2. Filter by 4 Stars
+        await tester.tap(find.text('4 Stars'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 5 of 12 reviews'), findsOneWidget);
+        expect(find.text('Mohamed Rizwan'), findsOneWidget);
+        expect(find.text('Arun Kumar'), findsNothing); // 5-star excluded
+
+        // 3. Filter by 3 Stars
+        await tester.tap(find.text('3 Stars'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 5 of 6 reviews'), findsOneWidget);
+
+        // Tap Load More Reviews on 3 Stars -> loads the last review (6 of 6) and button disappears
+        await tester.ensureVisible(find.text('Load More Reviews'));
+        await tester.tap(find.text('Load More Reviews'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 6 of 6 reviews'), findsOneWidget);
+        expect(find.text('Load More Reviews'), findsNothing);
+
+        // 4. Filter by 2 Stars (0 reviews available)
+        await tester.ensureVisible(find.text('2 Stars'));
+        await tester.tap(find.text('2 Stars'));
+        await tester.pumpAndSettle();
+
+        // Displays empty filtered state and Clear Filter action
+        expect(find.text('No reviews found for this rating.'), findsOneWidget);
+        expect(find.text('Clear Filter'), findsOneWidget);
+
+        // 5. Tap Clear Filter -> restores All (120 reviews)
+        await tester.tap(find.text('Clear Filter'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 5 of 120 reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen sorting: Most Recent, Oldest First, Highest Rating, Lowest Rating',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // Most Recent (default): Arun Kumar (18 November 2026) is present
+        expect(find.text('Most Recent'), findsOneWidget);
+        expect(find.text('Arun Kumar'), findsOneWidget);
+
+        // Select Oldest First
+        await tester.tap(find.text('Most Recent'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Oldest First').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Oldest First'), findsOneWidget);
+        // Arun Kumar is no longer in first 5 oldest reviews
+        expect(find.text('Arun Kumar'), findsNothing);
+
+        // Select Lowest Rating
+        await tester.tap(find.text('Oldest First'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lowest Rating').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Lowest Rating'), findsOneWidget);
+        // First visible reviews will be 3-star reviews
+        expect(find.text('Showing 5 of 120 reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen workflow and synchronization: adding completed review updates counts and Dashboard',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // Initial reviews in store: 120
+        expect(DemoReviewsStore.totalReviews, 120);
+
+        // Try adding invalid review (no completed job ID) -> rejected
+        final invalidAdded = DemoReviewsStore.addCustomerReview(
+          ProviderCustomerReview(
+            id: 'rev_invalid',
+            completedJobId: '',
+            providerId: DemoReviewsStore.currentProviderId,
+            customerName: 'Test User',
+            initials: 'TU',
+            rating: 5,
+            date: DateTime.now(),
+            serviceName: 'Test Service',
+            status: 'Completed',
+            feedback: 'Test feedback',
+          ),
+        );
+        expect(invalidAdded, isFalse);
+        expect(DemoReviewsStore.totalReviews, 120);
+
+        // Add valid review linked to completed job
+        final validAdded = DemoReviewsStore.addCustomerReview(
+          ProviderCustomerReview(
+            id: 'rev_new_completed',
+            completedJobId: 'job_comp_999',
+            providerId: DemoReviewsStore.currentProviderId,
+            customerName: 'Saman Kumara',
+            initials: 'SK',
+            rating: 5,
+            date: DateTime(2026, 11, 23, 10, 0),
+            serviceName: 'Electrical Wiring',
+            status: 'Completed',
+            feedback: 'Superb and rapid repair work completed today.',
+          ),
+        );
+        expect(validAdded, isTrue);
+        expect(DemoReviewsStore.totalReviews, 121);
+
+        // Pump Dashboard -> displays updated review count
+        await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('(121)'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
+
+        // Open RatingsReviewsScreen -> shows new review at top
+        await tester.tap(find.text('Rating'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Saman Kumara'), findsOneWidget);
+        expect(find.text('Showing 5 of 121 reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen localization: English and Tamil',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // 1. English
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: Locale('en'),
+            home: RatingsReviewsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ratings & Reviews'), findsOneWidget);
+        expect(find.text('Customer Reviews'), findsOneWidget);
+        expect(find.textContaining('Overall Rating'), findsOneWidget);
+        expect(find.text('Completed'), findsWidgets);
+        expect(find.text('Most Recent'), findsOneWidget);
+        expect(find.text('Load More Reviews'), findsOneWidget);
+        expect(find.text('All'), findsOneWidget);
+
+        // 2. Tamil
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: Locale('ta'),
+            home: RatingsReviewsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('மதிப்பீடுகள் மற்றும் கருத்துகள்'), findsOneWidget);
+        expect(find.text('வாடிக்கையாளர் கருத்துகள்'), findsOneWidget);
+        expect(find.textContaining('மொத்த மதிப்பீடு'), findsOneWidget);
+        expect(find.text('முடிக்கப்பட்டது'), findsWidgets);
+        expect(find.text('சமீபத்தியவை'), findsOneWidget);
+        expect(find.text('மேலும் கருத்துகளைக் காண்க'), findsOneWidget);
+        expect(find.text('அனைத்தும்'), findsOneWidget);
+      },
+    );
+  });
 }
