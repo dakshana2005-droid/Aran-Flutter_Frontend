@@ -88,7 +88,7 @@ class ProviderBottomNavBar extends StatelessWidget {
     required IconData unselectedIcon,
   }) {
     final bool isSelected = selectedIndex == index;
-    final bool isTabSwitch = !isSelected && (index == 0 || index == 3);
+    final bool isTabSwitch = !isSelected && (index == 0 || index == 2 || index == 3);
 
     return NearFixTapSpotlightTarget(
       onTap: () => onTabSelected(index),

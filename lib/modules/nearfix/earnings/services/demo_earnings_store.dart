@@ -1,0 +1,383 @@
+import 'package:flutter/material.dart';
+import '../../home/widgets/nearfix_assets.dart';
+import '../models/earnings_models.dart';
+import 'olympus_commission_calculator.dart';
+
+/// Shared financial data store for NearFix Provider Earning module.
+///
+/// Keeps all summary cards, history records, detail screens, and Home Dashboard
+/// strictly synchronized with zero data discrepancies.
+class DemoEarningsStore {
+  /// Reactive notifier triggered whenever financial state changes.
+  static final ValueNotifier<int> notifier = ValueNotifier<int>(0);
+
+  /// Active filter for the Earnings History list.
+  static EarningsDateFilter selectedFilter = EarningsDateFilter.all;
+
+  /// Base initial demo job records.
+  static final List<DemoJobEarningsRecord> _initialRecords = [
+    DemoJobEarningsRecord(
+      id: 'job_ceiling_fan_01',
+      jobReference: 'JOB-2026-CF-018',
+      serviceName: 'Ceiling Fan Repair',
+      serviceCategory: 'Electrical Work',
+      serviceAssetPath: NearFixAssets.serviceLightInstallation3D,
+      serviceIcon: Icons.electric_bolt_rounded,
+      completionDate: DateTime(2026, 11, 18, 14, 30),
+      paymentDate: DateTime(2026, 11, 18, 14, 45),
+      laborAmount: 4000.0,
+      materialsAmount: 0.0,
+      paymentStatus: CustomerPaymentStatus.paid,
+      paymentMethod: 'Cash',
+      commissionCollected: 0.0,
+      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      receiptReference: 'REC-2026-0081',
+      customerNameOverride: 'Nimal Perera',
+    ),
+    DemoJobEarningsRecord(
+      id: 'job_water_pipe_02',
+      jobReference: 'JOB-2026-WP-015',
+      serviceName: 'Water Pipe Replacement',
+      serviceCategory: 'Plumbing Service',
+      serviceAssetPath: NearFixAssets.serviceTapRepair3D,
+      serviceIcon: Icons.plumbing_rounded,
+      completionDate: DateTime(2026, 11, 15, 11, 0),
+      paymentDate: DateTime(2026, 11, 15, 11, 20),
+      laborAmount: 6000.0,
+      materialsAmount: 0.0,
+      paymentStatus: CustomerPaymentStatus.paid,
+      paymentMethod: 'Bank Transfer',
+      commissionCollected: 0.0,
+      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      receiptReference: 'REC-2026-0074',
+      customerNameOverride: 'Sunil Silva',
+    ),
+    DemoJobEarningsRecord(
+      id: 'job_socket_repair_03',
+      jobReference: 'JOB-2026-ES-012',
+      serviceName: 'Electrical Socket Repair',
+      serviceCategory: 'Electrical Work',
+      serviceAssetPath: NearFixAssets.serviceLightInstallation3D,
+      serviceIcon: Icons.power_rounded,
+      completionDate: DateTime(2026, 11, 12, 16, 15),
+      paymentDate: DateTime(2026, 11, 12, 16, 30),
+      laborAmount: 2450.0,
+      materialsAmount: 0.0,
+      paymentStatus: CustomerPaymentStatus.paid,
+      paymentMethod: 'Cash',
+      commissionCollected: 0.0,
+      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      receiptReference: 'REC-2026-0069',
+      customerNameOverride: 'Kamal Fernando',
+    ),
+    DemoJobEarningsRecord(
+      id: 'job_bath_leak_04',
+      jobReference: 'JOB-2026-BL-008',
+      serviceName: 'Bathroom Leakage Repair',
+      serviceCategory: 'Plumbing Service',
+      serviceAssetPath: NearFixAssets.serviceTapRepair3D,
+      serviceIcon: Icons.water_damage_rounded,
+      completionDate: DateTime(2026, 11, 8, 10, 0),
+      paymentDate: null,
+      laborAmount: 2500.0,
+      materialsAmount: 0.0,
+      paymentStatus: CustomerPaymentStatus.pending,
+      paymentMethod: null,
+      commissionCollected: 0.0,
+      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      receiptReference: null,
+      customerNameOverride: 'Priya Wickramasinghe',
+    ),
+  ];
+
+  static List<DemoJobEarningsRecord> _records = List.from(_initialRecords);
+  static final List<DemoCommissionSettlementRecord> _settlements = [];
+
+  /// Optional override for testing time-relative date filters.
+  static DateTime? filterReferenceDate;
+
+  /// All records in the store.
+  static List<DemoJobEarningsRecord> get records => List.unmodifiable(_records);
+
+  /// All reconciled commission settlements.
+  static List<DemoCommissionSettlementRecord> get settlements =>
+      List.unmodifiable(_settlements);
+
+  // --- Financial Computations ---
+
+  /// Total gross labor earnings from confirmed paid jobs.
+  static double get totalPaidLaborEarnings => _records
+      .where((r) => r.isPaid)
+      .fold(0.0, (sum, r) => sum + r.grossPaidLaborEarnings);
+
+  /// Total platform commission assessed across all confirmed paid jobs.
+  static double get totalAssessedCommission => _records
+      .where((r) => r.isPaid)
+      .fold(0.0, (sum, r) => sum + r.totalCommissionAssessed);
+
+  /// Total net labor earnings (paid labor minus assessed commission).
+  static double get totalNetLaborEarnings =>
+      (totalPaidLaborEarnings - totalAssessedCommission)
+          .clamp(0.0, double.infinity);
+
+  /// Count of completed and paid jobs.
+  static int get completedAndPaidJobsCount =>
+      _records.where((r) => r.isPaid).length;
+
+  /// Total pending customer payments (completed jobs awaiting customer payment).
+  static double get totalPendingCustomerPayment => _records
+      .where((r) => !r.isPaid)
+      .fold(0.0, (sum, r) => sum + r.remainingCustomerPayment);
+
+  /// Total platform commission outstanding (assessed minus collected).
+  static double get totalCommissionOutstanding => _records
+      .where((r) => r.isPaid)
+      .fold(0.0, (sum, r) => sum + r.commissionOutstanding);
+
+  /// Total platform commission successfully collected/reconciled.
+  static double get totalCommissionCollected =>
+      _settlements.fold(0.0, (sum, s) => sum + s.amountCollected);
+
+  // Aliases for convenience
+  static double get commissionOutstandingTotal => totalCommissionOutstanding;
+  static double get commissionCollectedTotal => totalCommissionCollected;
+
+  // --- Filtered Sub-Lists ---
+
+  /// List of completed & paid jobs.
+  static List<DemoJobEarningsRecord> get completedAndPaidJobs =>
+      _records.where((r) => r.isPaid).toList();
+
+  /// List of completed jobs with pending customer payments.
+  static List<DemoJobEarningsRecord> get pendingCustomerPayments =>
+      _records.where((r) => !r.isPaid).toList();
+
+  static List<DemoJobEarningsRecord> get pendingJobs =>
+      pendingCustomerPayments;
+
+  /// List of paid jobs that still have outstanding commission.
+  static List<DemoJobEarningsRecord> get outstandingCommissionJobs => _records
+      .where((r) => r.isPaid && r.commissionOutstanding > 0)
+      .toList();
+
+  static List<DemoJobEarningsRecord> get unsettledJobs =>
+      outstandingCommissionJobs;
+
+  // --- Currency Formatting Helpers ---
+
+  /// Formats amount in LKR with commas (e.g. "LKR 12,450.00" or "LKR 12,450").
+  static String formatLkr(double amount, {bool showDecimals = true}) {
+    return OlympusCommissionCalculator.formatCurrency(
+      amount,
+      showDecimals: showDecimals,
+    );
+  }
+
+  /// Compact dashboard string (e.g. "LKR 12,450").
+  static String get formattedDashboardEarnings =>
+      'LKR ${OlympusCommissionCalculator.formatIntegerWithCommas(totalPaidLaborEarnings.toInt())}';
+
+  static String get formattedTotalPaidLaborEarnings =>
+      OlympusCommissionCalculator.formatCurrency(totalPaidLaborEarnings,
+          showDecimals: false);
+
+  static String get formattedTotalPlatformCommission =>
+      OlympusCommissionCalculator.formatCurrency(totalAssessedCommission);
+
+  static String get formattedTotalNetLaborEarnings =>
+      OlympusCommissionCalculator.formatCurrency(totalNetLaborEarnings);
+
+  static String get formattedPendingCustomerPaymentTotal =>
+      OlympusCommissionCalculator.formatCurrency(totalPendingCustomerPayment);
+
+  static String get formattedCommissionOutstandingTotal =>
+      OlympusCommissionCalculator.formatCurrency(totalCommissionOutstanding);
+
+  static String get formattedCommissionCollectedTotal =>
+      OlympusCommissionCalculator.formatCurrency(totalCommissionCollected);
+
+  // --- Date Filtering for Earnings History ---
+
+  static void setFilter(EarningsDateFilter filter) {
+    selectedFilter = filter;
+    notifier.value++;
+  }
+
+  static List<DemoJobEarningsRecord> getFilteredRecords() {
+    return getFilteredHistory(selectedFilter);
+  }
+
+  /// Returns records filtered by date filter and sorted most recent first.
+  static List<DemoJobEarningsRecord> getFilteredHistory(
+    EarningsDateFilter filter, {
+    DateTime? referenceDate,
+  }) {
+    final now = referenceDate ?? filterReferenceDate ?? DateTime.now();
+    final sorted = List<DemoJobEarningsRecord>.from(_records)
+      ..sort((a, b) => b.completionDate.compareTo(a.completionDate));
+
+    switch (filter) {
+      case EarningsDateFilter.all:
+        return sorted;
+      case EarningsDateFilter.today:
+        return sorted.where((r) {
+          final target = r.paymentDate ?? r.completionDate;
+          return target.year == now.year &&
+              target.month == now.month &&
+              target.day == now.day;
+        }).toList();
+      case EarningsDateFilter.thisWeek:
+        final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
+        final startBoundary = DateTime(
+          startOfWeek.year,
+          startOfWeek.month,
+          startOfWeek.day,
+        );
+        final endBoundary = startBoundary.add(const Duration(days: 7));
+        return sorted.where((r) {
+          final target = r.paymentDate ?? r.completionDate;
+          return target.isAfter(
+                  startBoundary.subtract(const Duration(milliseconds: 1))) &&
+              target.isBefore(endBoundary);
+        }).toList();
+      case EarningsDateFilter.thisMonth:
+        return sorted.where((r) {
+          final target = r.paymentDate ?? r.completionDate;
+          return target.year == now.year && target.month == now.month;
+        }).toList();
+    }
+  }
+
+  // --- Dynamic Workflow State Mutators ---
+
+  /// Finds a job record by ID.
+  static DemoJobEarningsRecord? findById(String id) {
+    for (final r in _records) {
+      if (r.id == id || r.jobReference == id) return r;
+    }
+    return null;
+  }
+
+  static DemoJobEarningsRecord? findRecord(String id) => findById(id);
+
+  /// Records a confirmed customer payment for an existing completed job.
+  /// Automatically transitions job from pending to paid and triggers commission assessment.
+  static void recordCustomerPayment(
+    String jobId, {
+    DateTime? paymentDate,
+    dynamic method,
+  }) {
+    final index = _records.indexWhere(
+      (r) => r.id == jobId || r.jobReference == jobId,
+    );
+    if (index == -1) return;
+
+    final existing = _records[index];
+    final updatedDate = paymentDate ?? DateTime.now();
+    String paymentMethodStr = 'Cash';
+    if (method is PaymentMethod) {
+      paymentMethodStr = method == PaymentMethod.card
+          ? 'Card'
+          : (method == PaymentMethod.online ? 'Online' : 'Cash');
+    } else if (method is String) {
+      paymentMethodStr = method;
+    }
+
+    _records[index] = existing.copyWith(
+      paymentStatus: CustomerPaymentStatus.paid,
+      paymentDate: updatedDate,
+      paymentMethod: paymentMethodStr,
+      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      receiptReference:
+          'REC-${updatedDate.year}-${(1000 + index).toString()}',
+    );
+    notifier.value++;
+  }
+
+  /// Records a platform commission settlement reconciliation payment.
+  /// Supports full or partial collection. Updates collected amount and outstanding balance.
+  static void recordCommissionSettlement({
+    required String jobReference,
+    required double amount,
+    String paymentMethod = 'Direct Bank Transfer',
+    String? receiptRef,
+  }) {
+    final index = _records.indexWhere((r) => r.jobReference == jobReference);
+    if (index == -1) return;
+
+    final existing = _records[index];
+    final newCollected = existing.commissionCollected + amount;
+    final totalAssessed = existing.totalCommissionAssessed;
+
+    CommissionSettlementStatus newStatus;
+    if (newCollected >= totalAssessed - 0.01) {
+      newStatus = CommissionSettlementStatus.settled;
+    } else if (newCollected > 0) {
+      newStatus = CommissionSettlementStatus.partiallySettled;
+    } else {
+      newStatus = CommissionSettlementStatus.unsettled;
+    }
+
+    _records[index] = existing.copyWith(
+      commissionCollected: newCollected,
+      commissionSettlementStatus: newStatus,
+    );
+
+    _settlements.add(
+      DemoCommissionSettlementRecord(
+        settlementReference:
+            'SETTLE-${DateTime.now().year}-${(_settlements.length + 1).toString().padLeft(3, '0')}',
+        jobReference: existing.jobReference,
+        serviceName: existing.serviceName,
+        amountCollected: amount,
+        settlementDate: DateTime.now(),
+        paymentMethod: paymentMethod,
+        receiptReference: receiptRef ??
+            'COMM-REC-${DateTime.now().millisecondsSinceEpoch % 100000}',
+        status: newStatus == CommissionSettlementStatus.settled
+            ? 'Fully Reconciled'
+            : 'Partially Collected',
+      ),
+    );
+    notifier.value++;
+  }
+
+  /// Convenience method for settling any outstanding commission amount.
+  static void recordSettlement({
+    required double amount,
+    String method = 'Bank Transfer',
+  }) {
+    double remaining = amount;
+    for (int i = 0; i < _records.length; i++) {
+      final rec = _records[i];
+      if (rec.isPaid && rec.commissionOutstanding > 0) {
+        final toSettle = rec.commissionOutstanding;
+        if (remaining >= toSettle) {
+          recordCommissionSettlement(
+            jobReference: rec.jobReference,
+            amount: toSettle,
+            paymentMethod: method,
+          );
+          remaining -= toSettle;
+        } else if (remaining > 0) {
+          recordCommissionSettlement(
+            jobReference: rec.jobReference,
+            amount: remaining,
+            paymentMethod: method,
+          );
+          remaining = 0;
+          break;
+        }
+      }
+    }
+  }
+
+  /// Resets the store back to initial pristine demo state (for tests and teardown).
+  static void reset() {
+    _records = List.from(_initialRecords);
+    _settlements.clear();
+    selectedFilter = EarningsDateFilter.all;
+    filterReferenceDate = null;
+    notifier.value++;
+  }
+}

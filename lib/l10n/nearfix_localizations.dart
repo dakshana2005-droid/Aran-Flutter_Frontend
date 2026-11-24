@@ -181,8 +181,8 @@ class NearFixLocalizations {
       ? 'இந்த மாதம்'
       : (isSinhala ? 'මෙම මස' : 'THIS MONTH');
   String get statRating => isTamil
-      ? 'மதிப்பீடு'
-      : (isSinhala ? 'ශ්‍රේණිගත කිරීම' : 'Rating');
+      ? 'மதிப்பீடுகள் மற்றும் கருத்துகள்'
+      : (isSinhala ? 'ශ්‍රේණිගත කිරීම් සහ සමාලෝචන' : 'Ratings & Reviews');
   String get badgeRating => isTamil
       ? 'மதிப்பீடு'
       : (isSinhala ? 'ශ්‍රේණිගතය' : 'RATING');
@@ -1034,6 +1034,229 @@ class NearFixLocalizations {
   String totalReviewsText(int count) => isTamil
       ? '$count மதிப்பீடுகள்'
       : (isSinhala ? 'සමාලෝචන $count' : '$count reviews');
+
+  // --- Earning Module ---
+  String get earningTitle => isTamil
+      ? 'வருமானம்'
+      : (isSinhala ? 'ඉපැයීම්' : 'Earnings');
+
+  String get totalPaidLaborEarnings => isTamil
+      ? 'செலுத்தப்பட்ட மொத்த வேலைக்கூலி'
+      : (isSinhala ? 'ගෙවන ලද මුළු ශ්‍රම ආදායම' : 'Total Paid Labor Earnings');
+
+  String get platformCommission => isTamil
+      ? 'தளத் தரகுக் கட்டணம்'
+      : (isSinhala ? 'වේදිකා කොමිස් මුදල' : 'Platform Commission');
+
+  String get netLaborEarnings => isTamil
+      ? 'நிகர வேலைக்கூலி வருமானம்'
+      : (isSinhala ? 'ශුද්ධ ශ්‍රම ආදායම' : 'Net Labor Earnings');
+
+  String get completedAndPaidJobs => isTamil
+      ? 'முடிக்கப்பட்டு பணம் செலுத்தப்பட்ட பணிகள்'
+      : (isSinhala ? 'සම්පූර්ණ කර ගෙවූ රැකියා' : 'Completed & Paid Jobs');
+
+  String get pendingCustomerPayment => isTamil
+      ? 'வாடிக்கையாளர் செலுத்த வேண்டிய தொகை'
+      : (isSinhala ? 'පාරිභෝගිකයාගෙන් ලැබීමට ඇති ගෙවීම්' : 'Pending Customer Payment');
+
+  String get commissionOutstanding => isTamil
+      ? 'நிலுவைத் தரகுக் கட்டணம்'
+      : (isSinhala ? 'ගෙවිය යුතු කොමිස් මුදල' : 'Commission Outstanding');
+
+  String get commissionCollected => isTamil
+      ? 'வசூலிக்கப்பட்ட தரகுக் கட்டணம்'
+      : (isSinhala ? 'එකතු කරන ලද කොමිස් මුදල' : 'Commission Collected');
+
+  String get pendingPaymentsTitle => isTamil
+      ? 'நிலுவைப் பணப்பரிவர்த்தனைகள்'
+      : (isSinhala ? 'පොරොත්තුවේ ඇති ගෙවීම්' : 'Pending Payments');
+
+  String get outstandingCommissionTitle => isTamil
+      ? 'நிலுவைத் தரகுக் கட்டணம்'
+      : (isSinhala ? 'ගෙවිය යුතු කොමිස්' : 'Outstanding Commission');
+
+  String get commissionHistoryTitle => isTamil
+      ? 'தரகுக் கட்டண வரலாறு'
+      : (isSinhala ? 'කොමිස් ඉතිහාසය' : 'Commission History');
+
+  String get paymentDetailsTitle => isTamil
+      ? 'பணப்பரிவர்த்தனை விவரங்கள்'
+      : (isSinhala ? 'ගෙවීම් විස්තර' : 'Payment Details');
+
+  String get earningsHistory => isTamil
+      ? 'வருமான வரலாறு'
+      : (isSinhala ? 'ඉපැයීම් ඉතිහාසය' : 'Earnings History');
+
+  String get viewPaymentDetails => isTamil
+      ? 'பணப்பரிவர்த்தனை விவரங்களைக் காண்க'
+      : (isSinhala ? 'ගෙවීම් විස්තර බලන්න' : 'View Payment Details');
+
+  String get recordCustomerPayment => isTamil
+      ? 'வாடிக்கையாளர் கட்டணத்தைப் பதிவுசெய்க'
+      : (isSinhala ? 'පාරිභෝගික ගෙවීම සටහන් කරන්න' : 'Record Customer Payment');
+
+  String get markAsPaid => isTamil
+      ? 'செலுத்தப்பட்டதாகக் குறிக்க'
+      : (isSinhala ? 'ගෙවූ ලෙස සලකුණු කරන්න' : 'Mark as Paid');
+
+  String get settleCommission => isTamil
+      ? 'தரகுக் கட்டணத்தைச் செலுத்துக'
+      : (isSinhala ? 'කොමිස් මුදල පියවන්න' : 'Settle Commission');
+
+  String get settleNow => isTamil
+      ? 'இப்போது செலுத்துக'
+      : (isSinhala ? 'දැන් පියවන්න' : 'Settle Now');
+
+  String get laborCharge => isTamil
+      ? 'வேலைக்கூலி'
+      : (isSinhala ? 'ශ්‍රම ගාස්තුව' : 'Labor Charge');
+
+  String get materials => isTamil
+      ? 'பொருட்கள்'
+      : (isSinhala ? 'ද්‍රව්‍ය' : 'Materials');
+
+  String get materialsDisclaimer => isTamil
+      ? 'பொருட்களின் செலவிற்கு தளத் தரகுக் கட்டணத்தில் இருந்து 100% விலக்கு உண்டு'
+      : (isSinhala
+          ? 'ද්‍රව්‍ය පිරිවැය වේදිකා කොමිස් මුදලින් 100% නිදහස් කර ඇත'
+          : 'Materials cost is 100% exempt from platform commission');
+
+  String get jobInformation => isTamil
+      ? 'பணி விவரங்கள்'
+      : (isSinhala ? 'රැකියා තොරතුරු' : 'Job Information');
+
+  String get customerPaymentInformation => isTamil
+      ? 'வாடிக்கையாளர் கட்டண விவரங்கள்'
+      : (isSinhala ? 'පාරිභෝගික ගෙවීම් තොරතුරු' : 'Customer Payment Information');
+
+  String get platformCommissionCalculation => isTamil
+      ? 'தளத் தரகுக் கட்டணக் கணக்கீடு'
+      : (isSinhala ? 'வேදිකා කොමිස් ගණනය' : 'Platform Commission Calculation');
+
+  String get providerEarnings => isTamil
+      ? 'வழங்குநர் வருமானம்'
+      : (isSinhala ? 'සේවා සපයන්නාගේ ආදායම' : 'Provider Earnings');
+
+  String get paymentMethod => isTamil
+      ? 'கட்டண முறை'
+      : (isSinhala ? 'ගෙවීම් ක්‍රමය' : 'Payment Method');
+
+  String get paymentStatus => isTamil
+      ? 'கட்டண நிலை'
+      : (isSinhala ? 'ගෙවීම් තත්ත්වය' : 'Payment Status');
+
+  String get settlementStatus => isTamil
+      ? 'தீர்வு நிலை'
+      : (isSinhala ? 'පියවීම් තත්ත්වය' : 'Settlement Status');
+
+  String get cash => isTamil
+      ? 'ரொக்கம்'
+      : (isSinhala ? 'මුදල්' : 'Cash');
+
+  String get card => isTamil
+      ? 'அட்டை'
+      : (isSinhala ? 'කාඩ්පත' : 'Card');
+
+  String get online => isTamil
+      ? 'ஆன்லைன்'
+      : (isSinhala ? 'මාර්ගගත' : 'Online');
+
+  String get paid => isTamil
+      ? 'பணம் செலுத்தப்பட்டது'
+      : (isSinhala ? 'ගෙවා ඇත' : 'Paid');
+
+  String get paymentPending => isTamil
+      ? 'நிலுவையில் உள்ளது'
+      : (isSinhala ? 'පොරොත්තුවේ' : 'Payment Pending');
+
+  String get settled => isTamil
+      ? 'தீர்க்கப்பட்டது'
+      : (isSinhala ? 'පියවා ඇත' : 'Settled');
+
+  String get unsettled => isTamil
+      ? 'தீர்க்கப்படாதது'
+      : (isSinhala ? 'පියවා නැත' : 'Unsettled');
+
+  String get partiallySettled => isTamil
+      ? 'பகுதி தீர்க்கப்பட்டது'
+      : (isSinhala ? 'කොටසක් පියවා ඇත' : 'Partially Settled');
+
+  String get filterToday => isTamil
+      ? 'இன்று'
+      : (isSinhala ? 'අද' : 'Today');
+
+  String get filterThisWeek => isTamil
+      ? 'இந்த வாரம்'
+      : (isSinhala ? 'මෙම සතිය' : 'This Week');
+
+  String get filterThisMonth => isTamil
+      ? 'இந்த மாதம்'
+      : (isSinhala ? 'මෙම මාසය' : 'This Month');
+
+  String get filterAll => isTamil
+      ? 'அனைத்தும்'
+      : (isSinhala ? 'සියල්ල' : 'All');
+
+  String get noEarningsRecords => isTamil
+      ? 'வருமானப் பதிவுகள் எதுவும் காணப்படவில்லை'
+      : (isSinhala ? 'ඉපැයීම් වාර්තා හමු නොවීය' : 'No earnings records found');
+
+  String get noPendingPayments => isTamil
+      ? 'வாடிக்கையாளர் நிலுவைக் கட்டணங்கள் எதுவும் இல்லை'
+      : (isSinhala ? 'පොරොත්තුවේ ඇති ගෙවීම් නොමැත' : 'No pending customer payments');
+
+  String get noOutstandingCommission => isTamil
+      ? 'நிலுவைத் தரகுக் கட்டணம் எதுவும் இல்லை'
+      : (isSinhala ? 'ගෙවිය යුතු කොමිස් නොමැත' : 'No commission outstanding');
+
+  String get noCommissionCollected => isTamil
+      ? 'இதுவரை தரகுக் கட்டணம் எதுவும் வசூலிக்கப்படவில்லை'
+      : (isSinhala ? 'තවමත් කොමිස් එකතු කර නොමැත' : 'No commission collected yet');
+
+  String get tier1Breakdown => isTamil
+      ? 'அடுக்கு 1 (10% முதல் ரூ. 10,000)'
+      : (isSinhala ? 'ස්ථරය 1 (පළමු රු. 10,000 සඳහා 10%)' : 'Tier 1 (10% on first LKR 10,000)');
+
+  String get tier2Breakdown => isTamil
+      ? 'அடுக்கு 2 (15% அடுத்த ரூ. 40,000)'
+      : (isSinhala ? 'ස්ථරය 2 (ඊළඟ රු. 40,000 සඳහා 15%)' : 'Tier 2 (15% on next LKR 40,000)');
+
+  String get tier3Breakdown => isTamil
+      ? 'அடுக்கு 3 (20% ரூ. 50,000க்கு மேல்)'
+      : (isSinhala ? 'ස්ථරය 3 (රු. 50,000ට වැඩි මුදල සඳහා 20%)' : 'Tier 3 (20% above LKR 50,000)');
+
+  String get paymentRecordedSuccessfully => isTamil
+      ? 'கட்டணம் வெற்றிகரமாகப் பதிவு செய்யப்பட்டது'
+      : (isSinhala ? 'ගෙවීම සාර්ථකව සටහන් කරන ලදී' : 'Payment recorded successfully');
+
+  String get commissionSettledSuccessfully => isTamil
+      ? 'தரகுக் கட்டணம் வெற்றிகரமாகத் தீர்க்கப்பட்டது'
+      : (isSinhala ? 'කොමිස් මුදල සාර්ථකව පියවන ලදී' : 'Commission settled successfully');
+
+  String get settlementAmount => isTamil
+      ? 'தீர்வுத் தொகை'
+      : (isSinhala ? 'පියවීමේ මුදල' : 'Settlement Amount');
+
+  String get referenceNumber => isTamil
+      ? 'குறிப்பு எண்'
+      : (isSinhala ? 'යොමු අංකය' : 'Reference Number');
+
+  String get enterSettlementAmount => isTamil
+      ? 'செலுத்த வேண்டிய தொகையை உள்ளிடவும்'
+      : (isSinhala ? 'පියවීමට ඇති මුදල ඇතුළත් කරන්න' : 'Enter settlement amount');
+
+  String get invalidAmount => isTamil
+      ? 'தவறான தொகை'
+      : (isSinhala ? 'වලංගු නොවන මුදලක්' : 'Invalid amount');
+
+  String get fullSettlement => isTamil
+      ? 'முழுத் தீர்வு'
+      : (isSinhala ? 'සම්පූර්ණ පියවීම' : 'Full Settlement');
+
+  String get partialSettlement => isTamil
+      ? 'பகுதித் தீர்வு'
+      : (isSinhala ? 'කොටසක් பියවීම' : 'Partial Settlement');
 }
 
 class _NearFixLocalizationsDelegate
