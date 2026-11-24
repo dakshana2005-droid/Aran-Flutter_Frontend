@@ -53,63 +53,96 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   bool _allowPop = false;
   bool _closing = false;
 
-  // Complete list of nearby needs for demonstration.
+  final ScrollController _scrollController = ScrollController();
+
+  static const _navy = Color(0xFF081344);
+  static const _teal = Color(0xFF007C80);
+  static const _emeraldTeal = Color(0xFF009B89);
+  static const _paleAqua = Color(0xFFD9F5FA);
+  static const _secondary = Color(0xFF4A5568);
+
+  static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
+  static const _heroOriginalAsset =
+      'assets/images/rescuelink/rescuelink_hero_original.png';
+
+  // 7 cards matching Reference Image 2 in exact order
   static const List<_Need> _needs = [
-    _Need(
-      title: 'Food packs',
-      quantity: '20 packs needed',
-      asset: 'assets/images/food_packs.png',
-      fallback: Icons.inventory_2_outlined,
-      unit: 'packs',
-      defaultQuantity: 5,
-    ),
-    _Need(
-      title: 'Drinking water',
-      quantity: '50 bottles needed',
-      asset: 'assets/images/water_bottles.png',
-      fallback: Icons.water_drop_outlined,
-      unit: 'bottles',
-      defaultQuantity: 10,
-    ),
-    _Need(
-      title: 'Clothing Supplies',
-      quantity: '25 sets needed',
-      asset: 'assets/images/clothing_supplies.png',
-      fallback: Icons.checkroom,
-      unit: 'sets',
-      defaultQuantity: 4,
-    ),
     _Need(
       title: 'First Aid Kits & Medical Supplies',
       quantity: '8 kits needed',
-      asset: 'assets/images/health_equipment.png',
+      asset: 'assets/images/rescuelink/need_first_aid_final.png',
       fallback: Icons.medical_services_outlined,
       unit: 'kits',
       defaultQuantity: 2,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFFECE5),
+      badgeFg: Color(0xFFD32F2F),
     ),
     _Need(
       title: 'Sleeping Supplies',
       quantity: '15 sets needed',
-      asset: 'assets/images/sleeping_supplies.png',
+      asset: 'assets/images/rescuelink/need_sleeping_supplies_final.png',
       fallback: Icons.bed_outlined,
       unit: 'sets',
       defaultQuantity: 3,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFE8EAF6),
+      badgeFg: Color(0xFF303F9F),
     ),
     _Need(
       title: 'Baby Care Supplies',
       quantity: '10 packs needed',
-      asset: 'assets/images/baby_care_supplies.png',
+      asset: 'assets/images/rescuelink/need_baby_care_final.png',
       fallback: Icons.child_care,
       unit: 'packs',
       defaultQuantity: 2,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFFF8E1),
+      badgeFg: Color(0xFFB78103),
     ),
     _Need(
       title: 'Hygiene Equipment',
       quantity: '12 kits needed',
-      asset: 'assets/images/hygiene_equipment.png',
+      asset: 'assets/images/rescuelink/need_hygiene_final.png',
       fallback: Icons.soap_outlined,
       unit: 'kits',
       defaultQuantity: 3,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFE1F5FE),
+      badgeFg: Color(0xFF0277BD),
+    ),
+    _Need(
+      title: 'Sanitary Care Packs',
+      quantity: '20 packs needed',
+      asset: 'assets/images/rescuelink/need_sanitary_care_final.png',
+      fallback: Icons.clean_hands_outlined,
+      unit: 'packs',
+      defaultQuantity: 4,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFCE4EC),
+      badgeFg: Color(0xFFC2185B),
+    ),
+    _Need(
+      title: 'Mosquito Nets',
+      quantity: '18 nets needed',
+      asset: 'assets/images/rescuelink/need_mosquito_nets_final.png',
+      fallback: Icons.grid_view_outlined,
+      unit: 'nets',
+      defaultQuantity: 2,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFE8F5E9),
+      badgeFg: Color(0xFF2E7D32),
+    ),
+    _Need(
+      title: 'Temporary Shelter Kits',
+      quantity: '14 kits needed',
+      asset: 'assets/images/rescuelink/need_shelter_kits_final.png',
+      fallback: Icons.roofing_outlined,
+      unit: 'kits',
+      defaultQuantity: 2,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFFF3E0),
+      badgeFg: Color(0xFFE65100),
     ),
   ];
 
@@ -117,6 +150,12 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   void initState() {
     super.initState();
     _selected = Set<String>.from(widget.initialSelected);
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
   }
 
   void _toggle(String title) {
@@ -131,7 +170,11 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text(text)),
+        SnackBar(
+          content: Text(text),
+          backgroundColor: _teal,
+          behavior: SnackBarBehavior.floating,
+        ),
       );
   }
 
@@ -139,11 +182,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
     if (action != null) {
       action();
     } else {
-      _message('$name is not connected yet.');
+      _message('$name is active in RescueLink LK demo mode.');
     }
   }
 
-  // Return every selection, including food/water selected on Home.
   void _close({bool continueDonation = false}) {
     if (_closing) return;
     _closing = true;
@@ -180,107 +222,93 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         if (!didPop) _close();
       },
       child: Scaffold(
-        backgroundColor: _background,
-        body: DecoratedBox(
+        backgroundColor: const Color(0xFFEFFAFF),
+        body: Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Color(0xFFD7F5F2),
-                _background,
-                Color(0xFFBDECE8),
-              ],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xFFE4F7FA), Color(0xFFEFFAFF), Colors.white],
+              stops: [0.0, 0.35, 0.75],
             ),
           ),
           child: SafeArea(
             bottom: false,
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 600),
-                child: Column(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: Stack(
                   children: [
-                    _header(),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          return SizedBox(
-                            width: constraints.maxWidth,
-                            height: constraints.maxHeight,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: Alignment.topCenter,
-                              child: SizedBox(
-                                width: constraints.maxWidth,
-                                child: Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    8,
-                                    16,
-                                    12,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      const Text(
-                                        'Nearby Needs',
-                                        style: TextStyle(
-                                          color: _navy,
-                                          fontSize: 28,
-                                          height: 1.15,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -0.9,
+                    // Scrollable content (independent vertical scroll)
+                    Positioned.fill(
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: 110),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _buildAppHeader(),
+                            const SizedBox(height: 4),
+                            _buildHeroSection(),
+                            const SizedBox(height: 12),
+                            Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  for (final need in _needs) ...[
+                                    _buildNeedCard(need),
+                                    const SizedBox(height: 10),
+                                  ],
+                                  const SizedBox(height: 6),
+                                  Center(
+                                    child: TextButton(
+                                      onPressed: () => _close(),
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 6,
                                         ),
                                       ),
-                                      const SizedBox(height: 10),
-                                      _areaSelector(),
-                                      const SizedBox(height: 14),
-
-                                      for (final need in _needs) ...[
-                                        _needCard(need),
-                                        const SizedBox(height: 10),
-                                      ],
-
-                                      Center(
-                                        child: TextButton(
-                                          onPressed: () => _close(),
-                                          style: TextButton.styleFrom(
-                                            foregroundColor: _teal,
-                                            minimumSize:
-                                                const Size(120, 44),
+                                      child: const Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            'See less ',
+                                            style: TextStyle(
+                                              color: _teal,
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
                                           ),
-                                          child: const Row(
-                                            mainAxisSize:
-                                                MainAxisSize.min,
-                                            children: [
-                                              Text(
-                                                'See less',
-                                                style: TextStyle(
-                                                  fontSize: 18,
-                                                  fontWeight:
-                                                      FontWeight.w800,
-                                                ),
-                                              ),
-                                              SizedBox(width: 6),
-                                              Icon(
-                                                Icons.keyboard_arrow_up,
-                                              ),
-                                            ],
+                                          Icon(
+                                            Icons.keyboard_arrow_up_rounded,
+                                            color: _teal,
+                                            size: 20,
                                           ),
-                                        ),
+                                        ],
                                       ),
-                                      const SizedBox(height: 8),
-                                      _continueButton(),
-                                    ],
+                                    ),
                                   ),
-                                ),
+                                  const SizedBox(height: 10),
+                                  _buildContinueButton(),
+                                  const SizedBox(height: 16),
+                                ],
                               ),
                             ),
-                          );
-                        },
+                          ],
+                        ),
                       ),
+                    ),
+
+                    // Fixed bottom navigation bar
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _buildBottomNavigation(),
                     ),
                   ],
                 ),
@@ -288,74 +316,612 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
             ),
           ),
         ),
-        bottomNavigationBar: _bottomNavigation(),
       ),
     );
   }
 
-  Widget _header() {
+  // ============================================================================
+  // 1. APP HEADER (EXACTLY MATCHING REFERENCE IMAGE 2)
+  // ============================================================================
+
+  Widget _buildAppHeader() {
+    final cartCount = _selected.length;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 8, 4),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          Expanded(
-            child: Center(
-              child: Image.asset(
-                'assets/images/rescuelink/rescuelink_logo.png',
-                height: 45,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) {
-                  return const FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'RescueLink ',
-                            style: TextStyle(color: _navy),
-                          ),
-                          TextSpan(
-                            text: 'LK',
-                            style: TextStyle(color: _teal),
-                          ),
-                        ],
+          // RescueLink LK Original Logo
+          Image.asset(
+            _logoAsset,
+            width: 44,
+            height: 44,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => const Icon(
+              Icons.health_and_safety_rounded,
+              color: _teal,
+              size: 38,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'RescueLink ',
+                        style: TextStyle(
+                          color: _navy,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5,
+                        ),
                       ),
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
+                      Text(
+                        'LK',
+                        style: TextStyle(
+                          color: _teal,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'Relief • Donate • Support',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // Three Individual Rounded White Icon Containers matching Image 2
+          _buildHeaderSquircle(
+            onTap: _continue,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(
+                  Icons.shopping_cart_outlined,
+                  color: _navy,
+                  size: 21,
+                ),
+                if (cartCount > 0)
+                  Positioned(
+                    top: -6,
+                    right: -7,
+                    child: Container(
+                      padding: const EdgeInsets.all(3.5),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFEF4444),
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(
+                        minWidth: 16,
+                        minHeight: 16,
+                      ),
+                      child: Center(
+                        child: Text(
+                          '$cartCount',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w900,
+                            height: 1,
+                          ),
+                        ),
                       ),
                     ),
-                  );
-                },
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _buildHeaderSquircle(
+            onTap: () => _open(widget.onNotifications, 'Notifications'),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(
+                  Icons.notifications_none_rounded,
+                  color: _navy,
+                  size: 22,
+                ),
+                Positioned(
+                  top: 0,
+                  right: 1,
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFEF4444),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          _buildHeaderSquircle(
+            onTap: () {
+              if (widget.onProfile != null) {
+                widget.onProfile!();
+                return;
+              }
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (context) => DonorProfileScreen(
+                    area: widget.area,
+                    onNotifications: widget.onNotifications,
+                    onDonations: widget.onDonations,
+                  ),
+                ),
+              );
+            },
+            child: const Icon(Icons.person_outline, color: _navy, size: 22),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderSquircle({
+    required Widget child,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      elevation: 0,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2EFEB), width: 1),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x10081344),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================================
+  // 2. HERO SECTION ("Nearby Needs" + UNDERLINE + MANNAR + ORIGINAL ILLUSTRATION)
+  // ============================================================================
+
+  Widget _buildHeroSection() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: SizedBox(
+        height: 110,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            // Original Image 1 transparent illustration positioned behind and to the right
+            Positioned(
+              right: -12,
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: SizedBox(
+                  height: 110,
+                  child: Image.asset(
+                    _heroOriginalAsset,
+                    fit: BoxFit.fitHeight,
+                    alignment: Alignment.centerRight,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const SizedBox(),
+                  ),
+                ),
+              ),
+            ),
+
+            // Left Hero Content (Heading, Underline, Location Selector)
+            Positioned(
+              left: 0,
+              top: 4,
+              bottom: 4,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Nearby Needs',
+                        style: TextStyle(
+                          color: _navy,
+                          fontSize: 25,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.5,
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Container(
+                        width: 44,
+                        height: 3.5,
+                        decoration: BoxDecoration(
+                          color: _teal,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ],
+                  ),
+                  _buildAreaSelector(),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAreaSelector() {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Material(
+        color: _paleAqua,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => _open(widget.onChangeArea, 'Area selection'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.location_on, size: 16, color: _teal),
+                const SizedBox(width: 4),
+                Text(
+                  widget.area,
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(width: 3),
+                const Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: _teal,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================================
+  // 3. SEVEN DONATION CARDS (MATCHING REFERENCE IMAGE 2 EXACT VISUALS)
+  // ============================================================================
+
+  Widget _buildNeedCard(_Need need) {
+    final selected = _selected.contains(need.title);
+
+    return Semantics(
+      label: need.title,
+      checked: selected,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE5FBFC), width: 1.5),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x0C081344),
+              blurRadius: 12,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => _toggle(need.title),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              child: Row(
+                children: [
+                  // Photo thumbnail
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 76,
+                      height: 54,
+                      color: const Color(0xFFF7FDFC),
+                      child: Image.asset(
+                        need.asset,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) =>
+                            Icon(need.fallback, size: 28, color: _teal),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+
+                  // Title and Location
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            need.title,
+                            style: const TextStyle(
+                              color: _navy,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.home_work_outlined,
+                                size: 13,
+                                color: _teal,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                need.location,
+                                style: const TextStyle(
+                                  color: _secondary,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+
+                  // Consistently aligned vertical teal separator (forms one straight column)
+                  Container(
+                    width: 1,
+                    height: 24,
+                    color: const Color(0xFF007C80).withValues(alpha: 0.3),
+                  ),
+                  const SizedBox(width: 7),
+
+                  // Consistently aligned Quantity Badge with fixed container width
+                  SizedBox(
+                    width: 100,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 4.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: need.badgeBg,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      alignment: Alignment.center,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          need.quantity,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: need.badgeFg,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+
+                  // Circular Selection Button matching Image 2
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: selected ? _emeraldTeal : Colors.transparent,
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color:
+                            selected ? _emeraldTeal : const Color(0xFF99D6DC),
+                        width: 1.5,
+                      ),
+                    ),
+                    child: selected
+                        ? const Icon(Icons.check, color: Colors.white, size: 15)
+                        : null,
+                  ),
+                ],
               ),
             ),
           ),
-          IconButton(
-            tooltip: 'Donation list',
-            onPressed: _continue,
-            icon: Badge(
-              isLabelVisible: _selected.isNotEmpty,
-              backgroundColor: _teal,
-              textColor: Colors.white,
-              label: Text('${_selected.length}'),
-              child: const Icon(
-                Icons.shopping_cart_outlined,
-                color: _teal,
-                size: 27,
+        ),
+      ),
+    );
+  }
+
+  // ============================================================================
+  // 4. "CONTINUE DONATION" BUTTON (MATCHING REFERENCE IMAGE 2)
+  // ============================================================================
+
+  Widget _buildContinueButton() {
+    final enabled = _selected.isNotEmpty;
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(28),
+        gradient: enabled
+            ? const LinearGradient(colors: [_teal, _emeraldTeal])
+            : null,
+        color: enabled ? null : const Color(0xFF9BBFBE),
+        boxShadow: enabled
+            ? const [
+                BoxShadow(
+                  color: Color(0x33007C80),
+                  blurRadius: 14,
+                  offset: Offset(0, 5),
+                ),
+              ]
+            : null,
+      ),
+      child: TextButton(
+        onPressed: enabled ? _continue : null,
+        style: TextButton.styleFrom(
+          foregroundColor: Colors.white,
+          disabledForegroundColor: const Color(0xFFF2F7F7),
+          minimumSize: const Size.fromHeight(50),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+          ),
+        ),
+        child: const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              'Continue donation',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.2,
               ),
             ),
+            SizedBox(width: 8),
+            Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================================
+  // 5. BOTTOM NAVIGATION BAR (FIXED 3 TABS WITH SUBTLE WAVE ACCENT)
+  // ============================================================================
+
+  Widget _buildBottomNavigation() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        border: Border.all(color: const Color(0xFFE5FBFC), width: 1.5),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14081344),
+            blurRadius: 18,
+            offset: Offset(0, -2),
           ),
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: () => _open(
-              widget.onNotifications,
-              'Notifications',
-            ),
-            icon: const Icon(
-              Icons.notifications,
-              color: _teal,
-              size: 28,
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          // Subtle wave decoration along the lower edge matching Image 2
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 12,
+            child: CustomPaint(painter: _NeedsBottomWavePainter()),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              children: [
+                _navDockItem(
+                  label: 'Home',
+                  icon: Icons.home_rounded,
+                  active: true,
+                  onTap: () => _close(),
+                ),
+                _navDockItem(
+                  label: 'Donations',
+                  icon: Icons.inventory_2_outlined,
+                  active: false,
+                  onTap: () {
+                    if (widget.onDonations != null) {
+                      widget.onDonations!();
+                      return;
+                    }
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => MyDonationsScreen(
+                          area: widget.area,
+                          onNotifications: widget.onNotifications,
+                          onProfile: widget.onProfile,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                _navDockItem(
+                  label: 'Profile',
+                  icon: Icons.person_outline_rounded,
+                  active: false,
+                  onTap: () {
+                    if (widget.onProfile != null) {
+                      widget.onProfile!();
+                      return;
+                    }
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (context) => DonorProfileScreen(
+                          area: widget.area,
+                          onNotifications: widget.onNotifications,
+                          onDonations: widget.onDonations,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
         ],
@@ -363,360 +929,41 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
     );
   }
 
-  Widget _areaSelector() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: () => _open(
-            widget.onChangeArea,
-            'Area selection',
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 12,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.location_on,
-                  color: _teal,
-                  size: 25,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    widget.area,
-                    style: const TextStyle(
-                      color: _navy,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 28),
-                const Icon(
-                  Icons.keyboard_arrow_down,
-                  color: _teal,
-                  size: 25,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _needCard(_Need need) {
-    final selected = _selected.contains(need.title);
-
-    return Semantics(
-      button: true,
-      checked: selected,
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x100A6D78),
-              blurRadius: 18,
-              offset: Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(22),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _toggle(need.title),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final compact = constraints.maxWidth < 340;
-                  final imageWidth = compact ? 64.0 : 84.0;
-
-                  return Row(
-                    children: [
-                      Container(
-                        width: imageWidth,
-                        height: compact ? 90 : 104,
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(18),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              Color(0xFFE2FAF7),
-                              _background,
-                              _mint,
-                            ],
-                          ),
-                        ),
-                        child: Image.asset(
-                          need.asset,
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Icon(
-                              need.fallback,
-                              color: _teal,
-                              size: 38,
-                            );
-                          },
-                        ),
-                      ),
-                      Container(
-                        width: 1.5,
-                        height: 84,
-                        margin: EdgeInsets.symmetric(
-                          horizontal: compact ? 9 : 12,
-                        ),
-                        color: const Color(0xFFADEAE4),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              need.title,
-                              style: TextStyle(
-                                color: _navy,
-                                fontSize: compact ? 17 : 20,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
-                                height: 1.15,
-                              ),
-                            ),
-                            const SizedBox(height: 7),
-                            const Text(
-                              'Mannar Relief Centre',
-                              style: TextStyle(
-                                color: _secondary,
-                                fontSize: 13,
-                                height: 1.3,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            const Text(
-                              '2.4 km away',
-                              style: TextStyle(
-                                color: _secondary,
-                                fontSize: 13,
-                                height: 1.3,
-                              ),
-                            ),
-                            const SizedBox(height: 9),
-                            Text(
-                              need.quantity,
-                              style: const TextStyle(
-                                color: _navy,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                height: 1.2,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 180),
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: selected ? _teal : Colors.white,
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: _teal,
-                            width: 2,
-                          ),
-                        ),
-                        child: selected
-                            ? const Icon(
-                                Icons.check,
-                                color: Colors.white,
-                                size: 21,
-                              )
-                            : null,
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _continueButton() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(19),
-        gradient: LinearGradient(
-          colors: _selected.isEmpty
-              ? const [
-                  Color(0xFF9BBFBE),
-                  Color(0xFF9BBFBE),
-                ]
-              : const [
-                  Color(0xFF098F96),
-                  _teal,
-                ],
-        ),
-      ),
-      child: TextButton(
-        onPressed: _selected.isEmpty ? null : _continue,
-        style: TextButton.styleFrom(
-          foregroundColor: Colors.white,
-          disabledForegroundColor: Colors.white70,
-          minimumSize: const Size.fromHeight(56),
-          padding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 14,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(19),
-          ),
-        ),
-        child: const Text(
-          'Continue donation',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _bottomNavigation() {
-    return ColoredBox(
-      color: _background,
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(26),
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x0C0A6D78),
-                  blurRadius: 16,
-                  offset: Offset(0, -4),
-                ),
-              ],
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-                child: Row(
-                  children: [
-                    _navItem(
-                      label: 'Home',
-                      icon: Icons.home_rounded,
-                      selected: true,
-                      onTap: () => _close(),
-                    ),
-                    _navItem(
-                      label: 'Donations',
-                      icon: Icons.inventory_2_outlined,
-                      selected: false,
-                      onTap: () {
-                        if (widget.onDonations != null) {
-                          widget.onDonations!();
-                          return;
-                        }
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => MyDonationsScreen(
-                              area: widget.area,
-                              onNotifications: widget.onNotifications,
-                              onProfile: widget.onProfile,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                    _navItem(
-                      label: 'Profile',
-                      icon: Icons.person_outline_rounded,
-                      selected: false,
-                      onTap: () {
-                        if (widget.onProfile != null) {
-                          widget.onProfile!();
-                          return;
-                        }
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (context) => DonorProfileScreen(
-                              area: widget.area,
-                              onNotifications: widget.onNotifications,
-                              onDonations: widget.onDonations,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _navItem({
+  Widget _navDockItem({
     required String label,
     required IconData icon,
-    required bool selected,
+    required bool active,
     required VoidCallback onTap,
   }) {
-    final color = selected ? _teal : _secondary;
-
     return Expanded(
       child: Semantics(
-        selected: selected,
+        selected: active,
         button: true,
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Padding(
+            borderRadius: BorderRadius.circular(20),
+            child: Container(
               padding: const EdgeInsets.symmetric(vertical: 6),
+              decoration: active
+                  ? BoxDecoration(
+                      color: const Color(0xFFCCFBF1),
+                      borderRadius: BorderRadius.circular(20),
+                    )
+                  : null,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 28, color: color),
-                  const SizedBox(height: 5),
+                  Icon(icon, size: 24, color: active ? _teal : _navy),
+                  const SizedBox(height: 3),
                   Text(
                     label,
                     style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: selected
-                          ? FontWeight.w800
-                          : FontWeight.w500,
+                      color: active ? _teal : _navy,
+                      fontSize: 11,
+                      fontWeight:
+                          active ? FontWeight.w800 : FontWeight.w600,
                     ),
                   ),
                 ],
@@ -727,6 +974,42 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
       ),
     );
   }
+}
+
+// ============================================================================
+// SUBTLE WAVE DECORATION PAINTER FOR CARD & DOCK BOTTOM
+// ============================================================================
+
+class _NeedsBottomWavePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final wavePaint = Paint()
+      ..color = const Color(0xFF12C9D4).withValues(alpha: 0.35)
+      ..style = PaintingStyle.fill;
+
+    final path = Path()
+      ..moveTo(0, size.height * 0.7)
+      ..quadraticBezierTo(
+        size.width * 0.3,
+        size.height * 0.2,
+        size.width * 0.65,
+        size.height * 0.8,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.85,
+        size.height * 1.1,
+        size.width,
+        size.height * 0.5,
+      )
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+
+    canvas.drawPath(path, wavePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 
@@ -740,6 +1023,9 @@ class _Need {
     required this.fallback,
     this.unit = 'items',
     this.defaultQuantity = 1,
+    this.location = 'Mannar Relief Centre',
+    this.badgeBg = const Color(0xFFFFECE5),
+    this.badgeFg = const Color(0xFFD32F2F),
   });
 
   final String title;
@@ -748,6 +1034,9 @@ class _Need {
   final IconData fallback;
   final String unit;
   final int defaultQuantity;
+  final String location;
+  final Color badgeBg;
+  final Color badgeFg;
 }
 
 class _DonationItemCatalog {
@@ -755,60 +1044,105 @@ class _DonationItemCatalog {
 
   static const List<_Need> catalog = [
     _Need(
-      title: 'Food packs',
+      title: 'First Aid Kits & Medical Supplies',
+      quantity: '8 kits needed',
+      asset: 'assets/images/rescuelink/need_first_aid_final.png',
+      fallback: Icons.medical_services_outlined,
+      unit: 'kits',
+      defaultQuantity: 2,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFFECE5),
+      badgeFg: Color(0xFFD32F2F),
+    ),
+    _Need(
+      title: 'Sleeping Supplies',
+      quantity: '15 sets needed',
+      asset: 'assets/images/rescuelink/need_sleeping_supplies_final.png',
+      fallback: Icons.bed_outlined,
+      unit: 'sets',
+      defaultQuantity: 3,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFE8EAF6),
+      badgeFg: Color(0xFF303F9F),
+    ),
+    _Need(
+      title: 'Baby Care Supplies',
+      quantity: '10 packs needed',
+      asset: 'assets/images/rescuelink/need_baby_care_final.png',
+      fallback: Icons.child_care,
+      unit: 'packs',
+      defaultQuantity: 2,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFFF8E1),
+      badgeFg: Color(0xFFB78103),
+    ),
+    _Need(
+      title: 'Hygiene Equipment',
+      quantity: '12 kits needed',
+      asset: 'assets/images/rescuelink/need_hygiene_final.png',
+      fallback: Icons.soap_outlined,
+      unit: 'kits',
+      defaultQuantity: 3,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFE1F5FE),
+      badgeFg: Color(0xFF0277BD),
+    ),
+    _Need(
+      title: 'Sanitary Care Packs',
       quantity: '20 packs needed',
-      asset: 'assets/images/food_packs.png',
+      asset: 'assets/images/rescuelink/need_sanitary_care_final.png',
+      fallback: Icons.clean_hands_outlined,
+      unit: 'packs',
+      defaultQuantity: 4,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFCE4EC),
+      badgeFg: Color(0xFFC2185B),
+    ),
+    _Need(
+      title: 'Mosquito Nets',
+      quantity: '18 nets needed',
+      asset: 'assets/images/rescuelink/need_mosquito_nets_final.png',
+      fallback: Icons.grid_view_outlined,
+      unit: 'nets',
+      defaultQuantity: 2,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFE8F5E9),
+      badgeFg: Color(0xFF2E7D32),
+    ),
+    _Need(
+      title: 'Temporary Shelter Kits',
+      quantity: '14 kits needed',
+      asset: 'assets/images/rescuelink/need_shelter_kits_final.png',
+      fallback: Icons.roofing_outlined,
+      unit: 'kits',
+      defaultQuantity: 2,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFFF3E0),
+      badgeFg: Color(0xFFE65100),
+    ),
+    _Need(
+      title: 'Food packs',
+      quantity: '250 packs needed',
+      asset: 'assets/images/rescuelink/need_food_packs_final.png',
       fallback: Icons.inventory_2_outlined,
       unit: 'packs',
       defaultQuantity: 5,
     ),
     _Need(
       title: 'Drinking water',
-      quantity: '50 bottles needed',
-      asset: 'assets/images/water_bottles.png',
+      quantity: '1,000 L needed',
+      asset: 'assets/images/rescuelink/need_drinking_water_final.png',
       fallback: Icons.water_drop_outlined,
       unit: 'bottles',
       defaultQuantity: 10,
     ),
     _Need(
       title: 'Clothing Supplies',
-      quantity: '25 sets needed',
-      asset: 'assets/images/clothing_supplies.png',
+      quantity: '300 items needed',
+      asset: 'assets/images/rescuelink/need_clothing_supplies_final.png',
       fallback: Icons.checkroom,
       unit: 'sets',
       defaultQuantity: 4,
-    ),
-    _Need(
-      title: 'First Aid Kits & Medical Supplies',
-      quantity: '8 kits needed',
-      asset: 'assets/images/health_equipment.png',
-      fallback: Icons.medical_services_outlined,
-      unit: 'kits',
-      defaultQuantity: 2,
-    ),
-    _Need(
-      title: 'Sleeping Supplies',
-      quantity: '15 sets needed',
-      asset: 'assets/images/sleeping_supplies.png',
-      fallback: Icons.bed_outlined,
-      unit: 'sets',
-      defaultQuantity: 3,
-    ),
-    _Need(
-      title: 'Baby Care Supplies',
-      quantity: '10 packs needed',
-      asset: 'assets/images/baby_care_supplies.png',
-      fallback: Icons.child_care,
-      unit: 'packs',
-      defaultQuantity: 2,
-    ),
-    _Need(
-      title: 'Hygiene Equipment',
-      quantity: '12 kits needed',
-      asset: 'assets/images/hygiene_equipment.png',
-      fallback: Icons.soap_outlined,
-      unit: 'kits',
-      defaultQuantity: 3,
     ),
   ];
 

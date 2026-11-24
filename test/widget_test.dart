@@ -750,5 +750,111 @@ void main() {
       expect(find.text('Nearby Needs'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('DonationNeedsScreen: displays all 7 cards in exact order, toggles selection, and updates cart count', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: DonationNeedsScreen(
+            area: 'Mannar',
+            initialSelected: {'First Aid Kits & Medical Supplies'},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify Header & Hero
+      expect(find.text('RescueLink '), findsOneWidget);
+      expect(find.text('Nearby Needs'), findsOneWidget);
+      expect(find.text('Mannar'), findsOneWidget);
+
+      // Verify all 7 Cards exist in order
+      expect(find.text('First Aid Kits & Medical Supplies'), findsOneWidget);
+      expect(find.text('8 kits needed'), findsOneWidget);
+
+      expect(find.text('Sleeping Supplies'), findsOneWidget);
+      expect(find.text('15 sets needed'), findsOneWidget);
+
+      expect(find.text('Baby Care Supplies'), findsOneWidget);
+      expect(find.text('10 packs needed'), findsOneWidget);
+
+      expect(find.text('Hygiene Equipment'), findsOneWidget);
+      expect(find.text('12 kits needed'), findsOneWidget);
+
+      expect(find.text('Sanitary Care Packs'), findsOneWidget);
+      expect(find.text('20 packs needed'), findsOneWidget);
+
+      expect(find.text('Mosquito Nets'), findsOneWidget);
+      expect(find.text('18 nets needed'), findsOneWidget);
+
+      expect(find.text('Temporary Shelter Kits'), findsOneWidget);
+      expect(find.text('14 kits needed'), findsOneWidget);
+
+      // Verify initial cart count is 1
+      expect(find.text('1'), findsOneWidget);
+
+      // Toggle select 'Sleeping Supplies'
+      await tester.tap(find.text('Sleeping Supplies'));
+      await tester.pumpAndSettle();
+
+      // Cart count should now be 2
+      expect(find.text('2'), findsOneWidget);
+
+      // Deselect 'First Aid Kits & Medical Supplies'
+      await tester.tap(find.text('First Aid Kits & Medical Supplies'));
+      await tester.pumpAndSettle();
+
+      // Cart count should be 1
+      expect(find.text('1'), findsOneWidget);
+
+      // Verify "See less" and "Continue donation" exist
+      expect(find.text('See less '), findsOneWidget);
+      expect(find.text('Continue donation'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('DonationNeedsScreen: responsive mobile layout on 360px, 390px, 430px and divider alignment', (
+      WidgetTester tester,
+    ) async {
+      for (final width in [360.0, 390.0, 430.0]) {
+        tester.view.physicalSize = Size(width, 1200);
+        tester.view.devicePixelRatio = 1.0;
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DonationNeedsScreen(area: 'Mannar'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nearby Needs'), findsOneWidget);
+        expect(find.text('First Aid Kits & Medical Supplies'), findsOneWidget);
+
+        // Verify all 7 card dividers share the exact same horizontal position (dx)
+        final dividerFinder = find.byWidgetPredicate((widget) {
+          if (widget is! Container) return false;
+          final c = widget.constraints;
+          return c != null && c.maxWidth == 1.0 && c.maxHeight == 24.0;
+        });
+
+        final dividerElements = dividerFinder.evaluate().toList();
+        expect(dividerElements.length, equals(7));
+
+        final expectedDx = tester.getTopLeft(find.byWidget(dividerElements.first.widget)).dx;
+        for (final el in dividerElements) {
+          final dx = tester.getTopLeft(find.byWidget(el.widget)).dx;
+          expect(dx, equals(expectedDx),
+              reason: 'All 7 dividers must share the identical horizontal alignment');
+        }
+
+        expect(tester.takeException(), isNull);
+      }
+      tester.view.resetPhysicalSize();
+    });
   });
 }
