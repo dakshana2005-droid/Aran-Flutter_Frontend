@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'nearfix_palette.dart';
 import 'nearfix_tap_spotlight.dart';
 
@@ -7,7 +8,7 @@ class UpcomingScheduleCard extends StatelessWidget {
   final String jobTitle;
   final String location;
   final String statusText;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final VoidCallback onViewAllTap;
 
   const UpcomingScheduleCard({
@@ -15,12 +16,129 @@ class UpcomingScheduleCard extends StatelessWidget {
     this.jobTitle = 'Tap Repair',
     this.location = 'Colombo, Sri Lanka',
     this.statusText = 'Confirmed',
-    required this.onTap,
+    this.onTap,
     required this.onViewAllTap,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
+    final Widget jobCard = Container(
+      decoration: BoxDecoration(
+        color: NearFixPalette.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: NearFixPalette.cardShadow,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      child: Row(
+        children: [
+          // Circular cream house-icon tile matching Image 2
+          Container(
+            width: 42,
+            height: 42,
+            decoration: const BoxDecoration(
+              color: NearFixPalette.peachCream,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.home_outlined,
+              size: 22,
+              color: NearFixPalette.vividOrange,
+            ),
+          ),
+          const SizedBox(width: 10),
+
+          // Slim vertical divider
+          Container(
+            width: 1,
+            height: 28,
+            color: const Color(0xFFE2E8F0),
+          ),
+          const SizedBox(width: 10),
+
+          // Job & Location Info
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  jobTitle,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: NearFixPalette.navy,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.location_on,
+                      size: 13,
+                      color: NearFixPalette.vividOrange,
+                    ),
+                    const SizedBox(width: 3),
+                    Expanded(
+                      child: Text(
+                        location,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: NearFixPalette.slate,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+
+          // Confirmed Pill Badge (right-aligned)
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: NearFixPalette.peachCream,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.check_circle_rounded,
+                      size: 14,
+                      color: NearFixPalette.vividOrange,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      statusText,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: NearFixPalette.deepOrange,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -28,10 +146,10 @@ class UpcomingScheduleCard extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'Upcoming Today',
-                style: TextStyle(
+                l10n.upcomingToday,
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w900,
                   color: NearFixPalette.navy,
@@ -45,14 +163,14 @@ class UpcomingScheduleCard extends StatelessWidget {
             NearFixTapSpotlightTarget(
               onTap: onViewAllTap,
               borderRadius: 6,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'View All',
-                      style: TextStyle(
+                      l10n.viewAll,
+                      style: const TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                         color: NearFixPalette.vividOrange,
@@ -73,125 +191,13 @@ class UpcomingScheduleCard extends StatelessWidget {
         const SizedBox(height: 12),
 
         // Compact Job Card
-        NearFixTapSpotlightTarget(
-          onTap: onTap,
-          borderRadius: 18,
-          child: Container(
-            decoration: BoxDecoration(
-              color: NearFixPalette.white,
-              borderRadius: BorderRadius.circular(18),
-              boxShadow: NearFixPalette.cardShadow,
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-            child: Row(
-                children: [
-                  // Circular cream house-icon tile matching Image 2
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: const BoxDecoration(
-                      color: NearFixPalette.peachCream,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(
-                      Icons.home_outlined,
-                      size: 22,
-                      color: NearFixPalette.vividOrange,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-
-                  // Slim vertical divider
-                  Container(
-                    width: 1,
-                    height: 28,
-                    color: const Color(0xFFE2E8F0),
-                  ),
-                  const SizedBox(width: 10),
-
-                  // Job & Location Info
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          jobTitle,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                            color: NearFixPalette.navy,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.location_on,
-                              size: 13,
-                              color: NearFixPalette.vividOrange,
-                            ),
-                            const SizedBox(width: 3),
-                            Expanded(
-                              child: Text(
-                                location,
-                                style: const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w500,
-                                  color: NearFixPalette.slate,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-
-                  // Confirmed Pill Badge (right-aligned)
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: NearFixPalette.peachCream,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.check_circle_rounded,
-                              size: 14,
-                              color: NearFixPalette.vividOrange,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              statusText,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                                color: NearFixPalette.deepOrange,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        onTap != null
+            ? NearFixTapSpotlightTarget(
+                onTap: onTap,
+                borderRadius: 18,
+                child: jobCard,
+              )
+            : jobCard,
       ],
     );
   }

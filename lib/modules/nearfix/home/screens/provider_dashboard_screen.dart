@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../../bookings/screens/new_requests_screen.dart';
 import '../widgets/dashboard_stat_card.dart';
 import '../widgets/dashboard_wave_painter.dart';
@@ -10,6 +11,10 @@ import '../widgets/provider_profile_card.dart';
 import '../widgets/upcoming_schedule_card.dart';
 import 'notifications_screen.dart';
 import 'provider_profile_screen.dart';
+import '../models/demo_review.dart';
+import 'ratings_reviews_screen.dart';
+import '../../earnings/screens/earning_screen.dart';
+import '../../earnings/services/demo_earnings_store.dart';
 
 /// Screen 01: NearFix Provider Dashboard
 ///
@@ -44,9 +49,44 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         builder: (context) => const NewRequestsScreen(),
       ),
     );
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  Future<void> _openRatingsReviews() async {
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => const RatingsReviewsScreen(),
+      ),
+    );
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   bool _isNavigatingToProfile = false;
+  bool _isNavigatingToEarnings = false;
+
+  Future<void> _openEarnings({bool showBottomNav = false}) async {
+    if (!mounted || _isNavigatingToEarnings) return;
+    _isNavigatingToEarnings = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => EarningScreen(showBottomNav: showBottomNav),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _isNavigatingToEarnings = false;
+        setState(() {
+          _selectedNavIndex = 0;
+        });
+      }
+    }
+  }
 
   Future<void> _openProfile({bool showBottomNav = true}) async {
     if (!mounted || _isNavigatingToProfile) return;
@@ -98,6 +138,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       setState(() {
         _selectedNavIndex = 0;
       });
+    } else if (index == 2) {
+      _openEarnings(showBottomNav: true);
     } else if (index == 3) {
       _openProfile(showBottomNav: true);
     } else {
@@ -108,6 +150,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       key: _spotlightKey,
       child: Scaffold(
@@ -140,9 +183,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         // Stronger Dashboard Title & Slate-grey Subtitle
-                        const Text(
-                          'Provider Dashboard',
-                          style: TextStyle(
+                        Text(
+                          l10n.providerDashboard,
+                          style: const TextStyle(
                             fontSize: 29,
                             fontWeight: FontWeight.w900,
                             color: NearFixPalette.navy,
@@ -150,9 +193,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                           ),
                         ),
                         const SizedBox(height: 3),
-                        const Text(
-                          'Manage your jobs and grow your business',
-                          style: TextStyle(
+                        Text(
+                          l10n.dashboardSubtitle,
+                          style: const TextStyle(
                             fontSize: 14.5,
                             fontWeight: FontWeight.w500,
                             color: NearFixPalette.slate,
@@ -161,12 +204,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         const SizedBox(height: 16),
 
                         // Provider Profile Card (larger photo, thin divider, verified check)
-                        ProviderProfileCard(
+                        const ProviderProfileCard(
                           providerName: 'Rahul Kumar',
                           trades: 'Plumbing • Electrical • Home Repair',
                           isVerified: true,
-                          onTap: () =>
-                              _showNotAvailable(context, 'Provider Profile'),
                         ),
                         const SizedBox(height: 16),
 
@@ -176,9 +217,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             Expanded(
                               child: DashboardStatCard(
                                 icon: Icons.assignment_outlined,
-                                badgeText: 'NEW',
-                                valueText: '5',
-                                label: 'New Requests',
+                                badgeText: l10n.badgeNew,
+                                valueText:
+                                    '${NewRequestsScreen.pendingRequestCount}',
+                                label: l10n.statNewRequests,
                                 isNavigation: true,
                                 onTap: _openNewRequests,
                               ),
@@ -187,9 +229,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             Expanded(
                               child: DashboardStatCard(
                                 icon: Icons.build_outlined,
-                                badgeText: 'ACTIVE',
+                                badgeText: l10n.badgeActive,
                                 valueText: '3',
-                                label: 'Active Jobs',
+                                label: l10n.statActiveJobs,
                                 onTap: () =>
                                     _showNotAvailable(context, 'Active Jobs'),
                               ),
@@ -202,22 +244,31 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             Expanded(
                               child: DashboardStatCard(
                                 icon: Icons.star_rounded,
-                                valueText: '4.8',
-                                subValueText: '(120)',
-                                label: 'Rating',
-                                onTap: () => _showNotAvailable(
-                                    context, 'Ratings & Reviews'),
+                                valueText: DemoReviewsStore.averageRating
+                                    .toStringAsFixed(1),
+                                subValueText:
+                                    '(${DemoReviewsStore.totalReviews})',
+                                label: l10n.statRating,
+                                isNavigation: true,
+                                onTap: _openRatingsReviews,
                               ),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
-                              child: DashboardStatCard(
-                                icon: Icons.account_balance_wallet_outlined,
-                                badgeText: 'DEMO',
-                                valueText: 'LKR 12,450',
-                                label: 'Earnings',
-                                onTap: () => _showNotAvailable(
-                                    context, 'Earnings Dashboard'),
+                              child: AnimatedBuilder(
+                                animation: DemoEarningsStore.notifier,
+                                builder: (context, _) {
+                                  return DashboardStatCard(
+                                    icon: Icons.account_balance_wallet_outlined,
+                                    badgeText: 'DEMO',
+                                    valueText: DemoEarningsStore
+                                        .formattedDashboardEarnings,
+                                    label: l10n.statEarnings,
+                                    isNavigation: true,
+                                    onTap: () =>
+                                        _openEarnings(showBottomNav: false),
+                                  );
+                                },
                               ),
                             ),
                           ],
@@ -228,9 +279,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         UpcomingScheduleCard(
                           jobTitle: 'Tap Repair',
                           location: 'Colombo, Sri Lanka',
-                          statusText: 'Confirmed',
-                          onTap: () =>
-                              _showNotAvailable(context, 'Job Details'),
+                          statusText: l10n.statusConfirmed,
                           onViewAllTap: () =>
                               _showNotAvailable(context, "Today's Schedule"),
                         ),

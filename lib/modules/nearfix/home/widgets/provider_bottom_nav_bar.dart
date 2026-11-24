@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'nearfix_palette.dart';
 import 'nearfix_tap_spotlight.dart';
 
@@ -19,6 +20,7 @@ class ProviderBottomNavBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return Container(
       decoration: const BoxDecoration(
         color: NearFixPalette.white,
@@ -43,7 +45,7 @@ class ProviderBottomNavBar extends StatelessWidget {
               Expanded(
                 child: _buildNavItem(
                   index: 0,
-                  label: 'Home',
+                  label: l10n.home,
                   selectedIcon: Icons.home_rounded,
                   unselectedIcon: Icons.home_outlined,
                 ),
@@ -51,7 +53,7 @@ class ProviderBottomNavBar extends StatelessWidget {
               Expanded(
                 child: _buildNavItem(
                   index: 1,
-                  label: 'Jobs',
+                  label: l10n.jobs,
                   selectedIcon: Icons.work_rounded,
                   unselectedIcon: Icons.work_outline_rounded,
                 ),
@@ -59,7 +61,7 @@ class ProviderBottomNavBar extends StatelessWidget {
               Expanded(
                 child: _buildNavItem(
                   index: 2,
-                  label: 'Earnings',
+                  label: l10n.statEarnings,
                   selectedIcon: Icons.account_balance_wallet_rounded,
                   unselectedIcon: Icons.account_balance_wallet_outlined,
                 ),
@@ -67,7 +69,7 @@ class ProviderBottomNavBar extends StatelessWidget {
               Expanded(
                 child: _buildNavItem(
                   index: 3,
-                  label: 'Profile',
+                  label: l10n.profile,
                   selectedIcon: Icons.person_rounded,
                   unselectedIcon: Icons.person_outline_rounded,
                 ),
@@ -86,7 +88,7 @@ class ProviderBottomNavBar extends StatelessWidget {
     required IconData unselectedIcon,
   }) {
     final bool isSelected = selectedIndex == index;
-    final bool isTabSwitch = !isSelected && (index == 0 || index == 3);
+    final bool isTabSwitch = !isSelected && (index == 0 || index == 2 || index == 3);
 
     return NearFixTapSpotlightTarget(
       onTap: () => onTabSelected(index),

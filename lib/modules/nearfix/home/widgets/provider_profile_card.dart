@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'nearfix_assets.dart';
 import 'nearfix_palette.dart';
 import 'nearfix_tap_spotlight.dart';
@@ -12,30 +13,27 @@ class ProviderProfileCard extends StatelessWidget {
   final String providerName;
   final String trades;
   final bool isVerified;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const ProviderProfileCard({
     super.key,
     this.providerName = 'Rahul Kumar',
     this.trades = 'Plumbing • Electrical • Home Repair',
     this.isVerified = true,
-    required this.onTap,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return NearFixTapSpotlightTarget(
-      onTap: onTap,
-      borderRadius: 20,
-      isNavigation: false,
-      child: Container(
-        decoration: BoxDecoration(
-          color: NearFixPalette.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: NearFixPalette.profileCardShadow,
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        child: Row(
+    final l10n = NearFixLocalizations.of(context);
+    final Widget cardContent = Container(
+      decoration: BoxDecoration(
+        color: NearFixPalette.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: NearFixPalette.profileCardShadow,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      child: Row(
           children: [
               // Clean circular photo with complete single orange ring (no cutoffs/stray arcs)
               SizedBox(
@@ -107,13 +105,13 @@ class ProviderProfileCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        const Flexible(
+                        Flexible(
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              'Verified Provider',
-                              style: TextStyle(
+                              l10n.verifiedProvider,
+                              style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: NearFixPalette.verifiedGreen,
@@ -141,8 +139,18 @@ class ProviderProfileCard extends StatelessWidget {
               ),
             ],
           ),
-        ),
-      );
+        );
+
+    if (onTap == null) {
+      return cardContent;
+    }
+
+    return NearFixTapSpotlightTarget(
+      onTap: onTap,
+      borderRadius: 20,
+      isNavigation: false,
+      child: cardContent,
+    );
   }
 
   Widget _buildFallbackAvatar() {

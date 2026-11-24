@@ -1,7 +1,6 @@
-// RescueLink LK Donor Module & App Widget Tests
-// Updates legacy smoke test and validates complete Phase 2 Donor workflow.
-
 import 'package:aran/main.dart';
+import 'package:aran/app/app.dart' show AranApp;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aran/modules/rescuelink/donations/donation_needs_screen.dart';
 import 'package:aran/modules/rescuelink/donations/donor_home_screen.dart';
 import 'package:flutter/material.dart';
@@ -13,9 +12,7 @@ void main() {
       WidgetTester tester,
     ) async {
       await tester.pumpWidget(
-        const MaterialApp(
-          home: MyHomePage(title: 'Flutter Demo Home Page'),
-        ),
+        const MaterialApp(home: MyHomePage(title: 'Flutter Demo Home Page')),
       );
 
       expect(find.text('0'), findsOneWidget);
@@ -47,455 +44,442 @@ void main() {
   });
 
   group('RescueLink LK Donor Module Workflow Tests', () {
-    testWidgets('Donor Home displays items, area, and allows selection toggle', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'Donor Home displays items, area, and allows selection toggle',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorHomeScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Nearby Needs'), findsOneWidget);
-      expect(find.text('Food packs'), findsOneWidget);
-      expect(find.text('Drinking water'), findsOneWidget);
-      expect(find.text('Clothing Supplies'), findsOneWidget);
+        expect(find.text('Nearby Needs'), findsOneWidget);
+        expect(find.text('Food packs'), findsOneWidget);
+        expect(find.text('Drinking water'), findsOneWidget);
+        expect(find.text('Clothing Supplies'), findsOneWidget);
 
-      // Deselect 'Food packs'
-      await tester.tap(find.text('Food packs'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Food packs'));
+        await tester.pumpAndSettle();
 
-      // Deselect 'Drinking water'
-      await tester.tap(find.text('Drinking water'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Drinking water'));
+        await tester.pumpAndSettle();
 
-      // Re-select 'Clothing Supplies'
-      await tester.tap(find.text('Clothing Supplies'));
-      await tester.pumpAndSettle();
+        await tester.tap(find.text('Clothing Supplies'));
+        await tester.pumpAndSettle();
 
-      expect(find.textContaining(RegExp(r'Continue donation', caseSensitive: false)), findsOneWidget);
-    });
-
-    testWidgets('Donation Details screen allows numeric quantity typing and validates inputs', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonationDetailsScreen(
-            area: 'Mannar',
-            selectedItemTitles: ['Food packs', 'Drinking water'],
+        expect(
+          find.textContaining(
+            RegExp(r'Continue donation', caseSensitive: false),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+          findsOneWidget,
+        );
+      },
+    );
 
-      expect(find.text('Donation Details (Step 1 of 3)'), findsOneWidget);
-      expect(find.text('Food packs'), findsOneWidget);
-      expect(find.text('Drinking water'), findsOneWidget);
+    testWidgets(
+      'Donation Details screen allows numeric quantity typing and validates inputs',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      // Verify numeric TextFormField exists with initial value
-      final quantityFields = find.byType(TextFormField);
-      expect(quantityFields, findsWidgets);
-
-      // Type 0 to test min quantity validation
-      await tester.enterText(quantityFields.first, '0');
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Review Donation →'));
-      await tester.tap(find.text('Review Donation →'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Min 1'), findsOneWidget);
-
-      // Dismiss any active SnackBar
-      await tester.pump(const Duration(seconds: 4));
-
-      // Clear quantity to test required validation
-      await tester.enterText(quantityFields.first, '');
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Review Donation →'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Required'), findsOneWidget);
-
-      // Dismiss any active SnackBar
-      await tester.pump(const Duration(seconds: 4));
-
-      // Type valid positive integer 15
-      await tester.enterText(quantityFields.first, '15');
-      await tester.pumpAndSettle();
-
-      // Verify condition chips are selectable
-      expect(find.text('Brand New / Sealed'), findsWidgets);
-      expect(find.text('Good Condition'), findsWidgets);
-      await tester.tap(find.text('Good Condition').first);
-      await tester.pumpAndSettle();
-
-      // Verify Zero-charges notice
-      expect(
-        find.textContaining('100% Free of Charges'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('Form validation prevents proceeding with empty pickup address', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonationDetailsScreen(
-            area: 'Mannar',
-            selectedItemTitles: ['Food packs'],
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DonationDetailsScreen(
+              area: 'Mannar',
+              selectedItemTitles: ['Food packs', 'Drinking water'],
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      // Select Request Pick-up
-      await tester.tap(find.text('Request Pick-up'));
-      await tester.pumpAndSettle();
+        expect(find.text('Donation Details (Step 1 of 3)'), findsOneWidget);
+        expect(find.text('Food packs'), findsOneWidget);
+        expect(find.text('Drinking water'), findsOneWidget);
 
-      // Clear the address field
-      final addressField = find.widgetWithText(
-        TextField,
-        'Main Street, Mannar',
-      );
-      expect(addressField, findsOneWidget);
-      await tester.enterText(addressField, '');
-      await tester.pumpAndSettle();
+        final quantityFields = find.byType(TextFormField);
+        expect(quantityFields, findsWidgets);
 
-      // Tap Review Donation
-      await tester.ensureVisible(find.text('Review Donation →'));
-      await tester.tap(find.text('Review Donation →'));
-      await tester.pumpAndSettle();
+        await tester.enterText(quantityFields.first, '0');
+        await tester.pumpAndSettle();
 
-      // Verify SnackBar validation message
-      expect(
-        find.text('Please enter a pickup address in Mannar.'),
-        findsOneWidget,
-      );
-    });
+        await tester.ensureVisible(find.text('Review Donation →'));
+        await tester.tap(find.text('Review Donation →'));
+        await tester.pumpAndSettle();
 
-    testWidgets('Full Workflow: Details -> Review -> Confirmation (Not Submitted)', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+        expect(find.text('Min 1'), findsOneWidget);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorHomeScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
 
-      // Tap Continue donation to navigate to Details
-      await tester.tap(find.textContaining(RegExp(r'Continue donation', caseSensitive: false)));
-      await tester.pumpAndSettle();
+        await tester.enterText(quantityFields.first, '');
+        await tester.pumpAndSettle();
 
-      expect(find.text('Donation Details (Step 1 of 3)'), findsOneWidget);
+        await tester.tap(find.text('Review Donation →'));
+        await tester.pumpAndSettle();
 
-      // Type custom quantity 25 for Food packs
-      final quantityFields = find.byType(TextFormField);
-      await tester.enterText(quantityFields.first, '25');
-      await tester.pumpAndSettle();
+        expect(find.text('Required'), findsOneWidget);
 
-      // Tap Review Donation to navigate to Review screen
-      await tester.ensureVisible(find.text('Review Donation →'));
-      await tester.tap(find.text('Review Donation →'));
-      await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
 
-      expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
-      expect(find.text('25 packs'), findsOneWidget);
-      expect(find.text('Demonstration Workflow Notice'), findsOneWidget);
-      expect(find.textContaining('Zero-Charges Policy'), findsOneWidget);
+        await tester.enterText(quantityFields.first, '15');
+        await tester.pumpAndSettle();
 
-      // Tap Proceed with Demonstration Pledge
-      await tester.ensureVisible(
-        find.text('Proceed with Demonstration Pledge →'),
-      );
-      await tester.tap(find.text('Proceed with Demonstration Pledge →'));
-      await tester.pumpAndSettle();
+        expect(find.text('Brand New / Sealed'), findsWidgets);
+        expect(find.text('Good Condition'), findsWidgets);
 
-      // Verify Confirmation screen displays Not Submitted status
-      expect(find.text('Status: Not Submitted'), findsOneWidget);
-      expect(find.text('25 packs'), findsOneWidget);
-      expect(
-        find.text('Demonstration Only — Not Submitted'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Submission Status: Not Submitted (Offline Demo)'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Delivery Status: Not Delivered (Demo Only)'),
-        findsOneWidget,
-      );
+        await tester.tap(find.text('Good Condition').first);
+        await tester.pumpAndSettle();
 
-      // Verify not falsely claiming saved or confirmed
-      expect(find.text('Donation Confirmed'), findsNothing);
-      expect(find.text('Successfully Submitted'), findsNothing);
+        expect(find.textContaining('100% Free of Charges'), findsOneWidget);
+      },
+    );
 
-      // Tap Back to Donor Home and verify return to initial screen
-      await tester.ensureVisible(find.text('Back to Donor Home'));
-      await tester.tap(find.text('Back to Donor Home'));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Form validation prevents proceeding with empty pickup address',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      expect(find.text('Nearby Needs'), findsOneWidget);
-    });
-
-    testWidgets('Phase 3: Donor Home opens Offer Supplies and validates form fields', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorHomeScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Tap Offer supplies button on Donor Home
-      await tester.tap(find.text('Offer supplies →'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Offer Supplies (Step 1 of 3)'), findsOneWidget);
-      expect(find.text('1. Choose Donation Category'), findsOneWidget);
-      expect(find.text('2. Item Details & Quantity'), findsOneWidget);
-
-      // Select 'Drinking Water' category
-      await tester.tap(find.text('Drinking Water'));
-      await tester.pumpAndSettle();
-
-      // Find item name text field by its label
-      final itemNameField =
-          find.widgetWithText(TextFormField, 'Item Name / Description *');
-      expect(itemNameField, findsOneWidget);
-
-      // Clear item name to test required validation
-      await tester.enterText(itemNameField, '');
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Review Supply Offer →'));
-      await tester.tap(find.text('Review Supply Offer →'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Please enter an item name'), findsOneWidget);
-
-      // Enter valid item name
-      await tester.enterText(itemNameField, '5L Mineral Water Cans');
-      await tester.pumpAndSettle();
-
-      // Dismiss snackbar if any
-      await tester.pump(const Duration(seconds: 4));
-
-      // Test quantity validation: enter 0
-      final quantityField =
-          find.widgetWithText(TextFormField, 'Quantity *');
-      expect(quantityField, findsOneWidget);
-
-      await tester.enterText(quantityField, '0');
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Review Supply Offer →'));
-      await tester.tap(find.text('Review Supply Offer →'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Min 1'), findsOneWidget);
-
-      // Dismiss snackbar
-      await tester.pump(const Duration(seconds: 4));
-
-      // Enter valid quantity
-      await tester.enterText(quantityField, '20');
-      await tester.pumpAndSettle();
-
-      // Test pickup validation
-      await tester.tap(find.text('Request Pick-up'));
-      await tester.pumpAndSettle();
-
-      final pickupAddressField = find.widgetWithText(
-        TextFormField,
-        'Pick-up Address (Simulated) *',
-      );
-      expect(pickupAddressField, findsOneWidget);
-
-      await tester.enterText(pickupAddressField, '');
-      await tester.pumpAndSettle();
-
-      await tester.ensureVisible(find.text('Review Supply Offer →'));
-      await tester.tap(find.text('Review Supply Offer →'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Pickup address is required'), findsOneWidget);
-    });
-
-    testWidgets('Phase 3: Offer Supplies full workflow to Review and Confirmation', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: OfferSuppliesScreen(area: 'Mannar'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Select 'Medical Supplies'
-      await tester.tap(find.text('Medical Supplies'));
-      await tester.pumpAndSettle();
-
-      // Enter custom quantity
-      final quantityField =
-          find.widgetWithText(TextFormField, 'Quantity *');
-      await tester.enterText(quantityField, '15');
-      await tester.pumpAndSettle();
-
-      // Select condition
-      await tester.tap(find.text('Good Condition'));
-      await tester.pumpAndSettle();
-
-      // Proceed to review
-      await tester.ensureVisible(find.text('Review Supply Offer →'));
-      await tester.tap(find.text('Review Supply Offer →'));
-      await tester.pumpAndSettle();
-
-      // Verify Review screen
-      expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
-      expect(find.text('15 kits'), findsOneWidget);
-      expect(find.text('Condition: Good Condition'), findsOneWidget);
-      expect(find.text('Demonstration Workflow Notice'), findsOneWidget);
-
-      // Proceed with demonstration pledge
-      await tester.ensureVisible(
-        find.text('Proceed with Demonstration Pledge →'),
-      );
-      await tester.tap(find.text('Proceed with Demonstration Pledge →'));
-      await tester.pumpAndSettle();
-
-      // Verify Confirmation screen
-      expect(find.text('Status: Not Submitted'), findsOneWidget);
-      expect(find.text('Demonstration Only — Not Submitted'), findsOneWidget);
-      expect(find.text('15 kits'), findsOneWidget);
-      expect(find.text('View in My Donations'), findsOneWidget);
-    });
-
-    testWidgets('Phase 3: My Donations displays empty state when no drafts exist', (
-      WidgetTester tester,
-    ) async {
-      DemonstrationDonationStore.instance.clear();
-
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: MyDonationsScreen(area: 'Mannar'),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('No Donation Records Yet'), findsOneWidget);
-      expect(
-        find.textContaining('Offline Demonstration Mode: RescueLink LK currently operates in offline demo mode.'),
-        findsOneWidget,
-      );
-      expect(find.text('Browse Nearby Needs'), findsOneWidget);
-      expect(find.text('Offer Supplies →'), findsOneWidget);
-    });
-
-    testWidgets('Phase 3: My Donations displays recorded session pledges with Not Submitted status', (
-      WidgetTester tester,
-    ) async {
-      DemonstrationDonationStore.instance.clear();
-
-      final testPledge = DonationPledge(
-        area: 'Mannar',
-        reliefCentre: 'Mannar Relief Centre (Demonstration Centre)',
-        items: [
-          DonationItemPledge(
-            title: 'Hygiene Kits',
-            asset: 'assets/images/hygiene_equipment.png',
-            fallback: Icons.soap_outlined,
-            unit: 'kits',
-            targetQuantity: 'Demo Item',
-            quantity: 8,
-            condition: 'Brand New / Sealed',
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DonationDetailsScreen(
+              area: 'Mannar',
+              selectedItemTitles: ['Food packs'],
+            ),
           ),
-        ],
-        fulfillmentType: DonationFulfillmentType.dropOff,
-        scheduledSlot: 'Today • 02:00 PM - 04:00 PM (Simulated)',
-        donorName: 'Anonymous Donor',
-        contactPhone: '+94 77 123 4567',
-        pickupAddress: null,
-        isAnonymous: true,
-        specialNotes: 'Fragile soap containers',
-        createdAt: DateTime(2026, 11, 23, 16, 0),
-        referenceId: 'DEMO-OFFER-2026-9999',
-        isSubmittedToBackend: false,
-        submissionStatus: 'Not Submitted (Offline Demo)',
-      );
+        );
+        await tester.pumpAndSettle();
 
-      DemonstrationDonationStore.instance.addPledge(testPledge);
+        await tester.tap(find.text('Request Pick-up'));
+        await tester.pumpAndSettle();
 
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+        final addressField = find.widgetWithText(
+          TextField,
+          'Main Street, Mannar',
+        );
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: MyDonationsScreen(area: 'Mannar'),
-        ),
-      );
-      await tester.pumpAndSettle();
+        expect(addressField, findsOneWidget);
 
-      expect(find.text('DEMO-OFFER-2026-9999'), findsOneWidget);
-      expect(find.text('Status: Not Submitted'), findsWidgets);
-      expect(find.text('8 kits'), findsOneWidget);
-      expect(find.textContaining('Hygiene Kits'), findsOneWidget);
-      expect(
-        find.textContaining('Submission Status: Not Submitted (Offline Demo) • Delivery: Not Delivered'),
-        findsOneWidget,
-      );
+        await tester.enterText(addressField, '');
+        await tester.pumpAndSettle();
 
-      // Verify tapping View Demo Confirmation opens confirmation screen
-      await tester.tap(find.text('View Demo Confirmation'));
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Review Donation →'));
+        await tester.tap(find.text('Review Donation →'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Demonstration Only — Not Submitted'), findsOneWidget);
-      expect(find.text('DEMO-OFFER-2026-9999'), findsOneWidget);
-    });
+        expect(
+          find.text('Please enter a pickup address in Mannar.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Full Workflow: Details -> Review -> Confirmation (Not Submitted)',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.textContaining(
+            RegExp(r'Continue donation', caseSensitive: false),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Donation Details (Step 1 of 3)'), findsOneWidget);
+
+        final quantityFields = find.byType(TextFormField);
+
+        await tester.enterText(quantityFields.first, '25');
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Review Donation →'));
+        await tester.tap(find.text('Review Donation →'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
+
+        expect(find.text('25 packs'), findsOneWidget);
+
+        expect(find.text('Demonstration Workflow Notice'), findsOneWidget);
+
+        expect(find.textContaining('Zero-Charges Policy'), findsOneWidget);
+
+        await tester.ensureVisible(
+          find.text('Proceed with Demonstration Pledge →'),
+        );
+
+        await tester.tap(find.text('Proceed with Demonstration Pledge →'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Status: Not Submitted'), findsOneWidget);
+        expect(find.text('25 packs'), findsOneWidget);
+
+        expect(find.text('Demonstration Only — Not Submitted'), findsOneWidget);
+
+        expect(
+          find.text('Submission Status: Not Submitted (Offline Demo)'),
+          findsOneWidget,
+        );
+
+        expect(
+          find.text('Delivery Status: Not Delivered (Demo Only)'),
+          findsOneWidget,
+        );
+
+        expect(find.text('Donation Confirmed'), findsNothing);
+        expect(find.text('Successfully Submitted'), findsNothing);
+
+        await tester.ensureVisible(find.text('Back to Donor Home'));
+        await tester.tap(find.text('Back to Donor Home'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nearby Needs'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Phase 3: Donor Home opens Offer Supplies and validates form fields',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Offer supplies →'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Offer Supplies (Step 1 of 3)'), findsOneWidget);
+
+        expect(find.text('1. Choose Donation Category'), findsOneWidget);
+
+        expect(find.text('2. Item Details & Quantity'), findsOneWidget);
+
+        await tester.tap(find.text('Drinking Water'));
+        await tester.pumpAndSettle();
+
+        final itemNameField = find.widgetWithText(
+          TextFormField,
+          'Item Name / Description *',
+        );
+
+        expect(itemNameField, findsOneWidget);
+
+        await tester.enterText(itemNameField, '');
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Review Supply Offer →'));
+        await tester.tap(find.text('Review Supply Offer →'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Please enter an item name'), findsOneWidget);
+
+        await tester.enterText(itemNameField, '5L Mineral Water Cans');
+
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
+
+        final quantityField = find.widgetWithText(TextFormField, 'Quantity *');
+
+        expect(quantityField, findsOneWidget);
+
+        await tester.enterText(quantityField, '0');
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Review Supply Offer →'));
+        await tester.tap(find.text('Review Supply Offer →'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Min 1'), findsOneWidget);
+
+        await tester.pump(const Duration(seconds: 4));
+
+        await tester.enterText(quantityField, '20');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Request Pick-up'));
+        await tester.pumpAndSettle();
+
+        final pickupAddressField = find.widgetWithText(
+          TextFormField,
+          'Pick-up Address (Simulated) *',
+        );
+
+        expect(pickupAddressField, findsOneWidget);
+
+        await tester.enterText(pickupAddressField, '');
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Review Supply Offer →'));
+        await tester.tap(find.text('Review Supply Offer →'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Pickup address is required'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Phase 3: Offer Supplies full workflow to Review and Confirmation',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: OfferSuppliesScreen(area: 'Mannar')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Medical Supplies'));
+        await tester.pumpAndSettle();
+
+        final quantityField = find.widgetWithText(TextFormField, 'Quantity *');
+
+        await tester.enterText(quantityField, '15');
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Good Condition'));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Review Supply Offer →'));
+        await tester.tap(find.text('Review Supply Offer →'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
+
+        expect(find.text('15 kits'), findsOneWidget);
+
+        expect(find.text('Condition: Good Condition'), findsOneWidget);
+
+        expect(find.text('Demonstration Workflow Notice'), findsOneWidget);
+
+        await tester.ensureVisible(
+          find.text('Proceed with Demonstration Pledge →'),
+        );
+
+        await tester.tap(find.text('Proceed with Demonstration Pledge →'));
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Status: Not Submitted'), findsOneWidget);
+
+        expect(find.text('Demonstration Only — Not Submitted'), findsOneWidget);
+
+        expect(find.text('15 kits'), findsOneWidget);
+        expect(find.text('View in My Donations'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Phase 3: My Donations displays empty state when no drafts exist',
+      (WidgetTester tester) async {
+        DemonstrationDonationStore.instance.clear();
+
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: MyDonationsScreen(area: 'Mannar')),
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('No Donation Records Yet'), findsOneWidget);
+
+        expect(
+          find.textContaining(
+            'Offline Demonstration Mode: RescueLink LK currently operates in offline demo mode.',
+          ),
+          findsOneWidget,
+        );
+
+        expect(find.text('Browse Nearby Needs'), findsOneWidget);
+        expect(find.text('Offer Supplies →'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Phase 3: My Donations displays recorded session pledges with Not Submitted status',
+      (WidgetTester tester) async {
+        DemonstrationDonationStore.instance.clear();
+
+        final testPledge = DonationPledge(
+          area: 'Mannar',
+          reliefCentre: 'Mannar Relief Centre (Demonstration Centre)',
+          items: [
+            DonationItemPledge(
+              title: 'Hygiene Kits',
+              asset: 'assets/images/hygiene_equipment.png',
+              fallback: Icons.soap_outlined,
+              unit: 'kits',
+              targetQuantity: 'Demo Item',
+              quantity: 8,
+              condition: 'Brand New / Sealed',
+            ),
+          ],
+          fulfillmentType: DonationFulfillmentType.dropOff,
+          scheduledSlot: 'Today • 02:00 PM - 04:00 PM (Simulated)',
+          donorName: 'Anonymous Donor',
+          contactPhone: '+94 77 123 4567',
+          pickupAddress: null,
+          isAnonymous: true,
+          specialNotes: 'Fragile soap containers',
+          createdAt: DateTime(2026, 11, 23, 16, 0),
+          referenceId: 'DEMO-OFFER-2026-9999',
+          isSubmittedToBackend: false,
+          submissionStatus: 'Not Submitted (Offline Demo)',
+        );
+
+        DemonstrationDonationStore.instance.addPledge(testPledge);
+
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: MyDonationsScreen(area: 'Mannar')),
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('DEMO-OFFER-2026-9999'), findsOneWidget);
+        expect(find.text('Status: Not Submitted'), findsWidgets);
+        expect(find.text('8 kits'), findsOneWidget);
+        expect(find.textContaining('Hygiene Kits'), findsOneWidget);
+
+        expect(
+          find.textContaining(
+            'Submission Status: Not Submitted (Offline Demo) • Delivery: Not Delivered',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('View Demo Confirmation'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Demonstration Only — Not Submitted'), findsOneWidget);
+
+        expect(find.text('DEMO-OFFER-2026-9999'), findsOneWidget);
+      },
+    );
 
     testWidgets('Phase 3: Donor Home bottom navigation opens My Donations', (
       WidgetTester tester,
@@ -505,14 +489,10 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorHomeScreen(),
-        ),
-      );
+      await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+
       await tester.pumpAndSettle();
 
-      // Tap Donations on the bottom navigation bar
       await tester.tap(find.byIcon(Icons.fact_check_outlined));
       await tester.pumpAndSettle();
 
@@ -523,19 +503,16 @@ void main() {
       WidgetTester tester,
     ) async {
       DonorProfileData.resetForTesting();
+
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorHomeScreen(),
-        ),
-      );
+      await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+
       await tester.pumpAndSettle();
 
-      // Tap Profile on the bottom navigation bar
       await tester.tap(find.byIcon(Icons.person_outline_rounded));
       await tester.pumpAndSettle();
 
@@ -547,139 +524,145 @@ void main() {
       expect(find.text('Sign In / Register →'), findsOneWidget);
     });
 
-    testWidgets('Phase 4A: Donor Profile navigates to Edit Profile and validates form', (
-      WidgetTester tester,
-    ) async {
-      DonorProfileData.resetForTesting();
-      tester.view.physicalSize = const Size(800, 1600);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'Phase 4A: Donor Profile navigates to Edit Profile and validates form',
+      (WidgetTester tester) async {
+        DonorProfileData.resetForTesting();
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorProfileScreen(area: 'Mannar'),
-        ),
-      );
-      await tester.pumpAndSettle();
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      // Tap Edit Profile Information button
-      await tester.ensureVisible(find.text('Edit Profile Information'));
-      await tester.tap(find.text('Edit Profile Information'));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          const MaterialApp(home: DonorProfileScreen(area: 'Mannar')),
+        );
 
-      expect(find.text('Edit Donor Profile'), findsOneWidget);
+        await tester.pumpAndSettle();
 
-      final nameField = find.widgetWithText(TextFormField, 'Display Name *');
-      final phoneField = find.widgetWithText(TextFormField, 'Contact Number *');
-      final emailField = find.widgetWithText(TextFormField, 'Email Address (Optional)');
+        await tester.ensureVisible(find.text('Edit Profile Information'));
 
-      expect(nameField, findsOneWidget);
-      expect(phoneField, findsOneWidget);
-      expect(emailField, findsOneWidget);
+        await tester.tap(find.text('Edit Profile Information'));
+        await tester.pumpAndSettle();
 
-      // Clear name to test validation
-      await tester.enterText(nameField, '');
-      await tester.pumpAndSettle();
+        expect(find.text('Edit Donor Profile'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Save Profile Changes'));
-      await tester.tap(find.text('Save Profile Changes'));
-      await tester.pumpAndSettle();
+        final nameField = find.widgetWithText(TextFormField, 'Display Name *');
 
-      expect(
-        find.text('Please enter a valid display name (min 2 characters)'),
-        findsOneWidget,
-      );
+        final phoneField = find.widgetWithText(
+          TextFormField,
+          'Contact Number *',
+        );
 
-      // Enter valid name
-      await tester.enterText(nameField, 'Saman Perera');
-      await tester.pumpAndSettle();
+        final emailField = find.widgetWithText(
+          TextFormField,
+          'Email Address (Optional)',
+        );
 
-      // Enter invalid phone
-      await tester.enterText(phoneField, '12');
-      await tester.pumpAndSettle();
+        expect(nameField, findsOneWidget);
+        expect(phoneField, findsOneWidget);
+        expect(emailField, findsOneWidget);
 
-      await tester.tap(find.text('Save Profile Changes'));
-      await tester.pumpAndSettle();
+        await tester.enterText(nameField, '');
+        await tester.pumpAndSettle();
 
-      expect(find.text('Please enter a valid contact number'), findsOneWidget);
+        await tester.ensureVisible(find.text('Save Profile Changes'));
+        await tester.tap(find.text('Save Profile Changes'));
+        await tester.pumpAndSettle();
 
-      // Enter valid phone
-      await tester.enterText(phoneField, '+94 71 987 6543');
-      await tester.pumpAndSettle();
+        expect(
+          find.text('Please enter a valid display name (min 2 characters)'),
+          findsOneWidget,
+        );
 
-      // Enter invalid email
-      await tester.enterText(emailField, 'invalidemail');
-      await tester.pumpAndSettle();
+        await tester.enterText(nameField, 'Saman Perera');
+        await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Save Profile Changes'));
-      await tester.pumpAndSettle();
+        await tester.enterText(phoneField, '12');
+        await tester.pumpAndSettle();
 
-      expect(find.text('Please enter a valid email address'), findsOneWidget);
+        await tester.tap(find.text('Save Profile Changes'));
+        await tester.pumpAndSettle();
 
-      // Enter valid email
-      await tester.enterText(emailField, 'saman.perera@example.com');
-      await tester.pumpAndSettle();
+        expect(
+          find.text('Please enter a valid contact number'),
+          findsOneWidget,
+        );
 
-      // Dismiss any transient snackbar
-      await tester.pump(const Duration(seconds: 4));
+        await tester.enterText(phoneField, '+94 71 987 6543');
+        await tester.pumpAndSettle();
 
-      // Save changes
-      await tester.ensureVisible(find.text('Save Profile Changes'));
-      await tester.tap(find.text('Save Profile Changes'));
-      await tester.pumpAndSettle();
+        await tester.enterText(emailField, 'invalidemail');
+        await tester.pumpAndSettle();
 
-      // Verify return to profile with updated details
-      expect(find.text('Donor Profile'), findsOneWidget);
-      expect(find.text('Saman Perera'), findsOneWidget);
-      expect(find.text('+94 71 987 6543'), findsOneWidget);
-      expect(find.text('saman.perera@example.com'), findsOneWidget);
+        await tester.tap(find.text('Save Profile Changes'));
+        await tester.pumpAndSettle();
 
-      DonorProfileData.resetForTesting();
-    });
+        expect(find.text('Please enter a valid email address'), findsOneWidget);
 
-    testWidgets('Phase 4A: Donor Profile opens Authentication dialog with offline notices', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1400);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.enterText(emailField, 'saman.perera@example.com');
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorProfileScreen(area: 'Mannar'),
-        ),
-      );
-      await tester.pumpAndSettle();
+        await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 4));
 
-      // Tap Sign In / Register
-      await tester.ensureVisible(find.text('Sign In / Register →'));
-      await tester.tap(find.text('Sign In / Register →'));
-      await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Save Profile Changes'));
+        await tester.tap(find.text('Save Profile Changes'));
+        await tester.pumpAndSettle();
 
-      expect(find.text('Donor Sign In'), findsOneWidget);
-      expect(
-        find.textContaining('Authentication service is not connected'),
-        findsOneWidget,
-      );
+        expect(find.text('Donor Profile'), findsOneWidget);
+        expect(find.text('Saman Perera'), findsOneWidget);
+        expect(find.text('+94 71 987 6543'), findsOneWidget);
+        expect(find.text('saman.perera@example.com'), findsOneWidget);
 
-      // Tap Sign In button
-      await tester.tap(find.text('Sign In (Disabled in Demo)'));
-      await tester.pumpAndSettle();
+        DonorProfileData.resetForTesting();
+      },
+    );
 
-      expect(
-        find.textContaining('Authentication service is offline. No fake tokens or sessions were generated.'),
-        findsOneWidget,
-      );
+    testWidgets(
+      'Phase 4A: Donor Profile opens Authentication dialog with offline notices',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      // Close dialog
-      await tester.tap(find.text('Continue in Demo Mode (No Sign-In Required)'));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          const MaterialApp(home: DonorProfileScreen(area: 'Mannar')),
+        );
 
-      expect(find.text('Donor Sign In'), findsNothing);
-      expect(find.text('Donor Profile'), findsOneWidget);
-    });
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Sign In / Register →'));
+        await tester.tap(find.text('Sign In / Register →'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Donor Sign In'), findsOneWidget);
+
+        expect(
+          find.textContaining('Authentication service is not connected'),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Sign In (Disabled in Demo)'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.textContaining(
+            'Authentication service is offline. No fake tokens or sessions were generated.',
+          ),
+          findsOneWidget,
+        );
+
+        await tester.tap(
+          find.text('Continue in Demo Mode (No Sign-In Required)'),
+        );
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('Donor Sign In'), findsNothing);
+        expect(find.text('Donor Profile'), findsOneWidget);
+      },
+    );
 
     testWidgets('Responsive Layout: Renders cleanly on 390x844 (Mobile)', (
       WidgetTester tester,
@@ -687,12 +670,10 @@ void main() {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorHomeScreen(),
-        ),
-      );
+      await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+
       await tester.pumpAndSettle();
 
       expect(find.text('RescueLink '), findsOneWidget);
@@ -711,12 +692,10 @@ void main() {
       tester.view.physicalSize = const Size(768, 1024);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorHomeScreen(),
-        ),
-      );
+      await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+
       await tester.pumpAndSettle();
 
       expect(find.text('RescueLink '), findsOneWidget);
@@ -728,133 +707,152 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Responsive Layout: Renders cleanly on 1024x768 (Desktop/Landscape)', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(1024, 768);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonorHomeScreen(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('RescueLink '), findsOneWidget);
-      expect(find.text('Support'), findsOneWidget);
-      expect(find.text('Relief Efforts'), findsOneWidget);
-      expect(find.text('Donors'), findsOneWidget);
-      expect(find.text('Volunteers'), findsOneWidget);
-      expect(find.text('Nearby Needs'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('DonationNeedsScreen: displays all 7 cards in exact order, toggles selection, and updates cart count', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: DonationNeedsScreen(
-            area: 'Mannar',
-            initialSelected: {'First Aid Kits & Medical Supplies'},
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Verify Header & Hero
-      expect(find.text('RescueLink '), findsOneWidget);
-      expect(find.text('Nearby Needs'), findsOneWidget);
-      expect(find.text('Mannar'), findsOneWidget);
-
-      // Verify all 7 Cards exist in order
-      expect(find.text('First Aid Kits & Medical Supplies'), findsOneWidget);
-      expect(find.text('8 kits needed'), findsOneWidget);
-
-      expect(find.text('Sleeping Supplies'), findsOneWidget);
-      expect(find.text('15 sets needed'), findsOneWidget);
-
-      expect(find.text('Baby Care Supplies'), findsOneWidget);
-      expect(find.text('10 packs needed'), findsOneWidget);
-
-      expect(find.text('Hygiene Equipment'), findsOneWidget);
-      expect(find.text('12 kits needed'), findsOneWidget);
-
-      expect(find.text('Sanitary Care Packs'), findsOneWidget);
-      expect(find.text('20 packs needed'), findsOneWidget);
-
-      expect(find.text('Mosquito Nets'), findsOneWidget);
-      expect(find.text('18 nets needed'), findsOneWidget);
-
-      expect(find.text('Temporary Shelter Kits'), findsOneWidget);
-      expect(find.text('14 kits needed'), findsOneWidget);
-
-      // Verify initial cart count is 1
-      expect(find.text('1'), findsOneWidget);
-
-      // Toggle select 'Sleeping Supplies'
-      await tester.tap(find.text('Sleeping Supplies'));
-      await tester.pumpAndSettle();
-
-      // Cart count should now be 2
-      expect(find.text('2'), findsOneWidget);
-
-      // Deselect 'First Aid Kits & Medical Supplies'
-      await tester.tap(find.text('First Aid Kits & Medical Supplies'));
-      await tester.pumpAndSettle();
-
-      // Cart count should be 1
-      expect(find.text('1'), findsOneWidget);
-
-      // Verify "See less" and "Continue donation" exist
-      expect(find.text('See less '), findsOneWidget);
-      expect(find.text('Continue donation'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('DonationNeedsScreen: responsive mobile layout on 360px, 390px, 430px and divider alignment', (
-      WidgetTester tester,
-    ) async {
-      for (final width in [360.0, 390.0, 430.0]) {
-        tester.view.physicalSize = Size(width, 1200);
+    testWidgets(
+      'Responsive Layout: Renders cleanly on 1024x768 (Desktop/Landscape)',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1024, 768);
         tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+
+        await tester.pumpAndSettle();
+
+        expect(find.text('RescueLink '), findsOneWidget);
+        expect(find.text('Support'), findsOneWidget);
+        expect(find.text('Relief Efforts'), findsOneWidget);
+        expect(find.text('Donors'), findsOneWidget);
+        expect(find.text('Volunteers'), findsOneWidget);
+        expect(find.text('Nearby Needs'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'DonationNeedsScreen: displays all 7 cards in exact order, toggles selection, and updates cart count',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
         await tester.pumpWidget(
           const MaterialApp(
-            home: DonationNeedsScreen(area: 'Mannar'),
+            home: DonationNeedsScreen(
+              area: 'Mannar',
+              initialSelected: {'First Aid Kits & Medical Supplies'},
+            ),
           ),
         );
         await tester.pumpAndSettle();
 
+        // Verify Header & Hero
+        expect(find.text('RescueLink '), findsOneWidget);
         expect(find.text('Nearby Needs'), findsOneWidget);
+        expect(find.text('Mannar'), findsOneWidget);
+
+        // Verify all 7 Cards exist in order
         expect(find.text('First Aid Kits & Medical Supplies'), findsOneWidget);
+        expect(find.text('8 kits needed'), findsOneWidget);
 
-        // Verify all 7 card dividers share the exact same horizontal position (dx)
-        final dividerFinder = find.byWidgetPredicate((widget) {
-          if (widget is! Container) return false;
-          final c = widget.constraints;
-          return c != null && c.maxWidth == 1.0 && c.maxHeight == 24.0;
-        });
+        expect(find.text('Sleeping Supplies'), findsOneWidget);
+        expect(find.text('15 sets needed'), findsOneWidget);
 
-        final dividerElements = dividerFinder.evaluate().toList();
-        expect(dividerElements.length, equals(7));
+        expect(find.text('Baby Care Supplies'), findsOneWidget);
+        expect(find.text('10 packs needed'), findsOneWidget);
 
-        final expectedDx = tester.getTopLeft(find.byWidget(dividerElements.first.widget)).dx;
-        for (final el in dividerElements) {
-          final dx = tester.getTopLeft(find.byWidget(el.widget)).dx;
-          expect(dx, equals(expectedDx),
-              reason: 'All 7 dividers must share the identical horizontal alignment');
-        }
+        expect(find.text('Hygiene Equipment'), findsOneWidget);
+        expect(find.text('12 kits needed'), findsOneWidget);
 
+        expect(find.text('Sanitary Care Packs'), findsOneWidget);
+        expect(find.text('20 packs needed'), findsOneWidget);
+
+        expect(find.text('Mosquito Nets'), findsOneWidget);
+        expect(find.text('18 nets needed'), findsOneWidget);
+
+        expect(find.text('Temporary Shelter Kits'), findsOneWidget);
+        expect(find.text('14 kits needed'), findsOneWidget);
+
+        // Verify initial cart count is 1
+        expect(find.text('1'), findsOneWidget);
+
+        // Toggle select 'Sleeping Supplies'
+        await tester.tap(find.text('Sleeping Supplies'));
+        await tester.pumpAndSettle();
+
+        // Cart count should now be 2
+        expect(find.text('2'), findsOneWidget);
+
+        // Deselect 'First Aid Kits & Medical Supplies'
+        await tester.tap(find.text('First Aid Kits & Medical Supplies'));
+        await tester.pumpAndSettle();
+
+        // Cart count should be 1
+        expect(find.text('1'), findsOneWidget);
+
+        // Verify "See less" and "Continue donation" exist
+        expect(find.text('See less '), findsOneWidget);
+        expect(find.text('Continue donation'), findsOneWidget);
         expect(tester.takeException(), isNull);
-      }
-      tester.view.resetPhysicalSize();
-    });
+      },
+    );
+
+    testWidgets(
+      'DonationNeedsScreen: responsive mobile layout on 360px, 390px, 430px and divider alignment',
+      (WidgetTester tester) async {
+        for (final width in [360.0, 390.0, 430.0]) {
+          tester.view.physicalSize = Size(width, 1200);
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            const MaterialApp(home: DonationNeedsScreen(area: 'Mannar')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.text('Nearby Needs'), findsOneWidget);
+          expect(
+            find.text('First Aid Kits & Medical Supplies'),
+            findsOneWidget,
+          );
+
+          // Verify all 7 card dividers share the exact same horizontal position (dx)
+          final dividerFinder = find.byWidgetPredicate((widget) {
+            if (widget is! Container) return false;
+            final c = widget.constraints;
+            return c != null && c.maxWidth == 1.0 && c.maxHeight == 24.0;
+          });
+
+          final dividerElements = dividerFinder.evaluate().toList();
+          expect(dividerElements.length, equals(7));
+
+          final expectedDx = tester
+              .getTopLeft(find.byWidget(dividerElements.first.widget))
+              .dx;
+          for (final el in dividerElements) {
+            final dx = tester.getTopLeft(find.byWidget(el.widget)).dx;
+            expect(
+              dx,
+              equals(expectedDx),
+              reason: 'All 7 dividers must share the identical horizontal alignment',
+            );
+          }
+
+          expect(tester.takeException(), isNull);
+        }
+        tester.view.resetPhysicalSize();
+      },
+    );
+  });
+
+  // Preserve the NearFix smoke test from the Develop branch.
+
+  testWidgets('NearFix app smoke test', (WidgetTester tester) async {
+    await tester.pumpWidget(const ProviderScope(child: AranApp()));
+
+    await tester.pumpAndSettle();
+
+    expect(find.text('Near'), findsOneWidget);
+    expect(find.text('Fix'), findsOneWidget);
+    expect(find.text('Colombo 07, Sri Lanka'), findsOneWidget);
   });
 }

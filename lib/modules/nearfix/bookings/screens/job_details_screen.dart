@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../../l10n/nearfix_localizations.dart';
+import '../../home/screens/provider_dashboard_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../quotations/models/demo_quote.dart';
-import '../../quotations/screens/prepare_quote_screen.dart';
-import '../../quotations/screens/quote_details_screen.dart';
 import 'new_requests_screen.dart';
 
 /// Screen 04: Job Details (Provider Preview)
@@ -16,7 +16,7 @@ import 'new_requests_screen.dart';
 /// - Selected request's service icon/image, name, and category
 /// - Requested Time, Service Area, and Customer Note
 /// - Dynamic quote status: "Quote not sent" before sending, "Awaiting Customer Approval" after sending
-/// - Action button: "Prepare Quote" before sending, "View Quote" leading to [QuoteDetailsScreen] after sending
+/// - Action button: "Done" navigating directly to Provider Home Dashboard
 class JobDetailsScreen extends StatefulWidget {
   final DemoRequest request;
 
@@ -42,35 +42,18 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     }
   }
 
-  Future<void> _handleQuoteAction(BuildContext context) async {
-    final draft = DemoQuoteStore.getDraft(widget.request.effectiveId);
-    if (draft != null && draft.isSent) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => QuoteDetailsScreen(
-            requestId: widget.request.effectiveId,
-            request: widget.request,
-            quote: draft,
-          ),
-        ),
-      );
-    } else {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => PrepareQuoteScreen(
-            requestId: widget.request.effectiveId,
-            request: widget.request,
-          ),
-        ),
-      );
-    }
-    if (mounted) {
-      setState(() {});
-    }
+  void _handleDone(BuildContext context) {
+    Navigator.of(context).pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const ProviderDashboardScreen(),
+      ),
+      (route) => false,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     final draft = DemoQuoteStore.getDraft(widget.request.effectiveId);
     final bool isQuoteSent = draft != null && draft.isSent;
 
@@ -101,7 +84,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                     child: Row(
                       children: [
                         Semantics(
-                          label: 'Back',
+                          label: l10n.back,
                           button: true,
                           child: NearFixTapSpotlightTarget(
                             isCircle: true,
@@ -128,11 +111,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             ),
                           ),
                         ),
-                        const Expanded(
+                        Expanded(
                           child: Center(
                             child: Text(
-                              'Job Details',
-                              style: TextStyle(
+                              l10n.jobDetails,
+                              style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w900,
                                 color: NearFixPalette.navy,
@@ -188,9 +171,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 10),
-                                  const Text(
-                                    'Request Accepted',
-                                    style: TextStyle(
+                                  Text(
+                                    l10n.jobAccepted,
+                                    style: const TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w800,
                                       color: Color(0xFF166534),
@@ -224,21 +207,21 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     borderRadius: BorderRadius.circular(16),
                                   ),
                                   clipBehavior: Clip.antiAlias,
-                                  child: widget.request.assetPath != null
-                                      ? Image.asset(
-                                          widget.request.assetPath!,
-                                          width: 52,
-                                          height: 52,
-                                          fit: BoxFit.cover,
-                                        )
-                                      : Center(
-                                          child: Icon(
-                                            widget.request.icon ??
-                                                Icons.build_rounded,
-                                            color: NearFixPalette.vividOrange,
-                                            size: 28,
-                                          ),
-                                        ),
+                                  child: Image.asset(
+                                    widget.request.service3DAssetPath,
+                                    width: 52,
+                                    height: 52,
+                                    fit: BoxFit.cover,
+                                    errorBuilder:
+                                        (context, error, stackTrace) => Center(
+                                      child: Icon(
+                                        widget.request.icon ??
+                                            Icons.build_rounded,
+                                        color: NearFixPalette.vividOrange,
+                                        size: 28,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(width: 14),
                                 Container(
@@ -317,9 +300,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const Text(
-                                            'Requested Time',
-                                            style: TextStyle(
+                                          Text(
+                                            l10n.requestedTime,
+                                            style: const TextStyle(
                                               fontSize: 15.5,
                                               fontWeight: FontWeight.w800,
                                               color: NearFixPalette.navy,
@@ -374,9 +357,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          const Text(
-                                            'Service Area',
-                                            style: TextStyle(
+                                          Text(
+                                            l10n.serviceArea,
+                                            style: const TextStyle(
                                               fontSize: 15.5,
                                               fontWeight: FontWeight.w800,
                                               color: NearFixPalette.navy,
@@ -425,9 +408,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                       ),
                                     ),
                                     const SizedBox(width: 14),
-                                    const Text(
-                                      'Customer Note',
-                                      style: TextStyle(
+                                    Text(
+                                      l10n.customerNote,
+                                      style: const TextStyle(
                                         fontSize: 15.5,
                                         fontWeight: FontWeight.w800,
                                         color: NearFixPalette.navy,
@@ -510,8 +493,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     children: [
                                       Text(
                                         isQuoteSent
-                                            ? 'Awaiting Customer Approval'
-                                            : 'Quote not sent',
+                                            ? l10n.awaitingCustomerApproval
+                                            : l10n.quoteNotSent,
                                         style: const TextStyle(
                                           fontSize: 15.5,
                                           fontWeight: FontWeight.w800,
@@ -537,7 +520,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             ),
                           ),
 
-                          // 5. Action Button: View Quote (if sent) / Prepare Quote (if not sent)
+                          // 5. Action Button: Done
                           Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 20,
@@ -546,7 +529,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             child: NearFixTapSpotlightTarget(
                               borderRadius: 16,
                               isNavigation: true,
-                              onTap: () => _handleQuoteAction(context),
+                              onTap: () => _handleDone(context),
                               child: Container(
                                 width: double.infinity,
                                 height: 52,
@@ -569,9 +552,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                 ),
                                 child: Center(
                                   child: Text(
-                                    isQuoteSent
-                                        ? 'View Quote'
-                                        : 'Prepare Quote',
+                                    l10n.done,
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 16,

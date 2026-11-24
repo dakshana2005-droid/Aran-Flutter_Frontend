@@ -17,6 +17,9 @@ dependencies:
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4
   dio: ^5.11.1
+  url_launcher: ^6.3.1
+
+  # Location and Permissions
   geolocator: ^14.0.1
   permission_handler: ^13.0.2
   flutter_secure_storage: ^11.2.0
@@ -42,5 +45,11 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/images/rescuelink/
     - assets/images/nearfix/
+    - assets/icons/nearfix/
+    - assets/icons/nearfix/nearfix_tools_logo.png
+    - assets/images/nearfix/technician_cutout.png
+    - assets/images/nearfix/technician_banner_fallback.png
+    - assets/images/nearfix/provider_avatar.png
+    - assets/images/nearfix/nearfix_logo.png
+    - assets/images/rescuelink/
