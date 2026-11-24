@@ -1,23 +1,13 @@
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import 'package:aran/core/constants/app_constants.dart';
+
+import '../../home/screens/rescuelink_home_screen.dart'
+    show RescueLinkHomeScreen;
 import '../widgets/request_confirmation_sheet.dart';
 import '../widgets/voice_record_card.dart';
 import 'rescue_camera_screen.dart';
-
-// ========================================
-// RESCUELINK LK COLORS
-// ========================================
-
-class RescueColors {
-  static const navy = Color(0xFF002A50);
-  static const teal = Color(0xFF00A0A0);
-  static const brightTeal = Color(0xFF00C0B0);
-  static const mint = Color(0xFFD0F0F0);
-  static const background = Color(0xFFF8FCFD);
-  static const border = Color(0xFFD4E5E9);
-}
 
 // ========================================
 // REQUEST HELP SCREEN
@@ -39,11 +29,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
   Uint8List? _photoBytes;
   bool _cameraOpening = false;
-
-  static const String _logo = 'assets/images/rescuelink/rescuelink_logo.png';
-
-  static const String _banner =
-      'assets/images/rescuelink/rescuelink_relief_banner.png';
 
   // ========================================
   // CAMERA
@@ -99,10 +84,70 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(text),
-        backgroundColor: RescueColors.navy,
+        backgroundColor: RescueLinkColors.navy,
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  bool _isNavigating = false;
+
+  bool get _hasUnsavedData {
+    return _locationController.text.trim().isNotEmpty ||
+        _descriptionController.text.trim().isNotEmpty ||
+        _phoneController.text.trim().isNotEmpty ||
+        _photoBytes != null;
+  }
+
+  Future<bool> _confirmLeaveWithoutSending() async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: RescueLinkColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            title: const Text(
+              'Unsent SOS Details',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: RescueLinkColors.navy,
+              ),
+            ),
+            content: const Text(
+              'Your request details are ready locally ("Not sent") but have not been transmitted to the rescue server. Persistent drafts are not yet supported, so returning to Home now will clear your entered details.\n\nDo you want to return to Home or stay on the form?',
+              style: TextStyle(
+                fontSize: 13.5,
+                height: 1.4,
+                color: RescueLinkColors.navy,
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text(
+                  'Stay on Form',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: RescueLinkColors.teal,
+                  ),
+                ),
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: RescueLinkColors.darkTeal,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Leave to Home'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
   }
 
   // ========================================
@@ -113,21 +158,42 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
     } else {
-      _message('Open this page from RescueLink LK Home.');
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (context) => const RescueLinkHomeScreen(),
+        ),
+      );
     }
   }
 
   // ========================================
-  // SUBMIT REQUEST - FIXED
+  // SUBMIT REQUEST
   // ========================================
 
-  void _submitRequest() {
+  Future<void> _submitRequest() async {
+    if (_isNavigating) return;
+
     // Close the keyboard first.
     FocusScope.of(context).unfocus();
 
     // Show the Thank You bottom sheet.
-    // No SOS data is sent to the server.
-    showRescueConfirmationSheet(context);
+    final confirmed = await showRescueConfirmationSheet(context);
+
+    if (!mounted || confirmed != true) {
+      // Dismissed via barrier, drag down, or system back -> stays on form.
+      return;
+    }
+
+    // Protect unsent SOS details before navigating away
+    if (_hasUnsavedData) {
+      final shouldLeave = await _confirmLeaveWithoutSending();
+      if (!mounted || !shouldLeave) {
+        return; // User chose to stay on form
+      }
+    }
+
+    _isNavigating = true;
+    _goHome();
   }
 
   // ========================================
@@ -137,7 +203,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: RescueColors.background,
+      backgroundColor: RescueLinkColors.background,
       resizeToAvoidBottomInset: true,
 
       bottomNavigationBar: _bottomNavigation(),
@@ -261,7 +327,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
               icon: const Icon(
                 Icons.arrow_back_rounded,
                 size: 26,
-                color: RescueColors.teal,
+                color: RescueLinkColors.teal,
               ),
             ),
           ),
@@ -272,7 +338,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
               children: [
                 Image.asset(
-                  _logo,
+                  RescueLinkAssets.logo,
                   width: 40,
                   height: 40,
                   fit: BoxFit.contain,
@@ -281,7 +347,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                     return const Icon(
                       Icons.health_and_safety_rounded,
                       size: 36,
-                      color: RescueColors.teal,
+                      color: RescueLinkColors.teal,
                     );
                   },
                 ),
@@ -295,7 +361,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                         TextSpan(text: 'RescueLink '),
                         TextSpan(
                           text: 'LK',
-                          style: TextStyle(color: RescueColors.brightTeal),
+                          style: TextStyle(color: Color(0xFF00C0B0)),
                         ),
                       ],
                     ),
@@ -306,7 +372,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
-                      color: RescueColors.navy,
+                      color: RescueLinkColors.navy,
                     ),
                   ),
                 ),
@@ -338,7 +404,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
               fontSize: 27,
               fontWeight: FontWeight.w900,
               height: 1.15,
-              color: RescueColors.navy,
+              color: RescueLinkColors.navy,
             ),
           ),
         ),
@@ -355,7 +421,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             style: TextStyle(
               fontSize: 13,
               height: 1.4,
-              color: RescueColors.navy,
+              color: RescueLinkColors.navy,
             ),
           ),
         ),
@@ -370,7 +436,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             borderRadius: BorderRadius.circular(13),
 
             child: Image.asset(
-              _banner,
+              RescueLinkAssets.reliefBanner,
               width: double.infinity,
               height: 130,
               fit: BoxFit.cover,
@@ -379,12 +445,12 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
               errorBuilder: (context, error, stackTrace) {
                 return const ColoredBox(
-                  color: RescueColors.mint,
+                  color: RescueLinkColors.mint,
 
                   child: Center(
                     child: Icon(
                       Icons.volunteer_activism_rounded,
-                      color: RescueColors.teal,
+                      color: RescueLinkColors.teal,
                       size: 45,
                     ),
                   ),
@@ -406,7 +472,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
 
       children: [
-        Icon(icon, size: 22, color: RescueColors.teal),
+        Icon(icon, size: 22, color: RescueLinkColors.teal),
 
         const SizedBox(width: 8),
 
@@ -421,7 +487,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w900,
-                  color: RescueColors.navy,
+                  color: RescueLinkColors.navy,
                 ),
               ),
 
@@ -433,7 +499,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
                   style: const TextStyle(
                     fontSize: 11.5,
-                    color: RescueColors.navy,
+                    color: RescueLinkColors.navy,
                   ),
                 ),
               ],
@@ -452,7 +518,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     final selected = _selectedEmergency == title;
 
     return Material(
-      color: selected ? const Color(0xFFE2F9F8) : Colors.white,
+      color: selected ? RescueLinkColors.lightMint : RescueLinkColors.surface,
 
       borderRadius: BorderRadius.circular(12),
 
@@ -472,7 +538,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             borderRadius: BorderRadius.circular(12),
 
             border: Border.all(
-              color: selected ? RescueColors.teal : RescueColors.border,
+              color: selected ? RescueLinkColors.teal : RescueLinkColors.border,
 
               width: selected ? 1.5 : 1,
             ),
@@ -485,7 +551,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                   mainAxisAlignment: MainAxisAlignment.center,
 
                   children: [
-                    Icon(icon, size: 26, color: RescueColors.teal),
+                    Icon(icon, size: 26, color: RescueLinkColors.teal),
 
                     const SizedBox(height: 5),
 
@@ -497,7 +563,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        color: RescueColors.navy,
+                        color: RescueLinkColors.navy,
                       ),
                     ),
                   ],
@@ -512,7 +578,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                   child: Icon(
                     Icons.check_circle,
                     size: 18,
-                    color: RescueColors.teal,
+                    color: RescueLinkColors.teal,
                   ),
                 ),
             ],
@@ -615,13 +681,13 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
 
-        borderSide: const BorderSide(color: RescueColors.border),
+        borderSide: const BorderSide(color: RescueLinkColors.border),
       ),
 
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
 
-        borderSide: const BorderSide(color: RescueColors.teal, width: 1.5),
+        borderSide: const BorderSide(color: RescueLinkColors.teal, width: 1.5),
       ),
     );
   }
@@ -635,7 +701,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       controller: _locationController,
       textInputAction: TextInputAction.next,
 
-      style: const TextStyle(fontSize: 13, color: RescueColors.navy),
+      style: const TextStyle(fontSize: 13, color: RescueLinkColors.navy),
 
       decoration: _fieldStyle('Enter location, village or landmark').copyWith(
         prefixIcon: const Icon(
@@ -657,7 +723,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           icon: const Icon(
             Icons.gps_fixed_rounded,
             size: 22,
-            color: RescueColors.teal,
+            color: RescueLinkColors.teal,
           ),
         ),
       ),
@@ -678,7 +744,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
 
-        border: Border.all(color: RescueColors.border),
+        border: Border.all(color: RescueLinkColors.border),
       ),
 
       child: Column(
@@ -697,7 +763,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
               setState(() {});
             },
 
-            style: const TextStyle(fontSize: 13, color: RescueColors.navy),
+            style: const TextStyle(fontSize: 13, color: RescueLinkColors.navy),
 
             decoration: const InputDecoration(
               hintText: 'Type your situation and the help you need...',
@@ -727,65 +793,121 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // CONTACT NUMBER
   // ========================================
 
+  String? _validateContactNumber(String text) {
+    final cleaned = text.trim();
+    if (cleaned.isEmpty) {
+      return null;
+    }
+    if (!cleaned.startsWith('7')) {
+      return 'Mobile number must start with 7 (e.g. 7XXXXXXXX)';
+    }
+    if (cleaned.length < 9) {
+      final remaining = 9 - cleaned.length;
+      return 'Enter 9 digits total ($remaining more needed)';
+    }
+    return null;
+  }
+
   Widget _contactField() {
-    return Container(
-      height: 48,
+    final errorText = _validateContactNumber(_phoneController.text);
+    final hasError = errorText != null;
 
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-
-        border: Border.all(color: RescueColors.border),
-      ),
-
-      child: Row(
-        children: [
-          Container(
-            width: 64,
-            alignment: Alignment.center,
-
-            decoration: const BoxDecoration(
-              color: RescueColors.mint,
-
-              borderRadius: BorderRadius.horizontal(left: Radius.circular(11)),
-            ),
-
-            child: const Text(
-              '+94',
-
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
-                color: RescueColors.teal,
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: 48,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: hasError
+                  ? const Color(0xFFD32F2F)
+                  : RescueLinkColors.border,
+              width: hasError ? 1.5 : 1,
             ),
           ),
-
-          Expanded(
-            child: TextField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              textInputAction: TextInputAction.done,
-
-              style: const TextStyle(fontSize: 13, color: RescueColors.navy),
-
-              decoration: const InputDecoration(
-                hintText: 'Enter your mobile number',
-
-                hintStyle: TextStyle(fontSize: 12, color: Color(0xFF66758D)),
-
-                border: InputBorder.none,
-                isDense: true,
-
-                contentPadding: EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 14,
+          child: Row(
+            children: [
+              Container(
+                width: 64,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: RescueLinkColors.mint,
+                  borderRadius: BorderRadius.horizontal(
+                    left: Radius.circular(11),
+                  ),
+                ),
+                child: const Text(
+                  '+94',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    color: RescueLinkColors.teal,
+                  ),
                 ),
               ),
+              Expanded(
+                child: TextField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(9),
+                  ],
+                  onChanged: (_) {
+                    setState(() {});
+                  },
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: RescueLinkColors.navy,
+                  ),
+                  decoration: const InputDecoration(
+                    hintText: 'Enter your mobile number',
+                    hintStyle: TextStyle(
+                      fontSize: 12,
+                      color: Color(0xFF66758D),
+                    ),
+                    border: InputBorder.none,
+                    isDense: true,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 14,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (hasError) ...[
+          const SizedBox(height: 5),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.error_outline_rounded,
+                  size: 14,
+                  color: Color(0xFFD32F2F),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    errorText,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFD32F2F),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
-      ),
+      ],
     );
   }
 
@@ -821,13 +943,13 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
                   icon: const Icon(
                     Icons.camera_alt_outlined,
-                    color: RescueColors.teal,
+                    color: RescueLinkColors.teal,
                   ),
 
                   label: const Text(
                     'Retake',
 
-                    style: TextStyle(color: RescueColors.navy),
+                    style: TextStyle(color: RescueLinkColors.navy),
                   ),
                 ),
               ),
@@ -869,9 +991,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         onPressed: _cameraOpening ? null : _takePhoto,
 
         style: OutlinedButton.styleFrom(
-          backgroundColor: RescueColors.mint,
+          backgroundColor: RescueLinkColors.mint,
 
-          side: const BorderSide(color: RescueColors.border),
+          side: const BorderSide(color: RescueLinkColors.border),
 
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(13),
@@ -879,7 +1001,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         ),
 
         child: _cameraOpening
-            ? const CircularProgressIndicator(color: RescueColors.teal)
+            ? const CircularProgressIndicator(color: RescueLinkColors.teal)
             : const Column(
                 mainAxisAlignment: MainAxisAlignment.center,
 
@@ -887,7 +1009,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                   Icon(
                     Icons.add_a_photo_outlined,
                     size: 29,
-                    color: RescueColors.teal,
+                    color: RescueLinkColors.teal,
                   ),
 
                   SizedBox(height: 3),
@@ -898,7 +1020,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
-                      color: RescueColors.navy,
+                      color: RescueLinkColors.navy,
                     ),
                   ),
                 ],
@@ -920,7 +1042,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         onPressed: _submitRequest,
 
         style: FilledButton.styleFrom(
-          backgroundColor: RescueColors.teal,
+          backgroundColor: RescueLinkColors.teal,
           foregroundColor: Colors.white,
 
           shape: RoundedRectangleBorder(
@@ -989,14 +1111,17 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
 
           children: [
-            Icon(icon, size: 26, color: RescueColors.navy),
+            Icon(icon, size: 26, color: RescueLinkColors.navy),
 
             const SizedBox(height: 4),
 
             Text(
               label,
 
-              style: const TextStyle(fontSize: 11.5, color: RescueColors.navy),
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: RescueLinkColors.navy,
+              ),
             ),
           ],
         ),

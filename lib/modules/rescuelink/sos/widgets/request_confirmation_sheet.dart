@@ -1,27 +1,17 @@
-
 import 'package:flutter/material.dart';
+
+import 'package:aran/core/constants/app_constants.dart';
 
 // ===========================================
 // RESCUELINK LK - REQUEST CONFIRMATION SHEET
 // ===========================================
 
-// PROJECT COLORS
-class RescueConfirmationColors {
-  static const navy = Color(0xFF071B4D);
-  static const teal = Color(0xFF009F9F);
-  static const darkTeal = Color(0xFF007D83);
-  static const mint = Color(0xFFD2F1E9);
-  static const white = Colors.white;
-}
-
 // ===========================================
 // SHOW BOTTOM SHEET
 // ===========================================
 
-Future<void> showRescueConfirmationSheet(
-  BuildContext context,
-) {
-  return showModalBottomSheet<void>(
+Future<bool?> showRescueConfirmationSheet(BuildContext context) {
+  return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -35,93 +25,284 @@ Future<void> showRescueConfirmationSheet(
 }
 
 // ===========================================
+// ANIMATED CHECKMARK PAINTER
+// ===========================================
+
+class _CheckmarkPainter extends CustomPainter {
+  final double progress;
+  final Color color;
+  final double strokeWidth;
+
+  const _CheckmarkPainter({
+    required this.progress,
+    required this.color,
+    this.strokeWidth = 7.0,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0.0) return;
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    // Calculate drawing coordinates relative to the canvas center
+    // for exact visual and geometric centering.
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+
+    final path = Path()
+      ..moveTo(cx - 23.0, cy - 1.0)
+      ..lineTo(cx - 7.0, cy + 15.0)
+      ..lineTo(cx + 23.0, cy - 15.0);
+
+    final metrics = path.computeMetrics().first;
+    final extractPath = metrics.extractPath(0, metrics.length * progress);
+    canvas.drawPath(extractPath, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CheckmarkPainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.color != color;
+  }
+}
+
+// ===========================================
 // CONFIRMATION UI
 // ===========================================
 
-class _RescueConfirmationSheet extends StatelessWidget {
+class _RescueConfirmationSheet extends StatefulWidget {
   const _RescueConfirmationSheet();
 
-  static const navy = RescueConfirmationColors.navy;
-  static const teal = RescueConfirmationColors.teal;
-  static const darkTeal =
-      RescueConfirmationColors.darkTeal;
+  @override
+  State<_RescueConfirmationSheet> createState() =>
+      _RescueConfirmationSheetState();
+}
+
+class _RescueConfirmationSheetState extends State<_RescueConfirmationSheet>
+    with SingleTickerProviderStateMixin {
+  // Darker green palette for success confirmation
+  static const Color _circleBorderColor = Color(0xFF00796B);
+  static const Color _checkmarkColor = Color(0xFF00695C);
+  static const Color _innerRingColor = Color(0xFF7BCDBB);
+  static const Color _middleRingColor = Color(0xFFB1E5D7);
+  static const Color _outerRingColor = Color(0xFFD6F2E9);
+
+  late final AnimationController _controller;
+
+  late final Animation<double> _circleScaleAnimation;
+  late final Animation<double> _circleOpacityAnimation;
+  late final Animation<double> _checkAnimation;
+
+  late final Animation<double> _innerScaleAnimation;
+  late final Animation<double> _innerOpacityAnimation;
+
+  late final Animation<double> _middleScaleAnimation;
+  late final Animation<double> _middleOpacityAnimation;
+
+  late final Animation<double> _outerScaleAnimation;
+  late final Animation<double> _outerOpacityAnimation;
+
+  bool _okTapped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    );
+
+    // Main check circle animation (scale + fade)
+    _circleScaleAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.45, curve: Curves.easeOutBack),
+      ),
+    );
+    _circleOpacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.25, curve: Curves.easeOut),
+      ),
+    );
+
+    // Checkmark drawing animation
+    _checkAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.35, 0.85, curve: Curves.easeOutCubic),
+      ),
+    );
+
+    // Inner decorative ring (136x136) outward expand & fade
+    _innerScaleAnimation = Tween<double>(begin: 0.88, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.20, 0.70, curve: Curves.easeOutCubic),
+      ),
+    );
+    _innerOpacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.20, 0.55, curve: Curves.easeOut),
+      ),
+    );
+
+    // Middle ring (148x148) outward expand & fade
+    _middleScaleAnimation = Tween<double>(begin: 0.81, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.30, 0.85, curve: Curves.easeOutCubic),
+      ),
+    );
+    _middleOpacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.30, 0.65, curve: Curves.easeOut),
+      ),
+    );
+
+    // Outer ring (160x160) outward expand & fade
+    _outerScaleAnimation = Tween<double>(begin: 0.75, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.40, 1.00, curve: Curves.easeOutCubic),
+      ),
+    );
+    _outerOpacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.40, 0.75, curve: Curves.easeOut),
+      ),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final disableAnimations =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (disableAnimations) {
+      _controller.value = 1.0;
+    } else if (!_controller.isAnimating && !_controller.isCompleted) {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   // ===========================================
-  // GREEN TICK WITH CIRCULAR RINGS
+  // ANIMATED TICK WITH CONCENTRIC CIRCULAR RINGS
   // ===========================================
 
   Widget _successAnimationDesign() {
-    return SizedBox(
-      width: 166,
-      height: 166,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // OUTER RING
-          Container(
-            width: 158,
-            height: 158,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFFE3F7F2),
-                width: 2,
-              ),
-            ),
-          ),
+    return Center(
+      child: SizedBox(
+        width: 160,
+        height: 160,
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, child) {
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                // OUTER RING (160 x 160 px, 2px stroke, #D6F2E9)
+                Opacity(
+                  opacity: _outerOpacityAnimation.value,
+                  child: Transform.scale(
+                    scale: _outerScaleAnimation.value,
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 160,
+                      height: 160,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: _outerRingColor, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
 
-          // SECOND RING
-          Container(
-            width: 143,
-            height: 143,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFFC7EEE5),
-                width: 2,
-              ),
-            ),
-          ),
+                // MIDDLE RING (148 x 148 px, 2px stroke, #B1E5D7)
+                Opacity(
+                  opacity: _middleOpacityAnimation.value,
+                  child: Transform.scale(
+                    scale: _middleScaleAnimation.value,
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 148,
+                      height: 148,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: _middleRingColor, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
 
-          // THIRD RING
-          Container(
-            width: 130,
-            height: 130,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: const Color(0xFF9EDFD2),
-                width: 2,
-              ),
-            ),
-          ),
+                // INNER DECORATIVE RING (136 x 136 px, 2px stroke, #7BCDBB)
+                Opacity(
+                  opacity: _innerOpacityAnimation.value,
+                  child: Transform.scale(
+                    scale: _innerScaleAnimation.value,
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 136,
+                      height: 136,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: _innerRingColor, width: 2),
+                      ),
+                    ),
+                  ),
+                ),
 
-          // INNER CHECK CIRCLE
-          Container(
-            width: 115,
-            height: 115,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: Colors.white,
-              border: Border.all(
-                color: teal,
-                width: 4,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: teal.withValues(alpha: 0.12),
-                  blurRadius: 17,
-                  spreadRadius: 3,
+                // MAIN CHECK CIRCLE (120 x 120 px, White bg, Dark green border 4px #00796B, Deep green checkmark #00695C)
+                Opacity(
+                  opacity: _circleOpacityAnimation.value,
+                  child: Transform.scale(
+                    scale: _circleScaleAnimation.value,
+                    alignment: Alignment.center,
+                    child: Container(
+                      width: 120,
+                      height: 120,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: RescueLinkColors.surface,
+                        border: Border.all(color: _circleBorderColor, width: 4),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _circleBorderColor.withValues(alpha: 0.12),
+                            blurRadius: 17,
+                            spreadRadius: 3,
+                          ),
+                        ],
+                      ),
+                      child: CustomPaint(
+                        size: const Size(120, 120),
+                        painter: _CheckmarkPainter(
+                          progress: _checkAnimation.value,
+                          color: _checkmarkColor,
+                          strokeWidth: 7.0,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
               ],
-            ),
-            child: const Icon(
-              Icons.check_rounded,
-              size: 68,
-              color: darkTeal,
-            ),
-          ),
-        ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -131,52 +312,30 @@ class _RescueConfirmationSheet extends StatelessWidget {
   // ===========================================
 
   Widget _statusMessage() {
-    return const Column(
-      children: [
-        Text(
-          'Your request details are ready.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 16,
-            height: 1.4,
-            color: navy,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-
-        SizedBox(height: 9),
-
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.info_outline_rounded,
-              color: Color(0xFF9A6400),
-              size: 17,
-            ),
-
-            SizedBox(width: 6),
-
-            Flexible(
-              child: Text(
-                'Not sent — awaiting server connection.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF805400),
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
+    return const Text(
+      'Your request details are ready — not sent yet.',
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 15.5,
+        height: 1.4,
+        color: RescueLinkColors.navy,
+        fontWeight: FontWeight.w500,
+      ),
     );
   }
 
   // ===========================================
   // OK BUTTON
   // ===========================================
+
+  void _handleOk() {
+    if (_okTapped) return;
+    setState(() {
+      _okTapped = true;
+    });
+    // Pop popup with confirmation result true.
+    Navigator.of(context).pop(true);
+  }
 
   Widget _okButton(BuildContext context) {
     return SizedBox(
@@ -185,10 +344,7 @@ class _RescueConfirmationSheet extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [
-              Color(0xFF007D83),
-              Color(0xFF00A9A4),
-            ],
+            colors: [RescueLinkColors.darkTeal, Color(0xFF00A9A4)],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
@@ -198,10 +354,7 @@ class _RescueConfirmationSheet extends StatelessWidget {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(28),
-            onTap: () {
-              // Close popup and keep the form intact.
-              Navigator.of(context).pop();
-            },
+            onTap: _handleOk,
             child: const Center(
               child: Text(
                 'OK',
@@ -227,23 +380,17 @@ class _RescueConfirmationSheet extends StatelessWidget {
     return Container(
       width: double.infinity,
       decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(28),
-        ),
+        color: RescueLinkColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
         top: false,
         child: SingleChildScrollView(
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: 480,
-              ),
+              constraints: const BoxConstraints(maxWidth: 480),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  24, 12, 24, 25,
-                ),
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 25),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -266,13 +413,13 @@ class _RescueConfirmationSheet extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 25,
                         fontWeight: FontWeight.w900,
-                        color: navy,
+                        color: RescueLinkColors.navy,
                       ),
                     ),
 
                     const SizedBox(height: 22),
 
-                    // CIRCULAR GREEN TICK
+                    // ANIMATED GREEN TICK & CONCENTRIC RINGS
                     _successAnimationDesign(),
 
                     const SizedBox(height: 24),

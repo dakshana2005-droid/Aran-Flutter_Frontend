@@ -36,6 +36,7 @@ dependencies:
 
   # API Requests
   dio: ^5.11.1
+  url_launcher: ^6.3.1
 
   # Location and Permissions
   geolocator: ^14.0.1
