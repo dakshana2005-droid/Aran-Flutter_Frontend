@@ -1,24 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/constants/app_constants.dart';
+
 /// Availability status for a safe zone shelter.
 enum ShelterAvailability { available, limited }
 
 /// Data model representing a shelter / safe zone.
-///
-/// NOTE: In accordance with project safety rules, the default records are
-/// sample records derived from design reference E.png and do NOT represent
-/// verified operational shelters.
 class ShelterModel {
   /// Unique identifier
   final String id;
 
-  /// Shelter name (e.g. "Kottawa Central School")
+  /// Shelter name (e.g. "Vadamarachchi Hindu Girls’ College")
   final String name;
 
   /// Facility category (e.g. "Evacuation Center", "Relief Center", "Temporary Stay")
   final String category;
 
-  /// Sample distance string from the design reference (e.g. "1.2 km away")
+  /// Distance string (e.g. "30 km away")
   final String sampleDistance;
 
   /// Operational availability badge status
@@ -33,6 +31,9 @@ class ShelterModel {
   /// Theme accent colour
   final Color themeColor;
 
+  /// Optional path to photographic thumbnail asset
+  final String? photoAsset;
+
   const ShelterModel({
     required this.id,
     required this.name,
@@ -42,44 +43,48 @@ class ShelterModel {
     required this.categoryIcon,
     required this.locationArea,
     this.themeColor = const Color(0xFF007D83),
+    this.photoAsset,
   });
 
   bool get isAvailable => availability == ShelterAvailability.available;
+  bool get isLimited => availability == ShelterAvailability.limited;
 
   String get availabilityText => isAvailable ? 'Available' : 'Limited';
 
-  /// Reference demo records matching design reference E.png.
-  /// Clearly labeled in the UI as demo sample data.
+  /// Default safe zone shelter records.
   static const List<ShelterModel> demoShelters = [
     ShelterModel(
       id: 'shelter_1',
-      name: 'Kottawa Central School',
+      name: 'Vadamarachchi Hindu Girls’ College',
       category: 'Evacuation Center',
-      sampleDistance: '1.2 km away',
+      sampleDistance: '30 km away',
       availability: ShelterAvailability.available,
       categoryIcon: Icons.apartment_rounded,
-      locationArea: 'Kottawa',
+      locationArea: 'Vadamarachchi, Jaffna',
       themeColor: Color(0xFF007D83),
+      photoAsset: RescueLinkAssets.shelterVadamarachchiCollege,
     ),
     ShelterModel(
       id: 'shelter_2',
-      name: 'Bokundara Relief Center',
+      name: 'Vaddukoddai Hindu College',
       category: 'Relief Center',
-      sampleDistance: '2.8 km away',
-      availability: ShelterAvailability.limited,
+      sampleDistance: '13 km away',
+      availability: ShelterAvailability.available,
       categoryIcon: Icons.holiday_village_rounded,
-      locationArea: 'Bokundara',
+      locationArea: 'Vaddukoddai, Jaffna',
       themeColor: Color(0xFF009F9F),
+      photoAsset: RescueLinkAssets.shelterVaddukoddaiCollege,
     ),
     ShelterModel(
       id: 'shelter_3',
-      name: 'Homagama Community Hall',
+      name: 'St. Antony’s Church',
       category: 'Temporary Stay',
-      sampleDistance: '3.6 km away',
+      sampleDistance: '10 km away',
       availability: ShelterAvailability.available,
-      categoryIcon: Icons.single_bed_rounded,
-      locationArea: 'Homagama',
+      categoryIcon: Icons.church_rounded,
+      locationArea: 'Jaffna',
       themeColor: Color(0xFF071B4D),
+      photoAsset: RescueLinkAssets.shelterStAntonysChurch,
     ),
   ];
 }

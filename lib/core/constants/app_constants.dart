@@ -67,4 +67,18 @@ class RescueLinkAssets {
       'assets/images/rescuelink/meteorology_logo.jpg';
   static const String irrigationLogo =
       'assets/images/rescuelink/irrigation_logo.jpg';
+
+  // Find Shelters Original Illustrations
+  static const String findSheltersLocationPin =
+      'assets/images/rescuelink/find_shelters_location_pin.png';
+  static const String findSheltersMedicalTent =
+      'assets/images/rescuelink/find_shelters_medical_tent.png';
+
+  // Active Safe Zones Shelter Photo Assets (when approved photos are provided)
+  static const String shelterVadamarachchiCollege =
+      'assets/images/rescuelink/shelter_vadamarachchi_college.jpg';
+  static const String shelterVaddukoddaiCollege =
+      'assets/images/rescuelink/shelter_vaddukoddai_college.jpg';
+  static const String shelterStAntonysChurch =
+      'assets/images/rescuelink/shelter_st_antonys_church.jpg';
 }
