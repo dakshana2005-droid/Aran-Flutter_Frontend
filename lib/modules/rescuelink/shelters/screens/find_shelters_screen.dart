@@ -883,100 +883,116 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
               ),
               const SizedBox(width: 14),
 
-              // Middle details: Title (untruncated), Category pill, Distance
+              // Right details:
+              // Line 1: Title and Chevron
+              // Line 2: Category Pill
+              // Line 3: Distance and Availability Badge
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Shelter name wraps naturally without ellipsis truncation
-                    Text(
-                      shelter.name,
-                      softWrap: true,
-                      maxLines: 2,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.navy,
-                        height: 1.2,
-                        letterSpacing: -0.2,
-                      ),
+                    // Top: Title and Chevron
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            shelter.name,
+                            softWrap: true,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w900,
+                              color: RescueLinkColors.navy,
+                              height: 1.2,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.chevron_right_rounded,
+                          color: RescueLinkColors.teal,
+                          size: 22,
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 6),
 
                     // Category pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0F7FB),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            shelter.categoryIcon,
+                            size: 13,
+                            color: RescueLinkColors.darkTeal,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              shelter.category,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: RescueLinkColors.darkTeal,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+
+                    // Distance and Availability Badge row
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0F7FB),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
+                        Flexible(
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(
-                                shelter.categoryIcon,
-                                size: 13,
-                                color: RescueLinkColors.darkTeal,
+                              const Icon(
+                                Icons.location_on_rounded,
+                                size: 14,
+                                color: RescueLinkColors.teal,
                               ),
                               const SizedBox(width: 4),
-                              Text(
-                                shelter.category,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: RescueLinkColors.darkTeal,
+                              Flexible(
+                                child: Text(
+                                  shelter.sampleDistance,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF5A6B82),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-
-                    // Distance row
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_rounded,
-                          size: 14,
-                          color: RescueLinkColors.teal,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          shelter.sampleDistance,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF5A6B82),
-                          ),
-                        ),
+                        const SizedBox(width: 8),
+                        _buildAvailabilityBadge(shelter),
                       ],
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 8),
-
-              // Right column: Chevron arrow at top, Availability badge at bottom
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: RescueLinkColors.teal,
-                    size: 22,
-                  ),
-                  const SizedBox(height: 22),
-                  _buildAvailabilityBadge(shelter),
-                ],
               ),
             ],
           ),

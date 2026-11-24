@@ -445,7 +445,7 @@ class RescueLinkHomeScreen extends StatelessWidget {
   }) {
     final cardHeight = singleColumn
         ? (144.0 * textScale).clamp(144.0, 260.0)
-        : 145.0;
+        : (148.0 * textScale).clamp(148.0, 200.0);
 
     return GridView.builder(
       shrinkWrap: true,
@@ -575,7 +575,7 @@ class RescueLinkHomeScreen extends StatelessWidget {
                         Text(
                           feature.description,
                           softWrap: true,
-                          maxLines: 8,
+                          maxLines: compact ? 2 : 3,
                           overflow: TextOverflow.ellipsis,
 
                           style: TextStyle(
