@@ -1,68 +1,67 @@
 import 'package:flutter/material.dart';
 
-// =============================================
-// RESCUELINK LK - CONFIRMATION SCREEN
-// UI DEMO ONLY - NOT SENT TO SERVER
-// =============================================
+// ==========================================
+// RESCUELINK LK - REQUEST CONFIRMATION
+// ==========================================
 
 class RequestSubmittedScreen extends StatelessWidget {
   final String helpType;
   final String location;
   final DateTime preparedAt;
 
+  // Only pass these after real server acknowledgment.
+  final String? serverRequestId;
+  final DateTime? serverReceivedAt;
+
   const RequestSubmittedScreen({
     super.key,
     required this.helpType,
     required this.location,
     required this.preparedAt,
+    this.serverRequestId,
+    this.serverReceivedAt,
   });
 
-  static const Color navy = Color(0xFF071D4D);
+  // COLORS
+  static const Color navy = Color(0xFF071B4D);
   static const Color teal = Color(0xFF009F9F);
-  static const Color darkTeal = Color(0xFF007F87);
+  static const Color darkTeal = Color(0xFF007B82);
   static const Color background = Color(0xFFF8FCFF);
-  static const Color border = Color(0xFFDDE8EF);
+  static const Color dividerColor = Color(0xFFE0E8F0);
+  static const Color greyText = Color(0xFF4C596F);
 
-  static const String logo =
-      'assets/images/rescuelink/rescuelink_logo.png';
+  static const String logoPath = 'assets/images/rescuelink/rescuelink_logo.png';
 
-  // =============================================
+  bool get isServerReceived =>
+      serverRequestId != null &&
+      serverRequestId!.trim().isNotEmpty &&
+      serverReceivedAt != null;
+
+  // ==========================================
   // DATE AND TIME
-  // =============================================
+  // ==========================================
 
-  String _formattedDate(BuildContext context) {
-    final localizations = MaterialLocalizations.of(context);
+  String _formatDate(BuildContext context, DateTime date) {
+    final local = MaterialLocalizations.of(context);
 
-    final date = localizations.formatMediumDate(preparedAt);
+    final formattedDate = local.formatMediumDate(date);
 
-    final time = localizations.formatTimeOfDay(
-      TimeOfDay.fromDateTime(preparedAt),
-    );
+    final formattedTime = local.formatTimeOfDay(TimeOfDay.fromDateTime(date));
 
-    return '$date, $time';
+    return '$formattedDate, $formattedTime';
   }
 
-  // =============================================
-  // BACK TO DASHBOARD
-  // =============================================
-
-  void _backToDashboard(BuildContext context) {
-    Navigator.of(context).popUntil(
-      (route) => route.isFirst,
-    );
-  }
-
-  // =============================================
+  // ==========================================
   // HEADER
-  // =============================================
+  // ==========================================
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _header(BuildContext context) {
     return SizedBox(
       height: 65,
       child: Row(
         children: [
           SizedBox(
-            width: 48,
+            width: 44,
             child: IconButton(
               tooltip: 'Back',
               onPressed: () {
@@ -71,7 +70,7 @@ class RequestSubmittedScreen extends StatelessWidget {
               icon: const Icon(
                 Icons.arrow_back_rounded,
                 color: darkTeal,
-                size: 27,
+                size: 26,
               ),
             ),
           ),
@@ -81,16 +80,15 @@ class RequestSubmittedScreen extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Image.asset(
-                  logo,
-                  height: 43,
-                  width: 43,
+                  logoPath,
+                  height: 42,
+                  width: 42,
                   fit: BoxFit.contain,
-                  errorBuilder:
-                      (context, error, stackTrace) {
+                  errorBuilder: (context, error, stackTrace) {
                     return const Icon(
                       Icons.health_and_safety_rounded,
                       color: teal,
-                      size: 38,
+                      size: 39,
                     );
                   },
                 ),
@@ -104,18 +102,16 @@ class RequestSubmittedScreen extends StatelessWidget {
                         TextSpan(text: 'RescueLink '),
                         TextSpan(
                           text: 'LK',
-                          style: TextStyle(
-                            color: Color(0xFF00BEB6),
-                          ),
+                          style: TextStyle(color: Color(0xFF00BEB6)),
                         ),
                       ],
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
+                      color: navy,
                       fontSize: 21,
                       fontWeight: FontWeight.w900,
-                      color: navy,
                     ),
                   ),
                 ),
@@ -123,228 +119,154 @@ class RequestSubmittedScreen extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(width: 48),
+          const SizedBox(width: 44),
         ],
       ),
     );
   }
 
-  // =============================================
-  // LARGE CHECK ICON
-  // =============================================
+  // ==========================================
+  // GREEN TICK
+  // ==========================================
 
-  Widget _buildSuccessIcon() {
+  Widget _greenTick() {
     return Container(
-      width: 118,
-      height: 118,
+      width: 112,
+      height: 112,
       padding: const EdgeInsets.all(9),
       decoration: const BoxDecoration(
-        color: Color(0xFFD5F2EB),
         shape: BoxShape.circle,
+        color: Color(0xFFD2F1E9),
       ),
       child: Container(
         decoration: const BoxDecoration(
+          shape: BoxShape.circle,
           gradient: LinearGradient(
-            colors: [
-              Color(0xFF008A75),
-              Color(0xFF006F61),
-            ],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
+            colors: [Color(0xFF008B79), Color(0xFF006B60)],
           ),
-          shape: BoxShape.circle,
         ),
-        child: const Icon(
-          Icons.check_rounded,
-          color: Colors.white,
-          size: 66,
-        ),
+        child: const Icon(Icons.check_rounded, color: Colors.white, size: 68),
       ),
     );
   }
 
-  // =============================================
-  // REQUEST INFORMATION ROW
-  // =============================================
+  // ==========================================
+  // TITLE AND SUCCESS MESSAGE
+  // ==========================================
 
-  Widget _infoRow({
+  Widget _successMessage() {
+    return Column(
+      children: [
+        const Text(
+          'Request Submitted!',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: navy,
+            fontSize: 27,
+            fontWeight: FontWeight.w900,
+            height: 1.2,
+          ),
+        ),
+
+        const SizedBox(height: 10),
+
+        Text(
+          isServerReceived
+              ? 'Your help request has reached the server.\n'
+                    'This does not confirm rescue dispatch.'
+              : 'Your help request form has been\n'
+                    'completed successfully for this UI preview.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: greyText, fontSize: 12.5, height: 1.45),
+        ),
+      ],
+    );
+  }
+
+  // ==========================================
+  // DETAILS ROW
+  // ==========================================
+
+  Widget _detailRow({
     required IconData icon,
-    required String title,
+    required String label,
     required String value,
+    bool isLast = false,
   }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        vertical: 14,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: 25,
-            color: darkTeal,
-          ),
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(width: 28, child: Icon(icon, color: darkTeal, size: 23)),
 
-          const SizedBox(width: 13),
+              const SizedBox(width: 10),
 
-          SizedBox(
-            width: 100,
-            child: Text(
-              title,
-              style: const TextStyle(
-                color: Color(0xFF47566A),
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
+              SizedBox(
+                width: 84,
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: greyText,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
               ),
-            ),
-          ),
 
-          Container(
-            width: 1,
-            height: 32,
-            color: border,
-          ),
+              Container(width: 1, height: 30, color: dividerColor),
 
-          const SizedBox(width: 13),
+              const SizedBox(width: 12),
 
-          Expanded(
-            child: Text(
-              value,
-              softWrap: true,
-              style: const TextStyle(
-                color: navy,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+              Expanded(
+                child: Text(
+                  value,
+                  softWrap: true,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: navy,
+                    fontWeight: FontWeight.w800,
+                    height: 1.35,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
-
-  // =============================================
-  // REQUEST DETAILS CARD
-  // =============================================
-
-  Widget _buildDetailsCard(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 3,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: navy.withValues(alpha: 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          _infoRow(
-            icon: Icons.assignment_outlined,
-            title: 'Request ID',
-            value: 'Not issued',
-          ),
-
-          const Divider(
-            height: 1,
-            color: border,
-          ),
-
-          _infoRow(
-            icon: Icons.medical_services_outlined,
-            title: 'Help Type',
-            value: helpType,
-          ),
-
-          const Divider(
-            height: 1,
-            color: border,
-          ),
-
-          _infoRow(
-            icon: Icons.calendar_month_outlined,
-            title: 'Prepared At',
-            value: _formattedDate(context),
-          ),
-
-          const Divider(
-            height: 1,
-            color: border,
-          ),
-
-          _infoRow(
-            icon: Icons.location_on_outlined,
-            title: 'Location',
-            value: location.trim().isEmpty
-                ? 'Not provided'
-                : location,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // =============================================
-  // NOT SENT - DEMO STATUS
-  // =============================================
-
-  Widget _buildDemoStatus() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF5E5),
-        borderRadius: BorderRadius.circular(13),
-        border: Border.all(
-          color: const Color(0xFFF0D5A8),
         ),
+
+        if (!isLast)
+          const Divider(height: 1, thickness: 1, color: dividerColor),
+      ],
+    );
+  }
+
+  // ==========================================
+  // SMALL DEMO STATUS
+  // ==========================================
+
+  Widget _demoLabel() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF2DE),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFEFD5AC)),
       ),
       child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.info_outline_rounded,
-            color: Color(0xFF946000),
-            size: 23,
-          ),
-
-          SizedBox(width: 10),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Demo — Not sent',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF795000),
-                  ),
-                ),
-
-                SizedBox(height: 4),
-
-                Text(
-                  'This is a UI preview only. '
-                  'No SOS request has reached a server '
-                  'and no rescue has been dispatched.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    height: 1.4,
-                    color: Color(0xFF795000),
-                  ),
-                ),
-              ],
+          Icon(Icons.info_outline_rounded, size: 13, color: Color(0xFF946000)),
+          SizedBox(width: 4),
+          Text(
+            'Demo · Not sent',
+            style: TextStyle(
+              fontSize: 10,
+              color: Color(0xFF805200),
+              fontWeight: FontWeight.w800,
             ),
           ),
         ],
@@ -352,77 +274,129 @@ class RequestSubmittedScreen extends StatelessWidget {
     );
   }
 
-  // =============================================
+  // ==========================================
+  // WHITE REQUEST DETAILS CARD
+  // ==========================================
+
+  Widget _detailsCard(BuildContext context) {
+    final displayDate = isServerReceived ? serverReceivedAt! : preparedAt;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: navy.withValues(alpha: 0.08),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              _detailRow(
+                icon: Icons.assignment_outlined,
+                label: 'Request ID',
+                value: isServerReceived ? serverRequestId! : 'Not issued',
+              ),
+
+              _detailRow(
+                icon: Icons.medical_services_outlined,
+                label: 'Help Type',
+                value: helpType,
+              ),
+
+              _detailRow(
+                icon: Icons.calendar_month_outlined,
+                label: isServerReceived ? 'Received At' : 'Prepared At',
+                value: _formatDate(context, displayDate),
+              ),
+
+              _detailRow(
+                icon: Icons.location_on_outlined,
+                label: 'Location',
+                value: location.trim().isEmpty
+                    ? 'Not provided'
+                    : location.trim(),
+                isLast: true,
+              ),
+            ],
+          ),
+        ),
+
+        // Clearly identify an unsent UI-only request.
+        if (!isServerReceived)
+          Positioned(top: -12, right: 12, child: _demoLabel()),
+      ],
+    );
+  }
+
+  // ==========================================
   // VIEW MY REQUESTS BUTTON
-  // =============================================
+  // ==========================================
 
   Widget _viewRequestsButton(BuildContext context) {
-    return SizedBox(
+    return Container(
+      height: 56,
       width: double.infinity,
-      height: 57,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF007A82), Color(0xFF00A1A1)],
+        ),
+        borderRadius: BorderRadius.circular(14),
+      ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: Ink(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [
-                darkTeal,
-                teal,
-              ],
-            ),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (context) =>
-                      _DemoMyRequestsScreen(
-                    helpType: helpType,
-                    location: location,
-                    preparedAt: preparedAt,
-                  ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (context) => _MyRequestsDemoScreen(
+                  helpType: helpType,
+                  location: location,
+                  requestId: isServerReceived ? serverRequestId : null,
+                  received: isServerReceived,
                 ),
-              );
-            },
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                mainAxisAlignment:
-                    MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.description_outlined,
-                    color: Colors.white,
-                    size: 24,
-                  ),
+              ),
+            );
+          },
+          child: const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.description_outlined, color: Colors.white, size: 25),
 
-                  SizedBox(width: 10),
+                SizedBox(width: 11),
 
-                  Flexible(
-                    child: Text(
-                      'View My Requests',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
+                Flexible(
+                  child: Text(
+                    'View My Requests',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
                     ),
                   ),
+                ),
 
-                  SizedBox(width: 10),
+                SizedBox(width: 13),
 
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: Colors.white,
-                    size: 28,
-                  ),
-                ],
-              ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  color: Colors.white,
+                  size: 27,
+                ),
+              ],
             ),
           ),
         ),
@@ -430,110 +404,70 @@ class RequestSubmittedScreen extends StatelessWidget {
     );
   }
 
-  // =============================================
+  // ==========================================
   // BACK TO DASHBOARD BUTTON
-  // =============================================
+  // ==========================================
 
   Widget _dashboardButton(BuildContext context) {
     return SizedBox(
+      height: 54,
       width: double.infinity,
-      height: 55,
       child: OutlinedButton.icon(
-        onPressed: () => _backToDashboard(context),
+        onPressed: () {
+          Navigator.of(context).popUntil((route) => route.isFirst);
+        },
+        icon: const Icon(Icons.home_outlined, size: 25),
+        label: const Text('Back to Dashboard'),
         style: OutlinedButton.styleFrom(
-          foregroundColor: darkTeal,
           backgroundColor: Colors.white,
-          side: const BorderSide(
-            color: teal,
-            width: 1.5,
-          ),
+          foregroundColor: darkTeal,
+          side: const BorderSide(color: teal, width: 1.4),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
         ),
-        icon: const Icon(
-          Icons.home_outlined,
-          size: 25,
-        ),
-        label: const Text(
-          'Back to Dashboard',
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
       ),
     );
   }
 
-  // =============================================
-  // MAIN UI
-  // =============================================
+  // ==========================================
+  // MAIN SCREEN
+  // ==========================================
 
   @override
   Widget build(BuildContext context) {
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final compact = screenHeight < 700;
+
     return Scaffold(
       backgroundColor: background,
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 480,
-            ),
+            constraints: const BoxConstraints(maxWidth: 450),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Column(
                 children: [
-                  _buildHeader(context),
+                  _header(context),
 
-                  // Scrollable content for small devices
                   Expanded(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 20,
-                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
                       child: Column(
                         children: [
-                          const SizedBox(height: 18),
+                          SizedBox(height: compact ? 5 : 22),
 
-                          // Tick represents local draft preparation.
-                          _buildSuccessIcon(),
+                          _greenTick(),
 
-                          const SizedBox(height: 19),
+                          const SizedBox(height: 16),
 
-                          const Text(
-                            'Request Preview Created!',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: navy,
-                              fontSize: 27,
-                              fontWeight: FontWeight.w900,
-                              height: 1.2,
-                            ),
-                          ),
+                          _successMessage(),
 
-                          const SizedBox(height: 10),
+                          const SizedBox(height: 34),
 
-                          const Text(
-                            'Your help request form is ready '
-                            'for review in this UI demo.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFF4D5B70),
-                              fontSize: 14,
-                              height: 1.4,
-                            ),
-                          ),
-
-                          const SizedBox(height: 22),
-
-                          _buildDemoStatus(),
-
-                          const SizedBox(height: 22),
-
-                          _buildDetailsCard(context),
+                          _detailsCard(context),
 
                           const SizedBox(height: 20),
                         ],
@@ -541,17 +475,13 @@ class RequestSubmittedScreen extends StatelessWidget {
                     ),
                   ),
 
-                  // Fixed action buttons
                   Padding(
-                    padding: const EdgeInsets.only(
-                      top: 10,
-                      bottom: 17,
-                    ),
+                    padding: const EdgeInsets.only(top: 10, bottom: 18),
                     child: Column(
                       children: [
                         _viewRequestsButton(context),
 
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 16),
 
                         _dashboardButton(context),
                       ],
@@ -567,136 +497,79 @@ class RequestSubmittedScreen extends StatelessWidget {
   }
 }
 
-// =============================================
-// MY REQUESTS - LOCAL UI DEMO
-// No server records are shown.
-// =============================================
+// ==========================================
+// MY REQUESTS - DEMO SCREEN
+// ==========================================
 
-class _DemoMyRequestsScreen extends StatelessWidget {
+class _MyRequestsDemoScreen extends StatelessWidget {
   final String helpType;
   final String location;
-  final DateTime preparedAt;
+  final String? requestId;
+  final bool received;
 
-  const _DemoMyRequestsScreen({
+  const _MyRequestsDemoScreen({
     required this.helpType,
     required this.location,
-    required this.preparedAt,
+    required this.requestId,
+    required this.received,
   });
 
   @override
   Widget build(BuildContext context) {
-    const navy = Color(0xFF071D4D);
-    const teal = Color(0xFF009F9F);
+    const Color navy = Color(0xFF071B4D);
+    const Color teal = Color(0xFF009F9F);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FCFF),
       appBar: AppBar(
-        title: const Text(
-          'My Requests (Demo)',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: navy,
-          ),
-        ),
+        title: const Text('My Requests'),
+        foregroundColor: navy,
         backgroundColor: const Color(0xFFF8FCFF),
-        foregroundColor: teal,
       ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              maxWidth: 480,
-            ),
+            constraints: const BoxConstraints(maxWidth: 450),
             child: ListView(
               padding: const EdgeInsets.all(18),
               children: [
-                const Text(
-                  'Local Request Preview',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                    color: navy,
-                  ),
-                ),
-
-                const SizedBox(height: 8),
-
-                const Text(
-                  'This is not a server request. '
-                  'It is visible only in the current UI flow.',
-                  style: TextStyle(
-                    color: Color(0xFF55647A),
-                  ),
-                ),
-
-                const SizedBox(height: 18),
-
                 Card(
-                  elevation: 2,
                   color: Colors.white,
                   child: Padding(
                     padding: const EdgeInsets.all(18),
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
-                          children: [
-                            Icon(
-                              Icons.warning_amber_rounded,
-                              color: Color(0xFFB07000),
-                            ),
-                            SizedBox(width: 8),
-                            Text(
-                              'Not sent',
-                              style: TextStyle(
-                                color: Color(0xFF966000),
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const Divider(height: 25),
-
                         Text(
-                          'Help Type: $helpType',
+                          received ? 'Received by server' : 'Demo — Not sent',
                           style: const TextStyle(
-                            fontSize: 15,
                             color: navy,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
 
-                        const SizedBox(height: 10),
+                        const Divider(height: 26),
 
-                        Text(
-                          'Location: ${location.trim().isEmpty ? "Not provided" : location}',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            color: navy,
-                          ),
-                        ),
-
-                        const SizedBox(height: 10),
-
-                        Text(
-                          'Prepared: ${MaterialLocalizations.of(context).formatMediumDate(preparedAt)}',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            color: navy,
-                          ),
-                        ),
+                        Text('Request ID: ${requestId ?? "Not issued"}'),
 
                         const SizedBox(height: 12),
 
-                        const Text(
-                          'No server acknowledgment. '
-                          'No dispatch has been confirmed.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Color(0xFF59697A),
-                          ),
+                        Text('Help Type: $helpType'),
+
+                        const SizedBox(height: 12),
+
+                        Text(
+                          'Location: ${location.trim().isEmpty ? "Not provided" : location}',
+                        ),
+
+                        const SizedBox(height: 16),
+
+                        Text(
+                          received
+                              ? 'Server receipt does not confirm rescue dispatch.'
+                              : 'No SOS request has reached the server.',
+                          style: const TextStyle(color: Color(0xFF56647A)),
                         ),
                       ],
                     ),
@@ -706,21 +579,15 @@ class _DemoMyRequestsScreen extends StatelessWidget {
                 const SizedBox(height: 20),
 
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: teal,
-                    minimumSize: const Size(
-                      double.infinity,
-                      50,
-                    ),
-                  ),
                   onPressed: () {
                     Navigator.of(context).pop();
                   },
-                  icon: const Icon(
-                    Icons.arrow_back_rounded,
-                  ),
-                  label: const Text(
-                    'Back to Request Preview',
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  label: const Text('Back to Confirmation'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: teal,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(double.infinity, 50),
                   ),
                 ),
               ],
