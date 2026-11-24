@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
+import '../repositories/booking_repository.dart';
 import 'job_details_screen.dart';
 import 'new_requests_screen.dart';
 
@@ -70,6 +71,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       _showActionNotice('Accept Request');
       widget.onAcceptConfirmed?.call();
       NewRequestsScreen.acceptedRequestIds.add(widget.request.effectiveId);
+      BookingRepository.confirmRequestBooking(widget.request);
 
       if (!mounted) return;
       await Navigator.of(context).pushReplacement<void, void>(

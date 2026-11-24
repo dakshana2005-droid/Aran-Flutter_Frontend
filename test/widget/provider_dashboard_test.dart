@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/job_details_screen.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
@@ -19,6 +20,7 @@ import 'package:aran/modules/nearfix/home/screens/change_password_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/language_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/notification_preferences_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/ratings_reviews_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/upcoming_today_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
@@ -39,6 +41,7 @@ void main() {
 
   setUp(() {
     NewRequestsScreen.resetDemoState();
+    BookingRepository.resetDemoState();
     DemoQuoteStore.clear();
     DemoProfileStore.reset();
     DemoServicesStore.reset();
@@ -127,9 +130,7 @@ void main() {
 
       // 5. Verify Upcoming Today Section
       expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('Tap Repair'), findsOneWidget);
-      expect(find.text('Colombo, Sri Lanka'), findsOneWidget);
-      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('No upcoming jobs today'), findsOneWidget);
 
       // 6. Verify Bottom Navigation Bar
       expect(find.text('Home'), findsOneWidget);
@@ -231,7 +232,7 @@ void main() {
 
       // Upcoming Today should remain visible and accessible
       expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('No upcoming jobs today'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -2789,6 +2790,9 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
+      BookingRepository.resetDemoState();
+      BookingRepository.confirmRequestBooking(NewRequestsScreen.mockRequests.first);
+
       await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
       await tester.pumpAndSettle();
 
@@ -2804,13 +2808,16 @@ void main() {
       expect(find.byType(JobDetailsScreen), findsNothing);
       expect(find.byType(ProviderDashboardScreen), findsOneWidget);
 
-      // Tap "View All" on Upcoming Today -> triggers action
+      // Tap "View All" on Upcoming Today -> opens UpcomingTodayScreen
       await tester.tap(find.text('View All'));
       await tester.pumpAndSettle();
-      expect(
-        find.text("Today's Schedule: Not available in this preview"),
-        findsOneWidget,
-      );
+      expect(find.byType(UpcomingTodayScreen), findsOneWidget);
+
+      // Verify Back button returns to ProviderDashboardScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpcomingTodayScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
     },
   );
 
@@ -4531,8 +4538,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-      // Count is now 4
-      expect(find.text('4'), findsOneWidget);
+      // Both New Requests and Active Jobs display 4
+      expect(find.text('4'), findsNWidgets(2));
 
       // 4. Open New Requests again -> 4 remain, Washing Machine Repair is gone
       await tester.tap(find.text('New Requests'));
@@ -4563,8 +4570,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-      // Count is now 3 (both New Requests and Active Jobs display 3)
-      expect(find.text('3'), findsNWidgets(2));
+      // New Requests is 3, Active Jobs is 4 (since Washing Machine Repair was accepted)
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
       expect(NewRequestsScreen.pendingRequestCount, 3);
     },
   );

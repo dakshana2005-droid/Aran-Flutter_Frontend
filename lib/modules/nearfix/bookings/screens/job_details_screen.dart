@@ -4,6 +4,7 @@ import '../../home/screens/provider_dashboard_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../quotations/models/demo_quote.dart';
+import '../repositories/booking_repository.dart';
 import 'new_requests_screen.dart';
 
 /// Screen 04: Job Details (Provider Preview)
@@ -34,6 +35,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   void initState() {
     super.initState();
     NewRequestsScreen.acceptedRequestIds.add(widget.request.effectiveId);
+    BookingRepository.confirmRequestBooking(widget.request);
   }
 
   void _handleBack(BuildContext context) {

@@ -1,7 +1,10 @@
 import 'dart:math' as math;
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import '../../../../core/storage/local_booking_storage.dart';
 import '../models/booking_draft.dart';
 import '../models/booking_model.dart';
+import '../screens/new_requests_screen.dart';
 
 /// Repository managing customer booking requests and demo submissions with
 /// local demo persistence scoped to the customer.
@@ -10,6 +13,25 @@ class BookingRepository {
 
   static final List<BookingModel> _bookings = [];
   static bool _hasLoadedFromStorage = false;
+
+  /// Notifier triggered when bookings are created, confirmed, updated, or reset.
+  static final ValueNotifier<int> bookingsNotifier = ValueNotifier<int>(0);
+
+  static void _notify() {
+    try {
+      final binding = WidgetsBinding.instance;
+      if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks ||
+          binding.schedulerPhase == SchedulerPhase.midFrameMicrotasks) {
+        binding.addPostFrameCallback((_) {
+          bookingsNotifier.value++;
+        });
+      } else {
+        bookingsNotifier.value++;
+      }
+    } catch (_) {
+      bookingsNotifier.value++;
+    }
+  }
 
   static void _ensureLoaded() {
     if (!_hasLoadedFromStorage) {
@@ -216,6 +238,7 @@ class BookingRepository {
 
     _bookings.insert(0, booking);
     _saveToStorage();
+    _notify();
     return booking;
   }
 
@@ -250,6 +273,7 @@ class BookingRepository {
       _bookings.insert(0, updated);
     }
     _saveToStorage();
+    _notify();
   }
 
   /// Cancels an eligible booking (e.g. Pending confirmation or Active).
@@ -274,9 +298,124 @@ class BookingRepository {
         cancellationReason: reason ?? 'Cancelled by customer request',
       );
       _saveToStorage();
+      _notify();
       return true;
     }
     return false;
+  }
+
+  /// Returns the current DateTime in Sri Lanka Standard Time (UTC+05:30).
+  static DateTime getSriLankaNow([DateTime? referenceDate]) {
+    final now = referenceDate ?? DateTime.now();
+    final utc = now.isUtc ? now : now.toUtc();
+    return utc.add(const Duration(hours: 5, minutes: 30));
+  }
+
+  /// Checks if a booking is scheduled for today in Sri Lanka time.
+  static bool isScheduledToday(BookingModel booking, {DateTime? referenceDate}) {
+    final timeLower = booking.timeSlot.toLowerCase();
+    if (timeLower.contains('today')) {
+      return true;
+    }
+    if (timeLower.contains('tomorrow')) {
+      return false;
+    }
+    final slNow = getSriLankaNow(referenceDate);
+    final scheduled = booking.scheduledDate;
+    final slScheduled = scheduled.isUtc
+        ? scheduled.add(const Duration(hours: 5, minutes: 30))
+        : scheduled;
+    return slScheduled.year == slNow.year &&
+        slScheduled.month == slNow.month &&
+        slScheduled.day == slNow.day;
+  }
+
+  /// Retrieves confirmed bookings scheduled for today (Sri Lanka time),
+  /// excluding started (inProgress), completed, and cancelled bookings.
+  /// Deduplicates by booking ID to prevent duplicate job cards.
+  static List<BookingModel> getUpcomingTodayBookings({DateTime? referenceDate}) {
+    _ensureLoaded();
+    final eligible = _bookings.where((b) {
+      // Must be confirmed; remove started, completed, or cancelled jobs
+      if (b.status != BookingStatus.confirmed) {
+        return false;
+      }
+      return isScheduledToday(b, referenceDate: referenceDate);
+    }).toList();
+
+    final seen = <String>{};
+    final distinct = <BookingModel>[];
+    for (final b in eligible) {
+      final key = b.id.trim().toLowerCase();
+      if (!seen.contains(key)) {
+        seen.add(key);
+        distinct.add(b);
+      }
+    }
+    return distinct;
+  }
+
+  /// Active count of bookings for the provider dashboard
+  /// (confirmed, inProgress, and pendingConfirmation).
+  static int get activeJobsCount {
+    _ensureLoaded();
+    return _bookings
+        .where((b) =>
+            b.status == BookingStatus.confirmed ||
+            b.status == BookingStatus.inProgress ||
+            b.status == BookingStatus.pendingConfirmation)
+        .length;
+  }
+
+  /// Confirms a booking for an accepted DemoRequest and stores it in the shared state.
+  static BookingModel confirmRequestBooking(DemoRequest request) {
+    _ensureLoaded();
+    final effectiveId = request.effectiveId;
+    final existingIdx = _bookings.indexWhere((b) =>
+        b.id.toLowerCase() == effectiveId.toLowerCase() ||
+        b.id.toLowerCase() == request.id.toLowerCase());
+
+    if (existingIdx != -1) {
+      final existing = _bookings[existingIdx];
+      final updated = existing.copyWith(
+        status: BookingStatus.confirmed,
+        isQuoteApproved: true,
+      );
+      _bookings[existingIdx] = updated;
+      _saveToStorage();
+      _notify();
+      return updated;
+    }
+
+    final slNow = getSriLankaNow();
+    final isTomorrow = request.time.toLowerCase().contains('tomorrow');
+    final scheduledDate = isTomorrow
+        ? DateTime(slNow.year, slNow.month, slNow.day).add(const Duration(days: 1))
+        : DateTime(slNow.year, slNow.month, slNow.day);
+
+    final newBooking = BookingModel(
+      id: effectiveId,
+      providerId: 'ravi_ac_01',
+      providerName: 'NearFix Provider',
+      providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+      serviceNames: [request.title],
+      category: request.service,
+      location: request.location.split(' - ').first.trim(),
+      locationLabel: 'Home',
+      scheduledDate: scheduledDate,
+      timeSlot: request.time,
+      status: BookingStatus.confirmed,
+      createdAt: DateTime.now(),
+      estimatedTotal: 3500,
+      isQuoteApproved: true,
+      isWorkFinished: false,
+      isSimulated: true,
+    );
+
+    _bookings.insert(0, newBooking);
+    _saveToStorage();
+    _notify();
+    return newBooking;
   }
 
   /// Forces reloading from local storage (used to simulate a Chrome refresh).
@@ -285,10 +424,20 @@ class BookingRepository {
     _ensureLoaded();
   }
 
+  /// Resets demo state (useful for tests).
+  static void resetDemoState() {
+    _bookings.clear();
+    _bookings.addAll(_initialDemoBookings);
+    _hasLoadedFromStorage = true;
+    _saveToStorage();
+    _notify();
+  }
+
   /// Clears in-memory and persisted bookings (for testing/reset).
   static void clear() {
     _bookings.clear();
     LocalBookingStorage.clear();
     _hasLoadedFromStorage = true;
+    _notify();
   }
 }

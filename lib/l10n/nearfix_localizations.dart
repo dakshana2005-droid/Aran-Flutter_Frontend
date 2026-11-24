@@ -192,6 +192,15 @@ class NearFixLocalizations {
   String get upcomingToday => isTamil
       ? 'இன்று வரவிருப்பவை'
       : (isSinhala ? 'අද ඉදිරියට ඇති දේ' : 'Upcoming Today');
+  String get noUpcomingJobsToday => isTamil
+      ? 'இன்று வரவிருக்கும் பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'අද ඉදිරියට එන රැකියා නොමැත' : 'No upcoming jobs today');
+  String get totalUpcomingJobs => isTamil
+      ? 'மொத்த வரவிருக்கும் பணிகள்'
+      : (isSinhala ? 'මුළු ඉදිරියට එන රැකියා' : 'Total Upcoming Jobs');
+  String upcomingJobsCount(int count) => isTamil
+      ? '$count வரவிருக்கும் பணிகள்'
+      : (isSinhala ? 'ඉදිරියට එන රැකියා $count' : '$count Upcoming Jobs');
   String get statusConfirmed => isTamil
       ? 'உறுதிப்படுத்தப்பட்டது'
       : (isSinhala ? 'තහවුරු කර ඇත' : 'Confirmed');
