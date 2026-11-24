@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:aran/modules/nearfix/bookings/screens/job_details_screen.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/request_details_screen.dart';
 import 'package:aran/modules/nearfix/home/models/demo_chat_message.dart';
@@ -107,7 +108,7 @@ void main() {
       expect(find.text('3'), findsOneWidget);
       expect(find.text('ACTIVE'), findsOneWidget);
 
-      expect(find.text('Rating'), findsOneWidget);
+      expect(find.text('Ratings & Reviews'), findsOneWidget);
       expect(find.text('4.8'), findsOneWidget);
       expect(find.text('(120)'), findsOneWidget);
 
@@ -298,9 +299,9 @@ void main() {
       final target1 = state.activeTarget;
       expect(target1, isNotNull);
 
-      // Immediately tap 2 (before tap 1 completes): Rating
+      // Immediately tap 2 (before tap 1 completes): Ratings & Reviews
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.text('Rating'));
+      await tester.tap(find.text('Ratings & Reviews'));
       await tester.pump();
 
       // The new target replaces target1; only one target exists
@@ -4580,12 +4581,12 @@ void main() {
         await tester.pumpAndSettle();
 
         // 1. Verify Rating card on Home Dashboard displays initial demo values
-        expect(find.text('Rating'), findsOneWidget);
+        expect(find.text('Ratings & Reviews'), findsOneWidget);
         expect(find.text('4.8'), findsOneWidget);
         expect(find.text('(120)'), findsOneWidget);
 
         // 2. Tap the Rating card anywhere
-        await tester.tap(find.text('Rating'));
+        await tester.tap(find.text('Ratings & Reviews'));
         await tester.pumpAndSettle();
 
         // 3. Ratings & Reviews screen opens
@@ -4849,7 +4850,7 @@ void main() {
         expect(find.text('4.8'), findsOneWidget);
 
         // Open RatingsReviewsScreen -> shows new review at top
-        await tester.tap(find.text('Rating'));
+        await tester.tap(find.text('Ratings & Reviews'));
         await tester.pumpAndSettle();
 
         expect(find.text('Saman Kumara'), findsOneWidget);
@@ -4897,6 +4898,54 @@ void main() {
         expect(find.text('சமீபத்தியவை'), findsOneWidget);
         expect(find.text('மேலும் கருத்துகளைக் காண்க'), findsOneWidget);
         expect(find.text('அனைத்தும்'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Home Dashboard Rating card label displays Ratings & Reviews in English and Tamil without overflow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // 1. English
+        NearFixLocaleNotifier.setLocale(const Locale('en'));
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: NearFixLocalizations.supportedLocales,
+            localizationsDelegates: NearFixLocalizations.localizationsDelegates,
+            home: const ProviderDashboardScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ratings & Reviews'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
+        expect(find.text('(120)'), findsOneWidget);
+
+        // 2. Tamil
+        NearFixLocaleNotifier.setLocale(const Locale('ta'));
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ta'),
+            supportedLocales: NearFixLocalizations.supportedLocales,
+            localizationsDelegates: NearFixLocalizations.localizationsDelegates,
+            home: const ProviderDashboardScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('மதிப்பீடுகள் மற்றும் கருத்துகள்'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
+        expect(find.text('(120)'), findsOneWidget);
+
+        // 3. Desktop viewport
+        tester.view.physicalSize = const Size(1440, 900);
+        await tester.pumpAndSettle();
+        expect(find.text('மதிப்பீடுகள் மற்றும் கருத்துகள்'), findsOneWidget);
+
+        NearFixLocaleNotifier.reset();
       },
     );
   });

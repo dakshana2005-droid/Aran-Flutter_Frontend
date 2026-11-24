@@ -13,6 +13,8 @@ import 'notifications_screen.dart';
 import 'provider_profile_screen.dart';
 import '../models/demo_review.dart';
 import 'ratings_reviews_screen.dart';
+import '../../earnings/screens/earning_screen.dart';
+import '../../earnings/services/demo_earnings_store.dart';
 
 /// Screen 01: NearFix Provider Dashboard
 ///
@@ -65,6 +67,26 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
   }
 
   bool _isNavigatingToProfile = false;
+  bool _isNavigatingToEarnings = false;
+
+  Future<void> _openEarnings({bool showBottomNav = false}) async {
+    if (!mounted || _isNavigatingToEarnings) return;
+    _isNavigatingToEarnings = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => EarningScreen(showBottomNav: showBottomNav),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _isNavigatingToEarnings = false;
+        setState(() {
+          _selectedNavIndex = 0;
+        });
+      }
+    }
+  }
 
   Future<void> _openProfile({bool showBottomNav = true}) async {
     if (!mounted || _isNavigatingToProfile) return;
@@ -116,6 +138,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       setState(() {
         _selectedNavIndex = 0;
       });
+    } else if (index == 2) {
+      _openEarnings(showBottomNav: true);
     } else if (index == 3) {
       _openProfile(showBottomNav: true);
     } else {
@@ -231,13 +255,20 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             ),
                             const SizedBox(width: 14),
                             Expanded(
-                              child: DashboardStatCard(
-                                icon: Icons.account_balance_wallet_outlined,
-                                badgeText: 'DEMO',
-                                valueText: 'LKR 12,450',
-                                label: l10n.statEarnings,
-                                onTap: () => _showNotAvailable(
-                                    context, 'Earnings Dashboard'),
+                              child: AnimatedBuilder(
+                                animation: DemoEarningsStore.notifier,
+                                builder: (context, _) {
+                                  return DashboardStatCard(
+                                    icon: Icons.account_balance_wallet_outlined,
+                                    badgeText: 'DEMO',
+                                    valueText: DemoEarningsStore
+                                        .formattedDashboardEarnings,
+                                    label: l10n.statEarnings,
+                                    isNavigation: true,
+                                    onTap: () =>
+                                        _openEarnings(showBottomNav: false),
+                                  );
+                                },
                               ),
                             ),
                           ],

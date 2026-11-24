@@ -10,6 +10,7 @@ import 'my_services_screen.dart';
 import 'service_area_screen.dart';
 import 'availability_screen.dart';
 import 'account_settings_screen.dart';
+import '../../earnings/screens/earning_screen.dart';
 
 /// Screen: Provider Profile (Provider Preview)
 ///
@@ -183,6 +184,12 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     if (index == 0) {
       // Home tab: return to dashboard with Home selected
       Navigator.of(context).pop();
+    } else if (index == 2) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const EarningScreen(showBottomNav: true),
+        ),
+      );
     } else if (index == 3) {
       // Profile tab: already on profile, do nothing
       return;
