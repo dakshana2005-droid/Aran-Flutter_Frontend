@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../disaster_info/screens/disaster_updates_screen.dart';
+import '../../shelters/screens/find_shelters_screen.dart';
 import '../../sos/screens/request_help_screen.dart';
 
 // ======================================
-// OLYMPUS RESCUELINK LK COLOURS
+// RESCUELINK LK COLOURS
 // ======================================
 
 class RescueLinkColors {
@@ -26,14 +28,11 @@ class RescueLinkColors {
 class RescueLinkAssets {
   RescueLinkAssets._();
 
-  static const logo =
-      'assets/images/rescuelink/rescuelink_logo.png';
+  static const logo = 'assets/images/rescuelink/rescuelink_logo.png';
 
-  static const flood =
-      'assets/images/rescuelink/rescuelink_flood_banner.png';
+  static const flood = 'assets/images/rescuelink/rescuelink_flood_banner.png';
 
-  static const relief =
-      'assets/images/rescuelink/rescuelink_relief_banner.png';
+  static const relief = 'assets/images/rescuelink/rescuelink_relief_banner.png';
 
   static const requestHelp =
       'assets/images/rescuelink/RescueLink_request_help_HD_transparent.png';
@@ -86,8 +85,7 @@ class RescueLinkHomeScreen extends StatelessWidget {
     _FeatureInfo(
       name: 'Disaster Updates',
       title: 'Disaster\nUpdates',
-      description:
-          'Latest alerts and official information.',
+      description: 'Latest alerts and official information.',
       image: RescueLinkAssets.disasterUpdates,
       fallbackIcon: Icons.campaign_rounded,
     ),
@@ -101,8 +99,7 @@ class RescueLinkHomeScreen extends StatelessWidget {
     _FeatureInfo(
       name: 'Safety Guide',
       title: 'Safety\nGuide',
-      description:
-          'Learn what to do before, during and after disasters.',
+      description: 'Learn what to do before, during and after disasters.',
       image: RescueLinkAssets.safetyGuide,
       fallbackIcon: Icons.verified_user_rounded,
     ),
@@ -112,15 +109,10 @@ class RescueLinkHomeScreen extends StatelessWidget {
   // NOT CONNECTED MESSAGE
   // ======================================
 
-  void _showNotReady(
-    BuildContext context,
-    String name,
-  ) {
+  void _showNotReady(BuildContext context, String name) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          '$name screen is not connected yet.',
-        ),
+        content: Text('$name screen is not connected yet.'),
         backgroundColor: RescueLinkColors.navy,
         behavior: SnackBarBehavior.floating,
       ),
@@ -131,14 +123,23 @@ class RescueLinkHomeScreen extends StatelessWidget {
   // FEATURE NAVIGATION
   // ======================================
 
-  void _openFeature(
-    BuildContext context,
-    String name,
-  ) {
+  void _openFeature(BuildContext context, String name) {
     if (name == 'Request Help') {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => const RequestHelpScreen(),
+          builder: (context) => const RequestHelpScreen(),
+        ),
+      );
+    } else if (name == 'Disaster Updates') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => const DisasterUpdatesScreen(),
+        ),
+      );
+    } else if (name == 'Find Shelters') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => const FindSheltersScreen(),
         ),
       );
     } else {
@@ -175,13 +176,13 @@ class RescueLinkHomeScreen extends StatelessWidget {
         ),
       ),
 
-      bottomNavigationBar:
-          _buildBottomNavigation(context),
+      // Fixed bottom navigation
+      bottomNavigationBar: _buildBottomNavigation(context),
     );
   }
 
   // ======================================
-  // HOME PAGE CONTENT
+  // RESPONSIVE SCROLLABLE HOME CONTENT
   // ======================================
 
   Widget _buildContent(BuildContext context) {
@@ -189,48 +190,47 @@ class RescueLinkHomeScreen extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
 
-        final horizontalPadding =
-            width < 360 ? 10.0 : 14.0;
+        final horizontalPadding = width < 360 ? 10.0 : 14.0;
 
-        final contentWidth =
-            width - horizontalPadding * 2;
+        final contentWidth = width - horizontalPadding * 2;
 
-        final textScale =
-            MediaQuery.textScalerOf(context).scale(16) / 16;
+        final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
 
-        final singleColumn =
-            width < 340 || textScale > 1.22;
+        final singleColumn = width < 340 || textScale > 1.22;
 
-        final heroHeight =
-    (contentWidth * 0.30).clamp(100.0, 125.0);
+        final heroHeight = (contentWidth * 0.30).clamp(100.0, 125.0);
 
-        
-return SingleChildScrollView(
-  physics: const NeverScrollableScrollPhysics(),
+        // Scroll enabled for all screen sizes.
+        // Bottom navigation stays fixed.
+        return SingleChildScrollView(
+          physics: const ClampingScrollPhysics(),
 
           padding: EdgeInsets.fromLTRB(
             horizontalPadding,
             8,
             horizontalPadding,
-            14,
+            24,
           ),
 
           child: Column(
-            crossAxisAlignment:
-                CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Header and logo
               _buildHeader(context),
 
               const SizedBox(height: 10),
 
+              // Page title
               _buildHeading(),
 
               const SizedBox(height: 12),
 
+              // Flood banner
               _buildFloodBanner(heroHeight),
 
               const SizedBox(height: 12),
 
+              // Four feature cards
               _buildFeatureGrid(
                 context,
                 singleColumn: singleColumn,
@@ -239,6 +239,7 @@ return SingleChildScrollView(
 
               const SizedBox(height: 12),
 
+              // Full relief image
               _buildReliefBanner(),
             ],
           ),
@@ -260,10 +261,8 @@ return SingleChildScrollView(
 
           Expanded(
             child: Row(
-              mainAxisAlignment:
-                  MainAxisAlignment.center,
-              crossAxisAlignment:
-                  CrossAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
                 Image.asset(
                   RescueLinkAssets.logo,
@@ -271,8 +270,8 @@ return SingleChildScrollView(
                   height: 48,
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.high,
-                  errorBuilder:
-                      (context, error, stackTrace) {
+
+                  errorBuilder: (context, error, stackTrace) {
                     return const Icon(
                       Icons.health_and_safety_rounded,
                       size: 38,
@@ -291,14 +290,11 @@ return SingleChildScrollView(
                     child: Text.rich(
                       const TextSpan(
                         children: [
-                          TextSpan(
-                            text: 'RescueLink ',
-                          ),
+                          TextSpan(text: 'RescueLink '),
                           TextSpan(
                             text: 'LK',
                             style: TextStyle(
-                              color: RescueLinkColors
-                                  .brightTeal,
+                              color: RescueLinkColors.brightTeal,
                             ),
                           ),
                         ],
@@ -323,18 +319,18 @@ return SingleChildScrollView(
             width: 46,
             child: IconButton(
               tooltip: 'Profile',
+
               onPressed: () {
                 _showNotReady(context, 'Profile');
               },
+
               style: IconButton.styleFrom(
                 backgroundColor: Colors.white,
                 foregroundColor: RescueLinkColors.navy,
                 shape: const CircleBorder(),
               ),
-              icon: const Icon(
-                Icons.person_rounded,
-                size: 27,
-              ),
+
+              icon: const Icon(Icons.person_rounded, size: 27),
             ),
           ),
         ],
@@ -348,8 +344,7 @@ return SingleChildScrollView(
 
   Widget _buildHeading() {
     return const Column(
-      crossAxisAlignment:
-          CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text.rich(
           TextSpan(
@@ -357,12 +352,11 @@ return SingleChildScrollView(
               TextSpan(text: 'RescueLink '),
               TextSpan(
                 text: 'LK',
-                style: TextStyle(
-                  color: RescueLinkColors.brightTeal,
-                ),
+                style: TextStyle(color: RescueLinkColors.brightTeal),
               ),
             ],
           ),
+
           style: TextStyle(
             fontSize: 27,
             fontWeight: FontWeight.w800,
@@ -372,14 +366,6 @@ return SingleChildScrollView(
         ),
 
         SizedBox(height: 4),
-
-        // Text(
-        //   'Disaster Help, Updates and Safety Support',
-        //   style: TextStyle(
-        //     fontSize: 13,
-        //     color: RescueLinkColors.navy,
-        //   ),
-        // ),
       ],
     );
   }
@@ -401,24 +387,23 @@ return SingleChildScrollView(
               RescueLinkAssets.flood,
               fit: BoxFit.cover,
               filterQuality: FilterQuality.high,
-              errorBuilder:
-                  (context, error, stackTrace) {
+
+              errorBuilder: (context, error, stackTrace) {
                 debugPrint('Flood banner: $error');
 
-                return const ColoredBox(
-                  color: RescueLinkColors.darkTeal,
-                );
+                return const ColoredBox(color: RescueLinkColors.darkTeal);
               },
             ),
 
+            // Gradient over banner image
             DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
+
                   colors: [
-                    RescueLinkColors.navy
-                        .withValues(alpha: 0.48),
+                    RescueLinkColors.navy.withValues(alpha: 0.48),
                     Colors.transparent,
                   ],
                 ),
@@ -433,6 +418,7 @@ return SingleChildScrollView(
 
                 child: Text(
                   'Stay Informed,\nStay Safe',
+
                   style: TextStyle(
                     fontSize: 23,
                     fontWeight: FontWeight.w800,
@@ -459,15 +445,15 @@ return SingleChildScrollView(
   }) {
     final cardHeight = singleColumn
         ? (144.0 * textScale).clamp(144.0, 260.0)
-       : 145.0;
+        : 145.0;
 
     return GridView.builder(
       shrinkWrap: true,
 
+      // Only the main page scrolls.
       physics: const NeverScrollableScrollPhysics(),
 
-      gridDelegate:
-          SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: singleColumn ? 1 : 2,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
@@ -477,30 +463,21 @@ return SingleChildScrollView(
       itemCount: _features.length,
 
       itemBuilder: (context, index) {
-        return _buildFeatureCard(
-          context,
-          _features[index],
-        );
+        return _buildFeatureCard(context, _features[index]);
       },
     );
   }
 
   // ======================================
-  // BIGGER HD ICON + CENTERED CONTENT
+  // FEATURE CARD
   // ======================================
 
-  Widget _buildFeatureCard(
-    BuildContext context,
-    _FeatureInfo feature,
-  ) {
+  Widget _buildFeatureCard(BuildContext context, _FeatureInfo feature) {
     return Material(
       color: RescueLinkColors.white,
       elevation: 1.5,
 
-      shadowColor:
-          RescueLinkColors.navy.withValues(
-        alpha: 0.10,
-      ),
+      shadowColor: RescueLinkColors.navy.withValues(alpha: 0.10),
 
       borderRadius: BorderRadius.circular(18),
 
@@ -513,20 +490,13 @@ return SingleChildScrollView(
 
         child: LayoutBuilder(
           builder: (context, constraints) {
-            // Bigger HD icons than previous code.
-            // 54px for compact cards and 66px
-            // for wider cards.
-            final compact =
-                constraints.maxWidth < 200;
+            final compact = constraints.maxWidth < 200;
 
-            final iconSize =
-                compact ? 54.0 : 66.0;
+            final iconSize = compact ? 54.0 : 66.0;
 
-            final titleFont =
-                compact ? 14.5 : 18.0;
+            final titleFont = compact ? 14.5 : 18.0;
 
-            final bodyFont =
-                compact ? 11.8 : 13.5;
+            final bodyFont = compact ? 11.8 : 13.5;
 
             return Padding(
               padding: EdgeInsets.symmetric(
@@ -535,10 +505,9 @@ return SingleChildScrollView(
               ),
 
               child: Row(
-                crossAxisAlignment:
-                    CrossAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // BIG HD IMAGE
+                  // HD feature image
                   Container(
                     width: iconSize,
                     height: iconSize,
@@ -546,13 +515,11 @@ return SingleChildScrollView(
                     decoration: BoxDecoration(
                       color: RescueLinkColors.aquaMint,
 
-                      borderRadius:
-                          BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(13),
                     ),
 
                     child: ClipRRect(
-                      borderRadius:
-                          BorderRadius.circular(13),
+                      borderRadius: BorderRadius.circular(13),
 
                       child: Transform.scale(
                         scale: 1.10,
@@ -564,16 +531,12 @@ return SingleChildScrollView(
                           fit: BoxFit.contain,
                           filterQuality: FilterQuality.high,
 
-                          errorBuilder:
-                              (context, error, stackTrace) {
-                            debugPrint(
-                              'Image error: ${feature.image}',
-                            );
+                          errorBuilder: (context, error, stackTrace) {
+                            debugPrint('Image error: ${feature.image}');
 
                             return Icon(
                               feature.fallbackIcon,
-                              color:
-                                  RescueLinkColors.darkTeal,
+                              color: RescueLinkColors.darkTeal,
                               size: compact ? 33 : 39,
                             );
                           },
@@ -582,19 +545,15 @@ return SingleChildScrollView(
                     ),
                   ),
 
-                  SizedBox(
-                    width: compact ? 6 : 10,
-                  ),
+                  SizedBox(width: compact ? 6 : 10),
 
-                  // CENTERED TITLE AND DESCRIPTION
+                  // Centered title and description
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
 
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
 
                       children: [
                         Text(
@@ -647,29 +606,50 @@ return SingleChildScrollView(
   }
 
   // ======================================
-  // RELIEF BANNER
+  // RELIEF BANNER - FULL IMAGE
   // ======================================
 
-  
+  Widget _buildReliefBanner() {
+    // No fixed height.
+    // The image keeps its original aspect ratio.
+    // BoxFit.contain prevents image cropping.
 
-Widget _buildReliefBanner() {
-  return ClipRRect(
-    borderRadius: BorderRadius.circular(16),
-    child: Image.asset(
-      RescueLinkAssets.relief,
-      width: double.infinity,
-      fit: BoxFit.cover,
-      filterQuality: FilterQuality.high,
-    ),
-  );
-}
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
 
+      child: Image.asset(
+        RescueLinkAssets.relief,
+        width: double.infinity,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+
+        errorBuilder: (context, error, stackTrace) {
+          debugPrint('Relief banner image error: $error');
+
+          return const SizedBox(
+            height: 140,
+            child: Center(
+              child: Icon(
+                Icons.image_not_supported_outlined,
+                color: RescueLinkColors.darkTeal,
+                size: 40,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   // ======================================
   // FIXED BOTTOM NAVIGATION
   // ======================================
 
   Widget _buildBottomNavigation(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+
+    final navHeight = (64.0 * textScale).clamp(64.0, 104.0).toDouble();
+
     return SafeArea(
       top: false,
 
@@ -677,25 +657,21 @@ Widget _buildReliefBanner() {
         heightFactor: 1,
 
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            maxWidth: 480,
-          ),
+          constraints: const BoxConstraints(maxWidth: 480),
 
           child: Container(
-            height: 64,
+            height: navHeight,
 
             decoration: BoxDecoration(
               color: Colors.white,
 
-              borderRadius:
-                  const BorderRadius.vertical(
+              borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(22),
               ),
 
               boxShadow: [
                 BoxShadow(
-                  color: RescueLinkColors.navy
-                      .withValues(alpha: 0.08),
+                  color: RescueLinkColors.navy.withValues(alpha: 0.08),
                   blurRadius: 10,
                   offset: const Offset(0, -2),
                 ),
@@ -715,11 +691,9 @@ Widget _buildReliefBanner() {
                   icon: Icons.article_outlined,
                   label: 'My Requests',
                   selected: false,
+
                   onTap: () {
-                    _showNotReady(
-                      context,
-                      'My Requests',
-                    );
+                    _showNotReady(context, 'My Requests');
                   },
                 ),
 
@@ -727,11 +701,9 @@ Widget _buildReliefBanner() {
                   icon: Icons.person_outline_rounded,
                   label: 'Profile',
                   selected: false,
+
                   onTap: () {
-                    _showNotReady(
-                      context,
-                      'Profile',
-                    );
+                    _showNotReady(context, 'Profile');
                   },
                 ),
               ],
@@ -772,12 +744,11 @@ Widget _buildReliefBanner() {
 
             Text(
               label,
+
               style: TextStyle(
                 fontSize: 12,
 
-                fontWeight: selected
-                    ? FontWeight.w800
-                    : FontWeight.w500,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
 
                 color: selected
                     ? RescueLinkColors.mainTeal

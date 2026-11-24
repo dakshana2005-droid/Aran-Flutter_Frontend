@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_assets.dart';
 import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
+import 'edit_provider_profile_screen.dart';
+import 'my_services_screen.dart';
+import 'service_area_screen.dart';
+import 'availability_screen.dart';
+import 'account_settings_screen.dart';
+import '../../earnings/screens/earning_screen.dart';
 
 /// Screen: Provider Profile (Provider Preview)
 ///
@@ -20,13 +27,13 @@ import '../widgets/provider_bottom_nav_bar.dart';
 /// - Persistent bottom navigation bar with Profile tab highlighted
 /// - Safe return to dashboard via Back arrow or Home bottom nav tab
 class ProviderProfileScreen extends StatefulWidget {
-  final String providerName;
+  final String? providerName;
   final bool isVerified;
   final bool showBottomNav;
 
   const ProviderProfileScreen({
     super.key,
-    this.providerName = 'Rahul Kumar',
+    this.providerName,
     this.isVerified = true,
     this.showBottomNav = true,
   });
@@ -36,6 +43,118 @@ class ProviderProfileScreen extends StatefulWidget {
 }
 
 class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
+  late String _displayedName;
+  bool _isNavigatingToEdit = false;
+  bool _isNavigatingToMyServices = false;
+  bool _isNavigatingToServiceArea = false;
+  bool _isNavigatingToAvailability = false;
+  bool _isNavigatingToAccountSettings = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.providerName != null && widget.providerName!.isNotEmpty) {
+      DemoProfileStore.name = widget.providerName!;
+    }
+    _displayedName = DemoProfileStore.name;
+  }
+
+  Future<void> _openMyServices() async {
+    if (!mounted || _isNavigatingToMyServices) return;
+    _isNavigatingToMyServices = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const MyServicesScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToMyServices = false;
+      }
+    }
+  }
+
+  Future<void> _openServiceArea() async {
+    if (!mounted || _isNavigatingToServiceArea) return;
+    _isNavigatingToServiceArea = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const ServiceAreaScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToServiceArea = false;
+      }
+    }
+  }
+
+  Future<void> _openAvailability() async {
+    if (!mounted || _isNavigatingToAvailability) return;
+    _isNavigatingToAvailability = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const AvailabilityScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToAvailability = false;
+      }
+    }
+  }
+
+  Future<void> _openAccountSettings() async {
+    if (!mounted || _isNavigatingToAccountSettings) return;
+    _isNavigatingToAccountSettings = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) => const AccountSettingsScreen(),
+        ),
+      );
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToAccountSettings = false;
+      }
+    }
+  }
+
+  Future<void> _openEditProfile() async {
+    if (!mounted || _isNavigatingToEdit) return;
+    _isNavigatingToEdit = true;
+    try {
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (context) => const EditProviderProfileScreen(),
+        ),
+      );
+      if (saved == true && mounted) {
+        setState(() {
+          _displayedName = DemoProfileStore.name;
+        });
+      }
+    } finally {
+      if (mounted) {
+        _isNavigatingToEdit = false;
+      }
+    }
+  }
   void _showNotAvailable(BuildContext context, [String? featureName]) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -65,6 +184,12 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     if (index == 0) {
       // Home tab: return to dashboard with Home selected
       Navigator.of(context).pop();
+    } else if (index == 2) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const EarningScreen(showBottomNav: true),
+        ),
+      );
     } else if (index == 3) {
       // Profile tab: already on profile, do nothing
       return;
@@ -98,6 +223,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: NearFixPalette.offWhite,
@@ -131,7 +257,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                         child: Row(
                           children: [
                             Semantics(
-                              label: 'Back',
+                              label: l10n.back,
                               button: true,
                               child: NearFixTapSpotlightTarget(
                                 isCircle: true,
@@ -159,11 +285,11 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                 ),
                               ),
                             ),
-                            const Expanded(
+                            Expanded(
                               child: Center(
                                 child: Text(
-                                  'Provider Profile',
-                                  style: TextStyle(
+                                  l10n.providerProfile,
+                                  style: const TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w900,
                                     color: NearFixPalette.navy,
@@ -185,11 +311,11 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                           child: Column(
                             children: [
                               // 1. Profile Summary Card
-                              _buildProfileCard(context),
+                              _buildProfileCard(context, l10n),
                               const SizedBox(height: 16),
 
                               // 2. Menu Navigation Card
-                              _buildMenuCard(context),
+                              _buildMenuCard(context, l10n),
                             ],
                           ),
                         ),
@@ -211,7 +337,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     );
   }
 
-  Widget _buildProfileCard(BuildContext context) {
+  Widget _buildProfileCard(BuildContext context, NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -235,14 +361,23 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
               ),
             ),
             child: ClipOval(
-              child: Image.asset(
-                NearFixAssets.providerAvatar,
-                width: 82,
-                height: 82,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) =>
-                    _buildFallbackAvatar(),
-              ),
+              child: DemoProfileStore.avatarBytes != null
+                  ? Image.memory(
+                      DemoProfileStore.avatarBytes!,
+                      width: 82,
+                      height: 82,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          _buildFallbackAvatar(),
+                    )
+                  : Image.asset(
+                      NearFixAssets.providerAvatar,
+                      width: 82,
+                      height: 82,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) =>
+                          _buildFallbackAvatar(),
+                    ),
             ),
           ),
           const SizedBox(height: 12),
@@ -254,7 +389,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             children: [
               Flexible(
                 child: Text(
-                  widget.providerName,
+                  _displayedName,
                   style: const TextStyle(
                     fontSize: 21,
                     fontWeight: FontWeight.w900,
@@ -296,9 +431,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              const Text(
-                'Verified Provider',
-                style: TextStyle(
+              Text(
+                l10n.verifiedProvider,
+                style: const TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: Color(0xFF10B981),
@@ -311,8 +446,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           // Outlined Edit Profile Button
           NearFixTapSpotlightTarget(
             borderRadius: 12,
-            isNavigation: false,
-            onTap: () => _showNotAvailable(context, 'Edit Profile'),
+            isNavigation: true,
+            onTap: _openEditProfile,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 9),
               decoration: BoxDecoration(
@@ -323,9 +458,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                   width: 1.5,
                 ),
               ),
-              child: const Text(
-                'Edit Profile',
-                style: TextStyle(
+              child: Text(
+                l10n.editProfile,
+                style: const TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: NearFixPalette.vividOrange,
@@ -338,7 +473,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     );
   }
 
-  Widget _buildMenuCard(BuildContext context) {
+  Widget _buildMenuCard(BuildContext context, NearFixLocalizations l10n) {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -352,8 +487,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           _buildMenuRow(
             context: context,
             icon: Icons.handyman_rounded,
-            title: 'My Services',
-            onTap: () => _showNotAvailable(context, 'My Services'),
+            title: l10n.myServices,
+            subtitle: l10n.myServicesSubtitle,
+            onTap: _openMyServices,
             isFirst: true,
           ),
           const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
@@ -362,8 +498,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           _buildMenuRow(
             context: context,
             icon: Icons.location_on_rounded,
-            title: 'Service Area',
-            onTap: () => _showNotAvailable(context, 'Service Area'),
+            title: l10n.serviceArea,
+            subtitle: l10n.serviceAreaSubtitle,
+            onTap: _openServiceArea,
           ),
           const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
 
@@ -371,9 +508,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           _buildMenuRow(
             context: context,
             icon: Icons.calendar_month_rounded,
-            title: 'Availability',
-            subtitle: 'Working days, hours & time off',
-            onTap: () => _showNotAvailable(context, 'Availability'),
+            title: l10n.availability,
+            subtitle: l10n.availabilitySubtitle,
+            onTap: _openAvailability,
           ),
           const Divider(height: 1, indent: 64, color: Color(0xFFF1F5F9)),
 
@@ -381,8 +518,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           _buildMenuRow(
             context: context,
             icon: Icons.settings_rounded,
-            title: 'Account Settings',
-            onTap: () => _showNotAvailable(context, 'Account Settings'),
+            title: l10n.accountSettings,
+            subtitle: l10n.accountSettingsSubtitle,
+            onTap: _openAccountSettings,
             isLast: true,
           ),
         ],
