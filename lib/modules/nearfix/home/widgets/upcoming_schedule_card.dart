@@ -1,29 +1,37 @@
 import 'package:flutter/material.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../../bookings/models/booking_model.dart';
 import 'nearfix_palette.dart';
+import 'nearfix_service_icons.dart';
 import 'nearfix_tap_spotlight.dart';
 
-/// Section showing the upcoming confirmed booking matching Image 2 target design.
+/// Section showing the upcoming confirmed bookings or empty state matching Image 2 target design.
 class UpcomingScheduleCard extends StatelessWidget {
-  final String jobTitle;
-  final String location;
-  final String statusText;
+  final List<BookingModel>? bookings;
+  final String? jobTitle;
+  final String? location;
+  final String? statusText;
   final VoidCallback? onTap;
   final VoidCallback onViewAllTap;
 
   const UpcomingScheduleCard({
     super.key,
-    this.jobTitle = 'Tap Repair',
-    this.location = 'Colombo, Sri Lanka',
-    this.statusText = 'Confirmed',
+    this.bookings,
+    this.jobTitle,
+    this.location,
+    this.statusText,
     this.onTap,
     required this.onViewAllTap,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = NearFixLocalizations.of(context);
-    final Widget jobCard = Container(
+  Widget _buildJobItem({
+    required BuildContext context,
+    required String title,
+    required String loc,
+    required String status,
+    VoidCallback? onTapItem,
+  }) {
+    final Widget card = Container(
       decoration: BoxDecoration(
         color: NearFixPalette.white,
         borderRadius: BorderRadius.circular(18),
@@ -32,7 +40,7 @@ class UpcomingScheduleCard extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       child: Row(
         children: [
-          // Circular cream house-icon tile matching Image 2
+          // Circular cream service-specific icon tile
           Container(
             width: 42,
             height: 42,
@@ -40,8 +48,8 @@ class UpcomingScheduleCard extends StatelessWidget {
               color: NearFixPalette.peachCream,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.home_outlined,
+            child: Icon(
+              NearFixServiceIcons.getServiceIcon(title),
               size: 22,
               color: NearFixPalette.vividOrange,
             ),
@@ -63,7 +71,7 @@ class UpcomingScheduleCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  jobTitle,
+                  title,
                   style: const TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
@@ -83,7 +91,7 @@ class UpcomingScheduleCard extends StatelessWidget {
                     const SizedBox(width: 3),
                     Expanded(
                       child: Text(
-                        location,
+                        loc,
                         style: const TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
@@ -123,7 +131,7 @@ class UpcomingScheduleCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      statusText,
+                      status,
                       style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
@@ -138,6 +146,96 @@ class UpcomingScheduleCard extends StatelessWidget {
         ],
       ),
     );
+
+    if (onTapItem != null) {
+      return NearFixTapSpotlightTarget(
+        onTap: onTapItem,
+        borderRadius: 18,
+        child: card,
+      );
+    }
+    return card;
+  }
+
+  Widget _buildEmptyState(BuildContext context, NearFixLocalizations l10n) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: NearFixPalette.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: NearFixPalette.cardShadow,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: const BoxDecoration(
+              color: NearFixPalette.peachCream,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.calendar_today_outlined,
+              size: 20,
+              color: NearFixPalette.vividOrange,
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              l10n.noUpcomingJobsToday,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
+                color: NearFixPalette.slate,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
+
+    Widget content;
+    if (bookings != null) {
+      if (bookings!.isEmpty) {
+        content = _buildEmptyState(context, l10n);
+      } else {
+        content = Column(
+          children: [
+            for (int i = 0; i < bookings!.length; i++) ...[
+              if (i > 0) const SizedBox(height: 10),
+              _buildJobItem(
+                context: context,
+                title: bookings![i].serviceNames.isNotEmpty
+                    ? bookings![i].serviceNames.first
+                    : bookings![i].category,
+                loc: bookings![i].location,
+                status: l10n.statusConfirmed,
+                onTapItem: onTap,
+              ),
+            ],
+          ],
+        );
+      }
+    } else {
+      if (jobTitle != null && jobTitle!.isNotEmpty) {
+        content = _buildJobItem(
+          context: context,
+          title: jobTitle!,
+          loc: location ?? 'Colombo, Sri Lanka',
+          status: statusText ?? l10n.statusConfirmed,
+          onTapItem: onTap,
+        );
+      } else {
+        content = _buildEmptyState(context, l10n);
+      }
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,8 +274,8 @@ class UpcomingScheduleCard extends StatelessWidget {
                         color: NearFixPalette.vividOrange,
                       ),
                     ),
-                    SizedBox(width: 2),
-                    Icon(
+                    const SizedBox(width: 2),
+                    const Icon(
                       Icons.chevron_right_rounded,
                       size: 19,
                       color: NearFixPalette.vividOrange,
@@ -190,14 +288,8 @@ class UpcomingScheduleCard extends StatelessWidget {
         ),
         const SizedBox(height: 12),
 
-        // Compact Job Card
-        onTap != null
-            ? NearFixTapSpotlightTarget(
-                onTap: onTap,
-                borderRadius: 18,
-                child: jobCard,
-              )
-            : jobCard,
+        // Content: list of jobs or empty state
+        content,
       ],
     );
   }
