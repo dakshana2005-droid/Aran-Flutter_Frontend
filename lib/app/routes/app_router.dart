@@ -251,6 +251,7 @@ class AppRouter {
           String location = 'Colombo 03, Colombo';
           String? otherServiceDescription;
 
+          num? estimatedTotal;
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
             providerId = map['providerId'] as String? ?? providerId;
@@ -269,6 +270,9 @@ class AppRouter {
             otherServiceDescription =
                 map['otherServiceDescription'] as String? ??
                     map['other'] as String?;
+            if (map['estimatedTotal'] is num) {
+              estimatedTotal = map['estimatedTotal'] as num;
+            }
           }
 
           providerId = state.uri.queryParameters['providerId'] ?? providerId;
@@ -285,6 +289,10 @@ class AppRouter {
           otherServiceDescription = state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'] ??
               otherServiceDescription;
+          final queryEst = state.uri.queryParameters['estimatedTotal'];
+          if (queryEst != null && estimatedTotal == null) {
+            estimatedTotal = num.tryParse(queryEst);
+          }
 
           if (serviceNames.isEmpty &&
               (otherServiceDescription == null ||
@@ -297,6 +305,7 @@ class AppRouter {
             initialServices: serviceNames,
             initialLocation: location,
             initialOtherServiceDescription: otherServiceDescription,
+            initialEstimatedTotal: estimatedTotal,
           );
         },
       ),
