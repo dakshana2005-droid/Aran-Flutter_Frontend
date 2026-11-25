@@ -4,26 +4,29 @@ import '../../home/screens/provider_dashboard_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../quotations/models/demo_quote.dart';
+import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
 import 'new_requests_screen.dart';
 
 /// Screen 04: Job Details (Provider Preview)
 ///
-/// Displayed immediately after accepting a demo request:
+/// Displayed immediately after accepting a demo request or viewing job details:
 /// - Circular back button with Tap Spotlight
 /// - Centered "Job Details" heading
 /// - Orange corner wave accent
-/// - Green "Request Accepted" banner with check icon
+/// - Dynamic status banner (Accepted, In Progress, Completed, Cancelled)
 /// - Selected request's service icon/image, name, and category
 /// - Requested Time, Service Area, and Customer Note
-/// - Dynamic quote status: "Quote not sent" before sending, "Awaiting Customer Approval" after sending
+/// - Dynamic quote / status card
 /// - Action button: "Done" navigating directly to Provider Home Dashboard
 class JobDetailsScreen extends StatefulWidget {
   final DemoRequest request;
+  final BookingModel? booking;
 
   const JobDetailsScreen({
     super.key,
     required this.request,
+    this.booking,
   });
 
   @override
@@ -34,8 +37,16 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    NewRequestsScreen.acceptedRequestIds.add(widget.request.effectiveId);
-    BookingRepository.confirmRequestBooking(widget.request);
+    final effectiveBooking = widget.booking ??
+        BookingRepository.getBookingById(widget.request.effectiveId);
+
+    if (effectiveBooking == null ||
+        (effectiveBooking.status != BookingStatus.completed &&
+            effectiveBooking.status != BookingStatus.cancelled &&
+            effectiveBooking.status != BookingStatus.inProgress)) {
+      NewRequestsScreen.acceptedRequestIds.add(widget.request.effectiveId);
+      BookingRepository.confirmRequestBooking(widget.request);
+    }
   }
 
   void _handleBack(BuildContext context) {
@@ -58,6 +69,44 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     final l10n = NearFixLocalizations.of(context);
     final draft = DemoQuoteStore.getDraft(widget.request.effectiveId);
     final bool isQuoteSent = draft != null && draft.isSent;
+    final effectiveBooking = widget.booking ??
+        BookingRepository.getBookingById(widget.request.effectiveId);
+    final bookingStatus = effectiveBooking?.status ??
+        (widget.request.isAccepted
+            ? BookingStatus.confirmed
+            : BookingStatus.pendingConfirmation);
+
+    Color bannerBg;
+    Color bannerIconBg;
+    IconData bannerIcon;
+    Color bannerTextColor;
+    String bannerText;
+
+    if (bookingStatus == BookingStatus.completed) {
+      bannerBg = const Color(0xFFE8F7ED);
+      bannerIconBg = const Color(0xFF16A34A);
+      bannerIcon = Icons.task_alt_rounded;
+      bannerTextColor = const Color(0xFF166534);
+      bannerText = l10n.statusCompleted;
+    } else if (bookingStatus == BookingStatus.cancelled) {
+      bannerBg = const Color(0xFFFEF2F2);
+      bannerIconBg = const Color(0xFFDC2626);
+      bannerIcon = Icons.cancel_outlined;
+      bannerTextColor = const Color(0xFF991B1B);
+      bannerText = l10n.statusCancelled;
+    } else if (bookingStatus == BookingStatus.inProgress) {
+      bannerBg = const Color(0xFFEFF6FF);
+      bannerIconBg = const Color(0xFF2563EB);
+      bannerIcon = Icons.hourglass_top_rounded;
+      bannerTextColor = const Color(0xFF1E40AF);
+      bannerText = l10n.statusInProgress;
+    } else {
+      bannerBg = const Color(0xFFE8F7ED);
+      bannerIconBg = const Color(0xFF16A34A);
+      bannerIcon = Icons.check_rounded;
+      bannerTextColor = const Color(0xFF166534);
+      bannerText = l10n.jobAccepted;
+    }
 
     return NearFixTapSpotlight(
       child: Scaffold(
@@ -138,7 +187,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 1. Green "Request Accepted" Banner
+                          // 1. Status Banner
                           Container(
                             margin: const EdgeInsets.symmetric(
                               horizontal: 20,
@@ -149,7 +198,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                               vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFE8F7ED),
+                              color: bannerBg,
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: FittedBox(
@@ -160,13 +209,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                   Container(
                                     width: 26,
                                     height: 26,
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFF16A34A),
+                                    decoration: BoxDecoration(
+                                      color: bannerIconBg,
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Center(
+                                    child: Center(
                                       child: Icon(
-                                        Icons.check_rounded,
+                                        bannerIcon,
                                         color: Colors.white,
                                         size: 16,
                                       ),
@@ -174,11 +223,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                   ),
                                   const SizedBox(width: 10),
                                   Text(
-                                    l10n.jobAccepted,
-                                    style: const TextStyle(
+                                    bannerText,
+                                    style: TextStyle(
                                       fontSize: 17,
                                       fontWeight: FontWeight.w800,
-                                      color: Color(0xFF166534),
+                                      color: bannerTextColor,
                                       letterSpacing: -0.2,
                                     ),
                                   ),
@@ -445,82 +494,208 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             ),
                           ),
 
-                          // 4. Quote Status Card: "Awaiting Customer Approval" if sent, else "Quote not sent"
-                          Container(
-                            margin: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 8,
-                            ),
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: isQuoteSent
-                                  ? const Color(0xFFFFF3E6)
-                                  : const Color(0xFFF0F6FE),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isQuoteSent
-                                  ? const Color(0xFFFED7AA)
-                                  : const Color(0xFFBAE6FD),
-                                width: 1,
+                          // 4. Quote / Job Status Card
+                          if (bookingStatus == BookingStatus.completed)
+                            Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 8,
                               ),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 44,
-                                  height: 44,
-                                  decoration: BoxDecoration(
-                                    color: isQuoteSent
-                                        ? NearFixPalette.peachCream
-                                        : const Color(0xFFE0F2FE),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Center(
-                                    child: Icon(
-                                      isQuoteSent
-                                          ? Icons.schedule_rounded
-                                          : Icons.article_outlined,
-                                      color: isQuoteSent
-                                          ? NearFixPalette.vividOrange
-                                          : const Color(0xFF0284C7),
-                                      size: 24,
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0FDF4),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: const Color(0xFFBBF7D0),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFDCFCE7),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.task_alt_rounded,
+                                        color: Color(0xFF16A34A),
+                                        size: 24,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        isQuoteSent
-                                            ? l10n.awaitingCustomerApproval
-                                            : l10n.quoteNotSent,
-                                        style: const TextStyle(
-                                          fontSize: 15.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: NearFixPalette.navy,
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.statusCompleted,
+                                          style: const TextStyle(
+                                            fontSize: 15.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: NearFixPalette.navy,
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        isQuoteSent
-                                            ? 'Quote sent • Awaiting customer approval before starting work.'
-                                            : 'Start work after the customer approves your quote.',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w500,
-                                          color: NearFixPalette.slate,
-                                          height: 1.35,
+                                        const SizedBox(height: 3),
+                                        const Text(
+                                          'Service completed successfully.',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: NearFixPalette.slate,
+                                            height: 1.35,
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
+                                ],
+                              ),
+                            )
+                          else if (bookingStatus == BookingStatus.cancelled)
+                            Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 8,
+                              ),
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEF2F2),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: const Color(0xFFFECACA),
+                                  width: 1,
                                 ),
-                              ],
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEE2E2),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.cancel_outlined,
+                                        color: Color(0xFFDC2626),
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          l10n.statusCancelled,
+                                          style: const TextStyle(
+                                            fontSize: 15.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: NearFixPalette.navy,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          effectiveBooking?.cancellationReason ??
+                                              'Service request was cancelled.',
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: NearFixPalette.slate,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            Container(
+                              margin: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 8,
+                              ),
+                              padding: const EdgeInsets.all(16),
+                              decoration: BoxDecoration(
+                                color: isQuoteSent
+                                    ? const Color(0xFFFFF3E6)
+                                    : const Color(0xFFF0F6FE),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: isQuoteSent
+                                      ? const Color(0xFFFED7AA)
+                                      : const Color(0xFFBAE6FD),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: isQuoteSent
+                                          ? NearFixPalette.peachCream
+                                          : const Color(0xFFE0F2FE),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Center(
+                                      child: Icon(
+                                        isQuoteSent
+                                            ? Icons.schedule_rounded
+                                            : Icons.article_outlined,
+                                        color: isQuoteSent
+                                            ? NearFixPalette.vividOrange
+                                            : const Color(0xFF0284C7),
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          isQuoteSent
+                                              ? l10n.awaitingCustomerApproval
+                                              : l10n.quoteNotSent,
+                                          style: const TextStyle(
+                                            fontSize: 15.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: NearFixPalette.navy,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          isQuoteSent
+                                              ? 'Quote sent • Awaiting customer approval before starting work.'
+                                              : 'Start work after the customer approves your quote.',
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w500,
+                                            color: NearFixPalette.slate,
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
 
                           // 5. Action Button: Done
                           Padding(

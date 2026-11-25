@@ -15,6 +15,7 @@ import 'provider_profile_screen.dart';
 import '../models/demo_review.dart';
 import 'ratings_reviews_screen.dart';
 import 'upcoming_today_screen.dart';
+import 'provider_jobs_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
 import '../../earnings/services/demo_earnings_store.dart';
 
@@ -70,6 +71,31 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
   bool _isNavigatingToProfile = false;
   bool _isNavigatingToEarnings = false;
+  bool _isNavigatingToJobs = false;
+
+  Future<void> _openActiveJobs() async {
+    if (!mounted || _isNavigatingToJobs) return;
+    _isNavigatingToJobs = true;
+    try {
+      final isReduced =
+          MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      if (!isReduced) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) =>
+              const ProviderJobsScreen(initialShowActive: true),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _isNavigatingToJobs = false;
+        setState(() {});
+      }
+    }
+  }
 
   Future<void> _openEarnings({bool showBottomNav = false}) async {
     if (!mounted || _isNavigatingToEarnings) return;
@@ -238,8 +264,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                     valueText:
                                         '${BookingRepository.activeJobsCount}',
                                     label: l10n.statActiveJobs,
-                                    onTap: () =>
-                                        _showNotAvailable(context, 'Active Jobs'),
+                                    onTap: _openActiveJobs,
                                   ),
                                 ),
                               ],

@@ -204,6 +204,40 @@ class NearFixLocalizations {
   String get statusConfirmed => isTamil
       ? 'உறுதிப்படுத்தப்பட்டது'
       : (isSinhala ? 'තහවුරු කර ඇත' : 'Confirmed');
+  String get statusInProgress => isTamil
+      ? 'செயலில் உள்ளது'
+      : (isSinhala ? 'ක්‍රියාත්මකයි' : 'In Progress');
+  String get statusCompleted => isTamil
+      ? 'முடிந்தது'
+      : (isSinhala ? 'සම්පූර්ණයි' : 'Completed');
+  String get statusCancelled => isTamil
+      ? 'ரத்து செய்யப்பட்டது'
+      : (isSinhala ? 'අවලංගුයි' : 'Cancelled');
+
+  // --- My Jobs Filters & Empty States ---
+  String get filterConfirmed => statusConfirmed;
+  String get filterInProgress => statusInProgress;
+  String get filterCompleted => statusCompleted;
+  String get filterCancelled => statusCancelled;
+
+  String get noJobsAll => isTamil
+      ? 'பணிகள் எதுவும் காணப்படவில்லை'
+      : (isSinhala ? 'රැකියා කිසිවක් හමු නොවීය' : 'No jobs found');
+  String get noJobsConfirmed => isTamil
+      ? 'உறுதிப்படுத்தப்பட்ட பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'තහවුරු කළ රැකියා නොමැත' : 'No confirmed jobs');
+  String get noJobsInProgress => isTamil
+      ? 'செயலில் உள்ள பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'ක්‍රියාත්මක රැකියා නොමැත' : 'No jobs in progress');
+  String get noJobsCompleted => isTamil
+      ? 'முடிவடைந்த பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'සම්පූර්ණ කළ රැකියා නොමැත' : 'No completed jobs');
+  String get noJobsCancelled => isTamil
+      ? 'ரத்து செய்யப்பட்ட பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'අවලංගු කළ රැකියා නොමැත' : 'No cancelled jobs');
+  String get activeJobsViewActiveNotice => isTamil
+      ? 'செயலில் உள்ள பணிகளைக் காட்டுகிறது'
+      : (isSinhala ? 'ක්‍රියාකාරී රැකියා පෙන්වයි' : 'Showing Active Jobs');
 
   // --- Provider Profile ---
   String get providerProfile => isTamil
