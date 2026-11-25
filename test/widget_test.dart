@@ -65,22 +65,23 @@ void main() {
       },
     );
 
-    testWidgets('RescueLinkPreviewApp boots into RescueLink LK DonorHomeScreen', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets(
+      'RescueLinkPreviewApp boots into RescueLink LK DonorHomeScreen',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const RescueLinkPreviewApp());
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(const RescueLinkPreviewApp());
+        await tester.pumpAndSettle();
 
-      expect(find.text('Nearby Needs'), findsOneWidget);
-      expect(find.text('Mannar'), findsOneWidget);
-      expect(find.text('Food packs'), findsOneWidget);
-      expect(find.text('Drinking water'), findsOneWidget);
-    });
+        expect(find.text('Nearby Needs'), findsOneWidget);
+        expect(find.text('Mannar'), findsOneWidget);
+        expect(find.text('Food packs'), findsOneWidget);
+        expect(find.text('Drinking water'), findsOneWidget);
+      },
+    );
   });
 
   group('RescueLink LK Donor Module Workflow Tests', () {
@@ -136,7 +137,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Donation Details (Step 1 of 3)'), findsOneWidget);
+        expect(find.text('Donation Details'), findsOneWidget);
         expect(find.text('Food packs'), findsOneWidget);
         expect(find.text('Drinking water'), findsOneWidget);
 
@@ -157,6 +158,7 @@ void main() {
         await tester.enterText(quantityFields.first, '');
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text('Review Donation →'));
         await tester.tap(find.text('Review Donation →'));
         await tester.pumpAndSettle();
 
@@ -220,6 +222,121 @@ void main() {
     );
 
     testWidgets(
+      'Donation Details: Image 2 UI elements, dynamic date locking, conditional food pack & validations',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DonationDetailsScreen(
+              area: 'Mannar',
+              selectedItemTitles: ['Food packs'],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Header elements
+        expect(find.text('Donation Details'), findsOneWidget);
+        expect(find.byType(Image), findsWidgets);
+        expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+
+        // 2. Relief Centre card & Zero charges notice
+        expect(find.text('Mannar Relief Centre'), findsOneWidget);
+        expect(find.text('Mannar (Demonstration Centre)'), findsOneWidget);
+        expect(find.textContaining('100% Free of Charges'), findsOneWidget);
+
+        // 3. Edit items & quantities - 4 items present and empty
+        expect(find.text('Edit Items & Quantities'), findsOneWidget);
+        expect(find.text('Add Item'), findsOneWidget);
+        expect(find.text('Food packs'), findsOneWidget);
+        expect(find.text('Drinking water'), findsOneWidget);
+        expect(
+          find.textContaining(
+            RegExp(r'Clothing supplies', caseSensitive: false),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining(
+            RegExp(r'Sleeping supplies', caseSensitive: false),
+          ),
+          findsOneWidget,
+        );
+
+        // 4. Food Pack Type is HIDDEN initially (because Food packs quantity is 0)
+        expect(find.text('Food Pack Type (for food donations)'), findsNothing);
+
+        // 5. Supply Readiness: Ready to Donate is selected by default, date is locked
+        expect(find.text('Supply Readiness'), findsOneWidget);
+        expect(
+          find.text('Ready to Donate – Supplies available now'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Today'), findsWidgets);
+        expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
+
+        // Tapping Arranging Supplies unlocks date selection
+        await tester.tap(find.text('Arranging Supplies – Preparing items'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Date Selection (Arranging Supplies)'),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.edit_calendar_rounded), findsOneWidget);
+
+        // 6. Typing into Food packs dynamically displays Food Pack Type section
+        final textFormFields = find.byType(TextFormField);
+        await tester.enterText(textFormFields.first, '10');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Food Pack Type (for food donations)'),
+          findsOneWidget,
+        );
+        expect(find.text('Cooked / Perishable Food'), findsOneWidget);
+        expect(find.text('Dry / Sealed Food Packs'), findsOneWidget);
+        expect(find.text('Expected Food Ready Time'), findsOneWidget);
+
+        // Switching to Dry / Sealed hides time picker
+        await tester.tap(find.text('Dry / Sealed Food Packs'));
+        await tester.pumpAndSettle();
+        expect(find.text('Expected Food Ready Time'), findsNothing);
+
+        // 7. Pick-up requires phone number
+        await tester.tap(find.text('Request Pick-up'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Required for Pick-up / Optional for Drop-off'),
+          findsOneWidget,
+        );
+
+        // Attempting to proceed with empty phone number warns
+        await tester.ensureVisible(find.text('Review Donation →'));
+        await tester.tap(find.text('Review Donation →'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            'Contact number is required for volunteer pick-up coordination.',
+          ),
+          findsOneWidget,
+        );
+
+        // Enter valid Sri Lankan phone number into phone field
+        await tester.enterText(find.byType(TextFormField).last, '077 123 4567');
+        await tester.pumpAndSettle();
+
+        // Valid submission navigates to Review
+        await tester.ensureVisible(find.text('Review Donation →'));
+        await tester.tap(find.text('Review Donation →'));
+        await tester.pumpAndSettle();
+        expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'Full Workflow: Details -> Review -> Confirmation (Not Submitted)',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(800, 1600);
@@ -237,7 +354,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Donation Details (Step 1 of 3)'), findsOneWidget);
+        expect(find.text('Donation Details'), findsOneWidget);
 
         final quantityFields = find.byType(TextFormField);
 
