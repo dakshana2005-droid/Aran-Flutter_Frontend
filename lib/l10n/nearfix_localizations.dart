@@ -437,6 +437,89 @@ class NearFixLocalizations {
           ? 'සේවාවන් සාර්ථකව යාවත්කාලීන කරන ලදී'
           : 'Services updated successfully');
 
+  // --- Transport Fees (My Services) ---
+  String get transportFees => isTamil
+      ? 'போக்குவரத்து கட்டணங்கள்'
+      : (isSinhala ? 'ප්‍රවාහන ගාස්තු' : 'Transport Fees');
+  String get transportFeeSettings => isTamil
+      ? 'போக்குவரத்து கட்டண அமைப்புகள்'
+      : (isSinhala ? 'ප්‍රවාහන ගාස්තු සැකසුම්' : 'Transport Fee Settings');
+  String get transportFeeSettingsSubtitle => isTamil
+      ? 'வாடிக்கையாளர் முன்பதிவுகளுக்கு பயணக் கட்டணம் எவ்வாறு கணக்கிடப்படுகிறது என்பதை உள்ளமைக்கவும்'
+      : (isSinhala
+          ? 'පාරිභෝගික වෙන්කිරීම් සඳහා ප්‍රවාහන ගාස්තු ගණනය කරන ආකාරය සකසන්න'
+          : 'Configure how travel charges are calculated for customer bookings');
+  String get freeTransport => isTamil
+      ? 'இலவச போக்குவரத்து'
+      : (isSinhala ? 'නොමිලේ ප්‍රවාහනය' : 'Free Transport');
+  String get freeTransportSubtitle => isTamil
+      ? 'போக்குவரத்துக் கட்டணம் இல்லை.'
+      : (isSinhala ? 'ප්‍රවාහන ගාස්තු නොමැත.' : 'No transport charges.');
+  String get fixedFee => isTamil
+      ? 'நிலையான கட்டணம்'
+      : (isSinhala ? 'ස්ථාවර ගාස්තුව' : 'Fixed Fee');
+  String get fixedFeeSubtitle => isTamil
+      ? 'LKR இல் நிலையான போக்குவரத்துக் கட்டணம்.'
+      : (isSinhala
+          ? 'LKR වලින් ස්ථාවර ප්‍රවාහන ගාස්තුව.'
+          : 'Provider enters a fixed transport charge in LKR.');
+  String get distanceBasedFee => isTamil
+      ? 'தூரம் சார்ந்த கட்டணம்'
+      : (isSinhala ? 'දුර පදනම් කරගත් ගාස්තුව' : 'Distance-Based Fee');
+  String get distanceBasedFeeSubtitle => isTamil
+      ? 'அடிப்படை போக்குவரத்துக் கட்டணம் மற்றும் கிலோமீட்டருக்கான கட்டணம்.'
+      : (isSinhala
+          ? 'මූලික ප්‍රවාහන ගාස්තුව සහ කිලෝමීටරයකට ගාස්තුව.'
+          : 'Base transport fee plus charge per kilometre in LKR.');
+  String get fixedTransportFeeLabel => isTamil
+      ? 'நிலையான போக்குவரத்துக் கட்டணம் (LKR)'
+      : (isSinhala ? 'ස්ථාවර ප්‍රවාහන ගාස්තුව (LKR)' : 'Fixed Transport Fee (LKR)');
+  String get baseTransportFeeLabel => isTamil
+      ? 'அடிப்படை போக்குவரத்துக் கட்டணம் (LKR)'
+      : (isSinhala ? 'මූලික ප්‍රවාහන ගාස්තුව (LKR)' : 'Base Transport Fee (LKR)');
+  String get chargePerKmLabel => isTamil
+      ? 'கிலோமீட்டருக்கான கட்டணம் (LKR/km)'
+      : (isSinhala ? 'කිලෝමීටරයකට ගාස්තුව (LKR/km)' : 'Charge per Kilometre (LKR/km)');
+  String get previewDistance => isTamil
+      ? 'மாதிரி தூரம் (முன்னோட்டம்)'
+      : (isSinhala ? 'ආදර්ශ දුර (පෙරදසුන)' : 'Example Distance (Preview)');
+  String get previewDistanceNote => isTamil
+      ? 'முன்னோட்டக் கணக்கீட்டிற்கு மட்டுமே. உண்மையான பயண தூரம் முன்பதிவு அடிப்படையில் கணக்கிடப்படும்.'
+      : (isSinhala
+          ? 'පෙරදසුන් ගණනය සඳහා පමණි. සත්‍ය ගමන් දුර එක් එක් වෙන්කරවා ගැනීම අනුව තීරණය වේ.'
+          : 'Preview calculation only. Actual customer travel distance is determined per booking.');
+  String get estimatedTransportFee => isTamil
+      ? 'மதிப்பிடப்பட்ட போக்குவரத்துக் கட்டணம்'
+      : (isSinhala ? 'ඇස්තමේන්තුගත ප්‍රවාහන ගාස්තුව' : 'Estimated Transport Fee');
+  String get saveTransportFees => isTamil
+      ? 'போக்குவரத்து கட்டணங்களைச் சேமிக்கவும்'
+      : (isSinhala ? 'ප්‍රවාහන ගාස්තු සුරකින්න' : 'Save Transport Fees');
+  String get msgTransportFeesSavedSuccess => isTamil
+      ? 'போக்குவரத்து கட்டணங்கள் வெற்றிகரமாக சேமிக்கப்பட்டன'
+      : (isSinhala
+          ? 'ප්‍රවාහන ගාස්තු සාර්ථකව සුරකින ලදී'
+          : 'Transport fees saved successfully');
+  String get transportFeeHelpPaidOnly => isTamil
+      ? 'போக்குவரத்துக் கட்டணங்கள் கட்டண NearFix சேவைகளுக்கு மட்டுமே பொருந்தும்; RescueLink LK மனிதாபிமான உதவிக்கு ஒருபோதும் விதிக்கப்படாது.'
+      : (isSinhala
+          ? 'ප්‍රවාහන ගාස්තු අදාළ වන්නේ ගෙවීම් සහිත NearFix සේවාවන් සඳහා පමණක් වන අතර RescueLink LK මානුෂීය සහනාධාර සඳහා කිසි විටෙකත් අය නොකෙරේ.'
+          : 'Transport fees apply only to paid NearFix services and are never charged for RescueLink LK humanitarian assistance.');
+  String get localSimulationNotice => isTamil
+      ? 'தற்போதைய அமர்விற்கு உள்நாட்டில் சேமிக்கப்பட்டது (பின்னணி ஒத்திசைவு நிலுவையில் உள்ளது)'
+      : (isSinhala
+          ? 'වත්මන් සැසිය සඳහා සුරකින ලදී (පසුපස සමමුහුර්තකරණය සිදුවෙමින් පවතී)'
+          : 'Locally saved for current session (backend sync pending)');
+  String get errInvalidAmount => isTamil
+      ? 'செல்லுபடியான நேர்மறை தொகையை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'කරුණාකර වලංගු ධන මුදලක් ඇතුළත් කරන්න.'
+          : 'Please enter a valid positive amount.');
+  String get errEmptyAmount => isTamil
+      ? 'தேவையான கட்டணத் தொகையை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'කරුණාකර අවශ්‍ය ගාස්තු මුදල ඇතුළත් කරන්න.'
+          : 'Please enter the required transport fee.');
+
   String serviceTitle(String key) {
     switch (key) {
       case 'Plumbing':
