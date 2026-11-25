@@ -20,7 +20,14 @@ class NearFixServiceIcons {
       return Icons.local_laundry_service_rounded;
     }
 
-    // 2. Light Installation — Light bulb icon
+    // 2. Refrigerator Repair — Refrigerator icon
+    if (key.contains('refrigerator') ||
+        key.contains('fridge') ||
+        key.contains('freezer')) {
+      return Icons.kitchen_rounded;
+    }
+
+    // 3. Light Installation — Light bulb icon
     if (key.contains('light') ||
         key.contains('lamp') ||
         key.contains('bulb') ||
@@ -29,7 +36,7 @@ class NearFixServiceIcons {
       return Icons.lightbulb_outline_rounded;
     }
 
-    // 3. Tap Repair — Water tap or water drop icon
+    // 4. Tap Repair — Water tap or water drop icon
     if (key.contains('tap') ||
         key.contains('faucet') ||
         key.contains('water drop') ||
@@ -39,7 +46,7 @@ class NearFixServiceIcons {
       return Icons.water_drop_rounded;
     }
 
-    // 4. AC Repair — Air conditioner icon
+    // 5. AC Service / AC Repair — Air conditioner icon
     if (key.contains('ac ') ||
         key.contains('ac repair') ||
         key.contains('ac service') ||
@@ -50,7 +57,7 @@ class NearFixServiceIcons {
       return Icons.ac_unit_rounded;
     }
 
-    // 5. Electrical Repair — Electrical icon
+    // 6. Electrical Repair — Electrical icon
     if (key.contains('electr') ||
         key.contains('wiring') ||
         key.contains('circuit') ||
@@ -60,7 +67,7 @@ class NearFixServiceIcons {
       return Icons.bolt_rounded;
     }
 
-    // 6. Plumbing — Plumbing icon
+    // 7. Plumbing — Plumbing icon
     if (key.contains('plumb') ||
         key.contains('pipe') ||
         key.contains('drain') ||
@@ -68,7 +75,7 @@ class NearFixServiceIcons {
       return Icons.plumbing_rounded;
     }
 
-    // 7. Painting — Paint roller icon
+    // 8. Painting / House Painting — Paint roller icon
     if (key.contains('paint') ||
         key.contains('roller') ||
         key.contains('wall color') ||
@@ -76,7 +83,7 @@ class NearFixServiceIcons {
       return Icons.format_paint_rounded;
     }
 
-    // 8. Cleaning — Cleaning icon
+    // 9. Cleaning — Cleaning icon
     if (key.contains('clean') ||
         key.contains('maid') ||
         key.contains('sofa') ||
@@ -85,16 +92,29 @@ class NearFixServiceIcons {
       return Icons.cleaning_services_rounded;
     }
 
-    // 9. Carpentry — Carpenter tools icon
-    if (key.contains('carpent') ||
+    // 10. Carpentry / Furniture Assembly — Hammer / furniture icon
+    if (key.contains('furniture') ||
+        key.contains('assembly') ||
+        key.contains('chair') ||
+        key.contains('table') ||
+        key.contains('carpent') ||
         key.contains('wood') ||
-        key.contains('furniture') ||
         key.contains('door lock') ||
         key.contains('lock') ||
         key.contains('door') ||
         key.contains('timber') ||
         key.contains('handyman')) {
-      return Icons.carpenter_rounded;
+      return Icons.chair_rounded;
+    }
+
+    // 11. Garden Maintenance — Garden or plant icon
+    if (key.contains('garden') ||
+        key.contains('plant') ||
+        key.contains('grass') ||
+        key.contains('lawn') ||
+        key.contains('yard') ||
+        key.contains('landscap')) {
+      return Icons.yard_rounded;
     }
 
     // Suitable fallback icon for unknown services

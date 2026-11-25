@@ -130,7 +130,7 @@ void main() {
 
       // 5. Verify Upcoming Today Section
       expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('No upcoming jobs today'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
 
       // 6. Verify Bottom Navigation Bar
       expect(find.text('Home'), findsOneWidget);
@@ -232,7 +232,7 @@ void main() {
 
       // Upcoming Today should remain visible and accessible
       expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('No upcoming jobs today'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

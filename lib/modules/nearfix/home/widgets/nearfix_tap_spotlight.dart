@@ -324,11 +324,10 @@ class _NearFixTapSpotlightTargetState extends State<NearFixTapSpotlightTarget> {
     final spotlightState = NearFixTapSpotlight.maybeOf(context);
 
     if (widget.isNavigation) {
-      if (_isLocalNavigating || (spotlightState?.isNavigating ?? false)) {
+      if (_isLocalNavigating) {
         return;
       }
       _isLocalNavigating = true;
-      spotlightState?.setNavigating(true);
 
       NearFixTapSpotlight.trigger(
         context,
@@ -345,7 +344,6 @@ class _NearFixTapSpotlightTargetState extends State<NearFixTapSpotlightTarget> {
 
       if (!mounted) {
         _isLocalNavigating = false;
-        spotlightState?.setNavigating(false);
         return;
       }
 
@@ -357,7 +355,6 @@ class _NearFixTapSpotlightTargetState extends State<NearFixTapSpotlightTarget> {
         if (mounted) {
           spotlightState?.clearSpotlight();
           _isLocalNavigating = false;
-          spotlightState?.setNavigating(false);
         }
       }
     } else {
