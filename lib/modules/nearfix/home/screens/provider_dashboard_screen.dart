@@ -16,6 +16,7 @@ import '../models/demo_review.dart';
 import 'ratings_reviews_screen.dart';
 import 'upcoming_today_screen.dart';
 import 'provider_jobs_screen.dart';
+import 'provider_schedule_jobs_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
 import '../../earnings/services/demo_earnings_store.dart';
 
@@ -72,6 +73,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
   bool _isNavigatingToProfile = false;
   bool _isNavigatingToEarnings = false;
   bool _isNavigatingToJobs = false;
+  bool _isNavigatingToScheduleJobs = false;
 
   Future<void> _openActiveJobs() async {
     if (!mounted || _isNavigatingToJobs) return;
@@ -93,6 +95,26 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       if (mounted) {
         _isNavigatingToJobs = false;
         setState(() {});
+      }
+    }
+  }
+
+  Future<void> _openScheduleJobs({bool showBottomNav = true}) async {
+    if (!mounted || _isNavigatingToScheduleJobs) return;
+    _isNavigatingToScheduleJobs = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) =>
+              ProviderScheduleJobsScreen(showBottomNav: showBottomNav),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _isNavigatingToScheduleJobs = false;
+        setState(() {
+          _selectedNavIndex = 0;
+        });
       }
     }
   }
@@ -166,6 +188,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       setState(() {
         _selectedNavIndex = 0;
       });
+    } else if (index == 1) {
+      _openScheduleJobs(showBottomNav: true);
     } else if (index == 2) {
       _openEarnings(showBottomNav: true);
     } else if (index == 3) {

@@ -102,7 +102,10 @@ class UpcomingTodayScreen extends StatelessWidget {
 
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => JobDetailsScreen(request: request),
+        builder: (_) => JobDetailsScreen(
+          request: request,
+          booking: booking,
+        ),
       ),
     );
   }

@@ -239,6 +239,94 @@ class NearFixLocalizations {
       ? 'செயலில் உள்ள பணிகளைக் காட்டுகிறது'
       : (isSinhala ? 'ක්‍රියාකාරී රැකියා පෙන්වයි' : 'Showing Active Jobs');
 
+  // --- Bottom Nav Jobs (Schedule & History) ---
+  String get jobsScheduleSubtitle => isTamil
+      ? 'உங்கள் பணி அட்டவணை மற்றும் வரலாற்று விவரங்களை நிர்வகிக்கவும்'
+      : (isSinhala
+          ? 'ඔබගේ කාලසටහන සහ රැකියා ඉතිහාසය කළමනාකරණය කරන්න'
+          : 'Manage your schedule and job history');
+  String get searchJobs => isTamil
+      ? 'பணிகளைத் தேடுங்கள்'
+      : (isSinhala ? 'රැකියා සොයන්න' : 'Search Jobs');
+  String get searchJobsHint => isTamil
+      ? 'சேவை, இடம் அல்லது நிலை மூலம் தேடுங்கள்...'
+      : (isSinhala
+          ? 'සේවාව, ස්ථානය හෝ තත්ත්වය අනුව සොයන්න...'
+          : 'Search by service, location, or status...');
+  String get calendarToday => isTamil
+      ? 'இன்று'
+      : (isSinhala ? 'අද' : 'Today');
+  String get tabSchedule => isTamil
+      ? 'அட்டவணை'
+      : (isSinhala ? 'කාලසටහන' : 'Schedule');
+  String get tabUpcoming => isTamil
+      ? 'வரவிருப்பவை'
+      : (isSinhala ? 'ඉදිරියට එන' : 'Upcoming');
+  String get tabHistory => isTamil
+      ? 'வரலாறு'
+      : (isSinhala ? 'ඉතිහාසය' : 'History');
+  String get todaysSchedule => isTamil
+      ? 'இன்றைய அட்டவணை'
+      : (isSinhala ? 'අද කාලසටහන' : "Today's Schedule");
+  String get noJobsScheduledDate => isTamil
+      ? 'இந்த தேதியில் திட்டமிடப்பட்ட பணிகள் எதுவும் இல்லை'
+      : (isSinhala
+          ? 'මෙම දිනය සඳහා සැලසුම් කළ රැකියා නොමැත'
+          : 'No jobs scheduled for this date');
+  String get noUpcomingJobs => isTamil
+      ? 'வரவிருக்கும் பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'ඉදිරියට එන රැකියා නොමැත' : 'No upcoming jobs');
+  String get noJobHistory => isTamil
+      ? 'பணி வரலாறு எதுவும் இல்லை'
+      : (isSinhala ? 'රැකියා ඉතිහාසයක් නොමැත' : 'No job history');
+  String jobsCountBadge(int count) => isTamil
+      ? (count == 1 ? '1 பணி' : '$count பணிகள்')
+      : (isSinhala
+          ? (count == 1 ? 'රැකියා 1' : 'රැකියා $count')
+          : (count == 1 ? '1 Job' : '$count Jobs'));
+
+  // --- Customer Location & Contact (Job Details) ---
+  String get customerLocation => isTamil
+      ? 'வாடிக்கையாளர் இடம்'
+      : (isSinhala ? 'පාරිභෝගික ස්ථානය' : 'Customer Location');
+  String get locationLockedBeforeConfirmation => isTamil
+      ? 'முன்பதிவு உறுதிப்படுத்தப்பட்ட பின்னரே வாடிக்கையாளரின் இடம் கிடைக்கும்.'
+      : (isSinhala
+          ? 'වෙන්කරවා ගැනීම තහවුරු කළ පසු පාරිභෝගික ස්ථානය ලබා ගත හැක.'
+          : 'Customer location will be available after booking confirmation.');
+  String get getDirections => isTamil
+      ? 'திசைகளைப் பெறுங்கள்'
+      : (isSinhala ? 'දිශාවන් ලබා ගන්න' : 'Get Directions');
+  String get contactCustomer => isTamil
+      ? 'வாடிக்கையாளரைத் தொடர்புகொள்ளவும்'
+      : (isSinhala ? 'පාරිභෝගිකයා අමතන්න' : 'Contact Customer');
+  String get landmarkLabel => isTamil
+      ? 'அடையாளக் குறி'
+      : (isSinhala ? 'සලකුණ' : 'Landmark');
+  String get fullAddressLabel => isTamil
+      ? 'முழு சேவை முகவரி'
+      : (isSinhala ? 'සම්පූර්ණ සේවා ලිපිනය' : 'Full Service Address');
+  String get errLocationUnavailable => isTamil
+      ? 'சேவை இட விவரங்கள் தற்போது கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'සේවා ස්ථාන විස්තර දැනට ලබා ගත නොහැක.'
+          : 'Customer service location details unavailable.');
+  String get errContactUnavailable => isTamil
+      ? 'வாடிக்கையாளர் தொடர்பு விவரங்கள் தற்போது கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'පාරිභෝගික සම්බන්ධතා විස්තර දැනට ලබා ගත නොහැක.'
+          : 'Customer contact details are currently unavailable.');
+  String get unauthorizedAccess => isTamil
+      ? 'அங்கீகரிக்கப்படாத அணுகல்: நீங்கள் இந்தப் பணிக்கு ஒதுக்கப்பட்ட வழங்குநர் அல்ல.'
+      : (isSinhala
+          ? 'අනවසර ප්‍රවේශය: ඔබ මෙම වෙන්කිරීම සඳහා පවරා ඇති සේවාදායකයා නොවේ.'
+          : 'Unauthorized: You are not the assigned provider for this booking.');
+  String get cancelledAccessRestricted => isTamil
+      ? 'அணுகல் கட்டுப்படுத்தப்பட்டது: இந்த சேவை கோரிக்கை ரத்து செய்யப்பட்டுள்ளது.'
+      : (isSinhala
+          ? 'ප්‍රවේශය සීමා කර ඇත: මෙම සේවා ඉල්ලීම අවලංගු කර ඇත.'
+          : 'Access restricted: This service booking has been cancelled.');
+
   // --- Provider Profile ---
   String get providerProfile => isTamil
       ? 'சேவை வழங்குநர் சுயவிவரம்'

@@ -37,6 +37,14 @@ class BookingModel {
     this.cancelledBy,
     this.cancellationReason,
     this.refundStatus,
+    this.fullAddress,
+    this.landmark,
+    this.latitude,
+    this.longitude,
+    this.customerName,
+    this.customerPhone,
+    this.isContactAuthorized = true,
+    this.isLocationAuthorized = true,
   });
 
   final String id;
@@ -66,6 +74,14 @@ class BookingModel {
   final String? cancelledBy;
   final String? cancellationReason;
   final String? refundStatus;
+  final String? fullAddress;
+  final String? landmark;
+  final double? latitude;
+  final double? longitude;
+  final String? customerName;
+  final String? customerPhone;
+  final bool isContactAuthorized;
+  final bool isLocationAuthorized;
 
   /// Resolves service progress title dynamically:
   /// - Work in Progress
@@ -134,6 +150,14 @@ class BookingModel {
     String? cancelledBy,
     String? cancellationReason,
     String? refundStatus,
+    String? fullAddress,
+    String? landmark,
+    double? latitude,
+    double? longitude,
+    String? customerName,
+    String? customerPhone,
+    bool? isContactAuthorized,
+    bool? isLocationAuthorized,
   }) {
     return BookingModel(
       id: id ?? this.id,
@@ -166,6 +190,14 @@ class BookingModel {
       cancelledBy: cancelledBy ?? this.cancelledBy,
       cancellationReason: cancellationReason ?? this.cancellationReason,
       refundStatus: refundStatus ?? this.refundStatus,
+      fullAddress: fullAddress ?? this.fullAddress,
+      landmark: landmark ?? this.landmark,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      customerName: customerName ?? this.customerName,
+      customerPhone: customerPhone ?? this.customerPhone,
+      isContactAuthorized: isContactAuthorized ?? this.isContactAuthorized,
+      isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
     );
   }
 
@@ -198,6 +230,14 @@ class BookingModel {
       'cancelledBy': cancelledBy,
       'cancellationReason': cancellationReason,
       'refundStatus': refundStatus,
+      'fullAddress': fullAddress,
+      'landmark': landmark,
+      'latitude': latitude,
+      'longitude': longitude,
+      'customerName': customerName,
+      'customerPhone': customerPhone,
+      'isContactAuthorized': isContactAuthorized,
+      'isLocationAuthorized': isLocationAuthorized,
     };
   }
 
@@ -243,6 +283,14 @@ class BookingModel {
       cancelledBy: json['cancelledBy'] as String?,
       cancellationReason: json['cancellationReason'] as String?,
       refundStatus: json['refundStatus'] as String?,
+      fullAddress: json['fullAddress'] as String?,
+      landmark: json['landmark'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      customerName: json['customerName'] as String?,
+      customerPhone: json['customerPhone'] as String?,
+      isContactAuthorized: (json['isContactAuthorized'] as bool?) ?? true,
+      isLocationAuthorized: (json['isLocationAuthorized'] as bool?) ?? true,
     );
   }
 }

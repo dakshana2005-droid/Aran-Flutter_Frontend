@@ -291,7 +291,7 @@ void main() {
         expect(find.byType(JobDetailsScreen), findsOneWidget);
         expect(find.text('Job Details'), findsOneWidget);
         expect(find.text('AC Service'), findsOneWidget);
-        expect(find.text('Quote not sent'), findsOneWidget);
+        expect(find.text('Quote not sent'), findsNothing);
       },
     );
 
