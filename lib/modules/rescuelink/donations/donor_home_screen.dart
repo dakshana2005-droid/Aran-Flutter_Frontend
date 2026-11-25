@@ -244,7 +244,9 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         child: SingleChildScrollView(
                           controller: _scrollController,
                           physics: const BouncingScrollPhysics(),
-                          padding: const EdgeInsets.only(bottom: 110),
+                          padding: EdgeInsets.only(
+                            bottom: 120 + MediaQuery.paddingOf(context).bottom,
+                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -400,7 +402,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         'RescueLink ',
                         style: TextStyle(
                           color: _navy,
-                          fontSize: 20,
+                          fontSize: 21,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.5,
                         ),
@@ -409,7 +411,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         'LK',
                         style: TextStyle(
                           color: _teal,
-                          fontSize: 20,
+                          fontSize: 21,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.5,
                         ),
@@ -425,7 +427,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                     'Relief • Donate • Support',
                     style: TextStyle(
                       color: _navy,
-                      fontSize: 11,
+                      fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.2,
                     ),
@@ -444,7 +446,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                 const Icon(
                   Icons.shopping_cart_outlined,
                   color: _navy,
-                  size: 21,
+                  size: 22,
                 ),
                 Positioned(
                   top: -6,
@@ -464,7 +466,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         '$cartCount',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 9.5,
+                          fontSize: 10,
                           fontWeight: FontWeight.w900,
                           height: 1,
                         ),
@@ -523,8 +525,8 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
         child: Container(
-          width: 40,
-          height: 40,
+          width: 42,
+          height: 42,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: const Color(0xFFE2EFEB), width: 1),
@@ -549,120 +551,126 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   Widget _buildHeroBanner() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: SizedBox(
-        height: 180,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            // Original Image 1 Illustration positioned behind and to the right
-            // Scaled naturally preserving aspect ratio matching Reference Image 2
-            Positioned(
-              right: -12,
-              top: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: SizedBox(
-                  height: 180,
-                  child: Image.asset(
-                    _heroOriginalAsset,
-                    fit: BoxFit.fitHeight,
-                    alignment: Alignment.centerRight,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const SizedBox(),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final textScaler = MediaQuery.textScalerOf(context);
+          final scale = textScaler.scale(1.0);
+
+          // Generous responsive banner height allowing text and illustration to coexist without overlap
+          final double bannerHeight = (scale > 1.15)
+              ? (width < 340 ? 250.0 : 235.0)
+              : (width < 340 ? 225.0 : 210.0);
+
+          return SizedBox(
+            height: bannerHeight,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // Original Image 1 Disaster Relief Illustration positioned across the banner
+                // With bottom waves naturally flowing along the lower boundary matching Reference Image 2
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      _heroOriginalAsset,
+                      fit: BoxFit.fitWidth,
+                      alignment: Alignment.bottomCenter,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox(),
+                    ),
                   ),
                 ),
-              ),
-            ),
 
-            // Left Hero Content (Heading, Subtitle, CTA Button)
-            Positioned(
-              left: 0,
-              top: 6,
-              bottom: 4,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 195),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            'Support',
-                            style: TextStyle(
-                              color: _navy,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              height: 1.1,
+                // Left Hero Content (Heading: 26-28 sp, Subtitle: 14 sp, Button: 16 sp)
+                Positioned(
+                  left: 0,
+                  top: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: width > 400
+                              ? width * 0.55
+                              : (width > 340 ? width * 0.60 : width * 0.68),
+                        ),
+                        child: const Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Support',
+                              style: TextStyle(
+                                color: _navy,
+                                fontSize: 27,
+                                fontWeight: FontWeight.w900,
+                                height: 1.15,
+                              ),
                             ),
-                          ),
-                          const Text(
-                            'Relief Efforts',
-                            style: TextStyle(
-                              color: _navy,
-                              fontSize: 24,
-                              fontWeight: FontWeight.w900,
-                              height: 1.1,
-                              letterSpacing: -0.5,
+                            Text(
+                              'Relief Efforts',
+                              style: TextStyle(
+                                color: _navy,
+                                fontSize: 27,
+                                fontWeight: FontWeight.w900,
+                                height: 1.15,
+                                letterSpacing: -0.5,
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 165),
-                            child: const Text(
+                            SizedBox(height: 6),
+                            Text(
                               'Donors and volunteers –\nstrengthening communities\nin need.',
                               style: TextStyle(
                                 color: Color(0xFF1E3A5F),
-                                fontSize: 11,
-                                height: 1.25,
+                                fontSize: 14,
+                                height: 1.3,
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 12),
 
-                    // Get Started → Button
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: _scrollToContent,
-                        borderRadius: BorderRadius.circular(22),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 7.5,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [_teal, _emeraldTeal],
+                      // Get Started → Button: 16 sp with comfortable touch area
+                      Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          onTap: _scrollToContent,
+                          borderRadius: BorderRadius.circular(24),
+                          child: Container(
+                            constraints: const BoxConstraints(minHeight: 44),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 10,
                             ),
-                            borderRadius: BorderRadius.circular(22),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x33007C80),
-                                blurRadius: 8,
-                                offset: Offset(0, 3),
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [_teal, _emeraldTeal],
                               ),
-                            ],
-                          ),
-                          child: const FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x33007C80),
+                                  blurRadius: 8,
+                                  offset: Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: const Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
                                   'Get Started →',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize: 12,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.2,
                                   ),
                                 ),
                               ],
@@ -670,13 +678,13 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                           ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -724,33 +732,67 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   // ============================================================================
 
   Widget _buildRoleSwitcher() {
-    return Row(
-      children: [
-        // Donors Card
-        Expanded(
-          child: _buildRoleCard(
-            title: 'Donors',
-            caption: 'Support relief through essential contributions.',
-            imageAsset: _donorsIconAsset,
-            fallbackIcon: Icons.inventory_2_outlined,
-            onTap: _scrollToContent,
-          ),
-        ),
-        const SizedBox(width: 12),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScaler = MediaQuery.textScalerOf(context);
+        final scale = textScaler.scale(1.0);
+        final bool isVeryNarrow =
+            constraints.maxWidth < 310 ||
+            (scale > 1.25 && constraints.maxWidth < 360);
 
-        // Volunteers Card
-        Expanded(
-          child: _buildRoleCard(
-            title: 'Volunteers',
-            caption: 'Take action and serve communities in need.',
-            imageAsset: _volunteersIconAsset,
-            fallbackIcon: Icons.groups_outlined,
-            onTap: () => _message(
-              'Volunteer assignments are active in RescueLink LK Volunteer mode.',
+        if (isVeryNarrow) {
+          return Column(
+            children: [
+              _buildRoleCard(
+                title: 'Donors',
+                caption: 'Support relief through essential contributions.',
+                imageAsset: _donorsIconAsset,
+                fallbackIcon: Icons.inventory_2_outlined,
+                onTap: _scrollToContent,
+              ),
+              const SizedBox(height: 10),
+              _buildRoleCard(
+                title: 'Volunteers',
+                caption: 'Take action and serve communities in need.',
+                imageAsset: _volunteersIconAsset,
+                fallbackIcon: Icons.groups_outlined,
+                onTap: () => _message(
+                  'Volunteer assignments are active in RescueLink LK Volunteer mode.',
+                ),
+              ),
+            ],
+          );
+        }
+
+        return Row(
+          children: [
+            // Donors Card
+            Expanded(
+              child: _buildRoleCard(
+                title: 'Donors',
+                caption: 'Support relief through essential contributions.',
+                imageAsset: _donorsIconAsset,
+                fallbackIcon: Icons.inventory_2_outlined,
+                onTap: _scrollToContent,
+              ),
             ),
-          ),
-        ),
-      ],
+            const SizedBox(width: 10),
+
+            // Volunteers Card
+            Expanded(
+              child: _buildRoleCard(
+                title: 'Volunteers',
+                caption: 'Take action and serve communities in need.',
+                imageAsset: _volunteersIconAsset,
+                fallbackIcon: Icons.groups_outlined,
+                onTap: () => _message(
+                  'Volunteer assignments are active in RescueLink LK Volunteer mode.',
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -767,7 +809,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          padding: const EdgeInsets.fromLTRB(8, 12, 6, 12),
           decoration: _cardDecoration(),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
@@ -776,25 +818,25 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
-                  width: 38,
-                  height: 38,
+                  width: 36,
+                  height: 36,
                   decoration: BoxDecoration(
                     color: _paleAqua,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Image.asset(
                     imageAsset,
-                    width: 38,
-                    height: 38,
+                    width: 36,
+                    height: 36,
                     fit: BoxFit.cover,
                     errorBuilder: (context, error, stackTrace) =>
                         Icon(fallbackIcon, color: _teal, size: 22),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 7),
 
-              // Title and Caption
+              // Title: 16 sp, Caption: 13.5 sp
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -804,8 +846,9 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                       title,
                       style: const TextStyle(
                         color: _navy,
-                        fontSize: 14.5,
+                        fontSize: 16,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -813,18 +856,18 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                       caption,
                       style: const TextStyle(
                         color: _secondary,
-                        fontSize: 9.5,
+                        fontSize: 13.5,
                         fontWeight: FontWeight.w500,
-                        height: 1.2,
+                        height: 1.25,
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
+              const SizedBox(width: 3),
 
               // Navy right-chevron
-              const Icon(Icons.chevron_right_rounded, color: _navy, size: 20),
+              const Icon(Icons.chevron_right_rounded, color: _navy, size: 18),
             ],
           ),
         ),
@@ -866,7 +909,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
             ),
           ),
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
 
         // Title with "Nearby Needs" pill and Subtitle
         Expanded(
@@ -874,25 +917,25 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Relief Hub',
-                      style: TextStyle(
-                        color: _navy,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.3,
-                      ),
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  const Text(
+                    'Relief Hub',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.3,
                     ),
-                    const SizedBox(width: 8),
-                    Container(
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
+                        horizontal: 7,
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
@@ -902,45 +945,46 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.location_on, size: 11, color: _teal),
+                          Icon(Icons.location_on, size: 12, color: _teal),
                           SizedBox(width: 2),
                           Text(
                             'Nearby Needs',
                             style: TextStyle(
                               color: _teal,
-                              fontSize: 10.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 2),
               const Text(
                 'Current needs from nearby relief centres.',
                 style: TextStyle(
                   color: _secondary,
-                  fontSize: 11,
+                  fontSize: 14,
                   fontWeight: FontWeight.w500,
                 ),
               ),
             ],
           ),
         ),
+        const SizedBox(width: 6),
 
-        // "View Map" Outlined Rounded Button with folded-map icon
+        // "View Map" Outlined Rounded Button with comfortable touch area
         OutlinedButton.icon(
           onPressed: () => _message(
             'Interactive Relief Map is available in connected mode.',
           ),
-          icon: const Icon(Icons.map_outlined, size: 16, color: _teal),
+          icon: const Icon(Icons.map_outlined, size: 15, color: _teal),
           label: const Text(
             'View Map',
             style: TextStyle(
-              fontSize: 12,
+              fontSize: 13,
               fontWeight: FontWeight.w800,
               color: _teal,
             ),
@@ -949,8 +993,8 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
             side: const BorderSide(color: _teal, width: 1.2),
             shape: const StadiumBorder(),
             backgroundColor: const Color(0xFFF0FBFC),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            minimumSize: Size.zero,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            minimumSize: const Size(0, 38),
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         ),
@@ -968,17 +1012,17 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           borderRadius: BorderRadius.circular(20),
           onTap: () => _open(widget.onChangeArea, 'Area selection'),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.location_on, size: 16, color: _teal),
+                const Icon(Icons.location_on, size: 18, color: _teal),
                 const SizedBox(width: 4),
                 Text(
                   widget.area,
                   style: const TextStyle(
                     color: _navy,
-                    fontSize: 13.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -986,7 +1030,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                 const Icon(
                   Icons.keyboard_arrow_down_rounded,
                   color: _teal,
-                  size: 18,
+                  size: 20,
                 ),
               ],
             ),
@@ -1024,109 +1068,32 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
             borderRadius: BorderRadius.circular(20),
             onTap: () => _toggle(title),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              child: Row(
-                children: [
-                  // Item Photo on the left with rounded corners matching Image 2
-                  ClipRRect(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: LayoutBuilder(
+                builder: (context, cardConstraints) {
+                  final textScaler = MediaQuery.textScalerOf(context);
+                  final scale = textScaler.scale(1.0);
+                  // Wrap to stacked badge row only on extremely cramped screens (width < 310 or large text scale)
+                  final bool isTight =
+                      cardConstraints.maxWidth < 310 ||
+                      (scale > 1.2 && cardConstraints.maxWidth < 370);
+
+                  final photoWidget = ClipRRect(
                     borderRadius: BorderRadius.circular(14),
                     child: Container(
-                      width: 74,
-                      height: 52,
+                      width: 64,
+                      height: 48,
                       color: const Color(0xFFF7FDFC),
                       child: Image.asset(
                         asset,
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
-                            Icon(fallbackIcon, size: 28, color: _teal),
+                            Icon(fallbackIcon, size: 26, color: _teal),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
+                  );
 
-                  // Item Details Column with fitted scale down
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              color: _navy,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.home_work_outlined,
-                                size: 13,
-                                color: _teal,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                locationText,
-                                style: const TextStyle(
-                                  color: _secondary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Thin vertical teal separator matching Image 2
-                  Container(
-                    width: 1,
-                    height: 24,
-                    color: const Color(0xFF007C80).withValues(alpha: 0.3),
-                  ),
-                  const SizedBox(width: 6),
-
-                  // Quantity Badge matching Image 2
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 110),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 4.5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: badgeBg,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          badgeText,
-                          style: TextStyle(
-                            color: badgeFg,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-
-                  // Circular Teal Selection Control matching Image 2
-                  AnimatedContainer(
+                  final checkmarkWidget = AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
                     width: 24,
                     height: 24,
@@ -1141,8 +1108,164 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                     child: selected
                         ? const Icon(Icons.check, color: Colors.white, size: 15)
                         : null,
-                  ),
-                ],
+                  );
+
+                  final badgeWidget = Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 5,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: badgeBg,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      badgeText,
+                      style: TextStyle(
+                        color: badgeFg,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  );
+
+                  if (isTight) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        photoWidget,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                style: const TextStyle(
+                                  color: _navy,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.home_work_outlined,
+                                    size: 14,
+                                    color: _teal,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      locationText,
+                                      style: const TextStyle(
+                                        color: _secondary,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: badgeWidget,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  checkmarkWidget,
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+
+                  return Row(
+                    children: [
+                      photoWidget,
+                      const SizedBox(width: 6),
+
+                      // Title & Location
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                color: _navy,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 2),
+                            Row(
+                              children: [
+                                const Icon(
+                                  Icons.home_work_outlined,
+                                  size: 13,
+                                  color: _teal,
+                                ),
+                                const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    locationText,
+                                    style: const TextStyle(
+                                      color: _secondary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+
+                      // Divider
+                      Container(
+                        width: 1,
+                        height: 24,
+                        color: const Color(0xFF007C80).withValues(alpha: 0.3),
+                      ),
+                      const SizedBox(width: 4),
+
+                      // Quantity badge with fixed maximum width so it never starves Expanded
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 108),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: badgeWidget,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+
+                      // Checkbox
+                      checkmarkWidget,
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -1188,20 +1311,20 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
 
               Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 12,
+                  horizontal: 14,
+                  vertical: 14,
                 ),
                 child: Row(
                   children: [
                     // Donation supply box illustration on the left
                     Image.asset(
                       _suppliesBoxAsset,
-                      height: 54,
-                      width: 58,
+                      height: 56,
+                      width: 60,
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) => Container(
-                        width: 54,
-                        height: 50,
+                        width: 56,
+                        height: 52,
                         decoration: BoxDecoration(
                           color: _paleAqua,
                           borderRadius: BorderRadius.circular(12),
@@ -1209,13 +1332,13 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         child: const Icon(
                           Icons.volunteer_activism_rounded,
                           color: _teal,
-                          size: 26,
+                          size: 28,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
 
-                    // Content: Heading & exact requested caption
+                    // Content: Heading: 20 sp, Caption: 14 sp
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,18 +1347,19 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                             'I Have Supplies',
                             style: TextStyle(
                               color: _navy,
-                              fontSize: 16,
+                              fontSize: 20,
                               fontWeight: FontWeight.w800,
+                              letterSpacing: -0.3,
                             ),
                           ),
-                          SizedBox(height: 2),
+                          SizedBox(height: 3),
                           Text(
                             'Offer items for any nearby relief center to accept.',
                             style: TextStyle(
                               color: _secondary,
-                              fontSize: 11,
+                              fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              height: 1.25,
+                              height: 1.3,
                             ),
                           ),
                         ],
@@ -1251,14 +1375,14 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         onTap: _openOfferSupplies,
                         customBorder: const CircleBorder(),
                         child: const SizedBox(
-                          width: 36,
-                          height: 36,
+                          width: 42,
+                          height: 42,
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
                               Icon(
                                 Icons.arrow_forward_rounded,
-                                size: 19,
+                                size: 22,
                                 color: Colors.white,
                               ),
                               // Accessibility / test anchor
@@ -1313,25 +1437,29 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         style: TextButton.styleFrom(
           foregroundColor: Colors.white,
           disabledForegroundColor: const Color(0xFFF2F7F7),
-          minimumSize: const Size.fromHeight(50),
+          minimumSize: const Size.fromHeight(54),
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(28),
           ),
         ),
-        child: const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'Continue Donation',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.2,
+        child: const FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'Continue Donation',
+                style: TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
               ),
-            ),
-            SizedBox(width: 8),
-            Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
-          ],
+              SizedBox(width: 8),
+              Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 21),
+            ],
+          ),
         ),
       ),
     );
@@ -1356,52 +1484,55 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         ],
       ),
       clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // Subtle aqua wave decoration along the lower edge matching Image 2
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 12,
-            child: CustomPaint(painter: _CardBottomWavePainter()),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            child: Row(
-              children: [
-                _navDockItem(
-                  label: 'Home',
-                  icon: Icons.home_rounded,
-                  active: true,
-                  onTap: () {},
-                ),
-                _navDockItem(
-                  label: 'Donations',
-                  icon: Icons.favorite_border_rounded,
-                  secondaryIcon: Icons.fact_check_outlined,
-                  active: false,
-                  onTap: _openDonations,
-                ),
-                _navDockItem(
-                  label: 'Activity',
-                  icon: Icons.show_chart_rounded,
-                  active: false,
-                  onTap: () => _message(
-                    'Donation Activity tracker will be available in connected mode.',
-                  ),
-                ),
-                _navDockItem(
-                  label: 'Profile',
-                  icon: Icons.person_outline_rounded,
-                  active: false,
-                  onTap: _openProfile,
-                ),
-              ],
+      child: SafeArea(
+        top: false,
+        child: Stack(
+          children: [
+            // Subtle aqua wave decoration along the lower edge matching Image 2
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 12,
+              child: CustomPaint(painter: _CardBottomWavePainter()),
             ),
-          ),
-        ],
+
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  _navDockItem(
+                    label: 'Home',
+                    icon: Icons.home_rounded,
+                    active: true,
+                    onTap: () {},
+                  ),
+                  _navDockItem(
+                    label: 'Donations',
+                    icon: Icons.favorite_border_rounded,
+                    secondaryIcon: Icons.fact_check_outlined,
+                    active: false,
+                    onTap: _openDonations,
+                  ),
+                  _navDockItem(
+                    label: 'Activity',
+                    icon: Icons.show_chart_rounded,
+                    active: false,
+                    onTap: () => _message(
+                      'Donation Activity tracker will be available in connected mode.',
+                    ),
+                  ),
+                  _navDockItem(
+                    label: 'Profile',
+                    icon: Icons.person_outline_rounded,
+                    active: false,
+                    onTap: _openProfile,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1442,7 +1573,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         label,
                         style: TextStyle(
                           color: active ? _teal : _navy,
-                          fontSize: 11,
+                          fontSize: 12,
                           fontWeight: active
                               ? FontWeight.w800
                               : FontWeight.w600,
