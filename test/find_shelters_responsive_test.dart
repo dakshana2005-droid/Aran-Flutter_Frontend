@@ -47,6 +47,15 @@ void main() {
         expect(find.text('Locate active safe zones near you.'), findsOneWidget);
         expect(find.text('Active Safe Zones (3)'), findsOneWidget);
 
+        // Verify introduction starts below header with at least 12px spacing
+        final headerLogo = tester.getRect(find.textContaining('RescueLink'));
+        final backBtn = tester.getRect(find.byIcon(Icons.arrow_back_rounded));
+        final titleRect = tester.getRect(find.text('Find Shelters'));
+        final headerBottom = backBtn.bottom > headerLogo.bottom
+            ? backBtn.bottom
+            : headerLogo.bottom;
+        expect(titleRect.top, greaterThanOrEqualTo(headerBottom + 12.0));
+
         // 6. Test search filtering
         final searchField = find.byType(TextField);
         expect(searchField, findsOneWidget);
@@ -97,6 +106,33 @@ void main() {
       },
     );
   }
+
+  testWidgets('debug coordinates at 393x852', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(393, 852);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: FindSheltersScreen()));
+    await tester.pumpAndSettle();
+
+    final headerLogo = tester.getRect(find.textContaining('RescueLink'));
+    final title = tester.getRect(find.text('Find Shelters'));
+    final subtitle = tester.getRect(
+      find.text('Locate active safe zones near you.'),
+    );
+    final backBtn = tester.getRect(find.byIcon(Icons.arrow_back_rounded));
+
+    // Assert that the Find Shelters introduction starts BELOW the RescueLink header
+    // with at least 12px spacing
+    final headerBottom = backBtn.bottom > headerLogo.bottom
+        ? backBtn.bottom
+        : headerLogo.bottom;
+    expect(title.top, greaterThanOrEqualTo(headerBottom + 12.0));
+    expect(subtitle.top, greaterThan(title.bottom));
+  });
 
   test('ShelterModel records have clean distances and valid properties', () {
     expect(ShelterModel.demoShelters.length, 3);

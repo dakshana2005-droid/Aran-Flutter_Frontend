@@ -1,9 +1,14 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:aran/main.dart';
+import 'package:aran/rescuelink_preview.dart';
 import 'package:aran/app/app.dart' show AranApp;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aran/modules/rescuelink/donations/donation_needs_screen.dart';
 import 'package:aran/modules/rescuelink/donations/donor_home_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -34,6 +39,41 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(const MyApp());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Nearby Needs'), findsOneWidget);
+      expect(find.text('Mannar'), findsOneWidget);
+      expect(find.text('Food packs'), findsOneWidget);
+      expect(find.text('Drinking water'), findsOneWidget);
+    });
+
+    testWidgets(
+      'RescueLinkPreviewApp boots into RescueLink LK DonorHomeScreen',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1200);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(const RescueLinkPreviewApp());
+        await tester.pumpAndSettle();
+
+        expect(find.text('Nearby Needs'), findsOneWidget);
+        expect(find.text('Mannar'), findsOneWidget);
+        expect(find.text('Food packs'), findsOneWidget);
+        expect(find.text('Drinking water'), findsOneWidget);
+      },
+    );
+
+    testWidgets('RescueLinkPreviewApp boots into RescueLink LK DonorHomeScreen', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const RescueLinkPreviewApp());
       await tester.pumpAndSettle();
 
       expect(find.text('Nearby Needs'), findsOneWidget);
@@ -726,6 +766,98 @@ void main() {
         expect(find.text('Volunteers'), findsOneWidget);
         expect(find.text('Nearby Needs'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'DonorHomeScreen: Responsive testing on 320x640, 360x800, 393x852, 430x932, 1.3x text scale, and capture screenshots',
+      (WidgetTester tester) async {
+        final screenSizes = [
+          const Size(320, 640),
+          const Size(360, 800),
+          const Size(393, 852),
+          const Size(430, 932),
+        ];
+
+        for (final size in screenSizes) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+
+          final repaintKey = GlobalKey();
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: RepaintBoundary(
+                key: repaintKey,
+                child: const DonorHomeScreen(),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Verify key elements exist and render with zero exceptions
+          expect(find.text('RescueLink '), findsOneWidget);
+          expect(find.text('Support'), findsOneWidget);
+          expect(find.text('Relief Efforts'), findsOneWidget);
+          expect(find.text('Donors'), findsOneWidget);
+          expect(find.text('Volunteers'), findsOneWidget);
+          expect(find.text('Nearby Needs'), findsOneWidget);
+          expect(find.text('Food packs'), findsOneWidget);
+          expect(find.text('Drinking water'), findsOneWidget);
+          expect(find.text('Clothing Supplies'), findsOneWidget);
+          expect(find.text('Continue Donation'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+
+          // Capture screenshot for 360, 393, and 430px
+          final widthInt = size.width.round();
+          if (widthInt == 360 || widthInt == 393 || widthInt == 430) {
+            await tester.runAsync(() async {
+              try {
+                final boundary =
+                    repaintKey.currentContext?.findRenderObject()
+                        as RenderRepaintBoundary?;
+                if (boundary != null) {
+                  final image = await boundary.toImage(pixelRatio: 1.0);
+                  final byteData = await image.toByteData(
+                    format: ui.ImageByteFormat.png,
+                  );
+                  if (byteData != null) {
+                    final artifactDir = Directory(
+                      'C:/Users/Pc/.gemini/antigravity/brain/35eaf93a-b1b4-47cb-aa73-5e7fe5f79871',
+                    );
+                    if (!artifactDir.existsSync()) {
+                      artifactDir.createSync(recursive: true);
+                    }
+                    final file = File(
+                      '${artifactDir.path}/donor_home_${widthInt}px.png',
+                    );
+                    file.writeAsBytesSync(byteData.buffer.asUint8List());
+                  }
+                }
+              } catch (_) {}
+            });
+          }
+        }
+
+        // Test 1.3x system text scaling on 360x800 and 393x852
+        for (final size in [const Size(360, 800), const Size(393, 852)]) {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1.0;
+          tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+
+          await tester.pumpWidget(const MaterialApp(home: DonorHomeScreen()));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Support'), findsOneWidget);
+          expect(find.text('Relief Efforts'), findsOneWidget);
+          expect(find.text('Donors'), findsOneWidget);
+          expect(find.text('Volunteers'), findsOneWidget);
+          expect(find.text('Food packs'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        }
+
+        tester.platformDispatcher.clearTextScaleFactorTestValue();
+        tester.view.resetPhysicalSize();
       },
     );
 
