@@ -342,7 +342,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -380,89 +380,94 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // ==========================================================================
 
   Widget _topHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // White rounded back button with teal arrow
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              elevation: 0,
-              child: InkWell(
+    return Container(
+      color: RescueLinkColors.background,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: SizedBox(
+        height: 44,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // White rounded back button with teal arrow
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Material(
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => Navigator.of(context).pop(),
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E9F0)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF071B4D).withValues(alpha: 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: RescueLinkColors.teal,
-                    size: 24,
+                elevation: 0,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E9F0)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF071B4D)
+                              .withValues(alpha: 0.04),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: RescueLinkColors.teal,
+                      size: 24,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
 
-          // Centered RescueLink LK branding
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset(
-                RescueLinkAssets.logo,
-                width: 38,
-                height: 38,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) {
-                  return const Icon(
-                    Icons.health_and_safety_rounded,
-                    size: 34,
-                    color: RescueLinkColors.teal,
-                  );
-                },
-              ),
-              const SizedBox(width: 8),
-              const Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'RescueLink ',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.navy,
-                      ),
-                    ),
-                    TextSpan(
-                      text: 'LK',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.teal,
-                      ),
-                    ),
-                  ],
+            // Centered RescueLink LK branding
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(
+                  RescueLinkAssets.logo,
+                  width: 38,
+                  height: 38,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(
+                      Icons.health_and_safety_rounded,
+                      size: 34,
+                      color: RescueLinkColors.teal,
+                    );
+                  },
                 ),
-              ),
-            ],
-          ),
-        ],
+                const SizedBox(width: 8),
+                const Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'RescueLink ',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: RescueLinkColors.navy,
+                        ),
+                      ),
+                      TextSpan(
+                        text: 'LK',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: RescueLinkColors.teal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -478,15 +483,15 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
         final isCompact = availableWidth < 360;
 
         // Right-side medical tent artwork responsive sizing (aspect ratio 1.74: 1024x588)
-        final tentWidth = (availableWidth * 0.32).clamp(105.0, 135.0);
+        final tentWidth = (availableWidth * 0.29).clamp(94.0, 128.0);
         final tentHeight = tentWidth / 1.74;
 
-        // Enlarged mint icon container (60x60, 54x54 on compact)
-        final iconBoxSize = isCompact ? 54.0 : 60.0;
-        final iconRadius = isCompact ? 18.0 : 20.0;
+        // Mint icon container (56x56 on regular mobile, 50x50 on compact)
+        final iconBoxSize = isCompact ? 50.0 : 56.0;
+        final iconRadius = isCompact ? 14.0 : 16.0;
 
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -498,7 +503,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                   color: const Color(0xFFD2F1E9),
                   borderRadius: BorderRadius.circular(iconRadius),
                 ),
-                padding: const EdgeInsets.all(7.5),
+                padding: const EdgeInsets.all(7),
                 child: Center(
                   child: Image.asset(
                     RescueLinkAssets.findSheltersLocationPin,
@@ -508,15 +513,15 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                       return const Icon(
                         Icons.location_on_rounded,
                         color: Color(0xFF007D83),
-                        size: 34,
+                        size: 30,
                       );
                     },
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
 
-              // Title & Subtitle (prominent, neatly aligned)
+              // Title & Subtitle (prominent, bold navy, clean line height)
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -525,18 +530,18 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                     Text(
                       'Find Shelters',
                       style: TextStyle(
-                        fontSize: isCompact ? 23 : 25.5,
+                        fontSize: isCompact ? 20.5 : 22.5,
                         fontWeight: FontWeight.w900,
-                        letterSpacing: -0.4,
+                        letterSpacing: -0.3,
                         color: RescueLinkColors.navy,
                         height: 1.15,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       'Locate active safe zones near you.',
                       style: TextStyle(
-                        fontSize: isCompact ? 12.5 : 13.5,
+                        fontSize: isCompact ? 12 : 13,
                         fontWeight: FontWeight.w500,
                         color: const Color(0xFF5A6B82),
                         height: 1.25,
@@ -546,7 +551,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                 ),
               ),
 
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
 
               // Right-side teal medical relief tent illustration
               SizedBox(
@@ -560,7 +565,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                   errorBuilder: (context, error, stackTrace) {
                     return const Icon(
                       Icons.holiday_village_rounded,
-                      size: 52,
+                      size: 48,
                       color: RescueLinkColors.teal,
                     );
                   },
