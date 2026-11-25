@@ -21,6 +21,7 @@ import 'package:aran/modules/nearfix/home/screens/language_settings_screen.dart'
 import 'package:aran/modules/nearfix/home/screens/notification_preferences_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/ratings_reviews_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/upcoming_today_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_schedule_jobs_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
@@ -137,14 +138,17 @@ void main() {
       expect(find.text('Jobs'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
 
-      // 7. Verify Tap Feedback for unbuilt screens shows preview notice
-      // Tap bottom navigation Jobs tab
+      // 7. Verify Bottom Navigation Jobs tab opens ProviderScheduleJobsScreen
       await tester.tap(find.text('Jobs'));
-      await tester.pump();
-      expect(
-        find.textContaining('Jobs: Not available in this preview'),
-        findsOneWidget,
-      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderScheduleJobsScreen), findsOneWidget);
+      expect(find.text('Manage your schedule and job history'), findsOneWidget);
+
+      // Verify Back returns to Provider Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderScheduleJobsScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
 
       // Verify Notification Bell opens NotificationsScreen
       await tester.tap(find.byTooltip('Notifications'));
@@ -1320,10 +1324,10 @@ void main() {
         find.text('Kitchen tap leaking. Need quick repair.'),
         findsOneWidget,
       );
-      expect(find.text('Quote not sent'), findsOneWidget);
+      expect(find.text('Quote not sent'), findsNothing);
       expect(
         find.text('Start work after the customer approves your quote.'),
-        findsOneWidget,
+        findsNothing,
       );
       // Verify "Done" button is displayed and "Prepare Quote" is NOT displayed
       expect(find.text('Done'), findsOneWidget);
@@ -1509,7 +1513,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(JobDetailsScreen), findsOneWidget);
-      expect(find.text('Quote not sent'), findsOneWidget);
+      expect(find.text('Quote not sent'), findsNothing);
 
       // Back on Job Details returns directly to NewRequestsScreen (RequestDetailsScreen NOT in between)
       await tester.tap(find.bySemanticsLabel('Back'));

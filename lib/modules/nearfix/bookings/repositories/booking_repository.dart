@@ -78,6 +78,14 @@ class BookingRepository {
         hasSavedBill: true,
         billReference: '#INV-88242',
         isSimulated: true,
+        fullAddress: 'No. 45/2, Galle Road, Colombo 03, Sri Lanka',
+        landmark: 'Opposite Liberty Plaza',
+        latitude: 6.9085,
+        longitude: 79.8524,
+        customerName: 'Nimal Perera',
+        customerPhone: '+94 77 123 4567',
+        isContactAuthorized: true,
+        isLocationAuthorized: true,
       ),
       BookingModel(
         id: 'NF-88243',
@@ -99,6 +107,14 @@ class BookingRepository {
         paymentStatus: 'Pending',
         hasSavedBill: false,
         isSimulated: true,
+        fullAddress: 'No. 128, Sea Street, Negombo, Sri Lanka',
+        landmark: 'Near St. Mary’s Church',
+        latitude: 7.2088,
+        longitude: 79.8358,
+        customerName: 'Sunil Fernando',
+        customerPhone: '+94 71 987 6543',
+        isContactAuthorized: true,
+        isLocationAuthorized: true,
       ),
       BookingModel(
         id: 'NF-88241',
@@ -123,6 +139,14 @@ class BookingRepository {
         hasSavedBill: true,
         billReference: '#INV-88241',
         isSimulated: true,
+        fullAddress: 'No. 18, Peradeniya Road, Kandy, Sri Lanka',
+        landmark: 'Next to Kandy City Centre',
+        latitude: 7.2906,
+        longitude: 80.6337,
+        customerName: 'Kamal Silva',
+        customerPhone: '+94 76 555 4321',
+        isContactAuthorized: true,
+        isLocationAuthorized: true,
       ),
       BookingModel(
         id: 'NF-61204',
@@ -146,6 +170,14 @@ class BookingRepository {
         hasSavedBill: true,
         billReference: '#INV-61204',
         isSimulated: true,
+        fullAddress: 'No. 82, Hospital Road, Jaffna, Sri Lanka',
+        landmark: 'Near Jaffna Teaching Hospital',
+        latitude: 9.6615,
+        longitude: 80.0255,
+        customerName: 'K. Thangarajah',
+        customerPhone: '+94 77 444 3322',
+        isContactAuthorized: true,
+        isLocationAuthorized: true,
       ),
       BookingModel(
         id: 'NF-50192',
@@ -169,6 +201,14 @@ class BookingRepository {
         paymentStatus: 'Pending',
         hasSavedBill: false,
         isSimulated: true,
+        fullAddress: 'No. 54, Rampart Street, Galle Fort, Sri Lanka',
+        landmark: 'Near Galle Lighthouse',
+        latitude: 6.0270,
+        longitude: 80.2170,
+        customerName: 'Anura De Silva',
+        customerPhone: '+94 72 333 2211',
+        isContactAuthorized: false,
+        isLocationAuthorized: false,
       ),
     ];
   }
@@ -427,6 +467,17 @@ class BookingRepository {
       isQuoteApproved: true,
       isWorkFinished: false,
       isSimulated: true,
+      fullAddress: request.fullAddress ??
+          (request.location.contains('-')
+              ? 'No. 24, ${request.location.split('-').first.trim()}, Sri Lanka'
+              : 'No. 24, ${request.location.trim()}'),
+      landmark: request.landmark,
+      latitude: request.latitude,
+      longitude: request.longitude,
+      customerName: request.customerName,
+      customerPhone: request.customerPhone,
+      isContactAuthorized: request.isContactAuthorized,
+      isLocationAuthorized: request.isLocationAuthorized,
     );
 
     _bookings.insert(0, newBooking);

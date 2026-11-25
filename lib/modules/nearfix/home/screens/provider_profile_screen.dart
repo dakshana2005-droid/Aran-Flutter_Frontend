@@ -11,6 +11,7 @@ import 'service_area_screen.dart';
 import 'availability_screen.dart';
 import 'account_settings_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
+import 'provider_schedule_jobs_screen.dart';
 
 /// Screen: Provider Profile (Provider Preview)
 ///
@@ -184,6 +185,12 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     if (index == 0) {
       // Home tab: return to dashboard with Home selected
       Navigator.of(context).pop();
+    } else if (index == 1) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => const ProviderScheduleJobsScreen(showBottomNav: true),
+        ),
+      );
     } else if (index == 2) {
       Navigator.of(context).push(
         MaterialPageRoute(

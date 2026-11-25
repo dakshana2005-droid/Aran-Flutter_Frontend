@@ -20,6 +20,14 @@ class DemoRequest {
   final String time;
   final String description;
   final bool isAccepted;
+  final String? fullAddress;
+  final String? landmark;
+  final double? latitude;
+  final double? longitude;
+  final String? customerName;
+  final String? customerPhone;
+  final bool isContactAuthorized;
+  final bool isLocationAuthorized;
 
   const DemoRequest({
     this.id = '',
@@ -34,6 +42,14 @@ class DemoRequest {
     required this.time,
     required this.description,
     this.isAccepted = false,
+    this.fullAddress,
+    this.landmark,
+    this.latitude,
+    this.longitude,
+    this.customerName,
+    this.customerPhone,
+    this.isContactAuthorized = true,
+    this.isLocationAuthorized = true,
   });
 
   String get effectiveId =>
@@ -70,6 +86,14 @@ class DemoRequest {
     String? time,
     String? description,
     bool? isAccepted,
+    String? fullAddress,
+    String? landmark,
+    double? latitude,
+    double? longitude,
+    String? customerName,
+    String? customerPhone,
+    bool? isContactAuthorized,
+    bool? isLocationAuthorized,
   }) {
     return DemoRequest(
       id: id ?? this.id,
@@ -84,6 +108,14 @@ class DemoRequest {
       time: time ?? this.time,
       description: description ?? this.description,
       isAccepted: isAccepted ?? this.isAccepted,
+      fullAddress: fullAddress ?? this.fullAddress,
+      landmark: landmark ?? this.landmark,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      customerName: customerName ?? this.customerName,
+      customerPhone: customerPhone ?? this.customerPhone,
+      isContactAuthorized: isContactAuthorized ?? this.isContactAuthorized,
+      isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
     );
   }
 }
@@ -158,6 +190,12 @@ class NewRequestsScreen extends StatefulWidget {
       location: 'Colombo, Sri Lanka  -  2.3 km away',
       time: 'Today; 10:00 AM',
       description: 'Kitchen tap leaking. Need quick repair.',
+      fullAddress: 'No. 12, Duplication Road, Kollupitiya, Colombo 03, Sri Lanka',
+      landmark: 'Behind Kollupitiya Market',
+      latitude: 6.9034,
+      longitude: 79.8541,
+      customerName: 'Dilshan Mendis',
+      customerPhone: '+94 77 234 5678',
     ),
     DemoRequest(
       id: 'req_light_installation',
@@ -171,6 +209,12 @@ class NewRequestsScreen extends StatefulWidget {
       location: 'Kandy, Sri Lanka  -  4.1 km away',
       time: 'Today; 1:00 PM',
       description: 'Need new ceiling light installed in bedroom.',
+      fullAddress: 'No. 35, Temple Road, Kandy, Sri Lanka',
+      landmark: 'Near Kandy Lake round',
+      latitude: 7.2936,
+      longitude: 80.6413,
+      customerName: 'Suresh Jayawardena',
+      customerPhone: '+94 71 345 6789',
     ),
     DemoRequest(
       id: 'req_ac_service',
@@ -184,6 +228,12 @@ class NewRequestsScreen extends StatefulWidget {
       location: 'Jaffna, Sri Lanka  -  6.8 km away',
       time: 'Tomorrow; 11:00 AM',
       description: 'Annual AC service for 1.5 ton split AC.',
+      fullAddress: 'No. 74, Kandy Road, Jaffna, Sri Lanka',
+      landmark: 'Opposite Jaffna Central College',
+      latitude: 9.6685,
+      longitude: 80.0174,
+      customerName: 'R. Sivakumar',
+      customerPhone: '+94 77 567 8901',
     ),
     DemoRequest(
       id: 'req_washing_machine_repair',
@@ -197,6 +247,12 @@ class NewRequestsScreen extends StatefulWidget {
       location: 'Galle, Sri Lanka  -  3.5 km away',
       time: 'Today; 3:30 PM',
       description: 'Washing machine drum not spinning during rinse cycle.',
+      fullAddress: 'No. 92, Main Street, Galle Fort, Sri Lanka',
+      landmark: 'Next to Galle Post Office',
+      latitude: 6.0328,
+      longitude: 80.2168,
+      customerName: 'Manjula Wickramasinghe',
+      customerPhone: '+94 76 678 9012',
     ),
     DemoRequest(
       id: 'req_door_lock_repair',
@@ -210,6 +266,12 @@ class NewRequestsScreen extends StatefulWidget {
       location: 'Battaramulla, Sri Lanka  -  1.8 km away',
       time: 'Tomorrow; 9:00 AM',
       description: 'Main entrance door lock jammed. Key not turning smoothly.',
+      fullAddress: 'No. 15/4, Pannipitiya Road, Battaramulla, Sri Lanka',
+      landmark: 'Near Sethsiripaya Complex',
+      latitude: 6.8998,
+      longitude: 79.9224,
+      customerName: 'Pradeep Kumara',
+      customerPhone: '+94 78 789 0123',
     ),
   ];
 
