@@ -806,11 +806,20 @@ class BookingRepository {
   }
 
   /// Simulates technician completing the service work on site.
+  /// Validates that:
+  /// - The booking exists and is not already cancelled or completed.
+  /// - Only inProgress jobs (or confirmed jobs) can have work finished.
+  /// - Quotation must be approved before work can be finished.
   static bool simulateWorkFinished(String id) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
     final b = _bookings[idx];
+    if (b.status == BookingStatus.cancelled ||
+        b.status == BookingStatus.completed ||
+        b.isWorkFinished) {
+      return false;
+    }
     if (!b.isQuoteApproved) {
       return false;
     }
@@ -951,15 +960,30 @@ class BookingRepository {
   }
 
   /// Completes an active job, transitioning its status to completed.
-  /// Customer payment status remains separate and is not automatically marked paid.
+  /// Validates that:
+  /// - The booking exists and is not already completed or cancelled.
+  /// - Work cannot be completed unless quotation is approved (for quotation-required jobs).
+  /// - Only confirmed or inProgress jobs can transition to completed.
+  /// Customer payment status remains strictly separate and is not automatically marked paid.
   static bool completeJob(String id) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx != -1) {
       final b = _bookings[idx];
+      // Prevent completing already completed or cancelled bookings
+      if (b.status == BookingStatus.completed ||
+          b.status == BookingStatus.cancelled ||
+          b.status == BookingStatus.pendingConfirmation) {
+        return false;
+      }
+      // Quotation must be approved before job can be completed
+      if (!b.isQuoteApproved) {
+        return false;
+      }
       _bookings[idx] = b.copyWith(
         status: BookingStatus.completed,
         isWorkFinished: true,
+        serviceProgress: 'Completed',
       );
       _saveToStorage();
       _notify();
