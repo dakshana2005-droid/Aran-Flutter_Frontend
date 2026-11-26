@@ -7,6 +7,7 @@ import '../models/booking_draft.dart';
 import '../models/booking_model.dart';
 import '../screens/new_requests_screen.dart';
 import '../utils/booking_schedule_utils.dart';
+import '../../quotations/models/demo_quote.dart';
 
 /// Response types emitted when a provider response event occurs.
 enum BookingResponseType {
@@ -614,14 +615,167 @@ class BookingRepository {
   }
 
   /// Simulates approving a provider's quotation.
-  static bool simulateQuoteApproval(String id, {num? approvedAmount}) {
+  /// Validates that the quotation exists, is awaiting approval, and synchronizes
+  /// both the BookingModel and DemoQuoteStore.
+  /// Simulates approving a provider's quotation.
+  /// Validates that an exact booking exists, a valid submitted quotation exists in DemoQuoteStore,
+  /// provider identity matches, and synchronizes both the BookingModel and DemoQuoteStore.
+  static bool simulateQuoteApproval(
+    String id, {
+    num? approvedAmount,
+    String? providerId,
+  }) {
     _ensureLoaded();
-    final idx = _bookings.indexWhere((b) => b.id == id);
+    final trimmedId = id.trim();
+    if (trimmedId.isEmpty) return false;
+    final normalizedId = trimmedId.startsWith('#')
+        ? trimmedId.substring(1).trim().toLowerCase()
+        : trimmedId.toLowerCase();
+    if (normalizedId.isEmpty) return false;
+
+    // Exact booking identifier match - no loose substring or prefix stripping
+    // Reject ambiguous booking matches - must match exactly one booking
+    final matches =
+        _bookings.where((b) => b.id.toLowerCase() == normalizedId).toList();
+    if (matches.length != 1) return false;
+
+    final idx = _bookings.indexWhere((b) => b.id.toLowerCase() == normalizedId);
     if (idx == -1) return false;
     final b = _bookings[idx];
+
+    // Ensure booking has an established, non-blank provider identity
+    if (b.providerId.trim().isEmpty) {
+      return false;
+    }
+
+    // Cannot approve quote for cancelled or completed booking
+    if (b.status == BookingStatus.cancelled ||
+        b.status == BookingStatus.completed) {
+      return false;
+    }
+
+    // Provider isolation check: if providerId is supplied, it cannot be blank and must match the booking
+    if (providerId != null) {
+      if (providerId.trim().isEmpty ||
+          providerId.trim().toLowerCase() != b.providerId.trim().toLowerCase()) {
+        return false;
+      }
+    }
+
+    // A quotation-required booking must have an actual submitted quotation awaiting customer approval
+    // Check if quotation draft exists for this exact booking in DemoQuoteStore
+    final draft = DemoQuoteStore.getDraft(b.id);
+    if (draft == null) {
+      // Approval cannot occur without an actual submitted quotation
+      return false;
+    }
+
+    // Quotation draft must be awaiting approval
+    if (draft.quoteStatus != DemoQuoteStatus.awaitingApproval) {
+      return false;
+    }
+
+    // Provider isolation check: linked quotation must establish a valid, non-blank provider identity matching the booking provider
+    if (draft.providerId == null ||
+        draft.providerId!.trim().isEmpty ||
+        draft.providerId!.trim().toLowerCase() !=
+            b.providerId.trim().toLowerCase()) {
+      return false;
+    }
+
+    // Submitted quotation total must be finite and positive
+    if (draft.total <= 0 || !draft.total.isFinite) {
+      return false;
+    }
+
+    // An external amount parameter cannot override the submitted quotation total with an incorrect amount
+    if (approvedAmount != null) {
+      if (approvedAmount <= 0 ||
+          !approvedAmount.isFinite ||
+          (approvedAmount - draft.total).abs() > 0.01) {
+        return false;
+      }
+    }
+
+    final effectiveApprovedAmount = draft.total;
+
+    // Update quotation draft only after all validation passed
+    final success = DemoQuoteStore.approveQuote(draft.requestId);
+    if (!success) return false;
+
     _bookings[idx] = b.copyWith(
       isQuoteApproved: true,
-      approvedQuoteAmount: approvedAmount ?? b.estimatedTotal,
+      approvedQuoteAmount: effectiveApprovedAmount,
+    );
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Simulates customer rejecting a provider's quotation.
+  /// Updates DemoQuoteStore and marks isQuoteApproved: false with null approvedQuoteAmount.
+  static bool simulateQuoteRejection(
+    String id, {
+    String? rejectionReason,
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final trimmedId = id.trim();
+    if (trimmedId.isEmpty) return false;
+    final normalizedId = trimmedId.startsWith('#')
+        ? trimmedId.substring(1).trim().toLowerCase()
+        : trimmedId.toLowerCase();
+    if (normalizedId.isEmpty) return false;
+
+    // Exact booking identifier match - no loose substring or prefix stripping
+    // Reject ambiguous booking matches - must match exactly one booking
+    final matches =
+        _bookings.where((b) => b.id.toLowerCase() == normalizedId).toList();
+    if (matches.length != 1) return false;
+
+    final idx = _bookings.indexWhere((b) => b.id.toLowerCase() == normalizedId);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+
+    // Ensure booking has an established, non-blank provider identity
+    if (b.providerId.trim().isEmpty) {
+      return false;
+    }
+
+    // Cannot reject quotation for already cancelled or completed booking
+    if (b.status == BookingStatus.cancelled ||
+        b.status == BookingStatus.completed) {
+      return false;
+    }
+
+    // Provider isolation check: if providerId is supplied, it cannot be blank and must match the booking
+    if (providerId != null) {
+      if (providerId.trim().isEmpty ||
+          providerId.trim().toLowerCase() != b.providerId.trim().toLowerCase()) {
+        return false;
+      }
+    }
+
+    final draft = DemoQuoteStore.getDraft(b.id);
+    if (draft == null || draft.quoteStatus != DemoQuoteStatus.awaitingApproval) {
+      return false;
+    }
+
+    // Provider isolation check: linked quotation must establish a valid, non-blank provider identity matching the booking provider
+    if (draft.providerId == null ||
+        draft.providerId!.trim().isEmpty ||
+        draft.providerId!.trim().toLowerCase() !=
+            b.providerId.trim().toLowerCase()) {
+      return false;
+    }
+
+    // Transition quotation draft to rejected only after all validation passed
+    final success = DemoQuoteStore.rejectQuote(draft.requestId);
+    if (!success) return false;
+
+    _bookings[idx] = b.copyWith(
+      isQuoteApproved: false,
+      clearApprovedQuoteAmount: true,
     );
     _saveToStorage();
     _notify();
@@ -634,6 +788,14 @@ class BookingRepository {
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
     final b = _bookings[idx];
+    if (b.status == BookingStatus.cancelled ||
+        b.status == BookingStatus.completed) {
+      return false;
+    }
+    // Pending and rejected quotations cannot authorize work
+    if (!b.isQuoteApproved) {
+      return false;
+    }
     _bookings[idx] = b.copyWith(
       status: BookingStatus.inProgress,
       serviceProgress: 'Work in Progress',
@@ -649,6 +811,9 @@ class BookingRepository {
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
     final b = _bookings[idx];
+    if (!b.isQuoteApproved) {
+      return false;
+    }
     _bookings[idx] = b.copyWith(
       isWorkFinished: true,
     );
@@ -761,11 +926,19 @@ class BookingRepository {
   }
 
   /// Starts an active job, transitioning its status to inProgress.
+  /// Work cannot start unless the quotation is approved.
   static bool startJob(String id) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx != -1) {
       final b = _bookings[idx];
+      if (b.status == BookingStatus.cancelled ||
+          b.status == BookingStatus.completed) {
+        return false;
+      }
+      if (!b.isQuoteApproved) {
+        return false;
+      }
       _bookings[idx] = b.copyWith(
         status: BookingStatus.inProgress,
         serviceProgress: 'Work in Progress',
@@ -796,6 +969,9 @@ class BookingRepository {
   }
 
   /// Confirms a booking for an accepted DemoRequest and stores it in the shared state.
+  /// Accepting a request creates a confirmed booking, but leaves quotation approval
+  /// as separate (isQuoteApproved: false) until customer approval is simulated or received,
+  /// unless the existing booking was already approved.
   static BookingModel confirmRequestBooking(DemoRequest request) {
     _ensureLoaded();
     final effectiveId = request.effectiveId;
@@ -805,9 +981,11 @@ class BookingRepository {
 
     if (existingIdx != -1) {
       final existing = _bookings[existingIdx];
+      // Preserve existing approval status if it was previously approved
       final updated = existing.copyWith(
         status: BookingStatus.confirmed,
-        isQuoteApproved: true,
+        isQuoteApproved: existing.isQuoteApproved,
+        clearApprovedQuoteAmount: !existing.isQuoteApproved,
       );
       _bookings[existingIdx] = updated;
       _saveToStorage();
@@ -835,7 +1013,7 @@ class BookingRepository {
       status: BookingStatus.confirmed,
       createdAt: DateTime.now(),
       estimatedTotal: 3500,
-      isQuoteApproved: true,
+      isQuoteApproved: false, // Request acceptance ALONE does not approve quotation!
       isWorkFinished: false,
       isSimulated: true,
       fullAddress: request.fullAddress ??

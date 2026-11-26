@@ -537,14 +537,98 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
 
     final draft = DemoQuoteDraft(
       requestId: _request.effectiveId,
+      providerId: _resolvedProviderId,
       serviceTitle: _request.title,
       items: draftItems,
       total: _total,
       savedAt: DateTime.now(),
       isSent: true,
+      quoteStatus: DemoQuoteStatus.awaitingApproval,
     );
 
-    DemoQuoteStore.saveDraft(draft);
+    // Prevent duplicate submission or overwriting an already submitted quotation
+    final existingDraft = DemoQuoteStore.getDraft(_request.effectiveId);
+    if (existingDraft != null &&
+        (existingDraft.isSent ||
+            existingDraft.quoteStatus != DemoQuoteStatus.awaitingApproval)) {
+      String errorMessage;
+      if (existingDraft.quoteStatus == DemoQuoteStatus.approved) {
+        errorMessage =
+            'Cannot modify quote: This quotation has already been approved by the customer.';
+      } else if (existingDraft.quoteStatus == DemoQuoteStatus.rejected) {
+        errorMessage =
+            'Cannot modify quote: This quotation was declined by the customer.';
+      } else {
+        errorMessage =
+            'Cannot modify quote: Quotation has already been submitted and is awaiting approval.';
+      }
+
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: NearFixPalette.deepOrange,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: Text(
+            errorMessage,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      _isSubmitting = false;
+      return;
+    }
+
+    final bool saved = DemoQuoteStore.saveDraft(
+      draft,
+      preventOverwriteIfApproved: true,
+      preventOverwriteIfSubmitted: true,
+    );
+
+    if (!saved) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: NearFixPalette.deepOrange,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: const Text(
+            'Cannot modify quote: This quotation has already been approved by the customer.',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      _isSubmitting = false;
+      return;
+    }
+
+    // Synchronize with associated BookingModel if one exists in BookingRepository
+    final existingBooking =
+        BookingRepository.getBookingById(_request.effectiveId);
+    if (existingBooking != null) {
+      BookingRepository.updateBooking(
+        existingBooking.copyWith(
+          isQuoteApproved: false,
+          clearApprovedQuoteAmount: true,
+        ),
+      );
+    }
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
