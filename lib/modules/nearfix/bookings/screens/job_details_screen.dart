@@ -146,16 +146,19 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     DemoRequest request,
     NearFixLocalizations l10n,
   ) async {
+    final String? address = booking?.fullAddress ?? request.fullAddress;
     final double? lat = booking?.latitude ?? request.latitude;
     final double? lng = booking?.longitude ?? request.longitude;
-    final String? address = booking?.fullAddress ?? request.fullAddress;
     final String area = booking?.location ?? request.location;
 
+    // To ensure the navigation destination matches the displayed service address exactly
+    // and prevent inconsistent or approximate demo coordinates from resolving to a different street,
+    // prefer the verified authorized booking-specific address when available.
     String destination;
-    if (lat != null && lng != null) {
-      destination = '$lat,$lng';
-    } else if (address != null && address.trim().isNotEmpty) {
+    if (address != null && address.trim().isNotEmpty) {
       destination = Uri.encodeComponent(address.trim());
+    } else if (lat != null && lng != null) {
+      destination = '$lat,$lng';
     } else if (area.trim().isNotEmpty) {
       final cleanArea = area.split(' - ').first.trim();
       destination = Uri.encodeComponent(cleanArea);
