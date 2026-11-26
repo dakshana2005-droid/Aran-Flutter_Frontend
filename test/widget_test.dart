@@ -1,17 +1,46 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:aran/main.dart';
-import 'package:aran/rescuelink_preview.dart';
-import 'package:aran/app/app.dart' show AranApp;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:aran/modules/rescuelink/donations/donation_needs_screen.dart';
-import 'package:aran/modules/rescuelink/donations/donor_home_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:aran/app/app.dart';
+import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/main.dart';
+import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
+import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
+import 'package:aran/modules/rescuelink/donations/donation_needs_screen.dart';
+import 'package:aran/modules/rescuelink/donations/donor_home_screen.dart';
+import 'package:aran/rescuelink_preview.dart';
+
 void main() {
+  testWidgets(
+    'ARAN application launches into WelcomeScreen with core elements',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const ProviderScope(child: AranApp()));
+      await tester.pumpAndSettle();
+
+      // Verify initial screen is WelcomeScreen
+      expect(find.byType(WelcomeScreen), findsOneWidget);
+
+      // Verify logo, Tamil wordmark image, and headline
+      expect(find.byType(AranLogo), findsOneWidget);
+      expect(find.bySemanticsLabel('அரண்'), findsOneWidget);
+      expect(find.text('ARAN'), findsNothing);
+      expect(
+        find.text('Nearby Services.\nDisaster Assistance.'),
+        findsOneWidget,
+      );
+
+      // Verify single primary action button: Get Started
+      expect(find.text('Get Started'), findsOneWidget);
+      expect(find.text('Login'), findsNothing);
+      expect(find.text('Create Account'), findsNothing);
+    },
+  );
+
   group('Legacy Demo Smoke Tests', () {
     testWidgets('Counter increments smoke test on MyHomePage', (
       WidgetTester tester,
@@ -46,24 +75,6 @@ void main() {
       expect(find.text('Food packs'), findsOneWidget);
       expect(find.text('Drinking water'), findsOneWidget);
     });
-
-    testWidgets(
-      'RescueLinkPreviewApp boots into RescueLink LK DonorHomeScreen',
-      (WidgetTester tester) async {
-        tester.view.physicalSize = const Size(800, 1200);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(const RescueLinkPreviewApp());
-        await tester.pumpAndSettle();
-
-        expect(find.text('Nearby Needs'), findsOneWidget);
-        expect(find.text('Mannar'), findsOneWidget);
-        expect(find.text('Food packs'), findsOneWidget);
-        expect(find.text('Drinking water'), findsOneWidget);
-      },
-    );
 
     testWidgets(
       'RescueLinkPreviewApp boots into RescueLink LK DonorHomeScreen',
@@ -1082,7 +1093,8 @@ void main() {
             expect(
               dx,
               equals(expectedDx),
-              reason: 'All 7 dividers must share the identical horizontal alignment',
+              reason:
+                  'All 7 dividers must share the identical horizontal alignment',
             );
           }
 
@@ -1094,9 +1106,14 @@ void main() {
   });
 
   // Preserve the NearFix smoke test from the Develop branch.
-
   testWidgets('NearFix app smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(const ProviderScope(child: AranApp()));
+    await tester.pumpWidget(
+      ProviderScope(
+        child: AranApp(
+          routerConfig: createRouter(initialLocation: '/nearfix/home'),
+        ),
+      ),
+    );
 
     await tester.pumpAndSettle();
 

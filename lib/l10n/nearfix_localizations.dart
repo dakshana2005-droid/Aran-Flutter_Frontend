@@ -1491,4 +1491,3 @@ class _NearFixLocalizationsDelegate
   @override
   bool shouldReload(_NearFixLocalizationsDelegate old) => true;
 }
-
