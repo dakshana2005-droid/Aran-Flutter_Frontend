@@ -248,11 +248,23 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
+      SnackBar(
+        content: const Text(
           'Registration OTP verification service is pending backend integration. No account created.',
         ),
-        duration: Duration(seconds: 3),
+        action: SnackBarAction(
+          label: 'Preview Role (Debug)',
+          onPressed: () {
+            final router = GoRouter.maybeOf(context);
+            if (router != null) {
+              context.push(
+                AppRoutes.roleSelection,
+                extra: widget.draft,
+              );
+            }
+          },
+        ),
+        duration: const Duration(seconds: 4),
       ),
     );
 
@@ -470,12 +482,12 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
             ),
           ),
 
-          // Step 2: Role (Pending / Inactive)
+          // Step 2: Verify (Active Verification activity)
           _buildStepItem(
             stepNumber: '2',
-            label: 'Role',
+            label: 'Verify',
             isCompleted: false,
-            isActive: false,
+            isActive: true,
           ),
 
           // Connector line 2
@@ -487,12 +499,12 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
             ),
           ),
 
-          // Step 3: Verify (Active Verification activity)
+          // Step 3: Role (Pending / Inactive)
           _buildStepItem(
             stepNumber: '3',
-            label: 'Verify',
+            label: 'Role',
             isCompleted: false,
-            isActive: true,
+            isActive: false,
           ),
         ],
       ),

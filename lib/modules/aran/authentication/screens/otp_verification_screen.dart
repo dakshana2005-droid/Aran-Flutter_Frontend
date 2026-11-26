@@ -582,10 +582,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   /// 6 discrete styled OTP input cells.
   /// Fits comfortably even on narrow 320px screens.
+  /// Has a single outer rounded border — NO nested internal TextField border.
   Widget _buildOtpCells() {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: List.generate(_otpLength, (index) {
+        final bool hasFocus = _focusNodes[index].hasFocus;
+        final bool hasError = _errorMessage != null;
+
         return Flexible(
           child: Container(
             constraints: const BoxConstraints(
@@ -598,10 +602,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(12.0),
               border: Border.all(
-                color: _focusNodes[index].hasFocus
-                    ? AppColors.actionBlue
-                    : const Color(0xFFD4DFEB),
-                width: _focusNodes[index].hasFocus ? 1.8 : 1.2,
+                color: hasError
+                    ? AppColors.error
+                    : (hasFocus
+                        ? AppColors.actionBlue
+                        : const Color(0xFFD4DFEB)),
+                width: (hasFocus || hasError) ? 1.8 : 1.2,
               ),
               boxShadow: const [
                 BoxShadow(
@@ -641,6 +647,13 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 decoration: const InputDecoration(
                   counterText: '',
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+                  filled: false,
+                  fillColor: Colors.transparent,
                   contentPadding: EdgeInsets.zero,
                   isDense: true,
                 ),
