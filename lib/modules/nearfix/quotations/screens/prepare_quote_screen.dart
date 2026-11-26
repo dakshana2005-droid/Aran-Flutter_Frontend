@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/screens/new_requests_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
+import '../../providers/models/transport_fee_model.dart';
+import '../../providers/repositories/transport_fee_repository.dart';
 import '../models/demo_quote.dart';
 import 'quote_details_screen.dart';
 
@@ -22,11 +25,13 @@ import 'quote_details_screen.dart';
 class PrepareQuoteScreen extends StatefulWidget {
   final String requestId;
   final DemoRequest? request;
+  final String? providerId;
 
   const PrepareQuoteScreen({
     super.key,
     required this.requestId,
     this.request,
+    this.providerId,
   });
 
   @override
@@ -39,15 +44,17 @@ class _ItemEntry {
   String description;
   final TextEditingController amountController;
   final TextEditingController descController;
+  final bool requiresManualEntry;
   String? error;
 
   _ItemEntry({
     required this.id,
     required this.category,
     required this.description,
-    required double initialAmount,
+    required double? initialAmount,
+    this.requiresManualEntry = false,
   })  : amountController = TextEditingController(
-          text: initialAmount.round().toString(),
+          text: initialAmount != null ? initialAmount.round().toString() : '',
         ),
         descController = TextEditingController(text: description);
 
@@ -153,11 +160,16 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
     for (final item in _items) {
       final text = item.amountController.text.trim();
       if (text.isEmpty) {
-        item.error = null;
+        if (item.requiresManualEntry) {
+          item.error = 'Please enter travel fee';
+          hasInvalid = true;
+        } else {
+          item.error = null;
+        }
         continue;
       }
       final parsed = double.tryParse(text.replaceAll(',', ''));
-      if (parsed == null) {
+      if (parsed == null || !parsed.isFinite) {
         item.error = 'Invalid amount';
         hasInvalid = true;
       } else if (parsed < 0) {
@@ -173,6 +185,86 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
       _total = -1;
     } else {
       _total = runningTotal;
+    }
+  }
+
+  String? get _resolvedProviderId {
+    if (widget.providerId != null && widget.providerId!.isNotEmpty) {
+      return widget.providerId!;
+    }
+    if (_request.providerId != null && _request.providerId!.isNotEmpty) {
+      return _request.providerId!;
+    }
+    final booking = BookingRepository.getBookingById(_request.effectiveId);
+    if (booking != null && booking.providerId.isNotEmpty) {
+      return booking.providerId;
+    }
+    // Match against verified seeded demo requests in NewRequestsScreen
+    final matchedSeeded = DemoRequest.findById(_request.effectiveId);
+    if (matchedSeeded != null &&
+        matchedSeeded.providerId != null &&
+        matchedSeeded.providerId!.isNotEmpty) {
+      return matchedSeeded.providerId!;
+    }
+    return null;
+  }
+
+  /// Resolves the transport fee amount, descriptive subtitle, and manual entry requirement
+  /// based on provider settings and customer distance.
+  ({double? amount, String subtitle, bool requiresManualEntry})
+      _resolveTravelOption() {
+    final providerId = _resolvedProviderId;
+
+    final repo = TransportFeeRepository.instance;
+
+    // Unknown provider identity or unconfigured settings: require explicit manual entry
+    if (providerId == null ||
+        providerId.isEmpty ||
+        providerId == 'default_provider' ||
+        !repo.hasConfiguredSettings(providerId)) {
+      return (
+        amount: null,
+        subtitle: 'Transport fee unconfigured • Enter fee manually',
+        requiresManualEntry: true,
+      );
+    }
+
+    final settings = repo.getSettings(providerId);
+
+    switch (settings.feeType) {
+      case TransportFeeType.free:
+        return (
+          amount: 0.0,
+          subtitle: 'Free transport included',
+          requiresManualEntry: false,
+        );
+      case TransportFeeType.fixed:
+        final fixedFee = settings.calculateFee(0.0);
+        return (
+          amount: fixedFee,
+          subtitle: 'Fixed transport fee',
+          requiresManualEntry: false,
+        );
+      case TransportFeeType.distanceBased:
+        final distance = _request.distanceKm;
+        if (distance != null && distance.isFinite && distance >= 0) {
+          final fee = settings.calculateFee(distance);
+          final distStr = distance % 1 == 0
+              ? distance.toInt().toString()
+              : distance.toString();
+          return (
+            amount: fee,
+            subtitle: 'Distance & transport ($distStr km)',
+            requiresManualEntry: false,
+          );
+        } else {
+          // Missing or invalid distance: require explicit manual entry
+          return (
+            amount: null,
+            subtitle: 'Distance unavailable • Enter fee manually',
+            requiresManualEntry: true,
+          );
+        }
     }
   }
 
@@ -195,7 +287,8 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
     required String id,
     required String category,
     required String description,
-    required double amount,
+    required double? amount,
+    bool requiresManualEntry = false,
   }) {
     setState(() {
       _items.add(
@@ -204,6 +297,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
           category: category,
           description: description,
           initialAmount: amount,
+          requiresManualEntry: requiresManualEntry,
         ),
       );
       _recalculateTotal();
@@ -275,11 +369,12 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                     );
                   },
                 ),
-              if (!hasTravel)
-                _buildAddItemOption(
+              if (!hasTravel) () {
+                final travelOpt = _resolveTravelOption();
+                return _buildAddItemOption(
                   title: 'Travel',
-                  subtitle: 'Distance & transport',
-                  defaultAmount: 300,
+                  subtitle: travelOpt.subtitle,
+                  defaultAmount: travelOpt.amount,
                   icon: Icons.directions_car_rounded,
                   onTap: () {
                     Navigator.of(sheetContext).pop();
@@ -287,10 +382,12 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                       id: 'travel',
                       category: 'Travel',
                       description: 'Transport & travel fee',
-                      amount: 300,
+                      amount: travelOpt.amount,
+                      requiresManualEntry: travelOpt.requiresManualEntry,
                     );
                   },
-                ),
+                );
+              }(),
               _buildAddItemOption(
                 title: 'Custom Item',
                 subtitle: 'Add additional parts or labor',
@@ -318,7 +415,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
   Widget _buildAddItemOption({
     required String title,
     required String subtitle,
-    required double defaultAmount,
+    required double? defaultAmount,
     required IconData icon,
     required VoidCallback onTap,
   }) {
@@ -363,7 +460,9 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '$subtitle • LKR ${_formatCurrency(defaultAmount)}',
+                        defaultAmount != null
+                            ? '$subtitle • LKR ${_formatCurrency(defaultAmount)}'
+                            : subtitle,
                         style: const TextStyle(
                           fontSize: 12.5,
                           color: NearFixPalette.slate,
@@ -393,6 +492,13 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
     });
 
     if (_hasError) {
+      final hasEmptyManualTravel = _items.any(
+        (i) => i.requiresManualEntry && i.amountController.text.trim().isEmpty,
+      );
+      final errorMsg = hasEmptyManualTravel
+          ? 'Cannot send quote: Please enter travel fee.'
+          : 'Cannot send quote: Please enter valid positive amounts.';
+
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -402,9 +508,9 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          content: const Text(
-            'Cannot send quote: Please enter valid positive amounts.',
-            style: TextStyle(
+          content: Text(
+            errorMsg,
+            style: const TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w600,
               fontSize: 14,
