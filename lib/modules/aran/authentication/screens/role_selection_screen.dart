@@ -105,29 +105,36 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> {
 
     setState(() => _isSubmitting = true);
 
-    final roleName = _selectedRole!.displayName;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          'Role selected: $roleName. Account creation is pending backend integration.',
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (_selectedRole == RegistrationRole.serviceProvider) {
+        context.push(
+          AppRoutes.providerProfileOnboarding,
+          extra: updatedDraft,
+        );
+      } else {
+        context.push(
+          AppRoutes.accountSuccess,
+          extra: updatedDraft,
+        );
+      }
+    } else {
+      final roleName = _selectedRole!.displayName;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'Role selected: $roleName. Account creation is pending backend integration.',
+          ),
+          action: SnackBarAction(
+            label: 'Preview (Debug)',
+            onPressed: () {},
+          ),
+          duration: const Duration(seconds: 4),
         ),
-        action: SnackBarAction(
-          label: 'Preview (Debug)',
-          onPressed: () {
-            final router = GoRouter.maybeOf(context);
-            if (router != null) {
-              context.push(
-                AppRoutes.accountSuccess,
-                extra: updatedDraft,
-              );
-            }
-          },
-        ),
-        duration: const Duration(seconds: 4),
-      ),
-    );
+      );
+    }
 
     setState(() => _isSubmitting = false);
   }

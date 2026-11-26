@@ -148,7 +148,7 @@ void main() {
 
         expect(
           find.text(
-            'ARAN Home (Screen 09) is pending implementation in Phase 11.',
+            'ARAN Home is pending implementation in upcoming phase.',
           ),
           findsOneWidget,
         );
@@ -169,7 +169,7 @@ void main() {
 
         expect(
           find.text(
-            'Provider Setup (Screen 10) is pending implementation in Phase 12.',
+            'Provider Dashboard is pending implementation in upcoming phase.',
           ),
           findsOneWidget,
         );

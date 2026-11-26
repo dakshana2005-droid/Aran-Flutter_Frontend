@@ -11,6 +11,8 @@ import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
 import '../../modules/aran/authentication/screens/phone_login_screen.dart';
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
 import '../../modules/aran/authentication/screens/role_selection_screen.dart';
+import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
+import '../../modules/aran/onboarding/screens/service_provider_profile_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
 
 import '../../modules/nearfix/bookings/models/booking_model.dart';
@@ -43,6 +45,8 @@ class AppRoutes {
   static const String registrationOtp = '/register/otp-verification';
   static const String roleSelection = '/register/role-selection';
   static const String accountSuccess = '/register/success';
+  static const String providerProfileOnboarding =
+      '/onboarding/provider-profile';
   static const String createAccount = '/create-account';
   static const String forgotPassword = '/forgot-password';
 
@@ -171,6 +175,27 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           return AccountSuccessScreen(
             draft: draft,
             isGenuineCreation: isGenuine,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.providerProfileOnboarding,
+        name: 'provider-profile-onboarding',
+        builder: (context, state) {
+          RegistrationDraft? draft;
+          ProviderProfileDraft? providerDraft;
+          if (state.extra is RegistrationDraft) {
+            draft = state.extra as RegistrationDraft;
+          } else if (state.extra is ProviderProfileDraft) {
+            providerDraft = state.extra as ProviderProfileDraft;
+            draft = providerDraft.registrationDraft;
+          }
+          final isPreview =
+              state.uri.queryParameters['preview'] == 'true' || draft == null;
+          return ServiceProviderProfileScreen(
+            registrationDraft: draft,
+            initialDraft: providerDraft,
+            isDebugPreview: isPreview,
           );
         },
       ),

@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
+import 'package:aran/modules/aran/authentication/screens/account_success_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/registration_otp_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/role_selection_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
+import 'package:aran/modules/aran/onboarding/screens/service_provider_profile_screen.dart';
 
 void main() {
   final sampleDraft = RegistrationDraft(
@@ -303,6 +305,55 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(RegistrationOtpScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'navigates Customer directly to Screen 08 (AccountSuccessScreen) skipping Screen 09',
+      (tester) async {
+        final router = createRouter(initialLocation: AppRoutes.roleSelection);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        // Ensure Customer is selected (default)
+        // Tap Continue
+        await tester.ensureVisible(
+          find.byKey(const Key('role_selection_continue_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('role_selection_continue_button')),
+        );
+        await tester.pumpAndSettle();
+
+        // Must be on Screen 08 (AccountSuccessScreen), NOT Screen 09
+        expect(find.byType(AccountSuccessScreen), findsOneWidget);
+        expect(find.byType(ServiceProviderProfileScreen), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'navigates Service Provider to Screen 09 (ServiceProviderProfileScreen)',
+      (tester) async {
+        final router = createRouter(initialLocation: AppRoutes.roleSelection);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        // Select Service Provider
+        await tester.tap(find.byKey(const Key('role_card_service_provider')));
+        await tester.pumpAndSettle();
+
+        // Tap Continue
+        await tester.ensureVisible(
+          find.byKey(const Key('role_selection_continue_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('role_selection_continue_button')),
+        );
+        await tester.pumpAndSettle();
+
+        // Must be on Screen 09 (ServiceProviderProfileScreen), NOT Screen 08
+        expect(find.byType(ServiceProviderProfileScreen), findsOneWidget);
+        expect(find.byType(AccountSuccessScreen), findsNothing);
       },
     );
 

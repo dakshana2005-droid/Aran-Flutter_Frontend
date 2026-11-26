@@ -56,7 +56,14 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
         if (context.canPop()) {
           context.pop();
         } else {
-          context.go(AppRoutes.roleSelection, extra: widget.draft);
+          final isProvider =
+              widget.draft?.role == RegistrationRole.serviceProvider;
+          context.go(
+            isProvider
+                ? AppRoutes.providerProfileOnboarding
+                : AppRoutes.roleSelection,
+            extra: widget.draft,
+          );
         }
       } else if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
@@ -86,10 +93,11 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
+        behavior: SnackBarBehavior.floating,
         content: Text(
           isProvider
-              ? 'Provider Setup (Screen 10) is pending implementation in Phase 12.'
-              : 'ARAN Home (Screen 09) is pending implementation in Phase 11.',
+              ? 'Provider Dashboard is pending implementation in upcoming phase.'
+              : 'ARAN Home is pending implementation in upcoming phase.',
         ),
         duration: const Duration(seconds: 3),
       ),
