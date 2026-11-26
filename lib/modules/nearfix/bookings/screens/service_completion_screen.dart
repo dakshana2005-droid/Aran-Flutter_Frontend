@@ -96,12 +96,17 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
       if (method == 'Online Payment') {
         return 'Credit / Debit Card (Demo)';
       }
-      if (!method.contains('(Demo)') && method != 'Cash on Delivery') {
+      if (method == 'Cash on Delivery' ||
+          method == 'Cash Payment' ||
+          method == 'COD') {
+        return 'Cash Payment';
+      }
+      if (!method.contains('(Demo)')) {
         return '$method (Demo)';
       }
       return method;
     }
-    return _isOnlinePaid ? 'Credit / Debit Card (Demo)' : 'Cash on Delivery';
+    return _isOnlinePaid ? 'Credit / Debit Card (Demo)' : 'Cash Payment';
   }
 
   bool get _isQuoteApproved => _booking.isQuoteApproved;

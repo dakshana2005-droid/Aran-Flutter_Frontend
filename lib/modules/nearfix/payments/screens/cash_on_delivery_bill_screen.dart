@@ -46,7 +46,8 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
   void initState() {
     super.initState();
     _booking = _resolveBooking();
-    if (!_booking.hasSavedBill) {
+    final isPreview = !_booking.isWorkFinished && !_isOnlinePaid;
+    if (!_booking.hasSavedBill && !isPreview) {
       final updated = _booking.copyWith(
         hasSavedBill: true,
         billReference: _booking.billReference ??
@@ -100,12 +101,15 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
       !_isCompleted && _booking.isWorkFinished && _booking.isQuoteApproved;
 
   bool get _isOnlinePaid {
-    final status = _booking.paymentStatus;
-    final method = _booking.selectedPaymentMethod ?? '';
-    return status.contains('Paid') ||
-        method.contains('Card') ||
-        method.contains('Wallet') ||
-        (method == 'Online Payment' && status != 'Pending');
+    if (_booking.hasActualPayment) return true;
+    final status = _booking.paymentStatus.trim().toLowerCase();
+    if (status == 'not paid' ||
+        status == 'payment pending' ||
+        status == 'pending' ||
+        status.isEmpty) {
+      return false;
+    }
+    return status.contains('paid');
   }
 
   String get _displayPaymentMethod {
@@ -114,12 +118,23 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
       if (method == 'Online Payment') {
         return 'Credit / Debit Card (Demo)';
       }
-      if (!method.contains('(Demo)') && method != 'Cash on Delivery') {
+      if (method == 'Cash on Delivery' ||
+          method == 'Cash Payment' ||
+          method == 'COD') {
+        return 'Cash Payment';
+      }
+      if (!method.contains('(Demo)')) {
         return '$method (Demo)';
       }
       return method;
     }
-    return _isOnlinePaid ? 'Credit / Debit Card (Demo)' : 'Cash on Delivery';
+    return _isOnlinePaid ? 'Credit / Debit Card (Demo)' : 'Cash Payment';
+  }
+
+  String get _displayPaymentStatus {
+    if (_isOnlinePaid) return 'Paid (Demo)';
+    if (!_booking.isWorkFinished) return 'Not Paid';
+    return 'Pending';
   }
 
   num get _approvedAmount => _booking.effectiveAmount;
@@ -162,15 +177,20 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
         fromParam = state.uri.queryParameters['from'];
       } catch (_) {}
 
-      if (fromParam == 'active' ||
-          (_booking.status == BookingStatus.inProgress && !_booking.isWorkFinished)) {
+      if (fromParam == 'online') {
+        context.go(
+          '/nearfix/payments/online?id=${Uri.encodeComponent(_booking.id)}',
+          extra: _booking,
+        );
+      } else if (fromParam == 'active') {
         context.go('/nearfix/bookings?tab=active');
-      } else if (fromParam == 'pending' ||
-          _booking.status == BookingStatus.pendingConfirmation ||
-          (_booking.status == BookingStatus.confirmed && !_booking.isWorkFinished)) {
+      } else if (fromParam == 'pending') {
         context.go('/nearfix/bookings?tab=pending');
       } else {
-        context.go('/nearfix/bookings/summary?id=${_booking.id}');
+        context.go(
+          '/nearfix/bookings/summary?id=${Uri.encodeComponent(_booking.id)}',
+          extra: _booking,
+        );
       }
     }
   }
@@ -430,6 +450,8 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
       );
     }
 
+    final isWorkPending = !_booking.isWorkFinished;
+
     return Container(
       key: const ValueKey('bill_reference_banner'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -454,22 +476,26 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Pay directly after service completion',
-                  style: TextStyle(
+                  isWorkPending
+                      ? 'Payment Preview — Work in progress'
+                      : 'Pay in cash after service completion',
+                  style: const TextStyle(
                     color: Color(0xFF92400E),
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                SizedBox(height: 2),
+                const SizedBox(height: 2),
                 Text(
-                  'This bill is for reference only. Cash remains Pending until collected by the provider.',
-                  style: TextStyle(
+                  isWorkPending
+                      ? 'This bill is for reference only. Cash remains $_displayPaymentStatus until collected by the provider.'
+                      : 'This bill is for reference only. Cash remains Pending until collected by the provider.',
+                  style: const TextStyle(
                     color: Color(0xFFB45309),
                     fontSize: 11,
                     height: 1.3,
@@ -524,9 +550,11 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'NEARFIX INVOICE',
-                        style: TextStyle(
+                      Text(
+                        !_booking.isWorkFinished && !_isOnlinePaid
+                            ? 'NEARFIX BILL PREVIEW'
+                            : 'NEARFIX INVOICE',
+                        style: const TextStyle(
                           color: AppTheme.darkNavy,
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
@@ -576,7 +604,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        _isOnlinePaid ? 'Paid (Demo)' : 'Pending',
+                        _displayPaymentStatus,
                         style: TextStyle(
                           color: _isOnlinePaid
                               ? const Color(0xFF16A34A)
@@ -796,7 +824,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        _isOnlinePaid ? 'Paid (Demo)' : 'Pending',
+                        _displayPaymentStatus,
                         style: TextStyle(
                           color: _isOnlinePaid
                               ? const Color(0xFF16A34A)
@@ -823,6 +851,12 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     return Column(
       children: [
         _buildMetaRow(
+          icon: Icons.person_outline_rounded,
+          label: 'Customer',
+          value: 'Customer (${_booking.locationLabel})',
+        ),
+        const SizedBox(height: 8),
+        _buildMetaRow(
           icon: Icons.person_pin_rounded,
           label: 'Provider',
           value: '${_booking.providerName} (Verified)',
@@ -840,6 +874,15 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
           label: 'Service Location',
           value: '${_booking.locationLabel} • ${_booking.location}',
         ),
+        if (_isOnlinePaid) ...[
+          const SizedBox(height: 8),
+          _buildMetaRow(
+            icon: Icons.receipt_long_rounded,
+            label: 'Payment Recorded',
+            value:
+                '${_formatDate(_booking.createdAt)} • Demo Transaction',
+          ),
+        ],
       ],
     );
   }

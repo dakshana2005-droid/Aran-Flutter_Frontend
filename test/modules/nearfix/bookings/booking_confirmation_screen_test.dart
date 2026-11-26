@@ -61,6 +61,11 @@ void main() {
               const Scaffold(body: Text('Mock NearFix Home Screen')),
         ),
         GoRoute(
+          path: '/nearfix/bookings',
+          builder: (context, state) =>
+              const Scaffold(body: Text('Mock NearFix My Bookings Screen')),
+        ),
+        GoRoute(
           path: '/nearfix/providers/top',
           builder: (context, state) {
             return Scaffold(
@@ -347,7 +352,7 @@ void main() {
     });
 
     testWidgets(
-        'Confirm Booking: submits booking request, opens Screen 8 — Booking Summary directly, preserves draft, and prevents duplicate submissions on Back',
+        'Confirm Booking: submits booking request, displays Request Sent Successfully dialog, does not open Booking Summary directly, and navigates via Track My Booking',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -356,7 +361,13 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(buildTestBookingConfirmationScreen());
+      // Provide a future date so validation succeeds
+      final futureDate = DateTime.now().add(const Duration(days: 3));
+
+      await tester.pumpWidget(buildTestBookingConfirmationScreen(
+        scheduledDate: futureDate,
+        timeSlot: '10:00 AM – 12:00 PM',
+      ));
       await tester.pumpAndSettle();
 
       expect(BookingRepository.getAllBookings(), isEmpty);
@@ -368,41 +379,31 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
 
-      // Verify booking was stored in repository
+      // Verify booking was stored in repository with pendingAcceptance
       final allBookings = BookingRepository.getAllBookings();
       expect(allBookings.length, 1);
       final booking = allBookings.first;
       expect(booking.providerName, 'Ravi AC Service');
       expect(booking.serviceNames, contains('AC Repair'));
       expect(booking.status, BookingStatus.pendingConfirmation);
+      expect(booking.requestStatus, BookingRequestStatus.pendingAcceptance);
       expect(booking.isSimulated, isTrue);
 
-      // Verify Screen 8 — Booking Summary is opened directly (not home, not old bottom sheet)
-      expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.byKey(const ValueKey('booking_progress_tracker')), findsOneWidget);
-      expect(find.byKey(const ValueKey('booking_information_card')), findsOneWidget);
-      expect(find.byKey(const ValueKey('booking_id_badge')), findsOneWidget);
-      expect(find.textContaining('Ravi AC Service'), findsWidgets);
-      expect(find.byKey(const ValueKey('choose_payment_method_button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat_with_provider_button')), findsOneWidget);
-      expect(find.byKey(const ValueKey('service_details_button')), findsOneWidget);
+      // Verify Screen does NOT open Booking Summary directly!
+      expect(find.text('Booking Summary'), findsNothing);
 
-      // Tap Back on Screen 8 to return to Screen 7
-      await tester.tap(find.byKey(const ValueKey('booking_summary_back_button')));
+      // Verify Popup 1 (Request Sent Dialog) is shown
+      expect(find.byKey(const ValueKey('request_sent_dialog')), findsOneWidget);
+      expect(find.text('Request Sent Successfully!'), findsOneWidget);
+      expect(find.text('Awaiting Provider Acceptance'), findsOneWidget);
+      expect(find.byKey(const ValueKey('track_my_booking_button')), findsOneWidget);
+      expect(find.byKey(const ValueKey('back_to_home_button')), findsOneWidget);
+
+      // Tapping Track My Booking navigates to My Bookings Pending tab
+      await tester.tap(find.byKey(const ValueKey('track_my_booking_button')));
       await tester.pumpAndSettle();
 
-      // Back on Screen 7
-      expect(find.text('Booking Confirmation'), findsOneWidget);
-      expect(find.byKey(const ValueKey('confirm_booking_button')), findsOneWidget);
-
-      // Tap Confirm Booking again on Screen 7: must NOT create a duplicate booking!
-      await tester.tap(find.byKey(const ValueKey('confirm_booking_button')));
-      await tester.pumpAndSettle();
-
-      // Still exactly 1 booking in repository
-      expect(BookingRepository.getAllBookings().length, 1);
-      // Re-opened Booking Summary
-      expect(find.text('Booking Summary'), findsOneWidget);
+      expect(find.text('Mock NearFix My Bookings Screen'), findsOneWidget);
     });
   });
 }
