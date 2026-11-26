@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../modules/aran/authentication/screens/login_screen.dart';
+import '../../modules/aran/authentication/screens/phone_login_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
 
 import '../../modules/nearfix/bookings/models/booking_model.dart';
@@ -86,10 +87,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       GoRoute(
         path: AppRoutes.phoneLogin,
         name: 'phone-login',
-        builder: (context, state) => const PendingScreen(
-          title: 'Phone OTP Login',
-          message: 'Phone OTP authentication is pending backend integration.',
-        ),
+        builder: (context, state) => const PhoneLoginScreen(),
       ),
       GoRoute(
         path: AppRoutes.register,
