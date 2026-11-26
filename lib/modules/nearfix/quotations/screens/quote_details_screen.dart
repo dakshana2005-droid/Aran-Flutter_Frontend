@@ -99,6 +99,45 @@ class QuoteDetailsScreen extends StatelessWidget {
           isSent: true,
         );
 
+    final bool isApproved =
+        effectiveQuote.quoteStatus == DemoQuoteStatus.approved;
+    final bool isRejected =
+        effectiveQuote.quoteStatus == DemoQuoteStatus.rejected;
+
+    final Color bannerBg = isApproved
+        ? const Color(0xFFECFDF5)
+        : (isRejected ? const Color(0xFFFEF2F2) : const Color(0xFFFFF3E6));
+    final Color bannerBorder = isApproved
+        ? const Color(0xFFA7F3D0)
+        : (isRejected ? const Color(0xFFFECACA) : const Color(0xFFFED7AA));
+    final Color bannerTextColor = isApproved
+        ? const Color(0xFF047857)
+        : (isRejected ? const Color(0xFFB91C1C) : const Color(0xFFC2410C));
+    final IconData bannerIcon = isApproved
+        ? Icons.check_circle_rounded
+        : (isRejected ? Icons.cancel_rounded : Icons.schedule_rounded);
+    final String bannerTitle = isApproved
+        ? 'Quote Approved'
+        : (isRejected ? 'Quotation Declined' : 'Awaiting Customer Approval');
+
+    final Color noteBg = isApproved
+        ? const Color(0xFFF0FDF4)
+        : (isRejected ? const Color(0xFFFEF2F2) : const Color(0xFFF0F6FE));
+    final Color noteBorder = isApproved
+        ? const Color(0xFFBBF7D0)
+        : (isRejected ? const Color(0xFFFECACA) : const Color(0xFFBAE6FD));
+    final Color noteTextColor = isApproved
+        ? const Color(0xFF15803D)
+        : (isRejected ? const Color(0xFFB91C1C) : const Color(0xFF0369A1));
+    final IconData noteIcon = isApproved
+        ? Icons.check_circle_outline_rounded
+        : Icons.info_outline_rounded;
+    final String noteText = isApproved
+        ? 'Simulated customer approval. You may now proceed with the service.'
+        : (isRejected
+            ? 'The customer declined this quote.'
+            : 'The customer must approve this quote before work starts.');
+
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: NearFixPalette.offWhite,
@@ -259,7 +298,7 @@ class QuoteDetailsScreen extends StatelessWidget {
                                 ),
                               ),
 
-                              // 2. "Awaiting Customer Approval" Banner
+                              // 2. Status Banner (Awaiting / Approved / Declined)
                               Container(
                                 margin: const EdgeInsets.symmetric(
                                   horizontal: 20,
@@ -270,30 +309,30 @@ class QuoteDetailsScreen extends StatelessWidget {
                                   vertical: 12,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFFFF3E6),
+                                  color: bannerBg,
                                   borderRadius: BorderRadius.circular(16),
                                   border: Border.all(
-                                    color: const Color(0xFFFED7AA),
+                                    color: bannerBorder,
                                     width: 1,
                                   ),
                                 ),
-                                child: const FittedBox(
+                                child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Icon(
-                                        Icons.schedule_rounded,
-                                        color: NearFixPalette.vividOrange,
+                                        bannerIcon,
+                                        color: bannerTextColor,
                                         size: 24,
                                       ),
-                                      SizedBox(width: 10),
+                                      const SizedBox(width: 10),
                                       Text(
-                                        'Awaiting Customer Approval',
+                                        bannerTitle,
                                         style: TextStyle(
                                           fontSize: 16.5,
                                           fontWeight: FontWeight.w800,
-                                          color: Color(0xFFC2410C),
+                                          color: bannerTextColor,
                                           letterSpacing: -0.2,
                                         ),
                                       ),
@@ -495,28 +534,28 @@ class QuoteDetailsScreen extends StatelessWidget {
                                   vertical: 12,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF0F6FE),
+                                  color: noteBg,
                                   borderRadius: BorderRadius.circular(14),
                                   border: Border.all(
-                                    color: const Color(0xFFBAE6FD),
+                                    color: noteBorder,
                                     width: 1,
                                   ),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   children: [
                                     Icon(
-                                      Icons.info_outline_rounded,
-                                      color: Color(0xFF0284C7),
+                                      noteIcon,
+                                      color: noteTextColor,
                                       size: 22,
                                     ),
-                                    SizedBox(width: 12),
+                                    const SizedBox(width: 12),
                                     Expanded(
                                       child: Text(
-                                        'The customer must approve this quote before work starts.',
+                                        noteText,
                                         style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
-                                          color: Color(0xFF0369A1),
+                                          color: noteTextColor,
                                           height: 1.35,
                                         ),
                                       ),
