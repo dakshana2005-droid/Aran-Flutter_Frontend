@@ -360,6 +360,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           String location = 'Colombo 03, Colombo';
           String? otherServiceDescription;
 
+          num? estimatedTotal;
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
             providerId = map['providerId'] as String? ?? providerId;
@@ -378,6 +379,9 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             otherServiceDescription =
                 map['otherServiceDescription'] as String? ??
                     map['other'] as String?;
+            if (map['estimatedTotal'] is num) {
+              estimatedTotal = map['estimatedTotal'] as num;
+            }
           }
 
           providerId = state.uri.queryParameters['providerId'] ?? providerId;
@@ -394,6 +398,10 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           otherServiceDescription = state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'] ??
               otherServiceDescription;
+          final queryEst = state.uri.queryParameters['estimatedTotal'];
+          if (queryEst != null && estimatedTotal == null) {
+            estimatedTotal = num.tryParse(queryEst);
+          }
 
           if (serviceNames.isEmpty &&
               (otherServiceDescription == null ||
@@ -406,6 +414,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             initialServices: serviceNames,
             initialLocation: location,
             initialOtherServiceDescription: otherServiceDescription,
+            initialEstimatedTotal: estimatedTotal,
           );
         },
       ),

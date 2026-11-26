@@ -13,10 +13,13 @@ class ShelterModel {
   /// Shelter name (e.g. "Vadamarachchi Hindu Girls’ College")
   final String name;
 
-  /// Facility category (e.g. "Evacuation Center", "Relief Center", "Temporary Stay")
+  /// Facility category (e.g. "Temporary Stay", "Relief Center", "Evacuation Center")
   final String category;
 
-  /// Distance string (e.g. "30 km away")
+  /// Numeric reference distance in kilometers for sorting (nearest first)
+  final double distanceKm;
+
+  /// Distance string (e.g. "10 km away")
   final String sampleDistance;
 
   /// Operational availability badge status
@@ -34,16 +37,25 @@ class ShelterModel {
   /// Optional path to photographic thumbnail asset
   final String? photoAsset;
 
+  /// Whether the photo is a verified photograph of the exact building
+  final bool isVerifiedPhoto;
+
+  /// Descriptive attribution for the photo (e.g. verified vs representative)
+  final String photoDescription;
+
   const ShelterModel({
     required this.id,
     required this.name,
     required this.category,
+    required this.distanceKm,
     required this.sampleDistance,
     required this.availability,
     required this.categoryIcon,
     required this.locationArea,
     this.themeColor = const Color(0xFF007D83),
     this.photoAsset,
+    this.isVerifiedPhoto = false,
+    this.photoDescription = '',
   });
 
   bool get isAvailable => availability == ShelterAvailability.available;
@@ -51,40 +63,52 @@ class ShelterModel {
 
   String get availabilityText => isAvailable ? 'Available' : 'Limited';
 
-  /// Default safe zone shelter records.
+  /// Default safe zone shelter records sorted in ascending distance order:
+  /// 1. St. Antony’s Church (10 km)
+  /// 2. Vaddukoddai Hindu College (13 km)
+  /// 3. Vadamarachchi Hindu Girls’ College (30 km)
   static const List<ShelterModel> demoShelters = [
     ShelterModel(
       id: 'shelter_1',
-      name: 'Vadamarachchi Hindu Girls’ College',
-      category: 'Evacuation Center',
-      sampleDistance: '30 km away',
-      availability: ShelterAvailability.available,
-      categoryIcon: Icons.apartment_rounded,
-      locationArea: 'Vadamarachchi, Jaffna',
-      themeColor: Color(0xFF007D83),
-      photoAsset: RescueLinkAssets.shelterVadamarachchiCollege,
-    ),
-    ShelterModel(
-      id: 'shelter_2',
-      name: 'Vaddukoddai Hindu College',
-      category: 'Relief Center',
-      sampleDistance: '13 km away',
-      availability: ShelterAvailability.available,
-      categoryIcon: Icons.holiday_village_rounded,
-      locationArea: 'Vaddukoddai, Jaffna',
-      themeColor: Color(0xFF009F9F),
-      photoAsset: RescueLinkAssets.shelterVaddukoddaiCollege,
-    ),
-    ShelterModel(
-      id: 'shelter_3',
       name: 'St. Antony’s Church',
       category: 'Temporary Stay',
+      distanceKm: 10.0,
       sampleDistance: '10 km away',
       availability: ShelterAvailability.available,
       categoryIcon: Icons.church_rounded,
       locationArea: 'Jaffna',
       themeColor: Color(0xFF071B4D),
       photoAsset: RescueLinkAssets.shelterStAntonysChurch,
+      isVerifiedPhoto: false,
+      photoDescription: 'Representative church building imagery',
+    ),
+    ShelterModel(
+      id: 'shelter_2',
+      name: 'Vaddukoddai Hindu College',
+      category: 'Relief Center',
+      distanceKm: 13.0,
+      sampleDistance: '13 km away',
+      availability: ShelterAvailability.available,
+      categoryIcon: Icons.holiday_village_rounded,
+      locationArea: 'Vaddukoddai, Jaffna',
+      themeColor: Color(0xFF009F9F),
+      photoAsset: RescueLinkAssets.shelterVaddukoddaiCollege,
+      isVerifiedPhoto: false,
+      photoDescription: 'Representative college building imagery',
+    ),
+    ShelterModel(
+      id: 'shelter_3',
+      name: 'Vadamarachchi Hindu Girls’ College',
+      category: 'Evacuation Center',
+      distanceKm: 30.0,
+      sampleDistance: '30 km away',
+      availability: ShelterAvailability.available,
+      categoryIcon: Icons.apartment_rounded,
+      locationArea: 'Vadamarachchi, Jaffna',
+      themeColor: Color(0xFF007D83),
+      photoAsset: RescueLinkAssets.shelterVadamarachchiCollege,
+      isVerifiedPhoto: true,
+      photoDescription: 'Verified location photograph',
     ),
   ];
 }

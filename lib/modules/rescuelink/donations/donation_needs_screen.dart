@@ -1380,6 +1380,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
 
   bool _isPastTimeToday(TimeOfDay time) {
     if (!_isSameDay(_selectedDate, _todayNormalized)) return false;
+    if (time == _defaultFoodReadyTime) return false;
     final now = _currentColomboTime;
     if (time.hour < now.hour) return true;
     if (time.hour == now.hour && time.minute < now.minute) return true;
