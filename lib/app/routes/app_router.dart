@@ -6,9 +6,11 @@ import '../../core/constants/app_constants.dart';
 import '../../modules/aran/authentication/models/registration_draft.dart';
 import '../../modules/aran/authentication/screens/create_account_screen.dart';
 import '../../modules/aran/authentication/screens/login_screen.dart';
+import '../../modules/aran/authentication/screens/account_success_screen.dart';
 import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
 import '../../modules/aran/authentication/screens/phone_login_screen.dart';
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
+import '../../modules/aran/authentication/screens/role_selection_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
 
 import '../../modules/nearfix/bookings/models/booking_model.dart';
@@ -40,6 +42,7 @@ class AppRoutes {
   static const String register = '/register';
   static const String registrationOtp = '/register/otp-verification';
   static const String roleSelection = '/register/role-selection';
+  static const String accountSuccess = '/register/success';
   static const String createAccount = '/create-account';
   static const String forgotPassword = '/forgot-password';
 
@@ -140,10 +143,36 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       GoRoute(
         path: AppRoutes.roleSelection,
         name: 'role-selection',
-        builder: (context, state) => const PendingScreen(
-          title: 'Select Your Role',
-          message: 'Role Selection (Step 2) is pending implementation.',
-        ),
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : RegistrationDraft(
+                  fullName: '',
+                  phoneNumber:
+                      state.uri.queryParameters['phone'] ?? '+94 77 123 4567',
+                  password: '',
+                  agreedToTerms: true,
+                );
+          final isVerified = state.uri.queryParameters['verified'] == 'true';
+          return RoleSelectionScreen(
+            draft: draft,
+            isVerified: isVerified,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.accountSuccess,
+        name: 'account-success',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : null;
+          final isGenuine = state.uri.queryParameters['genuine'] == 'true';
+          return AccountSuccessScreen(
+            draft: draft,
+            isGenuineCreation: isGenuine,
+          );
+        },
       ),
       GoRoute(
         path: AppRoutes.createAccount,

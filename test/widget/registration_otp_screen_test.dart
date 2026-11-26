@@ -63,16 +63,17 @@ void main() {
         final detailsText = tester.widget<Text>(find.text('Details'));
         expect(detailsText.style?.color, equals(AppColors.success));
 
-        // Role pending: has '2' and secondary text color
-        expect(find.text('Role'), findsOneWidget);
+        // Verify active: has '2' and active blue text
+        expect(find.text('Verify'), findsOneWidget);
         expect(find.text('2'), findsOneWidget);
+        final verifyText = tester.widget<Text>(find.text('Verify'));
+        expect(verifyText.style?.color, equals(AppColors.actionBlue));
+
+        // Role pending: has '3' and secondary text color
+        expect(find.text('Role'), findsOneWidget);
+        expect(find.text('3'), findsOneWidget);
         final roleText = tester.widget<Text>(find.text('Role'));
         expect(roleText.style?.color, equals(AppColors.secondaryText));
-
-        // Verify active: has '3' and active blue text
-        expect(find.text('Verify'), findsOneWidget);
-        expect(find.text('3'), findsOneWidget);
-        final verifyText = tester.widget<Text>(find.text('Verify'));
         expect(verifyText.style?.color, equals(AppColors.actionBlue));
 
         // 4. Verification header and formatted phone number
