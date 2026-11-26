@@ -118,6 +118,7 @@ void main() {
           ),
         );
 
+        await tester.ensureVisible(find.text('Get Started'));
         await tester.tap(find.text('Get Started'));
         await tester.pump();
 
@@ -133,6 +134,7 @@ void main() {
 
         expect(find.byType(WelcomeScreen), findsOneWidget);
 
+        await tester.ensureVisible(find.text('Get Started'));
         await tester.tap(find.text('Get Started'));
         await tester.pumpAndSettle();
 

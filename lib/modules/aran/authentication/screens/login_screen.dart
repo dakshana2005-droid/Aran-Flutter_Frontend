@@ -538,69 +538,74 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Row with Remember Me checkbox on left and Forgot Password? link on right.
   Widget _buildRememberAndForgotRow() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        // Working Remember Me checkbox
-        InkWell(
-          borderRadius: BorderRadius.circular(8.0),
-          onTap: () {
-            setState(() => _rememberMe = !_rememberMe);
-          },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4.0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: Checkbox(
-                    value: _rememberMe,
-                    onChanged: (val) {
-                      setState(() => _rememberMe = val ?? false);
-                    },
-                    activeColor: AppColors.actionBlue,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(5.0),
-                    ),
-                    side: const BorderSide(
-                      color: AppColors.border,
-                      width: 1.4,
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        runSpacing: AppSpacing.xs,
+        children: [
+          // Working Remember Me checkbox
+          InkWell(
+            borderRadius: BorderRadius.circular(8.0),
+            onTap: () {
+              setState(() => _rememberMe = !_rememberMe);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: Checkbox(
+                      value: _rememberMe,
+                      onChanged: (val) {
+                        setState(() => _rememberMe = val ?? false);
+                      },
+                      activeColor: AppColors.actionBlue,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(5.0),
+                      ),
+                      side: const BorderSide(
+                        color: AppColors.border,
+                        width: 1.4,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8.0),
-                const Text(
-                  'Remember me',
-                  style: TextStyle(
-                    color: AppColors.primaryText,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(width: 8.0),
+                  const Text(
+                    'Remember me',
+                    style: TextStyle(
+                      color: AppColors.primaryText,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ),
-
-        // Forgot Password? text link
-        InkWell(
-          borderRadius: BorderRadius.circular(6.0),
-          onTap: _handleForgotPassword,
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
-            child: Text(
-              'Forgot Password?',
-              style: TextStyle(
-                color: AppColors.actionBlue,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
+                ],
               ),
             ),
           ),
-        ),
-      ],
+
+          // Forgot Password? text link
+          InkWell(
+            borderRadius: BorderRadius.circular(6.0),
+            onTap: _handleForgotPassword,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
+              child: Text(
+                'Forgot Password?',
+                style: TextStyle(
+                  color: AppColors.actionBlue,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -764,8 +769,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Registration footer navigating to AppRoutes.register.
   Widget _buildRegistrationFooter() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         const Text(
           "Don't have an account? ",

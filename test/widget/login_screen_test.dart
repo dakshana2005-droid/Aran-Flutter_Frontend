@@ -238,6 +238,7 @@ void main() {
         buildTestableLoginScreen(onRegisterPressed: () => registerTapped = true),
       );
 
+      await tester.ensureVisible(find.text('Register'));
       await tester.tap(find.text('Register'));
       await tester.pump();
 
@@ -255,7 +256,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(PendingScreen), findsOneWidget);
-      expect(find.text('Phone OTP Login'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Phone OTP Login'), findsOneWidget);
 
       // Go back to login
       await tester.tap(find.byIcon(Icons.arrow_back));
@@ -264,11 +265,12 @@ void main() {
       expect(find.byType(LoginScreen), findsOneWidget);
 
       // Test Register navigation
+      await tester.ensureVisible(find.text('Register'));
       await tester.tap(find.text('Register'));
       await tester.pumpAndSettle();
 
       expect(find.byType(PendingScreen), findsOneWidget);
-      expect(find.text('Create Account'), findsOneWidget);
+      expect(find.widgetWithText(AppBar, 'Create Account'), findsOneWidget);
 
       // Go back to login
       await tester.tap(find.byIcon(Icons.arrow_back));
@@ -277,6 +279,7 @@ void main() {
       expect(find.byType(LoginScreen), findsOneWidget);
 
       // Test Back navigation to Welcome
+      await tester.ensureVisible(find.byTooltip('Back'));
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
