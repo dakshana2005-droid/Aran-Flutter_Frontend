@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../modules/aran/authentication/models/registration_draft.dart';
+import '../../modules/aran/authentication/screens/create_account_screen.dart';
 import '../../modules/aran/authentication/screens/login_screen.dart';
+import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
 import '../../modules/aran/authentication/screens/phone_login_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
 
@@ -32,7 +35,9 @@ class AppRoutes {
   static const String welcome = '/';
   static const String login = '/login';
   static const String phoneLogin = '/phone-login';
+  static const String otpVerification = '/otp-verification';
   static const String register = '/register';
+  static const String roleSelection = '/register/role-selection';
   static const String createAccount = '/create-account';
   static const String forgotPassword = '/forgot-password';
 
@@ -87,14 +92,39 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       GoRoute(
         path: AppRoutes.phoneLogin,
         name: 'phone-login',
-        builder: (context, state) => const PhoneLoginScreen(),
+        builder: (context, state) {
+          final phone = state.extra is String
+              ? state.extra as String
+              : state.uri.queryParameters['phone'];
+          return PhoneLoginScreen(initialPhoneNumber: phone);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.otpVerification,
+        name: 'otp-verification',
+        builder: (context, state) {
+          final phone = state.extra is String
+              ? state.extra as String
+              : (state.uri.queryParameters['phone'] ?? '+94 77 123 4567');
+          return OtpVerificationScreen(phoneNumber: phone);
+        },
       ),
       GoRoute(
         path: AppRoutes.register,
         name: 'register',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : null;
+          return CreateAccountScreen(initialDraft: draft);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.roleSelection,
+        name: 'role-selection',
         builder: (context, state) => const PendingScreen(
-          title: 'Create Account',
-          message: 'The Create Account screen is pending implementation.',
+          title: 'Select Your Role',
+          message: 'Role Selection (Step 2) is pending implementation.',
         ),
       ),
       GoRoute(

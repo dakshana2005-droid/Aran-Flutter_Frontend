@@ -131,6 +131,7 @@ class AppAssets {
   static const String loginBottomLeft = 'assets/images/login_bottom_left.png';
   static const String loginBottomRightGear =
       'assets/images/login_bottom_right_gear.png';
+  static const String otpResendIcon = 'assets/images/otp_resend_icon.png';
   static const String sriLankaFlag = 'assets/images/sri_lanka_flag.png';
 }
 
