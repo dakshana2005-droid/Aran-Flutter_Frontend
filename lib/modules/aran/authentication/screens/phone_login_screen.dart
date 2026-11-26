@@ -13,6 +13,7 @@ import '../widgets/aran_logo.dart';
 /// Sri Lankan mobile number input with +94 country selector, natural-wrapping OTP info notice,
 /// primary Send OTP button, and Google/Apple social sign-in options.
 class PhoneLoginScreen extends StatefulWidget {
+  final String? initialPhoneNumber;
   final VoidCallback? onBackPressed;
   final VoidCallback? onEmailPhonePressed;
   final void Function(String normalizedPhoneNumber)? onSendOtp;
@@ -20,6 +21,7 @@ class PhoneLoginScreen extends StatefulWidget {
 
   const PhoneLoginScreen({
     super.key,
+    this.initialPhoneNumber,
     this.onBackPressed,
     this.onEmailPhonePressed,
     this.onSendOtp,
@@ -55,6 +57,19 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _phoneController = TextEditingController();
   String _selectedCountryCode = '+94';
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialPhoneNumber != null &&
+        widget.initialPhoneNumber!.isNotEmpty) {
+      String raw = widget.initialPhoneNumber!;
+      if (raw.startsWith('+94')) {
+        raw = raw.substring(3);
+      }
+      _phoneController.text = raw;
+    }
+  }
 
   @override
   void dispose() {
@@ -95,6 +110,14 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
 
     if (widget.onSendOtp != null) {
       widget.onSendOtp!(normalized);
+    }
+
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push(
+        AppRoutes.otpVerification,
+        extra: normalized,
+      );
     }
 
     // Backend is not connected yet; clearly notify without simulating fake OTP or SMS
