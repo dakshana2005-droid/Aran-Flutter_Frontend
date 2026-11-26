@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 
+import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/job_details_screen.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/request_details_screen.dart';
 import 'package:aran/modules/nearfix/home/models/demo_chat_message.dart';
@@ -12,9 +14,14 @@ import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart
 import 'package:aran/modules/nearfix/home/screens/provider_profile_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/service_area_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
+import 'package:aran/modules/nearfix/home/models/demo_review.dart';
 import 'package:aran/modules/nearfix/home/screens/account_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/change_password_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/language_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/notification_preferences_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/ratings_reviews_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/upcoming_today_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_schedule_jobs_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
@@ -35,6 +42,7 @@ void main() {
 
   setUp(() {
     NewRequestsScreen.resetDemoState();
+    BookingRepository.resetDemoState();
     DemoQuoteStore.clear();
     DemoProfileStore.reset();
     DemoServicesStore.reset();
@@ -42,6 +50,7 @@ void main() {
     DemoAvailabilityStore.reset();
     DemoAccountSettingsStore.reset();
     DemoNotificationPreferencesStore.reset();
+    DemoReviewsStore.reset();
   });
 
   testWidgets(
@@ -103,7 +112,7 @@ void main() {
       expect(find.text('3'), findsOneWidget);
       expect(find.text('ACTIVE'), findsOneWidget);
 
-      expect(find.text('Rating'), findsOneWidget);
+      expect(find.text('Ratings & Reviews'), findsOneWidget);
       expect(find.text('4.8'), findsOneWidget);
       expect(find.text('(120)'), findsOneWidget);
 
@@ -122,23 +131,24 @@ void main() {
 
       // 5. Verify Upcoming Today Section
       expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('Tap Repair'), findsOneWidget);
-      expect(find.text('Colombo, Sri Lanka'), findsOneWidget);
-      expect(find.text('Confirmed'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
 
       // 6. Verify Bottom Navigation Bar
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('Jobs'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
 
-      // 7. Verify Tap Feedback for unbuilt screens shows preview notice
-      // Tap bottom navigation Jobs tab
+      // 7. Verify Bottom Navigation Jobs tab opens ProviderScheduleJobsScreen
       await tester.tap(find.text('Jobs'));
-      await tester.pump();
-      expect(
-        find.textContaining('Jobs: Not available in this preview'),
-        findsOneWidget,
-      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderScheduleJobsScreen), findsOneWidget);
+      expect(find.text('Manage your schedule and job history'), findsOneWidget);
+
+      // Verify Back returns to Provider Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProviderScheduleJobsScreen), findsNothing);
+      expect(find.text('Provider Dashboard'), findsOneWidget);
 
       // Verify Notification Bell opens NotificationsScreen
       await tester.tap(find.byTooltip('Notifications'));
@@ -226,7 +236,7 @@ void main() {
 
       // Upcoming Today should remain visible and accessible
       expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -294,9 +304,9 @@ void main() {
       final target1 = state.activeTarget;
       expect(target1, isNotNull);
 
-      // Immediately tap 2 (before tap 1 completes): Rating
+      // Immediately tap 2 (before tap 1 completes): Ratings & Reviews
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.text('Rating'));
+      await tester.tap(find.text('Ratings & Reviews'));
       await tester.pump();
 
       // The new target replaces target1; only one target exists
@@ -424,9 +434,11 @@ void main() {
       expect(find.text('Tap Repair'), findsOneWidget);
       expect(find.text('Light Installation'), findsOneWidget);
       expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('Urgent'), findsOneWidget);
-      expect(find.text('Normal'), findsOneWidget);
-      expect(find.text('Flexible'), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
+      expect(find.text('Urgent'), findsWidgets);
+      expect(find.text('Normal'), findsWidgets);
+      expect(find.text('Flexible'), findsWidgets);
 
       // Verify View Details opens RequestDetailsScreen
       await tester.tap(find.text('View Details').first);
@@ -594,7 +606,7 @@ void main() {
 
       // 1. Verify underlying demo data model locations
       final requests = NewRequestsScreen.mockRequests;
-      expect(requests.length, 3);
+      expect(requests.length, 5);
       expect(requests[0].title, 'Tap Repair');
       expect(requests[0].location, contains('Colombo, Sri Lanka'));
       expect(requests[0].assetPath, NearFixAssets.serviceTapRepair3D);
@@ -608,18 +620,30 @@ void main() {
       expect(requests[2].location, contains('Jaffna, Sri Lanka'));
       expect(requests[2].assetPath, NearFixAssets.serviceAcService3D);
 
+      expect(requests[3].title, 'Washing Machine Repair');
+      expect(requests[3].location, contains('Galle, Sri Lanka'));
+      expect(requests[3].assetPath, NearFixAssets.serviceApplianceRepair);
+      expect(requests[3].icon, Icons.local_laundry_service_rounded);
+
+      expect(requests[4].title, 'Door Lock Repair');
+      expect(requests[4].location, contains('Battaramulla, Sri Lanka'));
+      expect(requests[4].assetPath, NearFixAssets.serviceLockRepair);
+      expect(requests[4].icon, Icons.lock_outline_rounded);
+
       // 2. Verify rendered UI elements in NewRequestsScreen
       await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
       await tester.pumpAndSettle();
 
-      // Verify all 3 Sri Lanka locations rendered on screen
+      // Verify Sri Lanka locations rendered on screen
       expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
       expect(find.textContaining('Kandy, Sri Lanka'), findsOneWidget);
       expect(find.textContaining('Jaffna, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Galle, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Battaramulla, Sri Lanka'), findsOneWidget);
       // Ensure Chennai is not in any text
       expect(find.textContaining('Chennai'), findsNothing);
 
-      // Verify correct 3D image illustrations rendered for all three services
+      // Verify correct 3D / image illustrations rendered for all services
       expect(
         find.byWidgetPredicate(
           (w) =>
@@ -647,6 +671,26 @@ void main() {
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
                   NearFixAssets.serviceAcService3D,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceApplianceRepair,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLockRepair,
         ),
         findsOneWidget,
       );
@@ -779,6 +823,66 @@ void main() {
               w.image is AssetImage &&
               (w.image as AssetImage).assetName ==
                   NearFixAssets.serviceLightInstallation3D,
+        ),
+        findsOneWidget,
+      );
+
+      // Tap Back button -> returns to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // 4. Tap "Washing Machine Repair" card
+      await tester.ensureVisible(find.text('Washing Machine Repair'));
+      await tester.tap(find.text('Washing Machine Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Appliance Service'), findsOneWidget);
+      expect(find.textContaining('Galle, Sri Lanka'), findsOneWidget);
+      expect(find.text('Today; 3:30 PM'), findsOneWidget);
+      expect(
+        find.text('Washing machine drum not spinning during rinse cycle.'),
+        findsOneWidget,
+      );
+      expect(find.text('Urgent'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceApplianceRepair,
+        ),
+        findsOneWidget,
+      );
+
+      // Tap Back button -> returns to NewRequestsScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // 5. Tap "Door Lock Repair" card
+      await tester.ensureVisible(find.text('Door Lock Repair'));
+      await tester.tap(find.text('Door Lock Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Locksmith Service'), findsOneWidget);
+      expect(find.textContaining('Battaramulla, Sri Lanka'), findsOneWidget);
+      expect(find.text('Tomorrow; 9:00 AM'), findsOneWidget);
+      expect(
+        find.text('Main entrance door lock jammed. Key not turning smoothly.'),
+        findsOneWidget,
+      );
+      expect(find.text('Normal'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Image &&
+              w.image is AssetImage &&
+              (w.image as AssetImage).assetName ==
+                  NearFixAssets.serviceLockRepair,
         ),
         findsOneWidget,
       );
@@ -1220,10 +1324,10 @@ void main() {
         find.text('Kitchen tap leaking. Need quick repair.'),
         findsOneWidget,
       );
-      expect(find.text('Quote not sent'), findsOneWidget);
+      expect(find.text('Quote not sent'), findsNothing);
       expect(
         find.text('Start work after the customer approves your quote.'),
-        findsOneWidget,
+        findsNothing,
       );
       // Verify "Done" button is displayed and "Prepare Quote" is NOT displayed
       expect(find.text('Done'), findsOneWidget);
@@ -1323,16 +1427,18 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
       await tester.pumpAndSettle();
 
-      // Verify all 3 requests initially pending
+      // Verify all 5 requests initially pending
       expect(find.text('Tap Repair'), findsOneWidget);
       expect(find.text('Light Installation'), findsOneWidget);
       expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
 
       // Verify NO Accept button exists on the cards
       expect(find.text('Accept'), findsNothing);
 
       // Verify View Details exists on each card
-      expect(find.text('View Details'), findsNWidgets(3));
+      expect(find.text('View Details'), findsNWidgets(5));
     },
   );
 
@@ -1407,7 +1513,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(JobDetailsScreen), findsOneWidget);
-      expect(find.text('Quote not sent'), findsOneWidget);
+      expect(find.text('Quote not sent'), findsNothing);
 
       // Back on Job Details returns directly to NewRequestsScreen (RequestDetailsScreen NOT in between)
       await tester.tap(find.bySemanticsLabel('Back'));
@@ -2688,6 +2794,9 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
+      BookingRepository.resetDemoState();
+      BookingRepository.confirmRequestBooking(NewRequestsScreen.mockRequests.first);
+
       await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
       await tester.pumpAndSettle();
 
@@ -2703,13 +2812,16 @@ void main() {
       expect(find.byType(JobDetailsScreen), findsNothing);
       expect(find.byType(ProviderDashboardScreen), findsOneWidget);
 
-      // Tap "View All" on Upcoming Today -> triggers action
+      // Tap "View All" on Upcoming Today -> opens UpcomingTodayScreen
       await tester.tap(find.text('View All'));
       await tester.pumpAndSettle();
-      expect(
-        find.text("Today's Schedule: Not available in this preview"),
-        findsOneWidget,
-      );
+      expect(find.byType(UpcomingTodayScreen), findsOneWidget);
+
+      // Verify Back button returns to ProviderDashboardScreen
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(UpcomingTodayScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
     },
   );
 
@@ -3519,7 +3631,7 @@ void main() {
     );
 
     testWidgets(
-      'Language dialog displays English, Sinhala, and Tamil choices and updates selection',
+      'Language option navigates to LanguageSettingsScreen, disables Sinhala with Coming Soon, allows selecting Tamil, and Save Language automatically returns to AccountSettingsScreen',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -3530,27 +3642,62 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Open Language dialog
+        // 1. Open Language screen and verify initial options
         await tester.tap(find.text('Language'));
         await tester.pumpAndSettle();
 
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
         expect(find.text('Choose your app language'), findsOneWidget);
         expect(find.text('English'), findsOneWidget);
-        expect(find.text('සිංහල'), findsOneWidget);
-        expect(find.text('தமிழ்'), findsOneWidget);
+        expect(find.text('සිංහල (Sinhala)'), findsOneWidget);
+        expect(find.text('Coming Soon'), findsOneWidget);
+        expect(find.text('தமிழ் (Tamil)'), findsOneWidget);
 
-        // Select Sinhala
-        await tester.tap(find.text('සිංහල'));
+        // Initially English is saved and selected; Save Language is not shown
+        expect(find.text('Save Language'), findsNothing);
+
+        // 2. Tapping disabled Sinhala shows notice, does NOT select it, does not show Save, does not leave
+        await tester.tap(find.text('සිංහල (Sinhala)'));
         await tester.pumpAndSettle();
 
-        // Save Language
+        expect(find.text('Sinhala language is not available yet.'), findsOneWidget);
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.text('Save Language'), findsNothing);
+        expect(DemoAccountSettingsStore.selectedLanguage, 'English');
+
+        // 3. Select Tamil (supported, different from saved) -> Save Language appears
+        await tester.tap(find.text('தமிழ் (Tamil)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Save Language'), findsOneWidget);
+
+        // Tap Save Language -> returns to AccountSettingsScreen
         await tester.tap(find.text('Save Language'));
         await tester.pumpAndSettle();
 
-        // Dialog dismissed and notice displayed
-        expect(find.text('Choose your app language'), findsNothing);
-        expect(find.text('Language set to සිංහල (Preview only)'), findsOneWidget);
-        expect(DemoAccountSettingsStore.selectedLanguage, 'සිංහල');
+        expect(find.byType(LanguageSettingsScreen), findsNothing);
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+        expect(DemoAccountSettingsStore.selectedLanguage, 'தமிழ் (Tamil)');
+
+        // 4. Re-open Language: Tamil is now saved; Account Settings displays "மொழி"
+        expect(find.text('மொழி'), findsOneWidget);
+        await tester.tap(find.text('மொழி'));
+        await tester.pumpAndSettle();
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.text('மொழியைச் சேமிக்கவும்'), findsNothing);
+
+        // Select English (different from saved Tamil) -> Save Language appears
+        await tester.tap(find.text('English'));
+        await tester.pumpAndSettle();
+        expect(find.text('மொழியைச் சேமிக்கவும்'), findsOneWidget);
+
+        await tester.tap(find.text('மொழியைச் சேமிக்கவும்'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageSettingsScreen), findsNothing);
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+        expect(DemoAccountSettingsStore.selectedLanguage, 'English');
+        expect(find.text('Language'), findsOneWidget);
       },
     );
 
@@ -4157,6 +4304,1028 @@ void main() {
         expect(reloadedSwitches.length, 2);
         expect(reloadedSwitches[0].value, isFalse);
         expect(reloadedSwitches[1].value, isTrue);
+      },
+    );
+  });
+
+  group('LanguageSettingsScreen Tests', () {
+    testWidgets(
+      'renders initial state matching design reference with default English, disabled Sinhala with Coming Soon badge, and no Save button when unchanged',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: LanguageSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Header & Back button
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.bySemanticsLabel('Back'), findsOneWidget);
+
+        // Hero translation icon & subtitle
+        expect(find.byIcon(Icons.translate_rounded), findsOneWidget);
+        expect(find.text('Choose your app language'), findsOneWidget);
+
+        // Three options
+        expect(find.text('English'), findsOneWidget);
+        expect(find.text('සිංහල (Sinhala)'), findsOneWidget);
+        expect(find.text('Coming Soon'), findsOneWidget);
+        expect(find.text('தமிழ் (Tamil)'), findsOneWidget);
+
+        // Save Language button is NOT shown when selection has not changed from saved preference
+        expect(find.text('Save Language'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'tapping disabled Sinhala row shows Coming Soon notice without selecting it or showing Save button',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: LanguageSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap disabled Sinhala
+        await tester.tap(find.text('සිංහල (Sinhala)'));
+        await tester.pumpAndSettle();
+
+        // Short message appears
+        expect(
+          find.text('Sinhala language is not available yet.'),
+          findsOneWidget,
+        );
+
+        // Save Language button must NOT appear
+        expect(find.text('Save Language'), findsNothing);
+
+        // Store remains unchanged
+        expect(DemoAccountSettingsStore.selectedLanguage, 'English');
+      },
+    );
+
+    testWidgets(
+      'selecting supported Tamil option shows Save Language button, saving updates store and shows feedback',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: LanguageSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Initially no Save Language button
+        expect(find.text('Save Language'), findsNothing);
+
+        // Select Tamil
+        await tester.tap(find.text('தமிழ் (Tamil)'));
+        await tester.pumpAndSettle();
+
+        // Save Language button now visible
+        expect(find.text('Save Language'), findsOneWidget);
+
+        // Tap Save Language
+        await tester.tap(find.text('Save Language'));
+        await tester.pump();
+
+        // Verify notice displayed
+        expect(
+          find.text('Language set to தமிழ் (Tamil)'),
+          findsOneWidget,
+        );
+
+        // Verify store updated
+        expect(DemoAccountSettingsStore.selectedLanguage, 'தமிழ் (Tamil)');
+      },
+    );
+
+    testWidgets(
+      'normalizes and defaults to English if store was previously set to Sinhala',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        DemoAccountSettingsStore.selectedLanguage = 'සිංහල (Sinhala)';
+
+        await tester.pumpWidget(
+          const MaterialApp(home: LanguageSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // Sinhala cannot be the selected language; defaults safely to English
+        // No Save Language button when unchanged
+        expect(find.text('Save Language'), findsNothing);
+
+        // Tapping Sinhala still shows Coming Soon notice
+        await tester.tap(find.text('සිංහල (Sinhala)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Sinhala language is not available yet.'), findsOneWidget);
+        expect(find.text('Save Language'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'verifies Language label and screen title in both English ("Language") and Tamil ("மொழி")',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // 1. In English mode:
+        DemoAccountSettingsStore.selectedLanguage = 'English';
+        await tester.pumpWidget(
+          const MaterialApp(home: AccountSettingsScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('English / සිංහල / தமிழ்'), findsOneWidget);
+
+        await tester.tap(find.text('Language'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.text('Language'), findsOneWidget);
+        expect(find.text('Save Language'), findsNothing);
+
+        await tester.tap(find.text('தமிழ் (Tamil)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Save Language'), findsOneWidget);
+
+        await tester.tap(find.text('Save Language'));
+        await tester.pumpAndSettle();
+
+        // 2. In Tamil mode:
+        expect(DemoAccountSettingsStore.selectedLanguage, 'தமிழ் (Tamil)');
+        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+        expect(find.text('மொழி'), findsOneWidget);
+        expect(find.text('English / සිංහල / தமிழ்'), findsOneWidget);
+
+        await tester.tap(find.text('மொழி'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.text('மொழி'), findsOneWidget);
+        expect(find.text('மொழியைச் சேமிக்கவும்'), findsNothing);
+
+        await tester.tap(find.text('English'));
+        await tester.pumpAndSettle();
+        expect(find.text('மொழியைச் சேமிக்கவும்'), findsOneWidget);
+
+        await tester.tap(find.text('மொழியைச் சேமிக்கவும்'));
+        await tester.pumpAndSettle();
+
+        expect(DemoAccountSettingsStore.selectedLanguage, 'English');
+        expect(find.text('Language'), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets(
+    'Dashboard initial count is 5, opens NewRequestsScreen with 5 requests, accepting and declining update count dynamically',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      NewRequestsScreen.resetDemoState();
+
+      // 1. Initially Dashboard displays 5 New Requests
+      await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('New Requests'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+
+      // 2. Tap New Requests card -> opens NewRequestsScreen
+      await tester.tap(find.text('New Requests'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Light Installation'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
+
+      // 3. Open Washing Machine Repair and Accept it
+      await tester.ensureVisible(find.text('Washing Machine Repair'));
+      await tester.tap(find.text('Washing Machine Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      await tester.tap(find.text('Accept Request'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Accept'));
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(JobDetailsScreen), findsOneWidget);
+
+      // Advance past acceptance snackbar
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpAndSettle();
+
+      // Tap Done on Job Details -> returns to Dashboard
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      // Both New Requests and Active Jobs display 4
+      expect(find.text('4'), findsNWidgets(2));
+
+      // 4. Open New Requests again -> 4 remain, Washing Machine Repair is gone
+      await tester.tap(find.text('New Requests'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Washing Machine Repair'), findsNothing);
+      expect(find.text('Door Lock Repair'), findsOneWidget);
+
+      // 5. Open Door Lock Repair and Decline it
+      await tester.ensureVisible(find.text('Door Lock Repair'));
+      await tester.tap(find.text('Door Lock Repair'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      await tester.tap(find.text('Decline'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Decline Request'));
+      await tester.pumpAndSettle();
+
+      // Returns to NewRequestsScreen with Door Lock Repair removed
+      expect(find.byType(NewRequestsScreen), findsOneWidget);
+      expect(find.text('Door Lock Repair'), findsNothing);
+
+      // Tap Back button -> returns to Dashboard
+      await tester.tap(find.bySemanticsLabel('Back'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      // New Requests is 3, Active Jobs is 4 (since Washing Machine Repair was accepted)
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+      expect(NewRequestsScreen.pendingRequestCount, 3);
+    },
+  );
+
+  group('Ratings & Reviews Screen Tests', () {
+    testWidgets(
+      'Dashboard Rating card navigates to RatingsReviewsScreen and back button returns to Dashboard',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Verify Rating card on Home Dashboard displays initial demo values
+        expect(find.text('Ratings & Reviews'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
+        expect(find.text('(120)'), findsOneWidget);
+
+        // 2. Tap the Rating card anywhere
+        await tester.tap(find.text('Ratings & Reviews'));
+        await tester.pumpAndSettle();
+
+        // 3. Ratings & Reviews screen opens
+        expect(find.byType(RatingsReviewsScreen), findsOneWidget);
+        expect(find.text('Ratings & Reviews'), findsOneWidget);
+
+        // 4. Back button returns to Home Dashboard
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RatingsReviewsScreen), findsNothing);
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen calculates summary values and breakdown accurately from DemoReviewsStore',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Overall Rating summary
+        expect(find.text('4.8'), findsOneWidget);
+        expect(find.text('Overall Rating: 4.8 / 5'), findsOneWidget);
+        expect(find.text('120 reviews'), findsOneWidget);
+
+        // 2. Rating breakdown matching requirements:
+        // 5 Stars - 102
+        // 4 Stars - 12
+        // 3 Stars - 6
+        // 2 Stars - 0
+        // 1 Star - 0
+        expect(find.text('102'), findsOneWidget);
+        expect(find.text('12'), findsOneWidget);
+        expect(find.text('6'), findsOneWidget);
+        expect(find.text('0'), findsNWidgets(2)); // 2 Stars and 1 Star counts
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen displays initial 5 historical demo reviews with required details',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // Review 1: Arun Kumar
+        expect(find.text('Arun Kumar'), findsOneWidget);
+        expect(find.text('AK'), findsOneWidget);
+        expect(find.text('Ceiling Fan Repair'), findsOneWidget);
+        expect(find.text('18 November 2026'), findsOneWidget);
+        expect(
+          find.text('Excellent service. My ceiling fan is working perfectly now.'),
+          findsOneWidget,
+        );
+
+        // Review 2: Priya S.
+        expect(find.text('Priya S.'), findsOneWidget);
+        expect(find.text('PS'), findsOneWidget);
+        expect(find.text('Water Pipe Replacement'), findsOneWidget);
+        expect(find.text('15 November 2026'), findsOneWidget);
+
+        // Review 3: Mohamed Rizwan
+        expect(find.text('Mohamed Rizwan'), findsOneWidget);
+        expect(find.text('MR'), findsOneWidget);
+        expect(find.text('Electrical Socket Repair'), findsOneWidget);
+        expect(find.text('12 November 2026'), findsOneWidget);
+
+        // Review 4: Nirosha Perera
+        expect(find.text('Nirosha Perera'), findsOneWidget);
+        expect(find.text('NP'), findsOneWidget);
+        expect(find.text('Bathroom Leakage Repair'), findsOneWidget);
+        expect(find.text('8 November 2026'), findsOneWidget);
+
+        // Review 5: Karthik R.
+        expect(find.text('Karthik R.'), findsOneWidget);
+        expect(find.text('KR'), findsOneWidget);
+        expect(find.text('Refrigerator Repair'), findsOneWidget);
+        expect(find.text('4 November 2026'), findsOneWidget);
+
+        // Completed badges
+        expect(find.text('Completed'), findsWidgets);
+
+        // Showing 5 of 120 reviews counter
+        expect(find.text('Showing 5 of 120 reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen pagination: Load More Reviews loads next 5 reviews and updates counter',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // Initially 5 of 120
+        expect(find.text('Showing 5 of 120 reviews'), findsOneWidget);
+        expect(find.text('Load More Reviews'), findsOneWidget);
+
+        // Tap Load More Reviews
+        await tester.ensureVisible(find.text('Load More Reviews'));
+        await tester.tap(find.text('Load More Reviews'));
+        await tester.pumpAndSettle();
+
+        // Updates to 10 of 120
+        expect(find.text('Showing 10 of 120 reviews'), findsOneWidget);
+        expect(find.text('Load More Reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen star filters: All, 5 Stars, 4 Stars, 3 Stars, and empty 2 Stars with Clear Filter',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Filter by 5 Stars
+        await tester.tap(find.text('5 Stars'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 5 of 102 reviews'), findsOneWidget);
+        expect(find.text('Arun Kumar'), findsOneWidget);
+        expect(find.text('Mohamed Rizwan'), findsNothing); // 4-star excluded
+
+        // 2. Filter by 4 Stars
+        await tester.tap(find.text('4 Stars'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 5 of 12 reviews'), findsOneWidget);
+        expect(find.text('Mohamed Rizwan'), findsOneWidget);
+        expect(find.text('Arun Kumar'), findsNothing); // 5-star excluded
+
+        // 3. Filter by 3 Stars
+        await tester.ensureVisible(find.text('3 Stars'));
+        await tester.tap(find.text('3 Stars'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 5 of 6 reviews'), findsOneWidget);
+
+        // Tap Load More Reviews on 3 Stars -> loads the last review (6 of 6) and button disappears
+        await tester.ensureVisible(find.text('Load More Reviews'));
+        await tester.tap(find.text('Load More Reviews'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 6 of 6 reviews'), findsOneWidget);
+        expect(find.text('Load More Reviews'), findsNothing);
+
+        // 4. Filter by 2 Stars (0 reviews available)
+        await tester.ensureVisible(find.text('2 Stars'));
+        await tester.tap(find.text('2 Stars'));
+        await tester.pumpAndSettle();
+
+        // Displays empty filtered state and Clear Filter action
+        expect(find.text('No reviews found for this rating.'), findsOneWidget);
+        expect(find.text('Clear Filter'), findsOneWidget);
+
+        // 5. Tap Clear Filter -> restores All (120 reviews)
+        await tester.tap(find.text('Clear Filter'));
+        await tester.pumpAndSettle();
+        expect(find.text('Showing 5 of 120 reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen sorting: Most Recent, Oldest First, Highest Rating, Lowest Rating',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(const MaterialApp(home: RatingsReviewsScreen()));
+        await tester.pumpAndSettle();
+
+        // Most Recent (default): Arun Kumar (18 November 2026) is present
+        expect(find.text('Most Recent'), findsOneWidget);
+        expect(find.text('Arun Kumar'), findsOneWidget);
+
+        // Select Oldest First
+        await tester.tap(find.text('Most Recent'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Oldest First').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Oldest First'), findsOneWidget);
+        // Arun Kumar is no longer in first 5 oldest reviews
+        expect(find.text('Arun Kumar'), findsNothing);
+
+        // Select Lowest Rating
+        await tester.tap(find.text('Oldest First'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Lowest Rating').last);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Lowest Rating'), findsOneWidget);
+        // First visible reviews will be 3-star reviews
+        expect(find.text('Showing 5 of 120 reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen workflow and synchronization: adding completed review updates counts and Dashboard',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // Initial reviews in store: 120
+        expect(DemoReviewsStore.totalReviews, 120);
+
+        // Try adding invalid review (no completed job ID) -> rejected
+        final invalidAdded = DemoReviewsStore.addCustomerReview(
+          ProviderCustomerReview(
+            id: 'rev_invalid',
+            completedJobId: '',
+            providerId: DemoReviewsStore.currentProviderId,
+            customerName: 'Test User',
+            initials: 'TU',
+            rating: 5,
+            date: DateTime.now(),
+            serviceName: 'Test Service',
+            status: 'Completed',
+            feedback: 'Test feedback',
+          ),
+        );
+        expect(invalidAdded, isFalse);
+        expect(DemoReviewsStore.totalReviews, 120);
+
+        // Add valid review linked to completed job
+        final validAdded = DemoReviewsStore.addCustomerReview(
+          ProviderCustomerReview(
+            id: 'rev_new_completed',
+            completedJobId: 'job_comp_999',
+            providerId: DemoReviewsStore.currentProviderId,
+            customerName: 'Saman Kumara',
+            initials: 'SK',
+            rating: 5,
+            date: DateTime(2026, 11, 23, 10, 0),
+            serviceName: 'Electrical Wiring',
+            status: 'Completed',
+            feedback: 'Superb and rapid repair work completed today.',
+          ),
+        );
+        expect(validAdded, isTrue);
+        expect(DemoReviewsStore.totalReviews, 121);
+
+        // Pump Dashboard -> displays updated review count
+        await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('(121)'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
+
+        // Open RatingsReviewsScreen -> shows new review at top
+        await tester.tap(find.text('Ratings & Reviews'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Saman Kumara'), findsOneWidget);
+        expect(find.text('Showing 5 of 121 reviews'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'RatingsReviewsScreen localization: English and Tamil',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // 1. English
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: Locale('en'),
+            home: RatingsReviewsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ratings & Reviews'), findsOneWidget);
+        expect(find.text('Customer Reviews'), findsOneWidget);
+        expect(find.textContaining('Overall Rating'), findsOneWidget);
+        expect(find.text('Completed'), findsWidgets);
+        expect(find.text('Most Recent'), findsOneWidget);
+        expect(find.text('Load More Reviews'), findsOneWidget);
+        expect(find.text('All'), findsOneWidget);
+
+        // 2. Tamil
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: Locale('ta'),
+            home: RatingsReviewsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('மதிப்பீடுகள் மற்றும் கருத்துகள்'), findsOneWidget);
+        expect(find.text('வாடிக்கையாளர் கருத்துகள்'), findsOneWidget);
+        expect(find.textContaining('மொத்த மதிப்பீடு'), findsOneWidget);
+        expect(find.text('முடிக்கப்பட்டது'), findsWidgets);
+        expect(find.text('சமீபத்தியவை'), findsOneWidget);
+        expect(find.text('மேலும் கருத்துகளைக் காண்க'), findsOneWidget);
+        expect(find.text('அனைத்தும்'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Home Dashboard Rating card label displays Ratings & Reviews in English and Tamil without overflow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // 1. English
+        NearFixLocaleNotifier.setLocale(const Locale('en'));
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('en'),
+            supportedLocales: NearFixLocalizations.supportedLocales,
+            localizationsDelegates: NearFixLocalizations.localizationsDelegates,
+            home: const ProviderDashboardScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Ratings & Reviews'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
+        expect(find.text('(120)'), findsOneWidget);
+
+        // 2. Tamil
+        NearFixLocaleNotifier.setLocale(const Locale('ta'));
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ta'),
+            supportedLocales: NearFixLocalizations.supportedLocales,
+            localizationsDelegates: NearFixLocalizations.localizationsDelegates,
+            home: const ProviderDashboardScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('மதிப்பீடுகள் மற்றும் கருத்துகள்'), findsOneWidget);
+        expect(find.text('4.8'), findsOneWidget);
+        expect(find.text('(120)'), findsOneWidget);
+
+        // 3. Desktop viewport
+        tester.view.physicalSize = const Size(1440, 900);
+        await tester.pumpAndSettle();
+        expect(find.text('மதிப்பீடுகள் மற்றும் கருத்துகள்'), findsOneWidget);
+
+        NearFixLocaleNotifier.reset();
+      },
+    );
+  });
+
+  group('New Requests Screen Cancel Request Tests', () {
+    testWidgets(
+      'All five request cards display Cancel Request and View Details remains functional',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // Check for 5 request cards and their View Details / Cancel Request buttons
+        for (final title in [
+          'Tap Repair',
+          'Light Installation',
+          'AC Service',
+          'Washing Machine Repair',
+          'Door Lock Repair',
+        ]) {
+          await tester.ensureVisible(find.text(title));
+          expect(find.text(title), findsOneWidget);
+        }
+
+        // Verify Cancel Request button is present on the cards
+        expect(find.text('Cancel Request'), findsWidgets);
+        expect(find.text('View Details'), findsWidgets);
+
+        // Tap View Details on Tap Repair -> opens RequestDetailsScreen
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('View Details').first);
+        await tester.pump(const Duration(milliseconds: 250));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RequestDetailsScreen), findsOneWidget);
+
+        // Back returns to NewRequestsScreen
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RequestDetailsScreen), findsNothing);
+        expect(find.byType(NewRequestsScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Cancel Request opens confirmation dialog, Keep Request preserves request',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Tap Cancel Request on Tap Repair
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        // 2. Dialog elements displayed
+        expect(find.text('Cancel Request?'), findsOneWidget);
+        expect(
+          find.text('Are you sure you want to decline this service request?'),
+          findsOneWidget,
+        );
+        expect(find.text('Reason for cancellation'), findsOneWidget);
+        expect(find.text('Not available'), findsOneWidget);
+        expect(find.text('Outside my service area'), findsOneWidget);
+        expect(find.text('Service not supported'), findsOneWidget);
+        expect(find.text('Schedule conflict'), findsOneWidget);
+        expect(find.text('Other'), findsOneWidget);
+        expect(find.text('Keep Request'), findsOneWidget);
+        expect(find.text('Confirm Cancel'), findsOneWidget);
+
+        // 3. Confirm Cancel is disabled initially
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+        // Dialog remains open because no reason was selected
+        expect(find.text('Cancel Request?'), findsOneWidget);
+
+        // 4. Tap Keep Request -> closes dialog and leaves request intact
+        await tester.tap(find.text('Keep Request'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cancel Request?'), findsNothing);
+        expect(find.text('Tap Repair'), findsOneWidget);
+        expect(NewRequestsScreen.cancellationRecords.isEmpty, isTrue);
+      },
+    );
+
+    testWidgets(
+      'Selecting a reason enables Confirm Cancel, declines request and records cancellation details',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Tap Cancel Request on Tap Repair
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        // 2. Select 'Outside my service area'
+        await tester.tap(find.text('Outside my service area'));
+        await tester.pumpAndSettle();
+
+        // 3. Confirm Cancel
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // 4. Success message shown
+        expect(find.text('Request declined successfully.'), findsOneWidget);
+
+        // 5. Tap Repair is removed, others remain
+        expect(find.text('Tap Repair'), findsNothing);
+        expect(find.text('Light Installation'), findsOneWidget);
+
+        // 6. Cancellation record added
+        expect(NewRequestsScreen.cancellationRecords.length, 1);
+        expect(
+          NewRequestsScreen.cancellationRecords.first.requestId,
+          'req_tap_repair',
+        );
+        expect(
+          NewRequestsScreen.cancellationRecords.first.reason,
+          'Outside my service area',
+        );
+      },
+    );
+
+    testWidgets(
+      'Selecting Other requires text entry before Confirm Cancel is enabled',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // 1. Tap Cancel Request on Light Installation
+        await tester.ensureVisible(find.text('Light Installation'));
+        final cancelFinders = find.text('Cancel Request');
+        await tester.tap(cancelFinders.at(1));
+        await tester.pumpAndSettle();
+
+        // 2. Select 'Other'
+        await tester.tap(find.text('Other'));
+        await tester.pumpAndSettle();
+
+        // TextField appears with hint
+        expect(find.byType(TextField), findsOneWidget);
+        expect(find.text('Please enter reason'), findsOneWidget);
+
+        // Confirm Cancel is still disabled while text field is empty
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cancel Request?'), findsOneWidget);
+
+        // Enter custom text
+        await tester.enterText(
+          find.byType(TextField),
+          'Need specialized heavy equipment',
+        );
+        await tester.pumpAndSettle();
+
+        // Now Confirm Cancel is enabled
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // Removed from screen
+        expect(find.text('Light Installation'), findsNothing);
+        expect(NewRequestsScreen.cancellationRecords.length, 1);
+        expect(
+          NewRequestsScreen.cancellationRecords.first.reason,
+          'Need specialized heavy equipment',
+        );
+      },
+    );
+
+    testWidgets(
+      'Dashboard New Requests count synchronizes automatically as requests are declined',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        // 1. Initially Dashboard displays 5 New Requests
+        await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
+        await tester.pumpAndSettle();
+
+        expect(find.text('New Requests'), findsOneWidget);
+        expect(find.text('5'), findsOneWidget);
+
+        // 2. Open NewRequestsScreen
+        await tester.tap(find.text('New Requests'));
+        await tester.pumpAndSettle();
+
+        // Decline first request
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Schedule conflict'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // Return to Dashboard
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+        // Count decreased to 4
+        expect(find.text('4'), findsOneWidget);
+
+        // 3. Re-open NewRequestsScreen and decline another
+        await tester.tap(find.text('New Requests'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Not available'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // Return to Dashboard
+        await tester.tap(find.bySemanticsLabel('Back'));
+        await tester.pumpAndSettle();
+
+        // Count decreased to 3 (both New Requests and Active Jobs display 3)
+        expect(find.text('3'), findsNWidgets(2));
+        expect(NewRequestsScreen.pendingRequestCount, 3);
+      },
+    );
+
+    testWidgets(
+      'Failed cancellation retains request and displays error message',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+        NewRequestsScreen.simulateFailure = true;
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Not available'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Confirm Cancel'));
+        await tester.pumpAndSettle();
+
+        // Error message displayed and request retained
+        expect(
+          find.text('Failed to decline request. Please try again.'),
+          findsOneWidget,
+        );
+        expect(find.text('Tap Repair'), findsOneWidget);
+
+        NewRequestsScreen.simulateFailure = false;
+      },
+    );
+
+    testWidgets(
+      'Declining all requests displays empty state',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // Pre-populate declined IDs for all 5 requests
+        NewRequestsScreen.resetDemoState();
+        for (final req in NewRequestsScreen.mockRequests) {
+          NewRequestsScreen.declinedRequestIds.add(req.effectiveId);
+        }
+
+        await tester.pumpWidget(const MaterialApp(home: NewRequestsScreen()));
+        await tester.pumpAndSettle();
+
+        // Empty state is rendered
+        expect(find.text('No new requests right now'), findsOneWidget);
+        expect(find.byIcon(Icons.inbox_rounded), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Cancel Request dialog localization: English and Tamil',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        NewRequestsScreen.resetDemoState();
+
+        // 1. English
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: Locale('en'),
+            home: NewRequestsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('Cancel Request').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Cancel Request?'), findsOneWidget);
+        expect(
+          find.text('Are you sure you want to decline this service request?'),
+          findsOneWidget,
+        );
+        expect(find.text('Reason for cancellation'), findsOneWidget);
+        expect(find.text('Keep Request'), findsOneWidget);
+        expect(find.text('Confirm Cancel'), findsOneWidget);
+
+        await tester.tap(find.text('Keep Request'));
+        await tester.pumpAndSettle();
+
+        // 2. Tamil
+        await tester.pumpWidget(
+          const MaterialApp(
+            locale: Locale('ta'),
+            home: NewRequestsScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Tap Repair'));
+        await tester.tap(find.text('கோரிக்கையை ரத்து செய்').first);
+        await tester.pumpAndSettle();
+
+        expect(find.text('கோரிக்கையை ரத்து செய்யவா?'), findsOneWidget);
+        expect(
+          find.text('இந்த சேவை கோரிக்கையை நிச்சயமாக நிராகரிக்க விரும்புகிறீர்களா?'),
+          findsOneWidget,
+        );
+        expect(find.text('ரத்து செய்வதற்கான காரணம்'), findsOneWidget);
+        expect(find.text('கிடைக்கவில்லை'), findsOneWidget);
+        expect(find.text('கோரிக்கையை வைத்திரு'), findsOneWidget);
+        expect(find.text('ரத்து செய்வதை உறுதிப்படுத்து'), findsOneWidget);
       },
     );
   });

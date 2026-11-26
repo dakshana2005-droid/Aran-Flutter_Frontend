@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'nearfix_assets.dart';
 import 'nearfix_palette.dart';
 import 'nearfix_tap_spotlight.dart';
@@ -18,6 +19,7 @@ class ProviderHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       child: Row(
@@ -31,7 +33,7 @@ class ProviderHeader extends StatelessWidget {
             children: [
               // Notification Bell with tooltip and unread dot
               Tooltip(
-                message: 'Notifications',
+                message: l10n.notifications,
                 child: NearFixTapSpotlightTarget(
                   onTap: onNotificationTap,
                   isCircle: true,
@@ -75,7 +77,7 @@ class ProviderHeader extends StatelessWidget {
 
               // Provider Avatar (Clean photo with circle clip and icon fallback)
               Semantics(
-                label: 'Provider Profile',
+                label: l10n.providerProfile,
                 button: true,
                 child: NearFixTapSpotlightTarget(
                   onTap: onAvatarTap,

@@ -53,6 +53,14 @@ class BookingModel {
     this.providerResponseTimestamp,
     bool? hasShownResponsePopup,
     this.customerId,
+    this.fullAddress,
+    this.landmark,
+    this.latitude,
+    this.longitude,
+    this.customerName,
+    this.customerPhone,
+    this.isContactAuthorized = true,
+    this.isLocationAuthorized = true,
   })  : requestStatus = requestStatus ??
             ((status == BookingStatus.confirmed ||
                     status == BookingStatus.inProgress ||
@@ -96,6 +104,14 @@ class BookingModel {
   final DateTime? providerResponseTimestamp;
   final bool hasShownResponsePopup;
   final String? customerId;
+  final String? fullAddress;
+  final String? landmark;
+  final double? latitude;
+  final double? longitude;
+  final String? customerName;
+  final String? customerPhone;
+  final bool isContactAuthorized;
+  final bool isLocationAuthorized;
 
   /// Returns true only if a successful payment transaction was genuinely recorded for this booking.
   bool get hasActualPayment {
@@ -347,6 +363,14 @@ class BookingModel {
     DateTime? providerResponseTimestamp,
     bool? hasShownResponsePopup,
     String? customerId,
+    String? fullAddress,
+    String? landmark,
+    double? latitude,
+    double? longitude,
+    String? customerName,
+    String? customerPhone,
+    bool? isContactAuthorized,
+    bool? isLocationAuthorized,
   }) {
     return BookingModel(
       id: id ?? this.id,
@@ -392,6 +416,14 @@ class BookingModel {
       hasShownResponsePopup:
           hasShownResponsePopup ?? this.hasShownResponsePopup,
       customerId: customerId ?? this.customerId,
+      fullAddress: fullAddress ?? this.fullAddress,
+      landmark: landmark ?? this.landmark,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
+      customerName: customerName ?? this.customerName,
+      customerPhone: customerPhone ?? this.customerPhone,
+      isContactAuthorized: isContactAuthorized ?? this.isContactAuthorized,
+      isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
     );
   }
 
@@ -429,6 +461,14 @@ class BookingModel {
       'providerResponseTimestamp': providerResponseTimestamp?.toIso8601String(),
       'hasShownResponsePopup': hasShownResponsePopup,
       'customerId': customerId,
+      'fullAddress': fullAddress,
+      'landmark': landmark,
+      'latitude': latitude,
+      'longitude': longitude,
+      'customerName': customerName,
+      'customerPhone': customerPhone,
+      'isContactAuthorized': isContactAuthorized,
+      'isLocationAuthorized': isLocationAuthorized,
     };
   }
 
@@ -520,6 +560,14 @@ class BookingModel {
           : null,
       hasShownResponsePopup: (json['hasShownResponsePopup'] as bool?) ?? false,
       customerId: json['customerId'] as String?,
+      fullAddress: json['fullAddress'] as String?,
+      landmark: json['landmark'] as String?,
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      customerName: json['customerName'] as String?,
+      customerPhone: json['customerPhone'] as String?,
+      isContactAuthorized: (json['isContactAuthorized'] as bool?) ?? true,
+      isLocationAuthorized: (json['isLocationAuthorized'] as bool?) ?? true,
     );
   }
 }

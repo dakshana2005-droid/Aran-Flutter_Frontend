@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
 import '../../../../core/storage/local_booking_storage.dart';
 import '../models/booking_draft.dart';
 import '../models/booking_model.dart';
+import '../screens/new_requests_screen.dart';
 import '../utils/booking_schedule_utils.dart';
 
 /// Response types emitted when a provider response event occurs.
@@ -40,6 +42,28 @@ class BookingRepository {
   static Stream<BookingResponseEvent> get responseStream =>
       _responseStreamController.stream;
 
+  /// Notifier triggered when bookings are created, confirmed, updated, or reset.
+  static final ValueNotifier<int> bookingsNotifier = ValueNotifier<int>(0);
+
+  static void _notify() {
+    try {
+      final binding = WidgetsBinding.instance;
+      if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks ||
+          binding.schedulerPhase == SchedulerPhase.midFrameMicrotasks) {
+        binding.addPostFrameCallback((_) {
+          bookingsNotifier.value++;
+          repositoryRevision.value++;
+        });
+      } else {
+        bookingsNotifier.value++;
+        repositoryRevision.value++;
+      }
+    } catch (_) {
+      bookingsNotifier.value++;
+      repositoryRevision.value++;
+    }
+  }
+
   static void _ensureLoaded() {
     if (!_hasLoadedFromStorage) {
       _hasLoadedFromStorage = true;
@@ -56,188 +80,179 @@ class BookingRepository {
     }
   }
 
-  static List<BookingModel> get _initialDemoBookings => [
-        BookingModel(
-          id: 'NF-88242',
-          providerId: 'ravi_ac_01',
-          providerName: 'Ravi AC Service',
-          providerAvatar: 'assets/images/nearfix/provider_avatar.png',
-          serviceNames: const ['AC Repair & Service'],
-          category: 'AC Repair',
-          location: 'No. 42, Galle Road, Colombo 03',
-          locationLabel: 'Home',
-          scheduledDate: DateTime(2026, 11, 28),
-          timeSlot: '10:00 AM – 12:00 PM',
-          status: BookingStatus.confirmed,
-          requestStatus: BookingRequestStatus.accepted,
-          createdAt: DateTime(2026, 11, 21, 8, 30),
-          estimatedTotal: 4800,
-          approvedQuoteAmount: 4800,
-          isQuoteApproved: true,
-          isWorkFinished: false,
-          selectedPaymentMethod: null,
-          paymentStatus: 'Not Paid',
-          hasSavedBill: false,
-          billReference: null,
-          isSimulated: true,
-          hasShownResponsePopup: true,
-        ),
-        BookingModel(
-          id: 'NF-88241',
-          providerId: 'ravi_ac_01',
-          providerName: 'Ravi AC Service',
-          providerAvatar: 'assets/images/nearfix/provider_avatar.png',
-          serviceNames: const ['AC Repair & Service'],
-          category: 'AC Repair',
-          location: 'No. 42, Galle Road, Colombo 03',
-          locationLabel: 'Home',
-          scheduledDate: DateTime(2026, 11, 24),
-          timeSlot: '10:00 AM – 12:00 PM',
-          status: BookingStatus.inProgress,
-          requestStatus: BookingRequestStatus.accepted,
-          createdAt: DateTime(2026, 11, 20, 9, 30),
-          estimatedTotal: 4800,
-          approvedQuoteAmount: 4800,
-          isQuoteApproved: true,
-          isWorkFinished: false,
-          serviceProgress: 'Work in Progress',
-          selectedPaymentMethod: null,
-          paymentStatus: 'Not Paid',
-          hasSavedBill: false,
-          billReference: null,
-          isSimulated: true,
-          hasShownResponsePopup: true,
-        ),
-        BookingModel(
-          id: 'NF-73910',
-          providerId: 'lanka_power_01',
-          providerName: 'Lanka Power Electricals',
-          providerAvatar: 'assets/images/nearfix/lanka_power_01.jpg',
-          serviceNames: const ['Wiring Inspection & Repair'],
-          category: 'Electrical',
-          location: 'No. 18, Havelock Road, Colombo 05',
-          locationLabel: 'Home',
-          scheduledDate: DateTime.now().add(const Duration(days: 2)),
-          timeSlot: '02:00 PM – 04:00 PM',
-          status: BookingStatus.pendingConfirmation,
-          requestStatus: BookingRequestStatus.pendingAcceptance,
-          createdAt: DateTime.now().subtract(const Duration(hours: 4)),
-          requestExpiryTimestamp: DateTime.now().add(const Duration(hours: 20)),
-          estimatedTotal: 3200,
-          isQuoteApproved: false,
-          isWorkFinished: false,
-          paymentStatus: 'Pending',
-          hasSavedBill: false,
-          isSimulated: true,
-          hasShownResponsePopup: true,
-        ),
-        BookingModel(
-          id: 'NF-61204',
-          providerId: 'colombo_pipe_02',
-          providerName: 'Colombo Pipe Experts',
-          providerAvatar: 'assets/images/nearfix/colombo_pipe_02.jpg',
-          serviceNames: const ['Pipe Leak Repair'],
-          category: 'Plumbing',
-          location: 'No. 5, Marine Drive, Colombo 04',
-          locationLabel: 'Office',
-          scheduledDate: DateTime(2026, 11, 18),
-          timeSlot: '09:00 AM – 11:00 AM',
-          status: BookingStatus.completed,
-          requestStatus: BookingRequestStatus.accepted,
-          createdAt: DateTime(2026, 11, 17, 10, 00),
-          estimatedTotal: 5500,
-          approvedQuoteAmount: 5500,
-          isQuoteApproved: true,
-          isWorkFinished: true,
-          selectedPaymentMethod: 'Credit / Debit Card (Demo)',
-          paymentStatus: 'Paid (Demo)',
-          hasSavedBill: true,
-          billReference: '#INV-61204',
-          isSimulated: true,
-          hasShownResponsePopup: true,
-        ),
-        BookingModel(
-          id: 'NF-50192',
-          providerId: 'smart_ac_03',
-          providerName: 'Smart AC Solutions',
-          providerAvatar: 'assets/images/nearfix/smart_ac_03.jpg',
-          serviceNames: const ['Filter Cleaning'],
-          category: 'AC Repair',
-          location: 'No. 12, Flower Road, Colombo 07',
-          locationLabel: 'Home',
-          scheduledDate: DateTime(2026, 11, 19),
-          timeSlot: '01:00 PM – 03:00 PM',
-          status: BookingStatus.cancelled,
-          requestStatus: BookingRequestStatus.cancelled,
-          createdAt: DateTime(2026, 11, 18, 11, 15),
-          cancellationDateTime: DateTime(2026, 11, 18, 16, 45),
-          cancelledBy: 'Customer',
-          cancellationReason: 'Customer requested reschedule due to conflict',
-          estimatedTotal: 2500,
-          isQuoteApproved: false,
-          isWorkFinished: false,
-          paymentStatus: 'Not Paid',
-          hasSavedBill: false,
-          isSimulated: true,
-          hasShownResponsePopup: true,
-        ),
-        BookingModel(
-          id: 'NF-40821',
-          providerId: 'lanka_power_01',
-          providerName: 'Lanka Power Electricals',
-          providerAvatar: 'assets/images/nearfix/lanka_power_01.jpg',
-          serviceNames: const ['Lighting Setup'],
-          category: 'Electrical',
-          location: 'No. 24, Duplication Road, Colombo 04',
-          locationLabel: 'Apartment',
-          scheduledDate: DateTime(2026, 11, 19),
-          timeSlot: '02:00 PM – 04:00 PM',
-          status: BookingStatus.cancelled,
-          requestStatus: BookingRequestStatus.declined,
-          createdAt: DateTime(2026, 11, 17, 14, 30),
-          cancellationDateTime: DateTime(2026, 11, 18, 10, 15),
-          cancelledBy: 'Provider',
-          cancellationReason: 'Specialist technician unavailable',
-          refundStatus: null,
-          estimatedTotal: 2670,
-          approvedQuoteAmount: null,
-          isQuoteApproved: false,
-          isWorkFinished: false,
-          selectedPaymentMethod: null,
-          paymentStatus: 'Not Paid',
-          hasSavedBill: false,
-          billReference: null,
-          isSimulated: true,
-          hasShownResponsePopup: true,
-        ),
-        BookingModel(
-          id: 'NF-30519',
-          providerId: 'colombo_pipe_02',
-          providerName: 'Colombo Pipe Experts',
-          providerAvatar: 'assets/images/nearfix/colombo_pipe_02.jpg',
-          serviceNames: const ['Drain Cleaning'],
-          category: 'Plumbing',
-          location: 'No. 8, Station Road, Colombo 04',
-          locationLabel: 'Home',
-          scheduledDate: DateTime(2026, 11, 15),
-          timeSlot: '10:00 AM – 12:00 PM',
-          status: BookingStatus.cancelled,
-          requestStatus: BookingRequestStatus.expired,
-          createdAt: DateTime(2026, 11, 14, 08, 00),
-          requestExpiryTimestamp: DateTime(2026, 11, 15, 08, 00),
-          cancellationDateTime: DateTime(2026, 11, 15, 08, 00),
-          cancelledBy: 'System',
-          cancellationReason:
-              'The provider did not respond before the deadline.',
-          estimatedTotal: 3000,
-          isQuoteApproved: false,
-          isWorkFinished: false,
-          paymentStatus: 'Not Paid',
-          hasSavedBill: false,
-          isSimulated: true,
-          hasShownResponsePopup: true,
-        ),
-      ];
+  static List<BookingModel> get _initialDemoBookings {
+    final slNow = getSriLankaNow();
+    final today = DateTime(slNow.year, slNow.month, slNow.day, 10, 0);
+    final tomorrow = today.add(const Duration(days: 1));
+    final yesterday = today.subtract(const Duration(days: 1));
+
+    return [
+      BookingModel(
+        id: 'NF-88242',
+        providerId: 'ravi_ac_01',
+        providerName: 'Ravi AC Service',
+        providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+        serviceNames: const ['AC Service'],
+        category: 'AC Repair',
+        location: 'Colombo, Sri Lanka',
+        locationLabel: 'Home',
+        scheduledDate: today,
+        timeSlot: 'Today; 10:00 AM',
+        status: BookingStatus.confirmed,
+        requestStatus: BookingRequestStatus.accepted,
+        createdAt: yesterday,
+        estimatedTotal: 4800,
+        approvedQuoteAmount: 4800,
+        isQuoteApproved: true,
+        isWorkFinished: false,
+        selectedPaymentMethod: 'Credit / Debit Card (Demo)',
+        paymentStatus: 'Paid (Demo)',
+        hasSavedBill: true,
+        billReference: '#INV-88242',
+        isSimulated: true,
+        hasShownResponsePopup: true,
+        fullAddress: 'No. 45/2, Galle Road, Colombo 03, Sri Lanka',
+        landmark: 'Opposite Liberty Plaza',
+        latitude: 6.9085,
+        longitude: 79.8524,
+        customerName: 'Nimal Perera',
+        customerPhone: '+94 77 123 4567',
+        isContactAuthorized: true,
+        isLocationAuthorized: true,
+      ),
+      BookingModel(
+        id: 'NF-88243',
+        providerId: 'priyantha_paint_01',
+        providerName: 'Priyantha Painters',
+        providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+        serviceNames: const ['House Painting'],
+        category: 'Painting',
+        location: 'Negombo, Sri Lanka',
+        locationLabel: 'Home',
+        scheduledDate: tomorrow,
+        timeSlot: 'Tomorrow; 09:00 AM',
+        status: BookingStatus.confirmed,
+        requestStatus: BookingRequestStatus.accepted,
+        createdAt: yesterday,
+        estimatedTotal: 15000,
+        approvedQuoteAmount: 15000,
+        isQuoteApproved: true,
+        isWorkFinished: false,
+        paymentStatus: 'Pending',
+        hasSavedBill: false,
+        isSimulated: true,
+        hasShownResponsePopup: true,
+        fullAddress: 'No. 128, Sea Street, Negombo, Sri Lanka',
+        landmark: 'Near St. Mary’s Church',
+        latitude: 7.2088,
+        longitude: 79.8358,
+        customerName: 'Sunil Fernando',
+        customerPhone: '+94 71 987 6543',
+        isContactAuthorized: true,
+        isLocationAuthorized: true,
+      ),
+      BookingModel(
+        id: 'NF-88241',
+        providerId: 'kandy_cool_01',
+        providerName: 'Kandy Cool Tech',
+        providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+        serviceNames: const ['Refrigerator Repair'],
+        category: 'Appliance Repair',
+        location: 'Kandy, Sri Lanka',
+        locationLabel: 'Home',
+        scheduledDate: today,
+        timeSlot: 'Today; 02:00 PM',
+        status: BookingStatus.inProgress,
+        requestStatus: BookingRequestStatus.accepted,
+        createdAt: yesterday,
+        estimatedTotal: 5200,
+        approvedQuoteAmount: 5200,
+        isQuoteApproved: true,
+        isWorkFinished: false,
+        serviceProgress: 'Work in Progress',
+        selectedPaymentMethod: 'Cash on Completion (Demo)',
+        paymentStatus: 'Pending',
+        hasSavedBill: true,
+        billReference: '#INV-88241',
+        isSimulated: true,
+        hasShownResponsePopup: true,
+        fullAddress: 'No. 18, Peradeniya Road, Kandy, Sri Lanka',
+        landmark: 'Next to Kandy City Centre',
+        latitude: 7.2906,
+        longitude: 80.6337,
+        customerName: 'Kamal Silva',
+        customerPhone: '+94 76 555 4321',
+        isContactAuthorized: true,
+        isLocationAuthorized: true,
+      ),
+      BookingModel(
+        id: 'NF-61204',
+        providerId: 'jaffna_craft_01',
+        providerName: 'Jaffna Craft Woodworks',
+        providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+        serviceNames: const ['Furniture Assembly'],
+        category: 'Carpentry',
+        location: 'Jaffna, Sri Lanka',
+        locationLabel: 'Home',
+        scheduledDate: yesterday,
+        timeSlot: 'Yesterday; 11:00 AM',
+        status: BookingStatus.completed,
+        requestStatus: BookingRequestStatus.accepted,
+        createdAt: yesterday.subtract(const Duration(days: 1)),
+        estimatedTotal: 3800,
+        approvedQuoteAmount: 3800,
+        isQuoteApproved: true,
+        isWorkFinished: true,
+        selectedPaymentMethod: 'Credit / Debit Card (Demo)',
+        paymentStatus: 'Pending',
+        hasSavedBill: true,
+        billReference: '#INV-61204',
+        isSimulated: true,
+        hasShownResponsePopup: true,
+        fullAddress: 'No. 82, Hospital Road, Jaffna, Sri Lanka',
+        landmark: 'Near Jaffna Teaching Hospital',
+        latitude: 9.6615,
+        longitude: 80.0255,
+        customerName: 'K. Thangarajah',
+        customerPhone: '+94 77 444 3322',
+        isContactAuthorized: true,
+        isLocationAuthorized: true,
+      ),
+      BookingModel(
+        id: 'NF-50192',
+        providerId: 'galle_green_01',
+        providerName: 'Galle Green Gardens',
+        providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+        serviceNames: const ['Garden Maintenance'],
+        category: 'Gardening',
+        location: 'Galle, Sri Lanka',
+        locationLabel: 'Home',
+        scheduledDate: yesterday,
+        timeSlot: 'Yesterday; 03:00 PM',
+        status: BookingStatus.cancelled,
+        requestStatus: BookingRequestStatus.cancelled,
+        createdAt: yesterday.subtract(const Duration(days: 2)),
+        cancellationDateTime: yesterday,
+        cancelledBy: 'Customer',
+        cancellationReason: 'Customer requested reschedule due to conflict',
+        estimatedTotal: 3500,
+        isQuoteApproved: false,
+        isWorkFinished: false,
+        paymentStatus: 'Pending',
+        hasSavedBill: false,
+        isSimulated: true,
+        hasShownResponsePopup: true,
+        fullAddress: 'No. 54, Rampart Street, Galle Fort, Sri Lanka',
+        landmark: 'Near Galle Lighthouse',
+        latitude: 6.0270,
+        longitude: 80.2170,
+        customerName: 'Anura De Silva',
+        customerPhone: '+94 72 333 2211',
+        isContactAuthorized: false,
+        isLocationAuthorized: false,
+      ),
+    ];
+  }
 
   static void _saveToStorage() {
     LocalBookingStorage.saveBookings(_bookings);
@@ -362,7 +377,7 @@ class BookingRepository {
 
     _bookings.insert(0, booking);
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
     return booking;
   }
 
@@ -449,7 +464,7 @@ class BookingRepository {
       _bookings.insert(0, updated);
     }
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
   }
 
   /// Simulates provider accepting a pending booking request.
@@ -497,7 +512,7 @@ class BookingRepository {
     );
     _bookings[idx] = updated;
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
     _responseStreamController.add(
       BookingResponseEvent(updated, BookingResponseType.accepted),
     );
@@ -543,7 +558,7 @@ class BookingRepository {
     );
     _bookings[idx] = updated;
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
     _responseStreamController.add(
       BookingResponseEvent(updated, BookingResponseType.declined),
     );
@@ -580,7 +595,7 @@ class BookingRepository {
     );
     _bookings[idx] = updated;
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
     _responseStreamController.add(
       BookingResponseEvent(updated, BookingResponseType.expired),
     );
@@ -609,7 +624,7 @@ class BookingRepository {
       approvedQuoteAmount: approvedAmount ?? b.estimatedTotal,
     );
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
     return true;
   }
 
@@ -624,7 +639,7 @@ class BookingRepository {
       serviceProgress: 'Work in Progress',
     );
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
     return true;
   }
 
@@ -638,7 +653,7 @@ class BookingRepository {
       isWorkFinished: true,
     );
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
     return true;
   }
 
@@ -676,10 +691,170 @@ class BookingRepository {
         clearBillReference: !wasAccepted,
       );
       _saveToStorage();
-      repositoryRevision.value++;
+      _notify();
       return true;
     }
     return false;
+  }
+
+  /// Returns the current DateTime in Sri Lanka Standard Time (UTC+05:30).
+  static DateTime getSriLankaNow([DateTime? referenceDate]) {
+    final now = referenceDate ?? DateTime.now();
+    final utc = now.isUtc ? now : now.toUtc();
+    return utc.add(const Duration(hours: 5, minutes: 30));
+  }
+
+  /// Checks if a booking is scheduled for today in Sri Lanka time.
+  static bool isScheduledToday(BookingModel booking, {DateTime? referenceDate}) {
+    final timeLower = booking.timeSlot.toLowerCase();
+    if (timeLower.contains('today')) {
+      return true;
+    }
+    if (timeLower.contains('tomorrow')) {
+      return false;
+    }
+    final slNow = getSriLankaNow(referenceDate);
+    final scheduled = booking.scheduledDate;
+    final slScheduled = scheduled.isUtc
+        ? scheduled.add(const Duration(hours: 5, minutes: 30))
+        : scheduled;
+    return slScheduled.year == slNow.year &&
+        slScheduled.month == slNow.month &&
+        slScheduled.day == slNow.day;
+  }
+
+  /// Retrieves confirmed bookings scheduled for today (Sri Lanka time),
+  /// excluding started (inProgress), completed, and cancelled bookings.
+  /// Deduplicates by booking ID to prevent duplicate job cards.
+  static List<BookingModel> getUpcomingTodayBookings({DateTime? referenceDate}) {
+    _ensureLoaded();
+    final eligible = _bookings.where((b) {
+      // Must be confirmed; remove started, completed, or cancelled jobs
+      if (b.status != BookingStatus.confirmed) {
+        return false;
+      }
+      return isScheduledToday(b, referenceDate: referenceDate);
+    }).toList();
+
+    final seen = <String>{};
+    final distinct = <BookingModel>[];
+    for (final b in eligible) {
+      final key = b.id.trim().toLowerCase();
+      if (!seen.contains(key)) {
+        seen.add(key);
+        distinct.add(b);
+      }
+    }
+    return distinct;
+  }
+
+  /// Active count of bookings for the provider dashboard
+  /// (confirmed and inProgress only).
+  /// Completed and cancelled jobs are excluded.
+  static int get activeJobsCount {
+    _ensureLoaded();
+    return _bookings
+        .where((b) =>
+            b.status == BookingStatus.confirmed ||
+            b.status == BookingStatus.inProgress)
+        .length;
+  }
+
+  /// Starts an active job, transitioning its status to inProgress.
+  static bool startJob(String id) {
+    _ensureLoaded();
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx != -1) {
+      final b = _bookings[idx];
+      _bookings[idx] = b.copyWith(
+        status: BookingStatus.inProgress,
+        serviceProgress: 'Work in Progress',
+      );
+      _saveToStorage();
+      _notify();
+      return true;
+    }
+    return false;
+  }
+
+  /// Completes an active job, transitioning its status to completed.
+  /// Customer payment status remains separate and is not automatically marked paid.
+  static bool completeJob(String id) {
+    _ensureLoaded();
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx != -1) {
+      final b = _bookings[idx];
+      _bookings[idx] = b.copyWith(
+        status: BookingStatus.completed,
+        isWorkFinished: true,
+      );
+      _saveToStorage();
+      _notify();
+      return true;
+    }
+    return false;
+  }
+
+  /// Confirms a booking for an accepted DemoRequest and stores it in the shared state.
+  static BookingModel confirmRequestBooking(DemoRequest request) {
+    _ensureLoaded();
+    final effectiveId = request.effectiveId;
+    final existingIdx = _bookings.indexWhere((b) =>
+        b.id.toLowerCase() == effectiveId.toLowerCase() ||
+        b.id.toLowerCase() == request.id.toLowerCase());
+
+    if (existingIdx != -1) {
+      final existing = _bookings[existingIdx];
+      final updated = existing.copyWith(
+        status: BookingStatus.confirmed,
+        isQuoteApproved: true,
+      );
+      _bookings[existingIdx] = updated;
+      _saveToStorage();
+      _notify();
+      return updated;
+    }
+
+    final slNow = getSriLankaNow();
+    final isTomorrow = request.time.toLowerCase().contains('tomorrow');
+    final scheduledDate = isTomorrow
+        ? DateTime(slNow.year, slNow.month, slNow.day).add(const Duration(days: 1))
+        : DateTime(slNow.year, slNow.month, slNow.day);
+
+    final newBooking = BookingModel(
+      id: effectiveId,
+      providerId: 'ravi_ac_01',
+      providerName: 'NearFix Provider',
+      providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+      serviceNames: [request.title],
+      category: request.service,
+      location: request.location.split(' - ').first.trim(),
+      locationLabel: 'Home',
+      scheduledDate: scheduledDate,
+      timeSlot: request.time,
+      status: BookingStatus.confirmed,
+      createdAt: DateTime.now(),
+      estimatedTotal: 3500,
+      isQuoteApproved: true,
+      isWorkFinished: false,
+      isSimulated: true,
+      fullAddress: request.fullAddress ??
+          (request.location.contains('-')
+              ? 'No. 24, ${request.location.split('-').first.trim()}, Sri Lanka'
+              : 'No. 24, ${request.location.trim()}'),
+      landmark: request.landmark,
+      latitude: request.latitude,
+      longitude: request.longitude,
+      customerName: request.customerName,
+      customerPhone: request.customerPhone,
+      isContactAuthorized: request.isContactAuthorized,
+      isLocationAuthorized: request.isLocationAuthorized,
+    );
+
+    _bookings.insert(0, newBooking);
+    _saveToStorage();
+    _notify();
+    return newBooking;
   }
 
   /// Forces reloading from local storage (used to simulate a Chrome refresh).
@@ -688,11 +863,20 @@ class BookingRepository {
     _ensureLoaded();
   }
 
+  /// Resets demo state (useful for tests).
+  static void resetDemoState() {
+    _bookings.clear();
+    _bookings.addAll(_initialDemoBookings);
+    _hasLoadedFromStorage = true;
+    _saveToStorage();
+    _notify();
+  }
+
   /// Clears in-memory and persisted bookings (for testing/reset).
   static void clear() {
     _bookings.clear();
     LocalBookingStorage.clear();
     _hasLoadedFromStorage = true;
-    repositoryRevision.value++;
+    _notify();
   }
 }

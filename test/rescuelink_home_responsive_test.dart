@@ -1,0 +1,108 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
+
+void main() {
+  const List<Size> mobileViewports = [
+    Size(360, 800),
+    Size(393, 852),
+    Size(480, 800),
+  ];
+
+  for (final vp in mobileViewports) {
+    testWidgets(
+      'RescueLinkHomeScreen mobile-first layout at ${vp.width}x${vp.height} with zero overflow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = Size(vp.width * 2, vp.height * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          const MaterialApp(home: RescueLinkHomeScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Header: verify logo, RescueLink LK branding, and profile icon
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        expect(find.textContaining('RescueLink'), findsWidgets);
+        expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+
+        // 2. Hero Banner: verify headline text
+        expect(find.text('Stay Informed,\nStay Safe'), findsOneWidget);
+
+        // 3. Four Feature Cards: verify all 4 titles and descriptions
+        expect(find.text('Request\nHelp'), findsOneWidget);
+        expect(find.text('Disaster\nUpdates'), findsOneWidget);
+        expect(find.text('Find\nShelters'), findsOneWidget);
+        expect(find.text('Safety\nGuide'), findsOneWidget);
+
+        expect(find.text('Report your need and get support.'), findsOneWidget);
+        expect(
+          find.text('Latest alerts and official information.'),
+          findsOneWidget,
+        );
+        expect(find.text('Locate shelter details near you.'), findsOneWidget);
+        expect(
+          find.text('Learn what to do before, during and after disasters.'),
+          findsOneWidget,
+        );
+
+        // 4. Bottom Navigation: verify Home, My Requests, Profile items
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('My Requests'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+        expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.article_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+
+        // 5. Zero RenderFlex overflow or layout exceptions
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('Feature card navigation and bottom nav interactions', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    await tester.pumpWidget(const MaterialApp(home: RescueLinkHomeScreen()));
+    await tester.pumpAndSettle();
+
+    // Tap Safety Guide -> Snack bar not connected yet
+    await tester.tap(find.text('Safety\nGuide'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Safety Guide screen is not connected yet.'),
+      findsOneWidget,
+    );
+
+    // Tap Profile in bottom navigation -> Snack bar
+    await tester.tap(find.byIcon(Icons.person_outline_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile screen is not connected yet.'), findsOneWidget);
+
+    // Tap My Requests in bottom navigation -> Snack bar
+    await tester.tap(find.byIcon(Icons.article_outlined));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('My Requests screen is not connected yet.'),
+      findsOneWidget,
+    );
+
+    // Tap Profile button in top header -> Snack bar
+    await tester.tap(find.byIcon(Icons.person_rounded));
+    await tester.pumpAndSettle();
+    expect(find.text('Profile screen is not connected yet.'), findsOneWidget);
+
+    expect(tester.takeException(), isNull);
+  });
+}

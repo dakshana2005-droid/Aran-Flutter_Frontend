@@ -208,6 +208,18 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   }
 
   Future<void> _onChoosePaymentMethodTapped() async {
+    if (!_effectiveBooking.isQuoteApproved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Payment is unavailable until the quotation is approved.',
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     final paymentMethods = [
       {
         'title': 'Cash Payment',

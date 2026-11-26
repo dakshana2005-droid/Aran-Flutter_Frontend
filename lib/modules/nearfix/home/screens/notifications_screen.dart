@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:aran/l10n/nearfix_localizations.dart';
 import '../models/demo_chat_message.dart';
 import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
@@ -176,6 +177,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
         backgroundColor: NearFixPalette.offWhite,
@@ -209,7 +211,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         child: Row(
                           children: [
                             Semantics(
-                              label: 'Back',
+                              label: l10n.back,
                               button: true,
                               child: NearFixTapSpotlightTarget(
                                 isCircle: true,
@@ -236,11 +238,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 ),
                               ),
                             ),
-                            const Expanded(
+                            Expanded(
                               child: Center(
                                 child: Text(
-                                  'Notifications',
-                                  style: TextStyle(
+                                  l10n.notifications,
+                                  style: const TextStyle(
                                     fontSize: 22,
                                     fontWeight: FontWeight.w900,
                                     color: NearFixPalette.navy,
@@ -264,7 +266,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                           children: [
                             // 1. Today Group
-                            _buildGroupHeader('Today'),
+                            _buildGroupHeader(l10n.today),
                             const SizedBox(height: 10),
                             ...NotificationsScreen.todayNotifications.map(
                               (item) => Padding(
@@ -276,7 +278,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             const SizedBox(height: 8),
 
                             // 2. Earlier Group
-                            _buildGroupHeader('Earlier'),
+                            _buildGroupHeader(l10n.earlier),
                             const SizedBox(height: 10),
                             ...NotificationsScreen.earlierNotifications.map(
                               (item) => Padding(
