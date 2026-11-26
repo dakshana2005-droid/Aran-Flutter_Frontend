@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -341,19 +340,21 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     );
   }
 
-  /// Calculates preview fee for the example distance.
+  /// Calculates preview fee for the example distance reusing TransportFeeSettings.
   double get _calculatedPreviewFee {
-    switch (_selectedFeeType) {
-      case TransportFeeType.free:
-        return 0.0;
-      case TransportFeeType.fixed:
-        final val = double.tryParse(_fixedFeeController.text.trim()) ?? 0.0;
-        return math.max(0.0, val);
-      case TransportFeeType.distanceBased:
-        final base = double.tryParse(_baseFeeController.text.trim()) ?? 0.0;
-        final perKm = double.tryParse(_chargePerKmController.text.trim()) ?? 0.0;
-        return math.max(0.0, base) + (_previewDistance * math.max(0.0, perKm));
-    }
+    final fixedVal = double.tryParse(_fixedFeeController.text.trim()) ?? 0.0;
+    final baseVal = double.tryParse(_baseFeeController.text.trim()) ?? 0.0;
+    final perKmVal = double.tryParse(_chargePerKmController.text.trim()) ?? 0.0;
+
+    final currentSettings = TransportFeeSettings(
+      providerId: widget.providerId,
+      feeType: _selectedFeeType,
+      fixedFee: fixedVal,
+      baseFee: baseVal,
+      chargePerKm: perKmVal,
+    );
+
+    return currentSettings.calculateFee(_previewDistance);
   }
 
   @override
