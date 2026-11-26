@@ -7,7 +7,7 @@ import '../../modules/nearfix/bookings/models/booking_model.dart';
 /// Allows demo bookings and bills to survive page reloads on Chrome without
 /// storing sensitive card/wallet payment credentials.
 class LocalBookingStorage {
-  static const String _storageKey = 'nearfix_customer_demo_bookings_v4';
+  static const String _storageKey = 'nearfix_customer_demo_bookings_v5';
 
   /// Saves the current list of demo bookings into local storage.
   static void saveBookings(List<BookingModel> bookings) {
@@ -25,10 +25,37 @@ class LocalBookingStorage {
       if (raw == null || raw.trim().isEmpty) return [];
       final decoded = jsonDecode(raw);
       if (decoded is List) {
-        return decoded
+        final list = decoded
             .whereType<Map<String, dynamic>>()
             .map((item) => BookingModel.fromJson(item))
             .toList();
+        // Sanitize demo bookings
+        return list.map((b) {
+          // Sanitize active demo booking if work is not finished and payment was not genuinely made
+          if (b.id == 'NF-88241' && !b.isWorkFinished && !b.hasActualPayment) {
+            b = b.copyWith(
+              paymentStatus: 'Not Paid',
+              clearSelectedPaymentMethod: true,
+              hasSavedBill: false,
+              clearBillReference: true,
+            );
+          }
+          // Sanitize pre-acceptance cancelled/declined/expired demo bookings (e.g. NF-40821)
+          if (b.isCancelledBeforeAcceptance || b.id == 'NF-40821') {
+            if (b.isSimulated || b.id == 'NF-40821') {
+              b = b.copyWith(
+                paymentStatus: 'Not Paid',
+                clearRefundStatus: true,
+                clearSelectedPaymentMethod: true,
+                hasSavedBill: false,
+                clearBillReference: true,
+                isQuoteApproved: false,
+                clearApprovedQuoteAmount: true,
+              );
+            }
+          }
+          return b;
+        }).toList();
       }
     } catch (_) {}
     return [];

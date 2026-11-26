@@ -25,12 +25,14 @@ void main() {
       locationLabel: 'Home',
       scheduledDate: DateTime(2026, 11, 24),
       timeSlot: '10:00 AM – 12:00 PM',
-      status: BookingStatus.completed,
+      status: BookingStatus.inProgress,
+      requestStatus: BookingRequestStatus.accepted,
+      serviceProgress: 'Work in Progress',
       createdAt: DateTime.now(),
       estimatedTotal: 4800,
       approvedQuoteAmount: 4800,
       isQuoteApproved: true,
-      isWorkFinished: true,
+      isWorkFinished: false,
       isSimulated: true,
     );
     BookingRepository.updateBooking(testBooking);
@@ -147,7 +149,7 @@ void main() {
 
       // 6. Pay Now Button
       expect(find.byKey(const ValueKey('pay_now_button')), findsOneWidget);
-      expect(find.textContaining('Pay Now • LKR 4,800'), findsOneWidget);
+      expect(find.text('Pay Now'), findsOneWidget);
 
       // Verify developer-only test toggle row is completely gone with Card selected
       expect(find.byKey(const ValueKey('demo_toggle_eligibility')), findsNothing);
@@ -196,7 +198,7 @@ void main() {
       // Must resolve approved quote amount (LKR 6,250), NOT LKR 3,180
       expect(find.text('LKR 6,250'), findsOneWidget);
       expect(find.text('LKR 3,180'), findsNothing);
-      expect(find.textContaining('Pay Now • LKR 6,250'), findsOneWidget);
+      expect(find.text('Pay Now'), findsOneWidget);
     });
 
     testWidgets('Toggling demo options switches between dummy card and demo wallet',
@@ -244,7 +246,7 @@ void main() {
       expect(find.text('DEMO CARDHOLDER'), findsOneWidget);
     });
 
-    testWidgets('Blocks payment state before eligibility (quote approved and work finished)',
+    testWidgets('Blocks payment state if itemized quote is not approved',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -253,27 +255,25 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final ineligibleBooking = testBooking.copyWith(
+      final unapprovedQuoteBooking = testBooking.copyWith(
         isQuoteApproved: false,
         isWorkFinished: false,
       );
 
       await tester.pumpWidget(
-          buildTestOnlinePaymentApp(initialBooking: ineligibleBooking));
+          buildTestOnlinePaymentApp(initialBooking: unapprovedQuoteBooking));
       await tester.pumpAndSettle();
 
-      // Blocked banner must be visible
+      // Blocked banner is removed per design update
       expect(
-          find.byKey(const ValueKey('payment_blocked_banner')), findsOneWidget);
-      expect(find.text('Payment Locked'), findsOneWidget);
+          find.byKey(const ValueKey('payment_blocked_banner')), findsNothing);
+      expect(find.text('Payment Locked'), findsNothing);
 
-      // Pay Now button must be disabled
-      expect(find.byKey(const ValueKey('pay_now_disabled_button')),
-          findsOneWidget);
-      expect(find.byKey(const ValueKey('pay_now_button')), findsNothing);
+      // Pay Now button is visible and active
+      expect(find.byKey(const ValueKey('pay_now_button')), findsOneWidget);
 
-      // Tapping disabled button shows blocked feedback
-      await tester.tap(find.byKey(const ValueKey('pay_now_disabled_button')));
+      // Tapping Pay Now when quote unapproved shows blocked feedback SnackBar
+      await tester.tap(find.byKey(const ValueKey('pay_now_button')));
       await tester.pump();
       expect(find.textContaining('Payment is locked until the itemized quote is approved'),
           findsOneWidget);
@@ -282,8 +282,60 @@ void main() {
       expect(find.byKey(const ValueKey('demo_toggle_eligibility')), findsNothing);
       expect(find.text('Simulate Lock'), findsNothing);
       expect(find.text('Unlock Payment'), findsNothing);
-      expect(find.textContaining('State: Quote Approved'), findsNothing);
-      expect(find.textContaining('State: Payment Locked'), findsNothing);
+    });
+
+    testWidgets('Blocks payment if booking is not accepted by provider (awaiting acceptance)',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final unacceptedBooking = testBooking.copyWith(
+        status: BookingStatus.pendingConfirmation,
+        requestStatus: BookingRequestStatus.pendingAcceptance,
+        isQuoteApproved: true,
+        isWorkFinished: false,
+      );
+
+      await tester.pumpWidget(
+          buildTestOnlinePaymentApp(initialBooking: unacceptedBooking));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('pay_now_button')));
+      await tester.pump();
+      expect(
+          find.textContaining('Payment is unavailable until the provider accepts'),
+          findsOneWidget);
+    });
+
+    testWidgets('Blocks payment if booking is cancelled',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final cancelledBooking = testBooking.copyWith(
+        status: BookingStatus.cancelled,
+        requestStatus: BookingRequestStatus.cancelled,
+        isQuoteApproved: true,
+        isWorkFinished: false,
+      );
+
+      await tester.pumpWidget(
+          buildTestOnlinePaymentApp(initialBooking: cancelledBooking));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('pay_now_button')));
+      await tester.pump();
+      expect(
+          find.textContaining('Payment is unavailable for cancelled'),
+          findsOneWidget);
     });
 
     testWidgets(

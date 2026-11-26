@@ -103,7 +103,7 @@ void main() {
 
       // 2. Reference notice banner
       expect(find.byKey(const ValueKey('bill_reference_banner')), findsOneWidget);
-      expect(find.text('Pay directly after service completion'), findsOneWidget);
+      expect(find.text('Pay in cash after service completion'), findsOneWidget);
       expect(
           find.textContaining('This bill is for reference only'), findsOneWidget);
 
@@ -135,8 +135,8 @@ void main() {
       expect(find.byKey(const ValueKey('bill_total_amount_text')), findsOneWidget);
       expect(find.text('LKR 4,800'), findsOneWidget);
 
-      // Payment Method: Cash on Delivery (Pending)
-      expect(find.text('Payment Method: Cash on Delivery'), findsOneWidget);
+      // Payment Method: Cash Payment (Pending)
+      expect(find.text('Payment Method: Cash Payment'), findsOneWidget);
 
       // Action Buttons
       expect(find.byKey(const ValueKey('download_bill_button')), findsOneWidget);
@@ -242,7 +242,7 @@ void main() {
       expect(find.text('#88241'), findsOneWidget);
       expect(find.text('Ravi AC Service'), findsOneWidget);
       expect(find.text('AC Repair • AC Gas Refill'), findsOneWidget);
-      expect(find.text('Cash on Delivery'), findsWidgets);
+      expect(find.text('Cash Payment'), findsWidgets);
       expect(find.text('Pending'), findsWidgets);
 
       // Confirm payment is STILL pending and not automatically completed

@@ -239,11 +239,11 @@ void main() {
       await tester.pumpWidget(buildTestBookingSummaryApp());
       await tester.pumpAndSettle();
 
-      // Initial state: Cash on Delivery is default
+      // Initial state: Not Selected when no payment method was chosen
       expect(find.byKey(const ValueKey('booking_summary_payment_method')),
           findsOneWidget);
-      expect(find.text('Cash on Delivery'), findsWidgets);
-      expect(find.textContaining('Choose Payment Method (Cash on Delivery)'),
+      expect(find.text('Not Selected'), findsOneWidget);
+      expect(find.text('Choose Payment Method'),
           findsOneWidget);
 
       // Tap Choose Payment Method button
@@ -252,10 +252,10 @@ void main() {
 
       expect(find.byKey(const ValueKey('payment_method_sheet')), findsOneWidget);
       expect(find.text('Choose Payment Method'), findsWidgets);
-      expect(find.text('Cash on Delivery'), findsWidgets);
-      expect(find.text('Pay directly after service completion'), findsOneWidget);
+      expect(find.text('Cash Payment'), findsWidgets);
+      expect(find.text('Pay in cash after service completion'), findsOneWidget);
       expect(find.text('Online Payment'), findsOneWidget);
-      expect(find.text('Pay securely online (Demo only)'), findsOneWidget);
+      expect(find.text('Pay online (Demo only)'), findsOneWidget);
 
       // BNPL / Koko MUST NOT be present
       expect(find.text('Koko (Buy Now, Pay Later)'), findsNothing);
@@ -284,15 +284,15 @@ void main() {
           findsOneWidget);
       expect(find.text('Online Payment'), findsWidgets);
 
-      // Reopen sheet: test Cash on Delivery (must skip Screen 11)
+      // Reopen sheet: test Cash Payment (must skip Screen 11)
       await tester.tap(find.byKey(const ValueKey('choose_payment_method_button')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('payment_method_sheet')), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('payment_tile_Cash on Delivery')));
+      await tester.tap(find.byKey(const ValueKey('payment_tile_Cash Payment')));
       await tester.pumpAndSettle();
 
-      // Apply Cash on Delivery -> Opens Cash on Delivery Bill screen first
+      // Apply Cash Payment -> Opens Cash on Delivery Bill screen first
       await tester.tap(find.byKey(const ValueKey('confirm_payment_method_button')));
       await tester.pumpAndSettle();
 
@@ -304,8 +304,8 @@ void main() {
       expect(find.text('Booking Bill'), findsOneWidget);
       expect(find.byKey(const ValueKey('bill_card')), findsOneWidget);
       expect(find.byKey(const ValueKey('bill_reference_banner')), findsOneWidget);
-      expect(find.text('Pay directly after service completion'), findsOneWidget);
-      expect(find.text('Payment Method: Cash on Delivery'), findsOneWidget);
+      expect(find.text('Pay in cash after service completion'), findsOneWidget);
+      expect(find.text('Payment Method: Cash Payment'), findsOneWidget);
       expect(find.text('Pending'), findsWidgets);
       expect(find.byKey(const ValueKey('download_bill_button')), findsOneWidget);
       expect(find.byKey(const ValueKey('proceed_to_completion_button')), findsOneWidget);
@@ -320,7 +320,7 @@ void main() {
       // Screen 12 is now open
       expect(find.text('Service Completion'), findsOneWidget);
       expect(find.byKey(const ValueKey('completion_booking_card')), findsOneWidget);
-      expect(find.text('Cash on Delivery'), findsWidgets);
+      expect(find.text('Cash Payment'), findsWidgets);
       expect(find.text('Pending'), findsWidgets);
 
       // Tap Back on Screen 12 -> Returns to Bill Screen
@@ -328,14 +328,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Booking Bill'), findsOneWidget);
 
-      // Tap Back on Bill Screen -> Returns to Screen 8 with Cash on Delivery preserved
+      // Tap Back on Bill Screen -> Returns to Screen 8 with Cash Payment preserved
       await tester.tap(find.byKey(const ValueKey('bill_back_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.textContaining('Choose Payment Method (Cash on Delivery)'),
+      expect(find.textContaining('Choose Payment Method (Cash Payment)'),
           findsOneWidget);
-      expect(find.text('Cash on Delivery'), findsWidgets);
+      expect(find.text('Cash Payment'), findsWidgets);
 
       // Reopen sheet: test dismissing without applying preserves selection
       await tester.tap(find.byKey(const ValueKey('choose_payment_method_button')));
@@ -350,11 +350,11 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('close_payment_sheet_button')));
       await tester.pumpAndSettle();
 
-      // Selection must remain Cash on Delivery
+      // Selection must remain Cash Payment
       expect(find.byKey(const ValueKey('payment_method_sheet')), findsNothing);
-      expect(find.textContaining('Choose Payment Method (Cash on Delivery)'),
+      expect(find.textContaining('Choose Payment Method (Cash Payment)'),
           findsOneWidget);
-      expect(find.text('Cash on Delivery'), findsWidgets);
+      expect(find.text('Cash Payment'), findsWidgets);
     });
 
     testWidgets(

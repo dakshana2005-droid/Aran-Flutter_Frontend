@@ -192,9 +192,140 @@ class NearFixLocalizations {
   String get upcomingToday => isTamil
       ? 'இன்று வரவிருப்பவை'
       : (isSinhala ? 'අද ඉදිරියට ඇති දේ' : 'Upcoming Today');
+  String get noUpcomingJobsToday => isTamil
+      ? 'இன்று வரவிருக்கும் பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'අද ඉදිරියට එන රැකියා නොමැත' : 'No upcoming jobs today');
+  String get totalUpcomingJobs => isTamil
+      ? 'மொத்த வரவிருக்கும் பணிகள்'
+      : (isSinhala ? 'මුළු ඉදිරියට එන රැකියා' : 'Total Upcoming Jobs');
+  String upcomingJobsCount(int count) => isTamil
+      ? '$count வரவிருக்கும் பணிகள்'
+      : (isSinhala ? 'ඉදිරියට එන රැකියා $count' : '$count Upcoming Jobs');
   String get statusConfirmed => isTamil
       ? 'உறுதிப்படுத்தப்பட்டது'
       : (isSinhala ? 'තහවුරු කර ඇත' : 'Confirmed');
+  String get statusInProgress => isTamil
+      ? 'செயலில் உள்ளது'
+      : (isSinhala ? 'ක්‍රියාත්මකයි' : 'In Progress');
+  String get statusCompleted => isTamil
+      ? 'முடிந்தது'
+      : (isSinhala ? 'සම්පූර්ණයි' : 'Completed');
+  String get statusCancelled => isTamil
+      ? 'ரத்து செய்யப்பட்டது'
+      : (isSinhala ? 'අවලංගුයි' : 'Cancelled');
+
+  // --- My Jobs Filters & Empty States ---
+  String get filterConfirmed => statusConfirmed;
+  String get filterInProgress => statusInProgress;
+  String get filterCompleted => statusCompleted;
+  String get filterCancelled => statusCancelled;
+
+  String get noJobsAll => isTamil
+      ? 'பணிகள் எதுவும் காணப்படவில்லை'
+      : (isSinhala ? 'රැකියා කිසිවක් හමු නොවීය' : 'No jobs found');
+  String get noJobsConfirmed => isTamil
+      ? 'உறுதிப்படுத்தப்பட்ட பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'තහවුරු කළ රැකියා නොමැත' : 'No confirmed jobs');
+  String get noJobsInProgress => isTamil
+      ? 'செயலில் உள்ள பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'ක්‍රියාත්මක රැකියා නොමැත' : 'No jobs in progress');
+  String get noJobsCompleted => isTamil
+      ? 'முடிவடைந்த பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'සම්පූර්ණ කළ රැකියා නොමැත' : 'No completed jobs');
+  String get noJobsCancelled => isTamil
+      ? 'ரத்து செய்யப்பட்ட பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'අවලංගු කළ රැකියා නොමැත' : 'No cancelled jobs');
+  String get activeJobsViewActiveNotice => isTamil
+      ? 'செயலில் உள்ள பணிகளைக் காட்டுகிறது'
+      : (isSinhala ? 'ක්‍රියාකාරී රැකියා පෙන්වයි' : 'Showing Active Jobs');
+
+  // --- Bottom Nav Jobs (Schedule & History) ---
+  String get jobsScheduleSubtitle => isTamil
+      ? 'உங்கள் பணி அட்டவணை மற்றும் வரலாற்று விவரங்களை நிர்வகிக்கவும்'
+      : (isSinhala
+          ? 'ඔබගේ කාලසටහන සහ රැකියා ඉතිහාසය කළමනාකරණය කරන්න'
+          : 'Manage your schedule and job history');
+  String get searchJobs => isTamil
+      ? 'பணிகளைத் தேடுங்கள்'
+      : (isSinhala ? 'රැකියා සොයන්න' : 'Search Jobs');
+  String get searchJobsHint => isTamil
+      ? 'சேவை, இடம் அல்லது நிலை மூலம் தேடுங்கள்...'
+      : (isSinhala
+          ? 'සේවාව, ස්ථානය හෝ තත්ත්වය අනුව සොයන්න...'
+          : 'Search by service, location, or status...');
+  String get calendarToday => isTamil
+      ? 'இன்று'
+      : (isSinhala ? 'අද' : 'Today');
+  String get tabSchedule => isTamil
+      ? 'அட்டவணை'
+      : (isSinhala ? 'කාලසටහන' : 'Schedule');
+  String get tabUpcoming => isTamil
+      ? 'வரவிருப்பவை'
+      : (isSinhala ? 'ඉදිරියට එන' : 'Upcoming');
+  String get tabHistory => isTamil
+      ? 'வரலாறு'
+      : (isSinhala ? 'ඉතිහාසය' : 'History');
+  String get todaysSchedule => isTamil
+      ? 'இன்றைய அட்டவணை'
+      : (isSinhala ? 'අද කාලසටහන' : "Today's Schedule");
+  String get noJobsScheduledDate => isTamil
+      ? 'இந்த தேதியில் திட்டமிடப்பட்ட பணிகள் எதுவும் இல்லை'
+      : (isSinhala
+          ? 'මෙම දිනය සඳහා සැලසුම් කළ රැකියා නොමැත'
+          : 'No jobs scheduled for this date');
+  String get noUpcomingJobs => isTamil
+      ? 'வரவிருக்கும் பணிகள் எதுவும் இல்லை'
+      : (isSinhala ? 'ඉදිරියට එන රැකියා නොමැත' : 'No upcoming jobs');
+  String get noJobHistory => isTamil
+      ? 'பணி வரலாறு எதுவும் இல்லை'
+      : (isSinhala ? 'රැකියා ඉතිහාසයක් නොමැත' : 'No job history');
+  String jobsCountBadge(int count) => isTamil
+      ? (count == 1 ? '1 பணி' : '$count பணிகள்')
+      : (isSinhala
+          ? (count == 1 ? 'රැකියා 1' : 'රැකියා $count')
+          : (count == 1 ? '1 Job' : '$count Jobs'));
+
+  // --- Customer Location & Contact (Job Details) ---
+  String get customerLocation => isTamil
+      ? 'வாடிக்கையாளர் இடம்'
+      : (isSinhala ? 'පාරිභෝගික ස්ථානය' : 'Customer Location');
+  String get locationLockedBeforeConfirmation => isTamil
+      ? 'முன்பதிவு உறுதிப்படுத்தப்பட்ட பின்னரே வாடிக்கையாளரின் இடம் கிடைக்கும்.'
+      : (isSinhala
+          ? 'වෙන්කරවා ගැනීම තහවුරු කළ පසු පාරිභෝගික ස්ථානය ලබා ගත හැක.'
+          : 'Customer location will be available after booking confirmation.');
+  String get getDirections => isTamil
+      ? 'திசைகளைப் பெறுங்கள்'
+      : (isSinhala ? 'දිශාවන් ලබා ගන්න' : 'Get Directions');
+  String get contactCustomer => isTamil
+      ? 'வாடிக்கையாளரைத் தொடர்புகொள்ளவும்'
+      : (isSinhala ? 'පාරිභෝගිකයා අමතන්න' : 'Contact Customer');
+  String get landmarkLabel => isTamil
+      ? 'அடையாளக் குறி'
+      : (isSinhala ? 'සලකුණ' : 'Landmark');
+  String get fullAddressLabel => isTamil
+      ? 'முழு சேவை முகவரி'
+      : (isSinhala ? 'සම්පූර්ණ සේවා ලිපිනය' : 'Full Service Address');
+  String get errLocationUnavailable => isTamil
+      ? 'சேவை இட விவரங்கள் தற்போது கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'සේවා ස්ථාන විස්තර දැනට ලබා ගත නොහැක.'
+          : 'Customer service location details unavailable.');
+  String get errContactUnavailable => isTamil
+      ? 'வாடிக்கையாளர் தொடர்பு விவரங்கள் தற்போது கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'පාරිභෝගික සම්බන්ධතා විස්තර දැනට ලබා ගත නොහැක.'
+          : 'Customer contact details are currently unavailable.');
+  String get unauthorizedAccess => isTamil
+      ? 'அங்கீகரிக்கப்படாத அணுகல்: நீங்கள் இந்தப் பணிக்கு ஒதுக்கப்பட்ட வழங்குநர் அல்ல.'
+      : (isSinhala
+          ? 'අනවසර ප්‍රවේශය: ඔබ මෙම වෙන්කිරීම සඳහා පවරා ඇති සේවාදායකයා නොවේ.'
+          : 'Unauthorized: You are not the assigned provider for this booking.');
+  String get cancelledAccessRestricted => isTamil
+      ? 'அணுகல் கட்டுப்படுத்தப்பட்டது: இந்த சேவை கோரிக்கை ரத்து செய்யப்பட்டுள்ளது.'
+      : (isSinhala
+          ? 'ප්‍රවේශය සීමා කර ඇත: මෙම සේවා ඉල්ලීම අවලංගු කර ඇත.'
+          : 'Access restricted: This service booking has been cancelled.');
 
   // --- Provider Profile ---
   String get providerProfile => isTamil
@@ -305,6 +436,89 @@ class NearFixLocalizations {
       : (isSinhala
           ? 'සේවාවන් සාර්ථකව යාවත්කාලීන කරන ලදී'
           : 'Services updated successfully');
+
+  // --- Transport Fees (My Services) ---
+  String get transportFees => isTamil
+      ? 'போக்குவரத்து கட்டணங்கள்'
+      : (isSinhala ? 'ප්‍රවාහන ගාස්තු' : 'Transport Fees');
+  String get transportFeeSettings => isTamil
+      ? 'போக்குவரத்து கட்டண அமைப்புகள்'
+      : (isSinhala ? 'ප්‍රවාහන ගාස්තු සැකසුම්' : 'Transport Fee Settings');
+  String get transportFeeSettingsSubtitle => isTamil
+      ? 'வாடிக்கையாளர் முன்பதிவுகளுக்கு பயணக் கட்டணம் எவ்வாறு கணக்கிடப்படுகிறது என்பதை உள்ளமைக்கவும்'
+      : (isSinhala
+          ? 'පාරිභෝගික වෙන්කිරීම් සඳහා ප්‍රවාහන ගාස්තු ගණනය කරන ආකාරය සකසන්න'
+          : 'Configure how travel charges are calculated for customer bookings');
+  String get freeTransport => isTamil
+      ? 'இலவச போக்குவரத்து'
+      : (isSinhala ? 'නොමිලේ ප්‍රවාහනය' : 'Free Transport');
+  String get freeTransportSubtitle => isTamil
+      ? 'போக்குவரத்துக் கட்டணம் இல்லை.'
+      : (isSinhala ? 'ප්‍රවාහන ගාස්තු නොමැත.' : 'No transport charges.');
+  String get fixedFee => isTamil
+      ? 'நிலையான கட்டணம்'
+      : (isSinhala ? 'ස්ථාවර ගාස්තුව' : 'Fixed Fee');
+  String get fixedFeeSubtitle => isTamil
+      ? 'LKR இல் நிலையான போக்குவரத்துக் கட்டணம்.'
+      : (isSinhala
+          ? 'LKR වලින් ස්ථාවර ප්‍රවාහන ගාස්තුව.'
+          : 'Provider enters a fixed transport charge in LKR.');
+  String get distanceBasedFee => isTamil
+      ? 'தூரம் சார்ந்த கட்டணம்'
+      : (isSinhala ? 'දුර පදනම් කරගත් ගාස්තුව' : 'Distance-Based Fee');
+  String get distanceBasedFeeSubtitle => isTamil
+      ? 'அடிப்படை போக்குவரத்துக் கட்டணம் மற்றும் கிலோமீட்டருக்கான கட்டணம்.'
+      : (isSinhala
+          ? 'මූලික ප්‍රවාහන ගාස්තුව සහ කිලෝමීටරයකට ගාස්තුව.'
+          : 'Base transport fee plus charge per kilometre in LKR.');
+  String get fixedTransportFeeLabel => isTamil
+      ? 'நிலையான போக்குவரத்துக் கட்டணம் (LKR)'
+      : (isSinhala ? 'ස්ථාවර ප්‍රවාහන ගාස්තුව (LKR)' : 'Fixed Transport Fee (LKR)');
+  String get baseTransportFeeLabel => isTamil
+      ? 'அடிப்படை போக்குவரத்துக் கட்டணம் (LKR)'
+      : (isSinhala ? 'මූලික ප්‍රවාහන ගාස්තුව (LKR)' : 'Base Transport Fee (LKR)');
+  String get chargePerKmLabel => isTamil
+      ? 'கிலோமீட்டருக்கான கட்டணம் (LKR/km)'
+      : (isSinhala ? 'කිලෝමීටරයකට ගාස්තුව (LKR/km)' : 'Charge per Kilometre (LKR/km)');
+  String get previewDistance => isTamil
+      ? 'மாதிரி தூரம் (முன்னோட்டம்)'
+      : (isSinhala ? 'ආදර්ශ දුර (පෙරදසුන)' : 'Example Distance (Preview)');
+  String get previewDistanceNote => isTamil
+      ? 'முன்னோட்டக் கணக்கீட்டிற்கு மட்டுமே. உண்மையான பயண தூரம் முன்பதிவு அடிப்படையில் கணக்கிடப்படும்.'
+      : (isSinhala
+          ? 'පෙරදසුන් ගණනය සඳහා පමණි. සත්‍ය ගමන් දුර එක් එක් වෙන්කරවා ගැනීම අනුව තීරණය වේ.'
+          : 'Preview calculation only. Actual customer travel distance is determined per booking.');
+  String get estimatedTransportFee => isTamil
+      ? 'மதிப்பிடப்பட்ட போக்குவரத்துக் கட்டணம்'
+      : (isSinhala ? 'ඇස්තමේන්තුගත ප්‍රවාහන ගාස්තුව' : 'Estimated Transport Fee');
+  String get saveTransportFees => isTamil
+      ? 'போக்குவரத்து கட்டணங்களைச் சேமிக்கவும்'
+      : (isSinhala ? 'ප්‍රවාහන ගාස්තු සුරකින්න' : 'Save Transport Fees');
+  String get msgTransportFeesSavedSuccess => isTamil
+      ? 'போக்குவரத்து கட்டணங்கள் வெற்றிகரமாக சேமிக்கப்பட்டன'
+      : (isSinhala
+          ? 'ප්‍රවාහන ගාස්තු සාර්ථකව සුරකින ලදී'
+          : 'Transport fees saved successfully');
+  String get transportFeeHelpPaidOnly => isTamil
+      ? 'போக்குவரத்துக் கட்டணங்கள் கட்டண NearFix சேவைகளுக்கு மட்டுமே பொருந்தும்; RescueLink LK மனிதாபிமான உதவிக்கு ஒருபோதும் விதிக்கப்படாது.'
+      : (isSinhala
+          ? 'ප්‍රවාහන ගාස්තු අදාළ වන්නේ ගෙවීම් සහිත NearFix සේවාවන් සඳහා පමණක් වන අතර RescueLink LK මානුෂීය සහනාධාර සඳහා කිසි විටෙකත් අය නොකෙරේ.'
+          : 'Transport fees apply only to paid NearFix services and are never charged for RescueLink LK humanitarian assistance.');
+  String get localSimulationNotice => isTamil
+      ? 'தற்போதைய அமர்விற்கு உள்நாட்டில் சேமிக்கப்பட்டது (பின்னணி ஒத்திசைவு நிலுவையில் உள்ளது)'
+      : (isSinhala
+          ? 'වත්මන් සැසිය සඳහා සුරකින ලදී (පසුපස සමමුහුර්තකරණය සිදුවෙමින් පවතී)'
+          : 'Locally saved for current session (backend sync pending)');
+  String get errInvalidAmount => isTamil
+      ? 'செல்லுபடியான நேர்மறை தொகையை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'කරුණාකර වලංගු ධන මුදලක් ඇතුළත් කරන්න.'
+          : 'Please enter a valid positive amount.');
+  String get errEmptyAmount => isTamil
+      ? 'தேவையான கட்டணத் தொகையை உள்ளிடவும்.'
+      : (isSinhala
+          ? 'කරුණාකර අවශ්‍ය ගාස්තු මුදල ඇතුළත් කරන්න.'
+          : 'Please enter the required transport fee.');
 
   String serviceTitle(String key) {
     switch (key) {
@@ -1277,4 +1491,3 @@ class _NearFixLocalizationsDelegate
   @override
   bool shouldReload(_NearFixLocalizationsDelegate old) => true;
 }
-

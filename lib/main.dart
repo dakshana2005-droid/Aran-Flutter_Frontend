@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'app/app.dart';
 
+import 'app/app.dart';
 import 'modules/rescuelink/donations/donor_home_screen.dart';
 import 'modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(
-    const ProviderScope(
-      child: AranApp(),
-    ),
-  );
+  const targetApp = String.fromEnvironment('app', defaultValue: 'aran');
+  if (targetApp.toLowerCase() == 'rescuelink' ||
+      targetApp.toLowerCase() == 'donor') {
+    runApp(const MyApp());
+  } else {
+    runApp(const ProviderScope(child: AranApp()));
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -24,9 +26,7 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF016C7E),
-        ),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF016C7E)),
         scaffoldBackgroundColor: Colors.white,
       ),
 
@@ -34,19 +34,14 @@ class MyApp extends StatelessWidget {
       home: const DonorHomeScreen(),
 
       // Develop branch home remains available through this route.
-      routes: {
-        '/rescuelink-home': (context) => RescueLinkHomeScreen(),
-      },
+      routes: {'/rescuelink-home': (context) => RescueLinkHomeScreen()},
     );
   }
 }
 
 // Existing counter demo retained.
 class MyHomePage extends StatefulWidget {
-  const MyHomePage({
-    super.key,
-    required this.title,
-  });
+  const MyHomePage({super.key, required this.title});
 
   final String title;
 

@@ -4,6 +4,7 @@ import 'package:aran/l10n/nearfix_localizations.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../home/widgets/provider_bottom_nav_bar.dart';
+import '../../home/screens/provider_schedule_jobs_screen.dart';
 import '../models/earnings_models.dart';
 import '../services/demo_earnings_store.dart';
 import 'commission_collected_screen.dart';
@@ -102,7 +103,14 @@ class _EarningScreenState extends State<EarningScreen> {
                 ? ProviderBottomNavBar(
                     selectedIndex: 2,
                     onTabSelected: (index) {
-                      if (index != 2) {
+                      if (index == 1) {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (_) =>
+                                const ProviderScheduleJobsScreen(showBottomNav: true),
+                          ),
+                        );
+                      } else if (index != 2) {
                         Navigator.of(context).pop();
                       }
                     },
