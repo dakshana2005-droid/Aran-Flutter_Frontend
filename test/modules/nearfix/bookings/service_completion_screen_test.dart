@@ -104,9 +104,9 @@ void main() {
       // Scheduled Date and Time
       expect(find.textContaining('10:00 AM – 12:00 PM'), findsOneWidget);
 
-      // Payment Method: Cash on Delivery (Pending)
+      // Payment Method: Cash Payment (Pending)
       expect(find.text('Payment Method'), findsOneWidget);
-      expect(find.text('Cash on Delivery'), findsOneWidget);
+      expect(find.text('Cash Payment'), findsOneWidget);
       expect(find.text('Pending'), findsOneWidget);
       expect(find.textContaining('Cash remains Pending until handed over directly'),
           findsOneWidget);

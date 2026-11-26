@@ -39,10 +39,12 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   @override
   void initState() {
     super.initState();
+    BookingRepository.repositoryRevision.addListener(_onRepositoryUpdated);
     _booking = _resolveBooking();
+    _syncSelectedOptionWithBooking();
 
     // Reopen existing bill if already successfully paid
-    if (_booking.paymentStatus.contains('Paid')) {
+    if (_booking.hasActualPayment) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _openBillScreen();
@@ -51,22 +53,68 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     }
   }
 
-  void _openBillScreen([BookingModel? target]) {
+  @override
+  void dispose() {
+    BookingRepository.repositoryRevision.removeListener(_onRepositoryUpdated);
+    super.dispose();
+  }
+
+  void _syncSelectedOptionWithBooking() {
+    final method = _booking.selectedPaymentMethod ?? '';
+    if (method.toLowerCase().contains('wallet')) {
+      _selectedPaymentOption = 'wallet';
+    } else if (method.toLowerCase().contains('card')) {
+      _selectedPaymentOption = 'card';
+    }
+  }
+
+  void _onRepositoryUpdated() {
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        setState(() {
+          _booking = _resolveBooking();
+          _syncSelectedOptionWithBooking();
+        });
+      }
+    });
+  }
+
+  void _openBillScreen([BookingModel? target, bool fromOnlinePayment = false]) {
     final toOpen = target ?? _booking;
+    final fromParam = fromOnlinePayment ? '&from=online' : '';
     if (GoRouter.maybeOf(context) != null) {
-      context.pushReplacement(
-        '/nearfix/bookings/bill?id=${Uri.encodeComponent(toOpen.id)}',
-        extra: toOpen,
-      );
+      if (fromOnlinePayment) {
+        context.push(
+          '/nearfix/bookings/bill?id=${Uri.encodeComponent(toOpen.id)}$fromParam',
+          extra: toOpen,
+        );
+      } else {
+        context.pushReplacement(
+          '/nearfix/bookings/bill?id=${Uri.encodeComponent(toOpen.id)}$fromParam',
+          extra: toOpen,
+        );
+      }
     } else {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => CashOnDeliveryBillScreen(
-            booking: toOpen,
-            bookingId: toOpen.id,
+      if (fromOnlinePayment) {
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => CashOnDeliveryBillScreen(
+              booking: toOpen,
+              bookingId: toOpen.id,
+            ),
           ),
-        ),
-      );
+        );
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => CashOnDeliveryBillScreen(
+              booking: toOpen,
+              bookingId: toOpen.id,
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -105,7 +153,30 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
   bool get _isQuoteApproved => _booking.isQuoteApproved;
   bool get _isWorkFinished => _booking.isWorkFinished;
-  bool get _isPaymentEligible => _isQuoteApproved && _isWorkFinished;
+
+  bool get _isValidPaymentOption =>
+      _selectedPaymentOption == 'card' || _selectedPaymentOption == 'wallet';
+
+  String? _getPaymentIneligibilityReason() {
+    if (_booking.hasActualPayment) {
+      return 'Payment has already been completed for this booking.';
+    }
+    if (_booking.isCancelledDeclinedOrExpired) {
+      return 'Payment is unavailable for cancelled, declined, or expired bookings.';
+    }
+    if (!_booking.isProviderAccepted) {
+      return 'Payment is unavailable until the provider accepts the booking.';
+    }
+    if (!_isQuoteApproved) {
+      return 'Payment is locked until the itemized quote is approved.';
+    }
+    if (!_isValidPaymentOption) {
+      return 'Please select a valid demo payment method.';
+    }
+    return null;
+  }
+
+  bool get _isPaymentEligible => _getPaymentIneligibilityReason() == null;
 
   num get _approvedAmount => _booking.effectiveAmount;
 
@@ -120,28 +191,32 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     if (context.canPop()) {
       context.pop();
     } else {
-      context.go('/nearfix/bookings/summary', extra: _booking);
+      context.go(
+        '/nearfix/bookings/summary?id=${Uri.encodeComponent(_booking.id)}',
+        extra: _booking,
+      );
     }
   }
 
   Future<void> _onPayNowTapped() async {
-    if (!_isPaymentEligible) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Payment is locked until the itemized quote is approved and work is marked finished.',
-          ),
-          backgroundColor: Color(0xFFDC2626),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    // If already paid, reopen existing bill rather than generating another payment record
+    if (_booking.hasActualPayment) {
+      _openBillScreen();
       return;
     }
 
-    // If already paid, reopen existing bill rather than generating another payment record
-    if (_booking.paymentStatus.contains('Paid')) {
-      _openBillScreen();
+    if (!_isPaymentEligible) {
+      final blockedReason = _getPaymentIneligibilityReason();
+      if (blockedReason != null) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(blockedReason),
+            backgroundColor: const Color(0xFFDC2626),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
       return;
     }
 
@@ -167,6 +242,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
         selectedPaymentMethod: chosenMethod,
         hasSavedBill: true,
         billReference: '#INV-${_booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}',
+        isWorkFinished: _isWorkFinished,
       );
       BookingRepository.updateBooking(updated);
 
@@ -233,12 +309,6 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                           _buildDemoNoticeBanner(),
 
                           const SizedBox(height: 12),
-
-                          // Blocked State Warning (if ineligible)
-                          if (!_isPaymentEligible) ...[
-                            _buildBlockedPaymentBanner(),
-                            const SizedBox(height: 12),
-                          ],
 
                           // Service Summary Card
                           _buildServiceSummaryCard(primaryService),
@@ -380,65 +450,6 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   'This is a simulated payment screen for testing and demo purposes only. Live card or wallet credentials are not processed.',
                   style: TextStyle(
                     color: Color(0xFF166534),
-                    fontSize: 11,
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Blocked State Warning Banner (When quote not approved or work not finished)
-  // ---------------------------------------------------------------------------
-  Widget _buildBlockedPaymentBanner() {
-    return Container(
-      key: const ValueKey('payment_blocked_banner'),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFECACA)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: const BoxDecoration(
-              color: Color(0xFFFEE2E2),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.lock_rounded,
-              color: Color(0xFFDC2626),
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Payment Locked',
-                  style: TextStyle(
-                    color: Color(0xFF991B1B),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  !_isQuoteApproved
-                      ? 'Payment can only be made after the itemized quote is approved.'
-                      : 'Payment is available once the service work has been marked finished by the provider.',
-                  style: const TextStyle(
-                    color: Color(0xFFB91C1C),
                     fontSize: 11,
                     height: 1.3,
                   ),
@@ -1096,8 +1107,6 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   // 3. Bottom Pinned Pay Now Button
   // ---------------------------------------------------------------------------
   Widget _buildBottomPayBar() {
-    final eligible = _isPaymentEligible;
-
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
       decoration: const BoxDecoration(
@@ -1116,125 +1125,74 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       child: SizedBox(
         width: double.infinity,
         height: 52,
-        child: eligible
-            ? ElevatedButton(
-                key: const ValueKey('pay_now_button'),
-                onPressed: _isProcessing ? null : _onPayNowTapped,
-                style: ElevatedButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                ),
-                child: Ink(
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFE5800), Color(0xFFF59E0B)],
-                      begin: Alignment.centerLeft,
-                      end: Alignment.centerRight,
-                    ),
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFE5800).withAlpha(80),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: _isProcessing
-                        ? const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2.2,
-                                ),
-                              ),
-                              SizedBox(width: 10),
-                              Flexible(
-                                child: Text(
-                                  'Processing Demo Payment...',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          )
-                        : Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(
-                                Icons.lock_outline_rounded,
-                                color: Colors.white,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 8),
-                              Flexible(
-                                child: Text(
-                                  'Pay Now • LKR ${_formatCurrency(_approvedAmount)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                  ),
-                ),
-              )
-            : ElevatedButton(
-                key: const ValueKey('pay_now_disabled_button'),
-                onPressed: _onPayNowTapped,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFE2E8F0),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  elevation: 0,
-                ),
-                child: const Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.lock_rounded,
-                      color: Color(0xFF94A3B8),
-                      size: 18,
-                    ),
-                    SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        'Payment Locked (Work / Quote Pending)',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Color(0xFF94A3B8),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+        child: ElevatedButton(
+          key: const ValueKey('pay_now_button'),
+          onPressed: _isProcessing ? null : _onPayNowTapped,
+          style: ElevatedButton.styleFrom(
+            padding: EdgeInsets.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            elevation: 0,
+            backgroundColor: Colors.transparent,
+            shadowColor: Colors.transparent,
+          ),
+          child: Ink(
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFE5800), Color(0xFFF59E0B)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
               ),
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFE5800).withAlpha(80),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Center(
+              child: _isProcessing
+                  ? const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.2,
+                          ),
+                        ),
+                        SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            'Processing Demo Payment...',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : const Text(
+                      'Pay Now',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }

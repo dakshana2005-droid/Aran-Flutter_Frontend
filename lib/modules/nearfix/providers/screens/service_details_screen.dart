@@ -123,6 +123,17 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   }
 
   void _onBookThisServiceTapped() {
+    double totalLabour = 0;
+    double transportFee = 0;
+    for (final s in _services) {
+      final est = ProviderRepository.getEstimate(widget.providerId, s);
+      totalLabour += est.labourCharge;
+      if (est.transportFee > transportFee) {
+        transportFee = est.transportFee;
+      }
+    }
+    final grandTotal = _services.isNotEmpty ? (totalLabour + transportFee) : 0;
+
     if (GoRouter.maybeOf(context) != null) {
       final queryParams = <String, String>{
         'providerId': widget.providerId,
@@ -130,6 +141,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       };
       if (_services.isNotEmpty) {
         queryParams['services'] = _services.join(',');
+        queryParams['estimatedTotal'] = grandTotal.toString();
       }
       if (widget.otherServiceDescription != null &&
           widget.otherServiceDescription!.trim().isNotEmpty) {
@@ -148,6 +160,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           'services': List<String>.from(_services),
           'location': widget.location,
           'otherServiceDescription': widget.otherServiceDescription,
+          'estimatedTotal': grandTotal,
         },
       );
     } else {
@@ -158,6 +171,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             initialServices: List<String>.from(_services),
             initialLocation: widget.location,
             initialOtherServiceDescription: widget.otherServiceDescription,
+            initialEstimatedTotal: grandTotal,
           ),
         ),
       );

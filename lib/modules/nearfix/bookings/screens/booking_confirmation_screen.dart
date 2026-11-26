@@ -8,7 +8,8 @@ import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_draft.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
-import 'booking_summary_screen.dart';
+import '../utils/booking_schedule_utils.dart';
+import '../widgets/booking_response_dialogs.dart';
 
 /// Screen 7: NearFix Customer Booking Confirmation Screen.
 /// Visual source of truth: Booking Confirmation App Screen.
@@ -30,6 +31,7 @@ class BookingConfirmationScreen extends StatefulWidget {
     this.initialScheduledDate,
     this.initialTimeSlot,
     this.initialOtherServiceDescription,
+    this.initialEstimatedTotal,
   });
 
   final String initialProviderId;
@@ -38,6 +40,7 @@ class BookingConfirmationScreen extends StatefulWidget {
   final DateTime? initialScheduledDate;
   final String? initialTimeSlot;
   final String? initialOtherServiceDescription;
+  final num? initialEstimatedTotal;
 
   @override
   State<BookingConfirmationScreen> createState() =>
@@ -106,27 +109,19 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   }
 
   num _calculateEstimatedTotal() {
-    num total = 0;
+    if (_draft.serviceNames.isEmpty) {
+      return 0;
+    }
+    double totalLabour = 0;
+    double transportFee = 0;
     for (final s in _draft.serviceNames) {
       final est = ProviderRepository.getEstimate(_draft.providerId, s);
-      total += est.labourCharge;
+      totalLabour += est.labourCharge;
+      if (est.transportFee > transportFee) {
+        transportFee = est.transportFee;
+      }
     }
-    // Shared transport fee once
-    if (_draft.serviceNames.isNotEmpty) {
-      final firstEst = ProviderRepository.getEstimate(
-        _draft.providerId,
-        _draft.serviceNames.first,
-      );
-      total += firstEst.transportFee;
-    } else {
-      final firstService = _provider.services.isNotEmpty
-          ? _provider.services.first.name
-          : 'Service';
-      final fallbackEst =
-          ProviderRepository.getEstimate(_draft.providerId, firstService);
-      total += fallbackEst.transportFee;
-    }
-    return total;
+    return totalLabour + transportFee;
   }
 
   String _formatDate(DateTime date) {
@@ -899,20 +894,12 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     if (_isSubmitting) return;
 
     // Safe navigation: if this booking draft was already submitted,
-    // open Booking Summary directly without duplicating repository records.
+    // display Request Sent Successfully popup directly without duplicating repository records.
     if (_submissionResult != null) {
-      if (GoRouter.maybeOf(context) != null) {
-        context.push(
-          '/nearfix/bookings/summary?id=${Uri.encodeComponent(_submissionResult!.id)}',
-          extra: _submissionResult,
-        );
-      } else {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => BookingSummaryScreen(booking: _submissionResult),
-          ),
-        );
-      }
+      showNearFixDialog(
+        context: context,
+        child: RequestSentDialog(booking: _submissionResult!),
+      );
       return;
     }
 
@@ -923,6 +910,22 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please select at least one service before booking.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // Validate scheduled date/time is in future
+    final isFuture = BookingScheduleUtils.isScheduledInFuture(
+      _draft.scheduledDate,
+      _draft.timeSlot,
+      BookingClock.now(),
+    );
+    if (!isFuture) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a future date and time for your booking.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -950,27 +953,23 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
         _submissionResult = booking;
       });
 
-      // Navigate directly to Screen 8 — Booking Summary carrying forward all booking data
-      if (GoRouter.maybeOf(context) != null) {
-        context.push(
-          '/nearfix/bookings/summary?id=${Uri.encodeComponent(booking.id)}',
-          extra: booking,
-        );
-      } else {
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => BookingSummaryScreen(booking: booking),
-          ),
-        );
-      }
-    } catch (_) {
+      // Show Request Sent Successfully popup immediately after saving
+      showNearFixDialog(
+        context: context,
+        child: RequestSentDialog(booking: booking),
+      );
+    } catch (e) {
       if (mounted) {
         setState(() {
           _isSubmitting = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to submit booking. Please try again.'),
+          SnackBar(
+            content: Text(
+              e is ArgumentError
+                  ? e.message.toString()
+                  : 'Failed to submit booking. Please try again.',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
