@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../disaster_info/screens/disaster_updates_screen.dart';
+import '../../disaster_info/screens/safety_guide_screen.dart';
 import '../../shelters/screens/find_shelters_screen.dart';
 import '../../sos/screens/request_help_screen.dart';
 
@@ -141,6 +142,12 @@ class RescueLinkHomeScreen extends StatelessWidget {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (context) => const FindSheltersScreen(),
+        ),
+      );
+    } else if (name == 'Safety Guide') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (context) => const SafetyGuideScreen(),
         ),
       );
     } else {

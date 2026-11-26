@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'core/constants/app_constants.dart' as constants;
+import 'modules/rescuelink/donations/donor_home_screen.dart';
 import 'modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 
 void main() {
@@ -15,30 +17,44 @@ class RescueLinkPreviewApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'RescueLink LK',
+
+      // Preserve Develop branch theme.
+      theme: ThemeData(
+        useMaterial3: true,
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF016C7E)),
+        scaffoldBackgroundColor: Colors.white,
+      ),
+
+      // Preserve the team's Donor Home default.
+      home: const DonorHomeScreen(),
+
+      // Preserve navigation to RescueLink Home.
+      routes: {'/rescuelink-home': (context) => const RescueLinkHomeScreen()},
+
+      // Preserve the 393px mobile preview.
       builder: (context, child) {
-        if (child == null) return const SizedBox.shrink();
+        if (child == null) {
+          return const SizedBox.shrink();
+        }
 
         return LayoutBuilder(
           builder: (context, constraints) {
             final screenWidth = constraints.maxWidth;
             final screenHeight = constraints.maxHeight;
 
-            // On actual mobile viewports (e.g. phones or narrow windows <= 500px),
-            // render the app naturally at the device's native dimensions.
             if (screenWidth <= 500) {
               return child;
             }
 
-            // On desktop browsers, constrain the entire app viewport to a mobile-sized frame (393px).
             const previewWidth = 393.0;
-            final previewHeight = screenHeight < 852.0 ? screenHeight : 852.0;
-            final isPadded = screenHeight > previewHeight + 32;
             const borderWidth = 1.5;
 
+            final previewHeight = screenHeight < 852.0 ? screenHeight : 852.0;
+
+            final isPadded = screenHeight > previewHeight + 32;
+
             return ColoredBox(
-              color: const Color(
-                0xFF06152B,
-              ), // RescueLink deep slate/navy canvas
+              color: const Color(0xFF06152B),
               child: Center(
                 child: SizedBox(
                   width: previewWidth + (isPadded ? borderWidth * 2 : 0.0),
@@ -69,7 +85,7 @@ class RescueLinkPreviewApp extends StatelessWidget {
                         isPadded ? 26.5 : 0.0,
                       ),
                       child: ColoredBox(
-                        color: RescueLinkColors.background,
+                        color: constants.RescueLinkColors.background,
                         child: MediaQuery(
                           data: MediaQuery.of(
                             context,
@@ -85,7 +101,6 @@ class RescueLinkPreviewApp extends StatelessWidget {
           },
         );
       },
-      home: const RescueLinkHomeScreen(),
     );
   }
 }
