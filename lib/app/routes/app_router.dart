@@ -8,6 +8,7 @@ import '../../modules/aran/authentication/screens/create_account_screen.dart';
 import '../../modules/aran/authentication/screens/login_screen.dart';
 import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
 import '../../modules/aran/authentication/screens/phone_login_screen.dart';
+import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
 
 import '../../modules/nearfix/bookings/models/booking_model.dart';
@@ -37,6 +38,7 @@ class AppRoutes {
   static const String phoneLogin = '/phone-login';
   static const String otpVerification = '/otp-verification';
   static const String register = '/register';
+  static const String registrationOtp = '/register/otp-verification';
   static const String roleSelection = '/register/role-selection';
   static const String createAccount = '/create-account';
   static const String forgotPassword = '/forgot-password';
@@ -117,6 +119,22 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
               ? state.extra as RegistrationDraft
               : null;
           return CreateAccountScreen(initialDraft: draft);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.registrationOtp,
+        name: 'registration-otp',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : RegistrationDraft(
+                  fullName: '',
+                  phoneNumber:
+                      state.uri.queryParameters['phone'] ?? '+94 77 123 4567',
+                  password: '',
+                  agreedToTerms: true,
+                );
+          return RegistrationOtpScreen(draft: draft);
         },
       ),
       GoRoute(

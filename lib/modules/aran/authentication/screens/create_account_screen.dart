@@ -217,14 +217,14 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      context.push(AppRoutes.roleSelection, extra: draft);
+      context.push(AppRoutes.registrationOtp, extra: draft);
     }
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'Registration draft saved in memory. Role Selection (Step 2) is pending implementation.',
+          'Registration draft saved in memory. SMS verification is pending backend integration.',
         ),
         duration: Duration(seconds: 3),
       ),
