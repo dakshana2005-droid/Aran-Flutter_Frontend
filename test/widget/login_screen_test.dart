@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/constants/app_constants.dart';
+import 'package:aran/modules/aran/authentication/screens/create_account_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/phone_login_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
@@ -270,11 +271,10 @@ void main() {
       await tester.tap(find.text('Register'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(PendingScreen), findsOneWidget);
-      expect(find.widgetWithText(AppBar, 'Create Account'), findsOneWidget);
+      expect(find.byType(CreateAccountScreen), findsOneWidget);
 
       // Go back to login
-      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
       expect(find.byType(LoginScreen), findsOneWidget);
