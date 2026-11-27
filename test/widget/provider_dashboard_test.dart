@@ -22,6 +22,7 @@ import 'package:aran/modules/nearfix/home/screens/notification_preferences_scree
 import 'package:aran/modules/nearfix/home/screens/ratings_reviews_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/upcoming_today_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_schedule_jobs_screen.dart';
+import 'package:aran/modules/nearfix/earnings/screens/earning_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_assets.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_palette.dart';
@@ -5326,6 +5327,115 @@ void main() {
         expect(find.text('கிடைக்கவில்லை'), findsOneWidget);
         expect(find.text('கோரிக்கையை வைத்திரு'), findsOneWidget);
         expect(find.text('ரத்து செய்வதை உறுதிப்படுத்து'), findsOneWidget);
+      },
+    );
+  });
+
+  group('Provider Bottom Navigation State & Pairwise Transitions', () {
+    testWidgets(
+      'Navigates cleanly across all tabs, pairwise transitions, and complex sequences',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1400);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(buildTestableWidget());
+        await tester.pumpAndSettle();
+
+        // Initial State: Provider Dashboard (Home = index 0)
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+        expect(find.text('Provider Dashboard'), findsOneWidget);
+
+        // Helpers to tap bottom nav tabs unambiguously
+        Finder bottomNavTab(String label) => find.descendant(
+              of: find.byType(ProviderBottomNavBar),
+              matching: find.text(label),
+            );
+
+        // --- Sequence 1: Home -> Jobs -> Earnings -> Profile (Reproduction of reported defect) ---
+        // 1. Home -> Jobs
+        await tester.tap(bottomNavTab('Jobs'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderScheduleJobsScreen), findsOneWidget);
+
+        // 2. Jobs -> Earnings
+        await tester.tap(bottomNavTab('Earnings'));
+        await tester.pumpAndSettle();
+        expect(find.byType(EarningScreen), findsOneWidget);
+
+        // 3. Earnings -> Profile (Reported bug: previously showed Jobs!)
+        await tester.tap(bottomNavTab('Profile'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderProfileScreen), findsOneWidget);
+        expect(find.byType(ProviderScheduleJobsScreen), findsNothing);
+
+        // --- Sequence 2: Profile -> Earnings -> Jobs -> Home ---
+        // 4. Profile -> Earnings
+        await tester.tap(bottomNavTab('Earnings'));
+        await tester.pumpAndSettle();
+        expect(find.byType(EarningScreen), findsOneWidget);
+
+        // 5. Earnings -> Jobs
+        await tester.tap(bottomNavTab('Jobs'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderScheduleJobsScreen), findsOneWidget);
+
+        // 6. Jobs -> Home (Reported bug: previously could show Profile!)
+        await tester.tap(bottomNavTab('Home'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+        expect(find.byType(ProviderScheduleJobsScreen), findsNothing);
+        expect(find.byType(ProviderProfileScreen), findsNothing);
+
+        // --- Sequence 3: Home -> Profile -> Jobs -> Home ---
+        await tester.tap(bottomNavTab('Profile'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+        await tester.tap(bottomNavTab('Jobs'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderScheduleJobsScreen), findsOneWidget);
+
+        await tester.tap(bottomNavTab('Home'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+
+        // --- Pairwise transitions: Home <-> Earnings ---
+        await tester.tap(bottomNavTab('Earnings'));
+        await tester.pumpAndSettle();
+        expect(find.byType(EarningScreen), findsOneWidget);
+
+        await tester.tap(bottomNavTab('Home'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+
+        // --- Pairwise transitions: Jobs <-> Profile ---
+        await tester.tap(bottomNavTab('Jobs'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderScheduleJobsScreen), findsOneWidget);
+
+        await tester.tap(bottomNavTab('Profile'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderProfileScreen), findsOneWidget);
+
+        await tester.tap(bottomNavTab('Jobs'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderScheduleJobsScreen), findsOneWidget);
+
+        // Repeated tap on same tab (Jobs) does not duplicate or break state
+        await tester.tap(bottomNavTab('Jobs'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderScheduleJobsScreen), findsOneWidget);
+
+        // Back to Home
+        await tester.tap(bottomNavTab('Home'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+
+        // Repeated tap on Home does not break state
+        await tester.tap(bottomNavTab('Home'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
       },
     );
   });
