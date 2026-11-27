@@ -1,0 +1,579 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/theme/app_theme.dart';
+import '../../bookings/models/booking_model.dart';
+import '../../bookings/repositories/booking_repository.dart';
+import '../../bookings/screens/booking_summary_screen.dart';
+import '../../bookings/screens/customer_booking_chat_screen.dart';
+import '../models/customer_notification.dart';
+import '../repositories/customer_notification_repository.dart';
+
+/// Notifications screen for NearFix Customer module.
+///
+/// Features:
+/// - Header with back button, centered "Notifications" title, and "Mark All Read" action
+/// - 4 category filter tabs: All, Bookings, Updates, Reminders
+/// - Grouped sections by date: TODAY and YESTERDAY
+/// - Unread notification badge beside date headings
+/// - Orange unread indicators on unread cards
+/// - "All caught up!" banner when all notifications are read
+/// - Empty state when no notifications match selected filter
+/// - Navigation to booking summary or services on notification tap
+/// - Fully responsive for mobile and web viewports
+class CustomerNotificationsScreen extends StatefulWidget {
+  const CustomerNotificationsScreen({super.key});
+
+  @override
+  State<CustomerNotificationsScreen> createState() =>
+      _CustomerNotificationsScreenState();
+}
+
+class _CustomerNotificationsScreenState
+    extends State<CustomerNotificationsScreen> {
+  NotificationFilter _selectedFilter = NotificationFilter.all;
+
+  void _onNotificationTap(CustomerNotification notification) {
+    CustomerNotificationRepository.instance.markAsRead(notification.id);
+
+    // 1. Provider Chat Message Notification
+    if (notification.primaryCategory == NotificationFilter.messages ||
+        notification.targetRoute == '/nearfix/bookings/chat') {
+      final bookingId = notification.bookingId ?? notification.conversationId;
+      if (bookingId != null) {
+        final booking = BookingRepository.getBookingById(bookingId);
+        // Authorization check: customer can only access authorized conversations
+        if (booking != null && !booking.isContactAuthorized) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'You are not authorized to access this conversation.',
+              ),
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          return;
+        }
+        _navigateToChat(bookingId, booking: booking);
+        return;
+      }
+    }
+
+    // 2. Booking Notification
+    if (notification.bookingId != null) {
+      _navigateToBooking(notification.bookingId!);
+    } else if (notification.targetRoute != null) {
+      _navigateToRoute(notification.targetRoute!,
+          category: notification.serviceCategory);
+    }
+  }
+
+  void _navigateToChat(String bookingId, {BookingModel? booking}) {
+    try {
+      context.push(
+        '/nearfix/bookings/chat?bookingId=$bookingId',
+        extra: booking,
+      );
+    } catch (_) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => CustomerBookingChatScreen(
+            bookingId: bookingId,
+            booking: booking,
+          ),
+        ),
+      );
+    }
+  }
+
+  void _navigateToBooking(String bookingId) {
+    try {
+      context.push('/nearfix/bookings/summary?bookingId=$bookingId');
+    } catch (_) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => BookingSummaryScreen(bookingId: bookingId),
+        ),
+      );
+    }
+  }
+
+  void _navigateToRoute(String route, {String? category}) {
+    try {
+      if (category != null) {
+        context.push('$route?category=${Uri.encodeComponent(category)}',
+            extra: category);
+      } else {
+        context.push(route);
+      }
+    } catch (_) {
+      // Fallback in case GoRouter is not available in standalone tests
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFFAF7F2), // NearFix off-white
+      appBar: _buildHeader(context),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: Column(
+            children: [
+              _buildFilterTabs(),
+              Expanded(
+                child: ValueListenableBuilder<List<CustomerNotification>>(
+                  valueListenable: CustomerNotificationRepository
+                      .instance.notificationsNotifier,
+                  builder: (context, allNotifications, _) {
+                    final filtered = CustomerNotificationRepository.instance
+                        .getNotificationsForFilter(_selectedFilter);
+
+                    if (filtered.isEmpty) {
+                      return _buildEmptyState();
+                    }
+
+                    final todayItems = filtered
+                        .where((n) =>
+                            n.dateGroup == NotificationDateGroup.today)
+                        .toList();
+                    final yesterdayItems = filtered
+                        .where((n) =>
+                            n.dateGroup == NotificationDateGroup.yesterday)
+                        .toList();
+                    final earlierItems = filtered
+                        .where((n) =>
+                            n.dateGroup == NotificationDateGroup.earlier)
+                        .toList();
+
+                    final totalUnread =
+                        filtered.where((n) => !n.isRead).length;
+
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+                      physics: const BouncingScrollPhysics(),
+                      children: [
+                        if (totalUnread == 0) _buildAllCaughtUpBanner(),
+                        if (todayItems.isNotEmpty) ...[
+                          _buildDateHeader(
+                            title: 'TODAY',
+                            unreadCount: todayItems
+                                .where((n) => !n.isRead)
+                                .length,
+                          ),
+                          const SizedBox(height: 8),
+                          ...todayItems.map(_buildNotificationCard),
+                          const SizedBox(height: 20),
+                        ],
+                        if (yesterdayItems.isNotEmpty) ...[
+                          _buildDateHeader(
+                            title: 'YESTERDAY',
+                            unreadCount: yesterdayItems
+                                .where((n) => !n.isRead)
+                                .length,
+                          ),
+                          const SizedBox(height: 8),
+                          ...yesterdayItems.map(_buildNotificationCard),
+                          const SizedBox(height: 20),
+                        ],
+                        if (earlierItems.isNotEmpty) ...[
+                          _buildDateHeader(
+                            title: 'EARLIER',
+                            unreadCount: earlierItems
+                                .where((n) => !n.isRead)
+                                .length,
+                          ),
+                          const SizedBox(height: 8),
+                          ...earlierItems.map(_buildNotificationCard),
+                        ],
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildHeader(BuildContext context) {
+    return AppBar(
+      backgroundColor: const Color(0xFFFAF7F2),
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      leading: IconButton(
+        icon: const Icon(
+          Icons.arrow_back_ios_new_rounded,
+          color: AppTheme.darkNavy,
+          size: 20,
+        ),
+        tooltip: 'Back',
+        onPressed: () {
+          if (Navigator.of(context).canPop()) {
+            Navigator.of(context).pop();
+          } else {
+            try {
+              context.go('/nearfix/home');
+            } catch (_) {}
+          }
+        },
+      ),
+      centerTitle: true,
+      title: const Text(
+        'Notifications',
+        style: TextStyle(
+          color: AppTheme.darkNavy,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.3,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            CustomerNotificationRepository.instance.markAllAsRead();
+          },
+          child: const Text(
+            'Mark All Read',
+            style: TextStyle(
+              color: Color(0xFFFE5800), // NearFix Orange
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+      ],
+    );
+  }
+
+  Widget _buildFilterTabs() {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildFilterChip('All', NotificationFilter.all),
+          const SizedBox(width: 6),
+          _buildFilterChip('Bookings', NotificationFilter.bookings),
+          const SizedBox(width: 6),
+          _buildFilterChip('Updates', NotificationFilter.updates),
+          const SizedBox(width: 6),
+          _buildFilterChip('Reminders', NotificationFilter.reminders),
+          const SizedBox(width: 6),
+          _buildFilterChip('Messages', NotificationFilter.messages),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFilterChip(String label, NotificationFilter filter) {
+    final isSelected = _selectedFilter == filter;
+
+    return GestureDetector(
+      key: ValueKey('filter_${filter.name}'),
+      onTap: () {
+        setState(() {
+          _selectedFilter = filter;
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          gradient: isSelected
+              ? const LinearGradient(
+                  colors: [
+                    Color(0xFFFE5800), // Vivid Orange
+                    Color(0xFFFEBA35), // Warm Gold
+                  ],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                )
+              : null,
+          color: isSelected ? null : const Color(0xFFE2E8F0),
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFFFE5800).withValues(alpha: 0.25),
+                    blurRadius: 8,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : null,
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isSelected ? Colors.white : const Color(0xFF475569),
+              fontSize: 12.5,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDateHeader({required String title, required int unreadCount}) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 4, top: 4),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFF64748B),
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.8,
+            ),
+          ),
+          if (unreadCount > 0) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFE5800).withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '$unreadCount',
+                style: const TextStyle(
+                  color: Color(0xFFFE5800),
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationCard(CustomerNotification notification) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        elevation: 0,
+        child: InkWell(
+          onTap: () => _onNotificationTap(notification),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: notification.isRead
+                    ? const Color(0xFFF1F5F9)
+                    : const Color(0xFFFED7AA).withValues(alpha: 0.6),
+                width: 1,
+              ),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x080F172A),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Icon tile
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: notification.iconBackgroundColor,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: Icon(
+                      notification.icon,
+                      color: notification.iconColor,
+                      size: 22,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+
+                // Content
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              notification.title,
+                              style: TextStyle(
+                                color: AppTheme.darkNavy,
+                                fontSize: 14.5,
+                                fontWeight: notification.isRead
+                                    ? FontWeight.w600
+                                    : FontWeight.w700,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            notification.time,
+                            style: const TextStyle(
+                              color: Color(0xFF94A3B8),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          if (!notification.isRead) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              key: ValueKey('unread_dot_${notification.id}'),
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFE5800), // Orange unread dot
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        notification.description,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: notification.isRead
+                              ? const Color(0xFF64748B)
+                              : const Color(0xFF334155),
+                          fontSize: 12.8,
+                          height: 1.35,
+                          fontWeight: notification.isRead
+                              ? FontWeight.w400
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAllCaughtUpBanner() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4), // Emerald tint
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: const BoxDecoration(
+              color: Color(0xFF22C55E),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.done_all_rounded,
+              color: Colors.white,
+              size: 15,
+            ),
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'All caught up!',
+                  style: TextStyle(
+                    color: Color(0xFF14532D),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                  ),
+                ),
+                SizedBox(height: 1),
+                Text(
+                  'No unread notifications at this time.',
+                  style: TextStyle(
+                    color: Color(0xFF15803D),
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.notifications_none_rounded,
+                color: Color(0xFF94A3B8),
+                size: 36,
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'No Notifications',
+              style: TextStyle(
+                color: AppTheme.darkNavy,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'You have no notifications matching this filter right now.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Color(0xFF64748B),
+                fontSize: 13.5,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

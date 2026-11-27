@@ -12,6 +12,7 @@ import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart
 import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
+import '../../modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import '../../modules/nearfix/providers/screens/provider_profile_screen.dart';
 import '../../modules/nearfix/providers/screens/service_details_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/choose_service_screen.dart';
@@ -34,6 +35,10 @@ class AppRouter {
       GoRoute(
         path: '/nearfix/home',
         builder: (context, state) => const NearfixHomeScreen(),
+      ),
+      GoRoute(
+        path: '/nearfix/notifications',
+        builder: (context, state) => const CustomerNotificationsScreen(),
       ),
       GoRoute(
         path: '/nearfix/services/choose',

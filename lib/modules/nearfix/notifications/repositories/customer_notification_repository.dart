@@ -1,0 +1,272 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
+import '../../bookings/repositories/booking_repository.dart';
+import '../models/customer_notification.dart';
+
+/// Repository managing NearFix customer demo notifications and read states.
+class CustomerNotificationRepository {
+  CustomerNotificationRepository._() {
+    _initDefaultNotifications();
+  }
+
+  static final CustomerNotificationRepository instance =
+      CustomerNotificationRepository._();
+
+  static List<CustomerNotification> _initialSeed() {
+    return [
+      const CustomerNotification(
+        id: 'notif_booking_confirmed',
+        title: 'Booking Confirmed',
+        description:
+            'Plumbing service booking #NF-8821 confirmed with Jagath Perera.',
+        time: '10:20 AM',
+        dateGroup: NotificationDateGroup.today,
+        primaryCategory: NotificationFilter.bookings,
+        applicableCategories: {
+          NotificationFilter.bookings,
+        },
+        isRead: false,
+        icon: Icons.calendar_today_rounded,
+        iconColor: Color(0xFF0284C7), // sky-blue
+        iconBackgroundColor: Color(0xFFE0F2FE),
+        bookingId: 'NF-88242',
+      ),
+      const CustomerNotification(
+        id: 'notif_provider_en_route',
+        title: 'Provider En Route',
+        description:
+            'Rajesh (AC Specialist) is on the way to your location. 15 min ETA.',
+        time: '09:45 AM',
+        dateGroup: NotificationDateGroup.today,
+        primaryCategory: NotificationFilter.updates,
+        applicableCategories: {
+          NotificationFilter.updates,
+          NotificationFilter.bookings,
+        },
+        isRead: false,
+        icon: Icons.directions_car_rounded,
+        iconColor: Color(0xFFD97706), // amber
+        iconBackgroundColor: Color(0xFFFEF3C7),
+        bookingId: 'NF-88242',
+      ),
+      const CustomerNotification(
+        id: 'notif_service_reminder',
+        title: 'Service Reminder',
+        description:
+            'Electrical maintenance inspection tomorrow at 10:00 AM.',
+        time: '08:30 AM',
+        dateGroup: NotificationDateGroup.today,
+        primaryCategory: NotificationFilter.reminders,
+        applicableCategories: {
+          NotificationFilter.reminders,
+        },
+        isRead: false,
+        icon: Icons.alarm_rounded,
+        iconColor: Color(0xFF7C3AED), // purple
+        iconBackgroundColor: Color(0xFFEDE9FE),
+        bookingId: 'NF-88241',
+      ),
+      const CustomerNotification(
+        id: 'notif_provider_update',
+        title: 'Provider Update',
+        description:
+            'Plumbing inspection report uploaded. Tap to view summary.',
+        time: '6:15 PM',
+        dateGroup: NotificationDateGroup.yesterday,
+        primaryCategory: NotificationFilter.updates,
+        applicableCategories: {
+          NotificationFilter.updates,
+        },
+        isRead: false,
+        icon: Icons.assignment_outlined,
+        iconColor: Color(0xFF0D9488), // teal
+        iconBackgroundColor: Color(0xFFCCFBF1),
+        bookingId: 'NF-88242',
+      ),
+      const CustomerNotification(
+        id: 'notif_special_offer',
+        title: 'Special Offer',
+        description:
+            'Get 20% off on home appliance repair services this weekend!',
+        time: '2:40 PM',
+        dateGroup: NotificationDateGroup.yesterday,
+        primaryCategory: NotificationFilter.updates,
+        applicableCategories: {
+          NotificationFilter.updates,
+        },
+        isRead: false,
+        icon: Icons.local_offer_rounded,
+        iconColor: Color(0xFFEA580C), // orange
+        iconBackgroundColor: Color(0xFFFFEDD5),
+        serviceCategory: 'Appliance Repair',
+        targetRoute: '/nearfix/services/choose',
+      ),
+    ];
+  }
+
+  final List<CustomerNotification> _notifications = [];
+
+  final ValueNotifier<int> unreadCountNotifier = ValueNotifier<int>(0);
+  final ValueNotifier<List<CustomerNotification>> notificationsNotifier =
+      ValueNotifier<List<CustomerNotification>>([]);
+
+  void _initDefaultNotifications() {
+    _notifications.clear();
+    _notifications.addAll(_initialSeed());
+    _notify();
+  }
+
+  void _notify() {
+    void update() {
+      unreadCountNotifier.value = unreadCount;
+      notificationsNotifier.value = List.unmodifiable(_notifications);
+    }
+
+    try {
+      final binding = WidgetsBinding.instance;
+      if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks ||
+          binding.schedulerPhase == SchedulerPhase.midFrameMicrotasks) {
+        binding.addPostFrameCallback((_) => update());
+      } else {
+        update();
+      }
+    } catch (_) {
+      update();
+    }
+  }
+
+  List<CustomerNotification> get notifications =>
+      List.unmodifiable(_notifications);
+
+  int get unreadCount => _notifications.where((n) => !n.isRead).length;
+
+  List<CustomerNotification> getNotificationsForFilter(
+      NotificationFilter filter) {
+    if (filter == NotificationFilter.all) {
+      return List.unmodifiable(_notifications);
+    }
+    return _notifications.where((n) => n.matchesFilter(filter)).toList();
+  }
+
+  int getUnreadCountForGroup(
+      NotificationDateGroup group, NotificationFilter filter) {
+    return _notifications
+        .where((n) =>
+            n.dateGroup == group && n.matchesFilter(filter) && !n.isRead)
+        .length;
+  }
+
+  void markAsRead(String id) {
+    final index = _notifications.indexWhere((n) => n.id == id);
+    if (index != -1 && !_notifications[index].isRead) {
+      _notifications[index] = _notifications[index].copyWith(isRead: true);
+      _notify();
+    }
+  }
+
+  /// Synchronize read status: Marks only message notifications for a given
+  /// conversation or booking ID as read. Non-message notifications remain unchanged.
+  void markConversationAsRead(String conversationId) {
+    bool changed = false;
+    for (int i = 0; i < _notifications.length; i++) {
+      final n = _notifications[i];
+      if (n.primaryCategory == NotificationFilter.messages &&
+          (n.conversationId == conversationId || n.bookingId == conversationId) &&
+          !n.isRead) {
+        _notifications[i] = n.copyWith(isRead: true);
+        changed = true;
+      }
+    }
+    if (changed) {
+      _notify();
+    }
+  }
+
+  /// Checks whether a notification has already been created for a specific message ID.
+  bool hasNotificationForMessage(String messageId) {
+    return _notifications.any(
+      (n) => n.messageId == messageId || n.id == 'notif_msg_$messageId',
+    );
+  }
+
+  /// Generates a customer notification when an authorized provider sends a chat message.
+  ///
+  /// - Enforces authorization: Customers can only access messages from authorized providers.
+  /// - Prevents duplicate notifications for the same messageId.
+  /// - Reactively updates the Home Screen notification bell unread count.
+  CustomerNotification? notifyProviderMessage({
+    required String bookingId,
+    required String messageId,
+    required String messageText,
+    required String time,
+    String? providerName,
+    NotificationDateGroup dateGroup = NotificationDateGroup.today,
+  }) {
+    // 1. Prevent duplicate notifications
+    if (hasNotificationForMessage(messageId)) {
+      return null;
+    }
+
+    // 2. Authorization check: customer can only access authorized conversations
+    final booking = BookingRepository.getBookingById(bookingId);
+    if (booking != null && !booking.isContactAuthorized) {
+      return null;
+    }
+
+    final resolvedProviderName = providerName ??
+        booking?.providerName ??
+        'Service Provider';
+
+    final notification = CustomerNotification(
+      id: 'notif_msg_$messageId',
+      title: resolvedProviderName,
+      description: messageText,
+      time: time,
+      dateGroup: dateGroup,
+      primaryCategory: NotificationFilter.messages,
+      applicableCategories: const {
+        NotificationFilter.messages,
+        NotificationFilter.bookings,
+      },
+      isRead: false,
+      icon: Icons.chat_bubble_outline_rounded,
+      iconColor: const Color(0xFFFE5800),
+      iconBackgroundColor: const Color(0xFFFFEDD5),
+      bookingId: bookingId,
+      conversationId: bookingId,
+      messageId: messageId,
+      providerName: resolvedProviderName,
+      targetRoute: '/nearfix/bookings/chat',
+    );
+
+    // Insert at beginning so the latest message notification is shown first
+    _notifications.insert(0, notification);
+    _notify();
+    return notification;
+  }
+
+  void markAllAsRead() {
+    bool changed = false;
+    for (int i = 0; i < _notifications.length; i++) {
+      if (!_notifications[i].isRead) {
+        _notifications[i] = _notifications[i].copyWith(isRead: true);
+        changed = true;
+      }
+    }
+    if (changed) {
+      _notify();
+    }
+  }
+
+  /// Resets state back to demo seed data. Useful for test isolation.
+  void resetDemoState() {
+    _initDefaultNotifications();
+  }
+
+  /// Replaces notifications with custom set (useful for tests e.g. empty state).
+  void setNotifications(List<CustomerNotification> items) {
+    _notifications.clear();
+    _notifications.addAll(items);
+    _notify();
+  }
+}
