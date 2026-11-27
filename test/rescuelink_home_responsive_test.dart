@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
 import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 
 void main() {
@@ -77,13 +78,15 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: RescueLinkHomeScreen()));
     await tester.pumpAndSettle();
 
-    // Tap Safety Guide -> Snack bar not connected yet
+    // Tap Safety Guide -> Opens SafetyGuideScreen
     await tester.tap(find.text('Safety\nGuide'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Safety Guide screen is not connected yet.'),
-      findsOneWidget,
-    );
+    expect(find.byType(SafetyGuideScreen), findsOneWidget);
+
+    // Pop back to home screen
+    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
 
     // Tap Profile in bottom navigation -> Snack bar
     await tester.tap(find.byIcon(Icons.person_outline_rounded));

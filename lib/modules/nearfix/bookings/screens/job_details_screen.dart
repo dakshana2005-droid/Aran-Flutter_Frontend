@@ -56,6 +56,19 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     }
   }
 
+  static String _formatCurrency(num amount) {
+    final int intVal = amount.round();
+    final str = intVal.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < str.length; i++) {
+      if (i > 0 && (str.length - i) % 3 == 0) {
+        buffer.write(',');
+      }
+      buffer.write(str[i]);
+    }
+    return buffer.toString();
+  }
+
   void _handleBack(BuildContext context) {
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
@@ -77,32 +90,37 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     required BookingModel? effectiveBooking,
     required DemoRequest request,
   }) {
+    // Completed or in-progress bookings are already past confirmation
     if (bookingStatus == BookingStatus.completed ||
-        bookingStatus == BookingStatus.inProgress ||
-        bookingStatus == BookingStatus.cancelled) {
+        bookingStatus == BookingStatus.inProgress) {
       return false;
     }
 
-    if (!isQuoteSent) {
-      if (effectiveBooking != null &&
-          effectiveBooking.status == BookingStatus.confirmed &&
-          effectiveBooking.isQuoteApproved &&
-          !request.id.startsWith('req_')) {
-        return false;
-      }
-      return true;
+    // Cancelled bookings are handled separately by _buildCustomerLocationSection
+    if (bookingStatus == BookingStatus.cancelled) {
+      return false;
     }
 
     final draft = DemoQuoteStore.getDraft(request.effectiveId);
-    if (draft != null && draft.status == 'Awaiting Customer Approval') {
+
+    // If quotation was explicitly rejected by the customer, work cannot proceed and location remains restricted
+    if (draft != null && draft.quoteStatus == DemoQuoteStatus.rejected) {
       return true;
     }
 
-    if (effectiveBooking != null && !effectiveBooking.isQuoteApproved) {
-      return true;
+    // After the request becomes an authorized confirmed booking and appears in Active Jobs,
+    // the assigned Provider can access the booking-specific customer location.
+    // Quotation approval remains separate from booking confirmation.
+    if (widget.booking != null &&
+        widget.booking!.status == BookingStatus.confirmed &&
+        widget.booking!.requestStatus == BookingRequestStatus.accepted) {
+      return false;
     }
 
-    if (bookingStatus == BookingStatus.pendingConfirmation) {
+    // If booking is pending confirmation or request is not yet an authorized confirmed booking, location remains locked
+    if (bookingStatus == BookingStatus.pendingConfirmation ||
+        widget.booking == null ||
+        !request.isAccepted) {
       return true;
     }
 
@@ -128,16 +146,19 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     DemoRequest request,
     NearFixLocalizations l10n,
   ) async {
+    final String? address = booking?.fullAddress ?? request.fullAddress;
     final double? lat = booking?.latitude ?? request.latitude;
     final double? lng = booking?.longitude ?? request.longitude;
-    final String? address = booking?.fullAddress ?? request.fullAddress;
     final String area = booking?.location ?? request.location;
 
+    // To ensure the navigation destination matches the displayed service address exactly
+    // and prevent inconsistent or approximate demo coordinates from resolving to a different street,
+    // prefer the verified authorized booking-specific address when available.
     String destination;
-    if (lat != null && lng != null) {
-      destination = '$lat,$lng';
-    } else if (address != null && address.trim().isNotEmpty) {
+    if (address != null && address.trim().isNotEmpty) {
       destination = Uri.encodeComponent(address.trim());
+    } else if (lat != null && lng != null) {
+      destination = '$lat,$lng';
     } else if (area.trim().isNotEmpty) {
       final cleanArea = area.split(' - ').first.trim();
       destination = Uri.encodeComponent(cleanArea);
@@ -933,66 +954,207 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                               ),
                             )
                           else if (isQuoteSent)
-                            Container(
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 8,
-                              ),
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFF3E6),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: const Color(0xFFFED7AA),
-                                  width: 1,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      color: NearFixPalette.peachCream,
-                                      borderRadius: BorderRadius.circular(12),
+                            Builder(
+                              builder: (context) {
+                                final isApproved = draft.quoteStatus ==
+                                        DemoQuoteStatus.approved ||
+                                    (effectiveBooking?.isQuoteApproved ?? false);
+                                final isRejected = draft.quoteStatus ==
+                                    DemoQuoteStatus.rejected;
+
+                                if (isRejected) {
+                                  return Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 8,
                                     ),
-                                    child: const Center(
-                                      child: Icon(
-                                        Icons.schedule_rounded,
-                                        color: NearFixPalette.vividOrange,
-                                        size: 24,
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: const Color(0xFFFECACA),
+                                        width: 1,
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 14),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                                    child: Row(
                                       children: [
-                                        Text(
-                                          l10n.awaitingCustomerApproval,
-                                          style: const TextStyle(
-                                            fontSize: 15.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: NearFixPalette.navy,
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: Color(0xFFFEE2E2),
+                                            borderRadius:
+                                                BorderRadius.all(Radius.circular(12)),
+                                          ),
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.cancel_outlined,
+                                              color: Color(0xFFDC2626),
+                                              size: 24,
+                                            ),
                                           ),
                                         ),
-                                        const SizedBox(height: 3),
-                                        const Text(
-                                          'Quote sent • Awaiting customer approval before starting work.',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w500,
-                                            color: NearFixPalette.slate,
-                                            height: 1.35,
+                                        SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Quotation Declined',
+                                                style: TextStyle(
+                                                  fontSize: 15.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: NearFixPalette.navy,
+                                                ),
+                                              ),
+                                              SizedBox(height: 3),
+                                              Text(
+                                                'The customer declined this quotation. Work cannot proceed.',
+                                                style: TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: NearFixPalette.slate,
+                                                  height: 1.35,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ],
                                     ),
+                                  );
+                                }
+
+                                if (isApproved) {
+                                  return Container(
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 8,
+                                    ),
+                                    padding: const EdgeInsets.all(16),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF0FDF4),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: const Color(0xFFBBF7D0),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFDCFCE7),
+                                            borderRadius:
+                                                BorderRadius.all(Radius.circular(12)),
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.task_alt_rounded,
+                                              color: Color(0xFF16A34A),
+                                              size: 24,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              const Text(
+                                                'Quote Approved',
+                                                style: TextStyle(
+                                                  fontSize: 15.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: NearFixPalette.navy,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                'Simulated customer approval for LKR ${_formatCurrency(draft.total)}.',
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: NearFixPalette.slate,
+                                                  height: 1.35,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }
+
+                                return Container(
+                                  margin: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 8,
                                   ),
-                                ],
-                              ),
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF3E6),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: const Color(0xFFFED7AA),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(
+                                          color: NearFixPalette.peachCream,
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: const Center(
+                                          child: Icon(
+                                            Icons.schedule_rounded,
+                                            color: NearFixPalette.vividOrange,
+                                            size: 24,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              l10n.awaitingCustomerApproval,
+                                              style: const TextStyle(
+                                                fontSize: 15.5,
+                                                fontWeight: FontWeight.w800,
+                                                color: NearFixPalette.navy,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            const Text(
+                                              'Quote sent • Awaiting customer approval before starting work.',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w500,
+                                                color: NearFixPalette.slate,
+                                                height: 1.35,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
                           Padding(
                             padding: const EdgeInsets.symmetric(

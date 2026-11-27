@@ -28,6 +28,8 @@ class DemoRequest {
   final String? customerPhone;
   final bool isContactAuthorized;
   final bool isLocationAuthorized;
+  final double? distanceKm;
+  final String? providerId;
 
   const DemoRequest({
     this.id = '',
@@ -50,6 +52,8 @@ class DemoRequest {
     this.customerPhone,
     this.isContactAuthorized = true,
     this.isLocationAuthorized = true,
+    this.distanceKm,
+    this.providerId,
   });
 
   String get effectiveId =>
@@ -94,6 +98,8 @@ class DemoRequest {
     String? customerPhone,
     bool? isContactAuthorized,
     bool? isLocationAuthorized,
+    double? distanceKm,
+    String? providerId,
   }) {
     return DemoRequest(
       id: id ?? this.id,
@@ -116,6 +122,8 @@ class DemoRequest {
       customerPhone: customerPhone ?? this.customerPhone,
       isContactAuthorized: isContactAuthorized ?? this.isContactAuthorized,
       isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
+      distanceKm: distanceKm ?? this.distanceKm,
+      providerId: providerId ?? this.providerId,
     );
   }
 }
@@ -196,6 +204,8 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 79.8541,
       customerName: 'Dilshan Mendis',
       customerPhone: '+94 77 234 5678',
+      distanceKm: 2.3,
+      providerId: 'ravi_ac_01',
     ),
     DemoRequest(
       id: 'req_light_installation',
@@ -215,6 +225,8 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 80.6413,
       customerName: 'Suresh Jayawardena',
       customerPhone: '+94 71 345 6789',
+      distanceKm: 4.1,
+      providerId: 'ravi_ac_01',
     ),
     DemoRequest(
       id: 'req_ac_service',
@@ -234,6 +246,8 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 80.0174,
       customerName: 'R. Sivakumar',
       customerPhone: '+94 77 567 8901',
+      distanceKm: 6.8,
+      providerId: 'ravi_ac_01',
     ),
     DemoRequest(
       id: 'req_washing_machine_repair',
@@ -253,6 +267,8 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 80.2168,
       customerName: 'Manjula Wickramasinghe',
       customerPhone: '+94 76 678 9012',
+      distanceKm: 3.5,
+      providerId: 'ravi_ac_01',
     ),
     DemoRequest(
       id: 'req_door_lock_repair',
@@ -272,6 +288,8 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 79.9224,
       customerName: 'Pradeep Kumara',
       customerPhone: '+94 78 789 0123',
+      distanceKm: 1.8,
+      providerId: 'ravi_ac_01',
     ),
   ];
 

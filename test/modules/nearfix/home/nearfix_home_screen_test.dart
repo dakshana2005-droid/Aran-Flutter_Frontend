@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aran/app/app.dart';
+import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/hero_service_banner.dart';
 import 'package:aran/modules/nearfix/home/widgets/home_header.dart';
@@ -11,8 +12,10 @@ import 'package:aran/modules/nearfix/home/widgets/service_grid_card.dart';
 
 void main() {
   Widget buildTestApp() {
-    return const ProviderScope(
-      child: AranApp(),
+    return ProviderScope(
+      child: AranApp(
+        routerConfig: createRouter(initialLocation: '/nearfix/home'),
+      ),
     );
   }
 

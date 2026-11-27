@@ -33,6 +33,7 @@ dependencies:
   just_audio: ^0.10.6
   path_provider: ^2.1.6
   camera: ^0.12.2
+  characters: ^1.4.1
 
 dev_dependencies:
   flutter_test:
@@ -43,8 +44,16 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  # Asset declarations
   assets:
     - assets/images/
+    - assets/images/aran_logo.png
+    - assets/images/aran_tamil_wordmark.png
+    - assets/images/login_background.png
+    - assets/images/login_google_icon.png
+    - assets/images/login_apple_icon.png
+    - assets/images/otp_resend_icon.png
+    - assets/images/sri_lanka_flag.png
     - assets/images/nearfix/
     - assets/icons/nearfix/
     - assets/icons/nearfix/nearfix_tools_logo.png

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
@@ -482,6 +483,79 @@ void main() {
 
       // Contact Customer in Tamil
       expect(find.text('வாடிக்கையாளரைத் தொடர்புகொள்ளவும்'), findsOneWidget);
+    });
+
+    testWidgets(
+        'Get Directions destination prioritizes verified authorized service address to match displayed address',
+        (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 1100);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      String? launchedUrl;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/url_launcher'),
+        (MethodCall methodCall) async {
+          if (methodCall.method == 'launch') {
+            launchedUrl = (methodCall.arguments as Map<dynamic, dynamic>)['url'] as String?;
+            return true;
+          }
+          if (methodCall.method == 'canLaunch') {
+            return true;
+          }
+          return null;
+        },
+      );
+      addTearDown(() {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/url_launcher'),
+          null,
+        );
+      });
+
+      // Tap Repair request with specific address and conflicting demo coordinates
+      final tapRequest = NewRequestsScreen.mockRequests.firstWhere(
+        (r) => r.title == 'Tap Repair',
+      );
+
+      final booking = BookingRepository.confirmRequestBooking(tapRequest);
+
+      await tester.pumpWidget(
+        _buildTestApp(
+          child: JobDetailsScreen(
+            request: tapRequest,
+            booking: booking,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Displayed address matches Tap Repair address
+      const expectedAddress = 'No. 12, Duplication Road, Kollupitiya, Colombo 03, Sri Lanka';
+      expect(
+        find.text(expectedAddress),
+        findsOneWidget,
+      );
+
+      final directionsBtn = find.byKey(const Key('get_directions_button'));
+      expect(directionsBtn, findsOneWidget);
+
+      // Tap Get Directions and capture the launched URL
+      await tester.tap(directionsBtn);
+      await tester.pumpAndSettle();
+
+      expect(launchedUrl, isNotNull);
+      final launchedUri = Uri.parse(launchedUrl!);
+
+      // Assert destination query parameter matches the displayed full address
+      final destinationParam = launchedUri.queryParameters['destination'];
+      expect(destinationParam, equals(expectedAddress));
+
+      // Assert destination does NOT use the conflicting demo coordinates (6.9034, 79.8541)
+      expect(destinationParam, isNot(contains('6.9034')));
+      expect(destinationParam, isNot(contains('79.8541')));
     });
   });
 }

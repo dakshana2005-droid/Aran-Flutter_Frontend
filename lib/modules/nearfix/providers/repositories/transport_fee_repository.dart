@@ -13,6 +13,14 @@ class TransportFeeRepository {
   /// Flag indicating simulated in-memory persistence when backend sync is pending.
   static const bool isBackendSyncSimulated = true;
 
+  /// Baseline explicitly configured demo providers.
+  static const Set<String> _initialConfiguredProviders = {'ravi_ac_01'};
+
+  /// Set of provider IDs that have explicitly configured transport fee settings.
+  static final Set<String> _configuredProviderIds = {
+    ..._initialConfiguredProviders,
+  };
+
   /// In-memory persistence keyed by provider ID to ensure provider isolation.
   static final Map<String, TransportFeeSettings> _settingsStore = {
     'default_provider': const TransportFeeSettings(
@@ -31,7 +39,19 @@ class TransportFeeRepository {
     ),
   };
 
+  /// Checks whether a provider has explicitly configured transport fee settings.
+  ///
+  /// Viewing default settings or calling [getSettings] does NOT mark a provider as configured.
+  /// A provider is only marked as configured if seeded or if explicitly saved via [saveSettings].
+  bool hasConfiguredSettings(String providerId) {
+    if (providerId.isEmpty || providerId == 'default_provider') return false;
+    return _configuredProviderIds.contains(providerId);
+  }
+
   /// Retrieves the transport fee settings for a specific provider.
+  ///
+  /// Note: If a provider is not yet present, default settings are returned for viewing,
+  /// but the provider is NOT marked as explicitly configured.
   TransportFeeSettings getSettings(String providerId) {
     if (!_settingsStore.containsKey(providerId)) {
       _settingsStore[providerId] = TransportFeeSettings(
@@ -45,9 +65,10 @@ class TransportFeeRepository {
     return _settingsStore[providerId]!;
   }
 
-  /// Saves transport fee settings for a provider.
+  /// Saves transport fee settings for a provider and marks it as explicitly configured.
   Future<bool> saveSettings(TransportFeeSettings settings) async {
     _settingsStore[settings.providerId] = settings;
+    _configuredProviderIds.add(settings.providerId);
     return true;
   }
 
@@ -77,5 +98,7 @@ class TransportFeeRepository {
       baseFee: 250.0,
       chargePerKm: 60.0,
     );
+    _configuredProviderIds.clear();
+    _configuredProviderIds.addAll(_initialConfiguredProviders);
   }
 }

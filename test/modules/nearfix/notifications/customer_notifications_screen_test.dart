@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aran/app/app.dart';
+import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
@@ -19,11 +20,16 @@ void main() {
     CustomerNotificationRepository.instance.resetDemoState();
   });
 
-  Widget buildTestableApp({Widget? home}) {
+  Widget buildTestableApp({
+    Widget? home,
+    String initialLocation = AppRoutes.nearfixHome,
+  }) {
     return ProviderScope(
       child: home != null
           ? MaterialApp(home: home)
-          : const AranApp(),
+          : AranApp(
+              routerConfig: createRouter(initialLocation: initialLocation),
+            ),
     );
   }
 
@@ -247,6 +253,7 @@ void main() {
     testWidgets(
         'Navigation: Notification Bell on Home Screen navigates to Notifications Screen',
         (WidgetTester tester) async {
+      configureViewport(tester);
       await tester.pumpWidget(buildTestableApp());
       await tester.pumpAndSettle();
 
@@ -277,6 +284,7 @@ void main() {
     testWidgets(
         'Unread Count Badge: Home Screen bell updates badge reactively',
         (WidgetTester tester) async {
+      configureViewport(tester);
       await tester.pumpWidget(buildTestableApp());
       await tester.pumpAndSettle();
 
