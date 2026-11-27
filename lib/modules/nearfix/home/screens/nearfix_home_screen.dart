@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../notifications/repositories/customer_notification_repository.dart';
+import '../../notifications/screens/customer_notifications_screen.dart';
 import '../widgets/hero_service_banner.dart';
 import '../widgets/home_header.dart';
 import '../widgets/location_and_search_bar.dart';
@@ -20,6 +22,18 @@ class NearfixHomeScreen extends StatefulWidget {
 class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   int _currentNavIndex = 0;
   bool _isNavigating = false;
+
+  void _navigateToNotifications() {
+    try {
+      context.push('/nearfix/notifications');
+    } catch (_) {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => const CustomerNotificationsScreen(),
+        ),
+      );
+    }
+  }
 
   void _navigateToChooseService({String? category}) {
     context.push(
@@ -94,24 +108,23 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Header (Menu, Crossed Tools + "NearFix", Bell with Red Dot)
-                          HomeHeader(
-                            onMenuTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Menu tapped'),
-                                  duration: Duration(milliseconds: 800),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            onNotificationTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Notifications tapped'),
-                                  duration: Duration(milliseconds: 800),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
+                          // Header (Menu, Crossed Tools + "NearFix", Bell with Unread Badge)
+                          ValueListenableBuilder<int>(
+                            valueListenable: CustomerNotificationRepository
+                                .instance.unreadCountNotifier,
+                            builder: (context, unreadCount, _) {
+                              return HomeHeader(
+                                unreadCount: unreadCount,
+                                onMenuTap: () {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Menu tapped'),
+                                      duration: Duration(milliseconds: 800),
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                },
+                                onNotificationTap: _navigateToNotifications,
                               );
                             },
                           ),

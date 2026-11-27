@@ -453,10 +453,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             ),
           ),
 
-          // Step 2: Role (Inactive)
+          // Step 2: Verify (Inactive)
           _buildStepItem(
             stepNumber: '2',
-            label: 'Role',
+            label: 'Verify',
             isActive: false,
           ),
 
@@ -469,10 +469,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
             ),
           ),
 
-          // Step 3: Verify (Inactive)
+          // Step 3: Role (Inactive)
           _buildStepItem(
             stepNumber: '3',
-            label: 'Verify',
+            label: 'Role',
             isActive: false,
           ),
         ],

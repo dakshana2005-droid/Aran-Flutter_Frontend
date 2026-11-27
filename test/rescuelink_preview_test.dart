@@ -35,6 +35,10 @@ void main() {
       expect(donorRect.right, closeTo(1280 - 443.5, 0.5));
 
       // 4. Verify donor interactive functionality works in preview
+      // Scroll to ensure the need card is fully visible above the floating bottom navigation bar
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+
       expect(find.text('Food packs'), findsOneWidget);
       expect(find.text('Drinking water'), findsOneWidget);
       await tester.tap(find.text('Food packs'));

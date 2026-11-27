@@ -70,9 +70,15 @@ void main() {
         expect(find.text('Verification Code'), findsOneWidget);
         expect(find.byType(RichText), findsWidgets);
 
-        // 5. Six discrete OTP cells
+        // 5. Six discrete OTP cells with single rounded outer borders
         for (int i = 0; i < 6; i++) {
-          expect(find.byKey(Key('otp_cell_$i')), findsOneWidget);
+          final cellFinder = find.byKey(Key('otp_cell_$i'));
+          expect(cellFinder, findsOneWidget);
+          final textField = tester.widget<TextField>(cellFinder);
+          expect(textField.decoration?.border, equals(InputBorder.none));
+          expect(textField.decoration?.enabledBorder, equals(InputBorder.none));
+          expect(textField.decoration?.focusedBorder, equals(InputBorder.none));
+          expect(textField.decoration?.filled, isFalse);
         }
 
         // 6. Verify OTP action button
