@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../disaster_info/screens/disaster_updates_screen.dart';
 import '../../shelters/screens/find_shelters_screen.dart';
 import '../../sos/screens/request_help_screen.dart';
+import '../../widgets/rescuelink_background.dart';
 
 // ======================================
 // RESCUELINK LK COLOURS
@@ -154,7 +155,7 @@ class RescueLinkHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: RescueLinkColors.background,
+      backgroundColor: const Color(0xFFECF7FD),
 
       body: SafeArea(
         bottom: false,
@@ -203,45 +204,45 @@ class RescueLinkHomeScreen extends StatelessWidget {
         // Scroll enabled for all screen sizes.
         // Bottom navigation stays fixed.
         return SingleChildScrollView(
-          physics: const ClampingScrollPhysics(),
+          physics: const BouncingScrollPhysics(),
+          child: RescueLinkBackground(
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              8,
+              horizontalPadding,
+              24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header and logo
+                _buildHeader(context),
 
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            8,
-            horizontalPadding,
-            24,
-          ),
+                const SizedBox(height: 10),
 
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header and logo
-              _buildHeader(context),
+                // Page title
+                _buildHeading(),
 
-              const SizedBox(height: 10),
+                const SizedBox(height: 12),
 
-              // Page title
-              _buildHeading(),
+                // Flood banner
+                _buildFloodBanner(heroHeight),
 
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-              // Flood banner
-              _buildFloodBanner(heroHeight),
+                // Four feature cards
+                _buildFeatureGrid(
+                  context,
+                  singleColumn: singleColumn,
+                  textScale: textScale,
+                ),
 
-              const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-              // Four feature cards
-              _buildFeatureGrid(
-                context,
-                singleColumn: singleColumn,
-                textScale: textScale,
-              ),
-
-              const SizedBox(height: 12),
-
-              // Full relief image
-              _buildReliefBanner(),
-            ],
+                // Full relief image
+                _buildReliefBanner(),
+              ],
+            ),
           ),
         );
       },
@@ -260,58 +261,61 @@ class RescueLinkHomeScreen extends StatelessWidget {
           const SizedBox(width: 46),
 
           Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Image.asset(
-                  RescueLinkAssets.logo,
-                  width: 48,
-                  height: 48,
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
+            child: Opacity(
+              opacity: 0.0,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    RescueLinkAssets.logo,
+                    width: 48,
+                    height: 48,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
 
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
-                      Icons.health_and_safety_rounded,
-                      size: 38,
-                      color: RescueLinkColors.darkTeal,
-                    );
-                  },
-                ),
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.health_and_safety_rounded,
+                        size: 38,
+                        color: RescueLinkColors.darkTeal,
+                      );
+                    },
+                  ),
 
-                const SizedBox(width: 7),
+                  const SizedBox(width: 7),
 
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
 
-                    child: Text.rich(
-                      const TextSpan(
-                        children: [
-                          TextSpan(text: 'RescueLink '),
-                          TextSpan(
-                            text: 'LK',
-                            style: TextStyle(
-                              color: RescueLinkColors.brightTeal,
+                      child: Text.rich(
+                        const TextSpan(
+                          children: [
+                            TextSpan(text: 'RescueLink '),
+                            TextSpan(
+                              text: 'LK',
+                              style: TextStyle(
+                                color: RescueLinkColors.brightTeal,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
+                          ],
+                        ),
 
-                      maxLines: 1,
+                        maxLines: 1,
 
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.6,
-                        color: RescueLinkColors.navy,
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.6,
+                          color: RescueLinkColors.navy,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
 

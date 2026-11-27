@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../volunteers/volunteer_screens.dart';
+import '../widgets/rescuelink_background.dart';
 import 'donation_needs_screen.dart';
 
 class DonorHomeScreen extends StatefulWidget {
@@ -38,8 +40,6 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
 
   // Exact asset paths
   static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
-  static const _heroOriginalAsset =
-      'assets/images/rescuelink/rescuelink_hero_original.png';
   static const _donorsIconAsset =
       'assets/images/rescuelink/rescuelink_icon_donors.png';
   static const _volunteersIconAsset =
@@ -135,7 +135,10 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   }
 
   void _continue() {
-    if (_selected.isEmpty) return;
+    if (_selected.isEmpty) {
+      _message('Select an item to donate.');
+      return;
+    }
 
     if (widget.onContinueDonation != null) {
       widget.onContinueDonation!(List<String>.unmodifiable(_selected));
@@ -166,6 +169,12 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           onProfile: _openProfile,
         ),
       ),
+    );
+  }
+
+  void _openVolunteers() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (context) => const VolunteerHomeScreen()),
     );
   }
 
@@ -220,33 +229,25 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFEFFAFF),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFE4F7FA), Color(0xFFEFFAFF), Colors.white],
-            stops: [0.0, 0.35, 0.75],
-          ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              return Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 620),
-                  child: Stack(
-                    children: [
-                      // Scrollable main content (independent vertical scroll)
-                      Positioned.fill(
-                        child: SingleChildScrollView(
-                          controller: _scrollController,
-                          physics: const BouncingScrollPhysics(),
-                          padding: EdgeInsets.only(
-                            bottom: 120 + MediaQuery.paddingOf(context).bottom,
-                          ),
+      backgroundColor: const Color(0xFFECF7FD),
+      body: SafeArea(
+        bottom: false,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 620),
+                child: Stack(
+                  children: [
+                    // Scrollable main content (independent vertical scroll)
+                    Positioned.fill(
+                      child: SingleChildScrollView(
+                        controller: _scrollController,
+                        physics: const BouncingScrollPhysics(),
+                        padding: EdgeInsets.only(
+                          bottom: 120 + MediaQuery.paddingOf(context).bottom,
+                        ),
+                        child: RescueLinkBackground(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
@@ -344,20 +345,20 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                           ),
                         ),
                       ),
+                    ),
 
-                      // Fixed floating bottom navigation bar (appears ONLY ONCE)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: _buildBottomNavigation(),
-                      ),
-                    ],
-                  ),
+                    // Fixed floating bottom navigation bar (appears ONLY ONCE)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: _buildBottomNavigation(),
+                    ),
+                  ],
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -374,68 +375,68 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          // RescueLink LK Original Logo
-          Image.asset(
-            _logoAsset,
-            width: 44,
-            height: 44,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => const Icon(
-              Icons.health_and_safety_rounded,
-              color: _teal,
-              size: 38,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // Flutter logo & branding text hidden with Opacity 0 so only the background artwork logo is visible
+          Opacity(
+            opacity: 0.0,
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'RescueLink ',
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      Text(
-                        'LK',
-                        style: TextStyle(
-                          color: _teal,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ],
+                Image.asset(
+                  _logoAsset,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.health_and_safety_rounded,
+                    color: _teal,
+                    size: 38,
                   ),
                 ),
-                SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Relief • Donate • Support',
-                    style: TextStyle(
-                      color: _navy,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
+                const SizedBox(width: 10),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'RescueLink ',
+                          style: TextStyle(
+                            color: _navy,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        Text(
+                          'LK',
+                          style: TextStyle(
+                            color: _teal,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Relief • Donate • Support',
+                      style: TextStyle(
+                        color: _navy,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+
+          const Spacer(),
 
           // Three Individual Rounded White Icon Containers matching Image 2
           _buildHeaderSquircle(
@@ -567,23 +568,6 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
             child: Stack(
               clipBehavior: Clip.none,
               children: [
-                // Original Image 1 Disaster Relief Illustration positioned across the banner
-                // With bottom waves naturally flowing along the lower boundary matching Reference Image 2
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: IgnorePointer(
-                    child: Image.asset(
-                      _heroOriginalAsset,
-                      fit: BoxFit.fitWidth,
-                      alignment: Alignment.bottomCenter,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const SizedBox(),
-                    ),
-                  ),
-                ),
-
                 // Left Hero Content (Heading: 26-28 sp, Subtitle: 14 sp, Button: 16 sp)
                 Positioned(
                   left: 0,
@@ -756,9 +740,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                 caption: 'Take action and serve communities in need.',
                 imageAsset: _volunteersIconAsset,
                 fallbackIcon: Icons.groups_outlined,
-                onTap: () => _message(
-                  'Volunteer assignments are active in RescueLink LK Volunteer mode.',
-                ),
+                onTap: _openVolunteers,
               ),
             ],
           );
@@ -785,9 +767,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                 caption: 'Take action and serve communities in need.',
                 imageAsset: _volunteersIconAsset,
                 fallbackIcon: Icons.groups_outlined,
-                onTap: () => _message(
-                  'Volunteer assignments are active in RescueLink LK Volunteer mode.',
-                ),
+                onTap: _openVolunteers,
               ),
             ),
           ],
@@ -1433,7 +1413,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
             : null,
       ),
       child: TextButton(
-        onPressed: enabled ? _continue : null,
+        onPressed: _continue,
         style: TextButton.styleFrom(
           foregroundColor: Colors.white,
           disabledForegroundColor: const Color(0xFFF2F7F7),
