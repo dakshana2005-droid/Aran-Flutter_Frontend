@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../widgets/rescuelink_background.dart';
+import '../widgets/rescuelink_donor_bottom_nav.dart';
 
 const _background = Color(0xFFC8F0ED);
 const _mint = Color(0xFF7ED3D1);
@@ -30,6 +31,34 @@ class DonationNeedsResult {
   final String? area;
 }
 
+const List<String> kSriLankaDistricts = [
+  'Ampara',
+  'Anuradhapura',
+  'Badulla',
+  'Batticaloa',
+  'Colombo',
+  'Galle',
+  'Gampaha',
+  'Hambantota',
+  'Jaffna',
+  'Kalutara',
+  'Kandy',
+  'Kegalle',
+  'Kilinochchi',
+  'Kurunegala',
+  'Mannar',
+  'Matale',
+  'Matara',
+  'Monaragala',
+  'Mullaitivu',
+  'Nuwara Eliya',
+  'Polonnaruwa',
+  'Puttalam',
+  'Ratnapura',
+  'Trincomalee',
+  'Vavuniya',
+];
+
 class DonationNeedsScreen extends StatefulWidget {
   const DonationNeedsScreen({
     super.key,
@@ -40,6 +69,9 @@ class DonationNeedsScreen extends StatefulWidget {
     this.onDonations,
     this.onProfile,
   });
+
+  static List<DonationNeedItem> getNeedsForDistrict(String district) =>
+      _DonationNeedsScreenState._getNeedsForDistrict(district);
 
   final String area;
   final Set<String> initialSelected;
@@ -68,33 +100,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   static const _paleAqua = Color(0xFFD9F5FA);
   static const _secondary = Color(0xFF4A5568);
 
-  static const List<String> _districts = [
-    'Ampara',
-    'Anuradhapura',
-    'Badulla',
-    'Batticaloa',
-    'Colombo',
-    'Galle',
-    'Gampaha',
-    'Hambantota',
-    'Jaffna',
-    'Kalutara',
-    'Kandy',
-    'Kegalle',
-    'Kilinochchi',
-    'Kurunegala',
-    'Mannar',
-    'Matale',
-    'Matara',
-    'Monaragala',
-    'Mullaitivu',
-    'Nuwara Eliya',
-    'Polonnaruwa',
-    'Puttalam',
-    'Ratnapura',
-    'Trincomalee',
-    'Vavuniya',
-  ];
+  static const List<String> _districts = kSriLankaDistricts;
 
   static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
 
@@ -370,7 +376,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
           _DistrictNeedSeed('Clothing Supplies', '100 items needed', 2),
         ];
 
-    return seeds.map((seed) {
+    final mapped = seeds.map((seed) {
       final base = _DonationItemCatalog.find(seed.title);
       return _Need(
         title: base.title,
@@ -384,6 +390,35 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         badgeFg: base.badgeFg,
       );
     }).toList();
+
+    return _orderNeeds(mapped);
+  }
+
+  static List<_Need> _orderNeeds(List<_Need> items) {
+    final foodPacks = <_Need>[];
+    final drinkingWater = <_Need>[];
+    final clothingSupplies = <_Need>[];
+    final others = <_Need>[];
+
+    for (final item in items) {
+      final title = item.title.trim().toLowerCase();
+      if (title.startsWith('food pack')) {
+        foodPacks.add(item);
+      } else if (title.startsWith('drinking water')) {
+        drinkingWater.add(item);
+      } else if (title.startsWith('clothing suppl')) {
+        clothingSupplies.add(item);
+      } else {
+        others.add(item);
+      }
+    }
+
+    return [
+      ...foodPacks,
+      ...drinkingWater,
+      ...clothingSupplies,
+      ...others,
+    ];
   }
 
   @override
@@ -409,19 +444,9 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   }
 
   void _showDistrictPicker() {
-    showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return _DistrictPickerSheet(
-          selectedDistrict: _currentArea,
-          districts: _districts,
-          onSelect: (selected) {
-            Navigator.of(context).pop(selected);
-          },
-        );
-      },
+    showSriLankaDistrictPicker(
+      context,
+      selectedDistrict: _currentArea,
     ).then((selected) {
       if (selected != null && selected != _currentArea) {
         setState(() {
@@ -615,7 +640,13 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    child: _buildBottomNavigation(),
+                    child: RescueLinkDonorBottomNav(
+                      activeTab: RescueLinkDonorTab.home,
+                      area: _currentArea,
+                      onHomeTap: _close,
+                      onDonationsTap: _openDonations,
+                      onProfileTap: _openProfile,
+                    ),
                   ),
                 ],
               ),
@@ -1124,136 +1155,33 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
     );
   }
 
-  // ============================================================================
-  // 5. BOTTOM NAVIGATION BAR (FIXED 3 TABS WITH SUBTLE WAVE ACCENT)
-  // ============================================================================
-
-  Widget _buildBottomNavigation() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: const Color(0xFFE5FBFC), width: 1.5),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14081344),
-            blurRadius: 18,
-            offset: Offset(0, -2),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // Subtle wave decoration along the lower edge matching Image 2
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 12,
-            child: CustomPaint(painter: _NeedsBottomWavePainter()),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Row(
-                children: [
-                  _navDockItem(
-                    label: 'Home',
-                    icon: Icons.home_rounded,
-                    active: true,
-                    onTap: () => _close(),
-                  ),
-                  _navDockItem(
-                    label: 'Donations',
-                    icon: Icons.inventory_2_outlined,
-                    active: false,
-                    onTap: () {
-                      if (widget.onDonations != null) {
-                        widget.onDonations!();
-                        return;
-                      }
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => MyDonationsScreen(
-                            area: _currentArea,
-                            onNotifications: widget.onNotifications,
-                            onProfile: widget.onProfile,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  _navDockItem(
-                    label: 'Profile',
-                    icon: Icons.person_outline_rounded,
-                    active: false,
-                    onTap: () {
-                      if (widget.onProfile != null) {
-                        widget.onProfile!();
-                        return;
-                      }
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (context) => DonorProfileScreen(
-                            area: _currentArea,
-                            onNotifications: widget.onNotifications,
-                            onDonations: widget.onDonations,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+  void _openDonations() {
+    if (widget.onDonations != null) {
+      widget.onDonations!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => MyDonationsScreen(
+          area: _currentArea,
+          onNotifications: widget.onNotifications,
+          onProfile: widget.onProfile,
+        ),
       ),
     );
   }
 
-  Widget _navDockItem({
-    required String label,
-    required IconData icon,
-    required bool active,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: Semantics(
-        selected: active,
-        button: true,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: active
-                  ? BoxDecoration(
-                      color: const Color(0xFFCCFBF1),
-                      borderRadius: BorderRadius.circular(20),
-                    )
-                  : null,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 24, color: active ? _teal : _navy),
-                  const SizedBox(height: 3),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: active ? _teal : _navy,
-                      fontSize: 12,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+  void _openProfile() {
+    if (widget.onProfile != null) {
+      widget.onProfile!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => DonorProfileScreen(
+          area: _currentArea,
+          onNotifications: widget.onNotifications,
+          onDonations: widget.onDonations,
         ),
       ),
     );
@@ -1261,47 +1189,32 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
 }
 
 // ============================================================================
-// SUBTLE WAVE DECORATION PAINTER FOR CARD & DOCK BOTTOM
-// ============================================================================
-
-class _NeedsBottomWavePainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final wavePaint = Paint()
-      ..color = const Color(0xFF12C9D4).withValues(alpha: 0.35)
-      ..style = PaintingStyle.fill;
-
-    final path = Path()
-      ..moveTo(0, size.height * 0.7)
-      ..quadraticBezierTo(
-        size.width * 0.3,
-        size.height * 0.2,
-        size.width * 0.65,
-        size.height * 0.8,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.85,
-        size.height * 1.1,
-        size.width,
-        size.height * 0.5,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-
-    canvas.drawPath(path, wavePaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-// ============================================================================
 // 25 SRI LANKAN DISTRICTS SEARCHABLE BOTTOM SHEET PICKER
 // ============================================================================
 
-class _DistrictPickerSheet extends StatefulWidget {
-  const _DistrictPickerSheet({
+Future<String?> showSriLankaDistrictPicker(
+  BuildContext context, {
+  required String selectedDistrict,
+}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      return DistrictPickerSheet(
+        selectedDistrict: selectedDistrict,
+        districts: kSriLankaDistricts,
+        onSelect: (selected) {
+          Navigator.of(context).pop(selected);
+        },
+      );
+    },
+  );
+}
+
+class DistrictPickerSheet extends StatefulWidget {
+  const DistrictPickerSheet({
+    super.key,
     required this.selectedDistrict,
     required this.districts,
     required this.onSelect,
@@ -1312,10 +1225,10 @@ class _DistrictPickerSheet extends StatefulWidget {
   final ValueChanged<String> onSelect;
 
   @override
-  State<_DistrictPickerSheet> createState() => _DistrictPickerSheetState();
+  State<DistrictPickerSheet> createState() => _DistrictPickerSheetState();
 }
 
-class _DistrictPickerSheetState extends State<_DistrictPickerSheet> {
+class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
   late final TextEditingController _searchController;
   String _searchQuery = '';
 
@@ -1548,8 +1461,8 @@ class _DistrictNeedSeed {
   final int defaultQuantity;
 }
 
-class _Need {
-  const _Need({
+class DonationNeedItem {
+  const DonationNeedItem({
     required this.title,
     required this.quantity,
     required this.asset,
@@ -1571,6 +1484,8 @@ class _Need {
   final Color badgeBg;
   final Color badgeFg;
 }
+
+typedef _Need = DonationNeedItem;
 
 class _DonationItemCatalog {
   _DonationItemCatalog._();
@@ -2369,6 +2284,10 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: widget.area,
       ),
     );
   }
@@ -3760,6 +3679,10 @@ class DonationReviewScreen extends StatelessWidget {
           ),
         ),
       ),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: pledge.area,
+      ),
     );
   }
 
@@ -4265,6 +4188,10 @@ class DonationConfirmationScreen extends StatelessWidget {
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: pledge.area,
       ),
     );
   }
@@ -4975,7 +4902,12 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: widget.area,
+        onDonationsTap: _openDonations,
+        onProfileTap: _openProfile,
+      ),
     );
   }
 
@@ -5935,7 +5867,12 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: widget.area,
+        onDonationsTap: () {},
+        onProfileTap: _openProfile,
+      ),
     );
   }
 
@@ -6631,7 +6568,12 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.profile,
+        area: widget.area,
+        onDonationsTap: _openDonations,
+        onProfileTap: () {},
+      ),
     );
   }
 
@@ -7257,6 +7199,11 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.profile,
+        area: 'Mannar',
+        onProfileTap: () => Navigator.of(context).pop(),
       ),
     );
   }
