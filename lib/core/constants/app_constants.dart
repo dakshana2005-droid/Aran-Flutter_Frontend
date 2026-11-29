@@ -113,7 +113,8 @@ class AppAssets {
 
   static const String logo = 'assets/images/aran_logo.png';
   static const String aranEmblem = 'assets/images/aran_emblem_reference.png';
-  static const String aranWordmark = 'assets/images/aran_wordmark_reference.png';
+  static const String aranWordmark =
+      'assets/images/aran_wordmark_reference.png';
   static const String aranTamilWordmark =
       'assets/images/aran_tamil_wordmark.png';
   static const String aranBrandLockup =
@@ -133,6 +134,9 @@ class AppAssets {
       'assets/images/login_bottom_right_gear.png';
   static const String otpResendIcon = 'assets/images/otp_resend_icon.png';
   static const String sriLankaFlag = 'assets/images/sri_lanka_flag.png';
+  static const String rescuelinkHomeLogo =
+      'assets/images/rescuelink_lk_home_logo.png';
+  static const String nearfixHomeLogo = 'assets/images/nearfix_home_logo.png';
 }
 
 /// RescueLink LK design system colour constants.
@@ -188,6 +192,18 @@ class RescueLinkAssets {
       'assets/images/rescuelink/RescueLink_find_shelters_HD_transparent.png';
   static const String safetyGuide =
       'assets/images/rescuelink/RescueLink_safety_guide_HD_transparent.png';
+
+  // Disaster Safety Guide Banner Photographs
+  static const String floodSafetyPhoto =
+      'assets/images/rescuelink/flood_safety_photo.png';
+  static const String cycloneSafetyPhoto =
+      'assets/images/rescuelink/cyclone_safety_photo.png';
+  static const String earthquakeSafetyPhoto =
+      'assets/images/rescuelink/earthquake_safety_photo.png';
+  static const String fireSafetyPhoto =
+      'assets/images/rescuelink/fire_safety_photo.png';
+  static const String landslideSafetyPhoto =
+      'assets/images/rescuelink/landslide_safety_photo.png';
 
   // Government Organization Logos for Disaster Updates
   static const String dmcLogo = 'assets/images/rescuelink/dmc_logo.jpg';

@@ -6,6 +6,7 @@ import 'package:aran/modules/aran/authentication/models/registration_draft.dart'
 import 'package:aran/modules/aran/authentication/screens/account_success_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/role_selection_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
+import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 
 void main() {
   final sampleCustomerDraft = RegistrationDraft(
@@ -135,7 +136,7 @@ void main() {
     });
 
     testWidgets(
-      'displays truthful Customer pending destination message when onGoHome is omitted',
+      'navigates Customer to Screen 10 (AranHomeScreen) when Go to ARAN Home is pressed',
       (tester) async {
         await tester.pumpWidget(
           buildTestableAccountSuccessScreen(draft: sampleCustomerDraft),
@@ -144,19 +145,14 @@ void main() {
         final button = find.byKey(const Key('account_success_home_button'));
         await tester.ensureVisible(button);
         await tester.tap(button);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
-        expect(
-          find.text(
-            'ARAN Home is pending implementation in upcoming phase.',
-          ),
-          findsOneWidget,
-        );
+        expect(find.byType(AranHomeScreen), findsOneWidget);
       },
     );
 
     testWidgets(
-      'displays truthful Service Provider pending destination message when onGoHome is omitted',
+      'navigates Service Provider to Screen 10 (AranHomeScreen) when Go to ARAN Home is pressed',
       (tester) async {
         await tester.pumpWidget(
           buildTestableAccountSuccessScreen(draft: sampleProviderDraft),
@@ -165,14 +161,9 @@ void main() {
         final button = find.byKey(const Key('account_success_home_button'));
         await tester.ensureVisible(button);
         await tester.tap(button);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
-        expect(
-          find.text(
-            'Provider Dashboard is pending implementation in upcoming phase.',
-          ),
-          findsOneWidget,
-        );
+        expect(find.byType(AranHomeScreen), findsOneWidget);
       },
     );
 

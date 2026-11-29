@@ -1,0 +1,450 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/core/constants/app_constants.dart';
+import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
+import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
+import 'package:aran/modules/aran/home/widgets/sos_swipe_control.dart';
+import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
+import 'package:aran/modules/rescuelink/sos/screens/request_help_screen.dart';
+
+void main() {
+  final sampleCustomerDraft = RegistrationDraft(
+    fullName: 'Kamal Perera',
+    phoneNumber: '+94771234567',
+    email: 'kamal@example.lk',
+    password: 'Password123!',
+    agreedToTerms: true,
+    selectedRole: 'customer',
+  );
+
+  final sampleProviderDraft = RegistrationDraft(
+    fullName: 'Nimal Silva',
+    phoneNumber: '+94779876543',
+    email: 'nimal@example.lk',
+    password: 'Password123!',
+    agreedToTerms: true,
+    selectedRole: 'service_provider',
+  );
+
+  Widget buildTestableAranHomeScreen({
+    RegistrationDraft? draft,
+    VoidCallback? onBackPressed,
+    VoidCallback? onRescueLinkPressed,
+    VoidCallback? onNearFixPressed,
+    Future<void> Function()? onSosTriggered,
+  }) {
+    return MaterialApp(
+      home: AranHomeScreen(
+        draft: draft ?? sampleCustomerDraft,
+        onBackPressed: onBackPressed,
+        onRescueLinkPressed: onRescueLinkPressed,
+        onNearFixPressed: onNearFixPressed,
+        onSosTriggered: onSosTriggered,
+      ),
+    );
+  }
+
+  group('AranHomeScreen Widget Tests', () {
+    testWidgets(
+      'renders emblem, Tamil wordmark, welcome heading, description, divider, cards, and SOS control',
+      (tester) async {
+        await tester.pumpWidget(buildTestableAranHomeScreen());
+
+        // 1. Branding: Emblem and Tamil wordmark (strictly no English ARAN wordmark beneath emblem)
+        expect(find.bySemanticsLabel('ARAN Emblem'), findsOneWidget);
+        expect(find.bySemanticsLabel('அரண் Wordmark'), findsOneWidget);
+
+        // 2. Headings
+        expect(find.text('Welcome to ARAN!'), findsOneWidget);
+        expect(
+          find.text(
+            'Find nearby services and access disaster information and emergency assistance.',
+          ),
+          findsOneWidget,
+        );
+
+        // 3. RescueLink LK Card (First)
+        expect(find.byKey(const Key('rescuelink_service_card')), findsOneWidget);
+        expect(find.text('RescueLink LK'), findsWidgets);
+        expect(
+          find.text(
+            'Access disaster information, preparedness guides, safety tips, alerts, shelters and helplines.',
+          ),
+          findsOneWidget,
+        );
+
+        // 4. NearFix Card (Second)
+        expect(find.byKey(const Key('nearfix_service_card')), findsOneWidget);
+        expect(find.text('NearFix'), findsWidgets);
+        expect(
+          find.text(
+            'Find nearby professionals for electrical work, plumbing, appliance repair, cleaning and other everyday services.',
+          ),
+          findsOneWidget,
+        );
+
+        // 5. Emergency SOS swipe control
+        expect(find.text('Swipe for SOS'), findsOneWidget);
+        expect(find.text('SOS'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'verifies strict vertical card order: RescueLink LK is positioned ABOVE NearFix',
+      (tester) async {
+        await tester.pumpWidget(buildTestableAranHomeScreen());
+
+        final rescuelinkTop =
+            tester.getTopLeft(find.byKey(const Key('rescuelink_service_card'))).dy;
+        final nearfixTop =
+            tester.getTopLeft(find.byKey(const Key('nearfix_service_card'))).dy;
+
+        // RescueLink LK must be vertically above NearFix (smaller Y offset)
+        expect(rescuelinkTop, lessThan(nearfixTop));
+      },
+    );
+
+    testWidgets('verifies correct logo assets and absence of NearFix rays', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestableAranHomeScreen());
+
+      // Check image widgets for home logos
+      final images = tester.widgetList<Image>(find.byType(Image));
+      final assetNames = images
+          .where((img) => img.image is AssetImage)
+          .map((img) => (img.image as AssetImage).assetName)
+          .toList();
+
+      expect(assetNames, contains(AppAssets.rescuelinkHomeLogo));
+      expect(assetNames, contains(AppAssets.nearfixHomeLogo));
+
+      // Strictly no decorative rays icon or widget
+      expect(find.byIcon(Icons.wb_sunny_rounded), findsNothing);
+      expect(find.byIcon(Icons.light_mode_rounded), findsNothing);
+    });
+
+    testWidgets('tapping RescueLink LK card button triggers navigation', (
+      tester,
+    ) async {
+      bool pressed = false;
+
+      await tester.pumpWidget(
+        buildTestableAranHomeScreen(
+          onRescueLinkPressed: () => pressed = true,
+        ),
+      );
+
+      final button = find.byKey(const Key('rescuelink_card_button'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(pressed, isTrue);
+    });
+
+    testWidgets('navigates Customer to NearFix Customer Home', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestableAranHomeScreen(
+          draft: sampleCustomerDraft,
+        ),
+      );
+
+      final button = find.byKey(const Key('nearfix_card_button'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
+    });
+
+    testWidgets(
+      'navigates Service Provider to NearFix Provider Dashboard with notice',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestableAranHomeScreen(
+            draft: sampleProviderDraft,
+          ),
+        );
+
+        final button = find.byKey(const Key('nearfix_card_button'));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+        expect(
+          find.text(
+            'Provider verification is pending review by NearFix operations. Opening NearFix provider preview.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('completing SOS swipe opens RequestHelpScreen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestableAranHomeScreen());
+
+      final handle = find.byKey(const Key('sos_swipe_handle'));
+      await tester.ensureVisible(handle);
+      await tester.pumpAndSettle();
+
+      // Start at the actual handle and drag to the far edge of the track.
+      // This works at both desktop and mobile widths.
+      final track = tester.getRect(find.byType(SosSwipeControl));
+      final start = tester.getCenter(handle);
+      await tester.dragFrom(start, Offset(track.right - start.dx - 2, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestHelpScreen), findsOneWidget);
+    });
+
+    testWidgets('back button triggers safe navigation callback', (
+      tester,
+    ) async {
+      bool backTapped = false;
+
+      await tester.pumpWidget(
+        buildTestableAranHomeScreen(
+          onBackPressed: () => backTapped = true,
+        ),
+      );
+
+      final backButton = find.byKey(const Key('aran_home_back_button'));
+      await tester.tap(backButton);
+      await tester.pumpAndSettle();
+
+      expect(backTapped, isTrue);
+    });
+
+    testWidgets('navigates to modules via GoRouter integration', (
+      tester,
+    ) async {
+      final router = createRouter(initialLocation: AppRoutes.aranHome);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AranHomeScreen), findsOneWidget);
+
+      // Tap RescueLink LK button
+      final rescuelinkBtn = find.byKey(const Key('rescuelink_card_button'));
+      await tester.ensureVisible(rescuelinkBtn);
+      await tester.tap(rescuelinkBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+    });
+
+    testWidgets(
+      'verifies outer card borders have 3.0px thickness and specified colors',
+      (tester) async {
+        await tester.pumpWidget(buildTestableAranHomeScreen());
+
+        final rescuelinkFinder = find.byKey(const Key('rescuelink_service_card'));
+        final nearfixFinder = find.byKey(const Key('nearfix_service_card'));
+
+        expect(rescuelinkFinder, findsOneWidget);
+        expect(nearfixFinder, findsOneWidget);
+
+        // Find Containers within each service card to check decoration border
+        final rescuelinkContainer = tester.widget<Container>(
+          find.descendant(
+            of: rescuelinkFinder,
+            matching: find.byType(Container),
+          ).first,
+        );
+        final rescuelinkDecoration =
+            rescuelinkContainer.decoration as BoxDecoration;
+        final rescuelinkBorder = rescuelinkDecoration.border as Border;
+
+        expect(rescuelinkBorder.top.width, equals(3.0));
+        expect(rescuelinkBorder.top.color, equals(const Color(0xFF8CBCE8)));
+
+        final nearfixContainer = tester.widget<Container>(
+          find.descendant(
+            of: nearfixFinder,
+            matching: find.byType(Container),
+          ).first,
+        );
+        final nearfixDecoration = nearfixContainer.decoration as BoxDecoration;
+        final nearfixBorder = nearfixDecoration.border as Border;
+
+        expect(nearfixBorder.top.width, equals(3.0));
+        expect(nearfixBorder.top.color, equals(const Color(0xFFFFB36B)));
+      },
+    );
+
+    testWidgets(
+      'verifies readable card content and 16px spacing between cards on 412x915',
+      (tester) async {
+        tester.view.physicalSize = const Size(412 * 2.0, 915 * 2.0);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(buildTestableAranHomeScreen());
+        await tester.pumpAndSettle();
+
+        final rescuelinkFinder = find.byKey(const Key('rescuelink_service_card'));
+        final nearfixFinder = find.byKey(const Key('nearfix_service_card'));
+
+        final rescuelinkSize = tester.getSize(rescuelinkFinder);
+        final nearfixSize = tester.getSize(nearfixFinder);
+
+        // The earlier 155–175px estimate is not a fixed height requirement.
+        // Keep the minimum size and verify that the full card content fits,
+        // without clipping, and that both actions are visible on initial load.
+        expect(rescuelinkSize.height, greaterThanOrEqualTo(155.0));
+        expect(nearfixSize.height, greaterThanOrEqualTo(155.0));
+        for (final pair in [
+          (rescuelinkFinder, find.byKey(const Key('rescuelink_card_button'))),
+          (nearfixFinder, find.byKey(const Key('nearfix_card_button'))),
+        ]) {
+          final cardRect = tester.getRect(pair.$1);
+          final buttonRect = tester.getRect(pair.$2);
+          expect(buttonRect.left, greaterThanOrEqualTo(cardRect.left));
+          expect(buttonRect.right, lessThanOrEqualTo(cardRect.right));
+          expect(buttonRect.top, greaterThanOrEqualTo(cardRect.top));
+          expect(buttonRect.bottom, lessThanOrEqualTo(cardRect.bottom));
+          expect(buttonRect.height, greaterThanOrEqualTo(44.0));
+          expect(pair.$2.hitTestable(), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+
+        // Spacing between cards should be in 16-24 logical pixels range
+        final rescuelinkBottom = tester.getBottomLeft(rescuelinkFinder).dy;
+        final nearfixTop = tester.getTopLeft(nearfixFinder).dy;
+        final cardSpacing = nearfixTop - rescuelinkBottom;
+        expect(cardSpacing, inInclusiveRange(16.0, 24.0));
+      },
+    );
+
+    testWidgets(
+      'verifies all elements including SOS control are fully visible without scrolling at 412x915',
+      (tester) async {
+        tester.view.physicalSize = const Size(412 * 2.0, 915 * 2.0);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(buildTestableAranHomeScreen());
+        await tester.pumpAndSettle();
+
+        // 1. Check all elements are rendered
+        final backBtnFinder = find.byKey(const Key('aran_home_back_button'));
+        final emblemFinder = find.bySemanticsLabel('ARAN Emblem');
+        final wordmarkFinder = find.bySemanticsLabel('அரண் Wordmark');
+        final headingFinder = find.text('Welcome to ARAN!');
+        final descFinder = find.text(
+          'Find nearby services and access disaster information and emergency assistance.',
+        );
+        final rescuelinkFinder = find.byKey(const Key('rescuelink_service_card'));
+        final nearfixFinder = find.byKey(const Key('nearfix_service_card'));
+        final sosFinder = find.byType(SosSwipeControl);
+
+        expect(backBtnFinder, findsOneWidget);
+        expect(emblemFinder, findsOneWidget);
+        expect(wordmarkFinder, findsOneWidget);
+        expect(headingFinder, findsOneWidget);
+        expect(descFinder, findsOneWidget);
+        expect(rescuelinkFinder, findsOneWidget);
+        expect(nearfixFinder, findsOneWidget);
+        expect(sosFinder, findsOneWidget);
+
+        // 2. Verify all elements are strictly within the 915px height viewport WITHOUT scrolling
+        const viewportHeight = 915.0;
+
+        final backTop = tester.getTopLeft(backBtnFinder).dy;
+        final backBottom = tester.getBottomLeft(backBtnFinder).dy;
+        expect(backTop, greaterThanOrEqualTo(0.0));
+        expect(backBottom, lessThanOrEqualTo(viewportHeight));
+
+        final emblemTop = tester.getTopLeft(emblemFinder).dy;
+        final emblemBottom = tester.getBottomLeft(emblemFinder).dy;
+        expect(emblemTop, greaterThanOrEqualTo(0.0));
+        expect(emblemBottom, lessThanOrEqualTo(viewportHeight));
+
+        final rescuelinkTop = tester.getTopLeft(rescuelinkFinder).dy;
+        final rescuelinkBottom = tester.getBottomLeft(rescuelinkFinder).dy;
+        expect(rescuelinkTop, greaterThanOrEqualTo(0.0));
+        expect(rescuelinkBottom, lessThanOrEqualTo(viewportHeight));
+
+        final nearfixTop = tester.getTopLeft(nearfixFinder).dy;
+        final nearfixBottom = tester.getBottomLeft(nearfixFinder).dy;
+        expect(nearfixTop, greaterThanOrEqualTo(0.0));
+        expect(nearfixBottom, lessThanOrEqualTo(viewportHeight));
+
+        final scrollable = find.descendant(
+          of: find.byKey(const Key('aran_home_upper_scroll')),
+          matching: find.byType(Scrollable),
+        );
+        final position = tester.state<ScrollableState>(scrollable).position;
+        expect(position.maxScrollExtent, lessThanOrEqualTo(1.0));
+        expect(find.byKey(const Key('sos_swipe_handle')).hitTestable(), findsOneWidget);
+
+        // SOS Control bounds: must be fully inside the viewport
+        final sosTop = tester.getTopLeft(sosFinder).dy;
+        final sosBottom = tester.getBottomLeft(sosFinder).dy;
+        expect(sosTop, greaterThanOrEqualTo(0.0));
+        expect(sosBottom, lessThanOrEqualTo(viewportHeight));
+
+        // Gap between NearFix card and SOS control: increased spacing immediately above SOS (~50-62 logical pixels)
+        final gapNearfixToSos = sosTop - nearfixBottom;
+        expect(gapNearfixToSos, inInclusiveRange(48.0, 64.0));
+
+        // Bottom clearance: ~38-44 logical pixels (moved ~28px downward, preserving gear & wave clearance)
+        final bottomSpace = viewportHeight - sosBottom;
+        expect(bottomSpace, inInclusiveRange(36.0, 48.0));
+      },
+    );
+
+    // -------------------------------------------------------------------------
+    // Responsive viewports
+    // -------------------------------------------------------------------------
+    final viewports = [
+      const Size(320, 568), // Compact mobile
+      const Size(360, 800), // Standard mobile
+      const Size(390, 844), // iPhone 12/13/14
+      const Size(412, 915), // Target Android
+      const Size(1280, 800), // Desktop Chrome
+    ];
+
+    for (final size in viewports) {
+      testWidgets(
+        'renders without RenderFlex overflow on ${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          tester.view.physicalSize = Size(size.width * 2.0, size.height * 2.0);
+          tester.view.devicePixelRatio = 2.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          await tester.pumpWidget(buildTestableAranHomeScreen());
+          await tester.pumpAndSettle();
+
+          expect(tester.takeException(), isNull);
+          expect(find.text('Welcome to ARAN!'), findsOneWidget);
+          expect(find.byKey(const Key('rescuelink_service_card')), findsOneWidget);
+          expect(find.byKey(const Key('nearfix_service_card')), findsOneWidget);
+          final sos = tester.getRect(find.byType(SosSwipeControl));
+          expect(sos.top, greaterThanOrEqualTo(0.0));
+          expect(sos.bottom, lessThanOrEqualTo(size.height));
+          expect(find.byKey(const Key('sos_swipe_handle')).hitTestable(), findsOneWidget);
+        },
+      );
+    }
+  });
+}

@@ -11,6 +11,7 @@ import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
 import '../../modules/aran/authentication/screens/phone_login_screen.dart';
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
 import '../../modules/aran/authentication/screens/role_selection_screen.dart';
+import '../../modules/aran/home/screens/aran_home_screen.dart';
 import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
 import '../../modules/aran/onboarding/screens/service_provider_profile_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
@@ -25,6 +26,7 @@ import '../../modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import '../../modules/nearfix/bookings/screens/service_completion_screen.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
+import '../../modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import '../../modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
 import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
@@ -33,6 +35,8 @@ import '../../modules/nearfix/providers/screens/service_details_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/choose_service_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/set_location_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
+import '../../modules/rescuelink/home/screens/rescuelink_home_screen.dart';
+import '../../modules/rescuelink/sos/screens/request_help_screen.dart';
 
 /// Central route paths for the application.
 class AppRoutes {
@@ -48,6 +52,10 @@ class AppRoutes {
   static const String accountSuccess = '/register/success';
   static const String providerProfileOnboarding =
       '/onboarding/provider-profile';
+  static const String aranHome = '/home';
+  static const String rescueLinkHome = '/rescuelink/home';
+  static const String rescueLinkSos = '/rescuelink/sos';
+  static const String nearfixProviderDashboard = '/nearfix/provider/dashboard';
   static const String createAccount = '/create-account';
   static const String forgotPassword = '/forgot-password';
 
@@ -205,6 +213,31 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         path: AppRoutes.createAccount,
         name: 'create-account',
         redirect: (context, state) => AppRoutes.register,
+      ),
+      GoRoute(
+        path: AppRoutes.aranHome,
+        name: 'aran-home',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : null;
+          return AranHomeScreen(draft: draft);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.rescueLinkHome,
+        name: 'rescuelink-home',
+        builder: (context, state) => const RescueLinkHomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.rescueLinkSos,
+        name: 'rescuelink-sos',
+        builder: (context, state) => const RequestHelpScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.nearfixProviderDashboard,
+        name: 'nearfix-provider-dashboard',
+        builder: (context, state) => const ProviderDashboardScreen(),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
