@@ -133,6 +133,9 @@ class AppAssets {
       'assets/images/login_bottom_right_gear.png';
   static const String otpResendIcon = 'assets/images/otp_resend_icon.png';
   static const String sriLankaFlag = 'assets/images/sri_lanka_flag.png';
+  static const String rescuelinkHomeLogo =
+      'assets/images/rescuelink_lk_home_logo.png';
+  static const String nearfixHomeLogo = 'assets/images/nearfix_home_logo.png';
 }
 
 /// RescueLink LK design system colour constants.

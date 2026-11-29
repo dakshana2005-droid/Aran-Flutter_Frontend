@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../home/screens/aran_home_screen.dart';
 import '../models/registration_draft.dart';
 import '../widgets/aran_logo.dart';
 
@@ -87,21 +88,16 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
       return;
     }
 
-    final isProvider =
-        widget.draft?.role == RegistrationRole.serviceProvider;
-
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          isProvider
-              ? 'Provider Dashboard is pending implementation in upcoming phase.'
-              : 'ARAN Home is pending implementation in upcoming phase.',
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.go(AppRoutes.aranHome, extra: widget.draft);
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => AranHomeScreen(draft: widget.draft),
         ),
-        duration: const Duration(seconds: 3),
-      ),
-    );
+      );
+    }
   }
 
   @override

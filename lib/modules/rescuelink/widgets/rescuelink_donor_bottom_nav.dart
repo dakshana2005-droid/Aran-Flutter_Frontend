@@ -128,7 +128,6 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
                   label: 'Donations',
                   icon: Icons.favorite_rounded,
                   inactiveIcon: Icons.favorite_border_rounded,
-                  secondaryAnchorIcon: Icons.fact_check_outlined,
                   active: activeTab == RescueLinkDonorTab.donations,
                 ),
                 _buildNavItem(
@@ -144,7 +143,6 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
                   label: 'Profile',
                   icon: Icons.person_rounded,
                   inactiveIcon: Icons.person_outline_rounded,
-                  secondaryAnchorIcon: Icons.person_outline_rounded,
                   active: activeTab == RescueLinkDonorTab.profile,
                 ),
               ],
@@ -161,7 +159,6 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
     required String label,
     required IconData icon,
     IconData? inactiveIcon,
-    IconData? secondaryAnchorIcon,
     required bool active,
   }) {
     final effectiveIcon = active ? icon : (inactiveIcon ?? icon);
@@ -174,6 +171,7 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
+            key: ValueKey('rescuelink-donor-nav-${tab.name}'),
             onTap: () => _handleTabTap(context, tab),
             borderRadius: BorderRadius.circular(20),
             child: Container(
@@ -184,42 +182,27 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                     )
                   : null,
-              child: Stack(
-                alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        effectiveIcon,
-                        size: 23,
-                        color: active ? _teal : _navy,
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: active ? _teal : _navy,
-                          fontSize: 12.5,
-                          fontWeight:
-                              active ? FontWeight.w800 : FontWeight.w600,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ],
+                  Icon(
+                    effectiveIcon,
+                    size: 23,
+                    color: active ? _teal : _navy,
                   ),
-                  if (secondaryAnchorIcon != null)
-                    Positioned(
-                      top: 0,
-                      child: Icon(
-                        secondaryAnchorIcon,
-                        size: 0,
-                        color: Colors.transparent,
-                      ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active ? _teal : _navy,
+                      fontSize: 12.5,
+                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                      letterSpacing: -0.2,
                     ),
+                  ),
                 ],
               ),
             ),
