@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../widgets/rescuelink_background.dart';
+import '../widgets/rescuelink_donor_bottom_nav.dart';
+
 const _background = Color(0xFFC8F0ED);
 const _mint = Color(0xFF7ED3D1);
 const _teal = Color(0xFF0A6D78);
@@ -20,11 +23,41 @@ class DonationNeedsResult {
   const DonationNeedsResult({
     required this.selectedItems,
     this.continueDonation = false,
+    this.area,
   });
 
   final Set<String> selectedItems;
   final bool continueDonation;
+  final String? area;
 }
+
+const List<String> kSriLankaDistricts = [
+  'Ampara',
+  'Anuradhapura',
+  'Badulla',
+  'Batticaloa',
+  'Colombo',
+  'Galle',
+  'Gampaha',
+  'Hambantota',
+  'Jaffna',
+  'Kalutara',
+  'Kandy',
+  'Kegalle',
+  'Kilinochchi',
+  'Kurunegala',
+  'Mannar',
+  'Matale',
+  'Matara',
+  'Monaragala',
+  'Mullaitivu',
+  'Nuwara Eliya',
+  'Polonnaruwa',
+  'Puttalam',
+  'Ratnapura',
+  'Trincomalee',
+  'Vavuniya',
+];
 
 class DonationNeedsScreen extends StatefulWidget {
   const DonationNeedsScreen({
@@ -36,6 +69,9 @@ class DonationNeedsScreen extends StatefulWidget {
     this.onDonations,
     this.onProfile,
   });
+
+  static List<DonationNeedItem> getNeedsForDistrict(String district) =>
+      _DonationNeedsScreenState._getNeedsForDistrict(district);
 
   final String area;
   final Set<String> initialSelected;
@@ -49,7 +85,10 @@ class DonationNeedsScreen extends StatefulWidget {
 }
 
 class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
-  late final Set<String> _selected;
+  final Map<String, Set<String>> _districtSelections = {};
+  Set<String> get _selected =>
+      _districtSelections.putIfAbsent(_currentArea, () => {});
+  late String _currentArea;
   bool _allowPop = false;
   bool _closing = false;
 
@@ -61,9 +100,9 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   static const _paleAqua = Color(0xFFD9F5FA);
   static const _secondary = Color(0xFF4A5568);
 
+  static const List<String> _districts = kSriLankaDistricts;
+
   static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
-  static const _heroOriginalAsset =
-      'assets/images/rescuelink/rescuelink_hero_original.png';
 
   // 7 cards matching Reference Image 2 in exact order
   static const List<_Need> _needs = [
@@ -146,16 +185,276 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
     ),
   ];
 
+  static List<_Need> _getNeedsForDistrict(String district) {
+    if (district == 'Mannar') {
+      return _needs;
+    }
+
+    final districtProfiles = <String, List<_DistrictNeedSeed>>{
+      'Colombo': const [
+        _DistrictNeedSeed('Food packs', '450 packs needed', 5),
+        _DistrictNeedSeed('Drinking water', '1,800 L needed', 10),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '20 kits needed', 2),
+        _DistrictNeedSeed('Sanitary Care Packs', '60 packs needed', 4),
+        _DistrictNeedSeed('Clothing Supplies', '120 items needed', 3),
+      ],
+      'Gampaha': const [
+        _DistrictNeedSeed('Drinking water', '1,200 L needed', 8),
+        _DistrictNeedSeed('Food packs', '300 packs needed', 4),
+        _DistrictNeedSeed('Baby Care Supplies', '15 packs needed', 2),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '12 kits needed', 2),
+        _DistrictNeedSeed('Sanitary Care Packs', '40 packs needed', 3),
+      ],
+      'Kalutara': const [
+        _DistrictNeedSeed('Food packs', '220 packs needed', 4),
+        _DistrictNeedSeed('Drinking water', '900 L needed', 6),
+        _DistrictNeedSeed('Temporary Shelter Kits', '10 kits needed', 2),
+        _DistrictNeedSeed('Hygiene Equipment', '16 kits needed', 3),
+      ],
+      'Kandy': const [
+        _DistrictNeedSeed('Sleeping Supplies', '40 sets needed', 3),
+        _DistrictNeedSeed('Clothing Supplies', '180 items needed', 4),
+        _DistrictNeedSeed('Food packs', '250 packs needed', 5),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '14 kits needed', 2),
+        _DistrictNeedSeed('Baby Care Supplies', '12 packs needed', 2),
+      ],
+      'Matale': const [
+        _DistrictNeedSeed('Drinking water', '750 L needed', 6),
+        _DistrictNeedSeed('Food packs', '180 packs needed', 3),
+        _DistrictNeedSeed('Mosquito Nets', '25 nets needed', 2),
+        _DistrictNeedSeed('Temporary Shelter Kits', '8 kits needed', 1),
+      ],
+      'Nuwara Eliya': const [
+        _DistrictNeedSeed('Sleeping Supplies', '60 sets needed', 4),
+        _DistrictNeedSeed('Clothing Supplies', '220 items needed', 5),
+        _DistrictNeedSeed('Food packs', '190 packs needed', 4),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '10 kits needed', 2),
+        _DistrictNeedSeed('Baby Care Supplies', '16 packs needed', 2),
+      ],
+      'Galle': const [
+        _DistrictNeedSeed('Drinking water', '1,100 L needed', 8),
+        _DistrictNeedSeed('Food packs', '280 packs needed', 4),
+        _DistrictNeedSeed('Hygiene Equipment', '18 kits needed', 3),
+        _DistrictNeedSeed('Temporary Shelter Kits', '12 kits needed', 2),
+        _DistrictNeedSeed('Sanitary Care Packs', '45 packs needed', 3),
+      ],
+      'Matara': const [
+        _DistrictNeedSeed('Drinking water', '850 L needed', 6),
+        _DistrictNeedSeed('Food packs', '200 packs needed', 3),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '10 kits needed', 2),
+        _DistrictNeedSeed('Mosquito Nets', '30 nets needed', 2),
+      ],
+      'Hambantota': const [
+        _DistrictNeedSeed('Drinking water', '1,400 L needed', 10),
+        _DistrictNeedSeed('Food packs', '210 packs needed', 4),
+        _DistrictNeedSeed('Mosquito Nets', '35 nets needed', 3),
+        _DistrictNeedSeed('Hygiene Equipment', '15 kits needed', 2),
+      ],
+      'Jaffna': const [
+        _DistrictNeedSeed('Drinking water', '1,600 L needed', 10),
+        _DistrictNeedSeed('Mosquito Nets', '45 nets needed', 3),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '16 kits needed', 2),
+        _DistrictNeedSeed('Temporary Shelter Kits', '14 kits needed', 2),
+        _DistrictNeedSeed('Hygiene Equipment', '22 kits needed', 3),
+        _DistrictNeedSeed('Food packs', '320 packs needed', 5),
+      ],
+      'Kilinochchi': const [
+        _DistrictNeedSeed('Temporary Shelter Kits', '16 kits needed', 2),
+        _DistrictNeedSeed('Drinking water', '1,000 L needed', 8),
+        _DistrictNeedSeed('Mosquito Nets', '28 nets needed', 2),
+        _DistrictNeedSeed('Food packs', '200 packs needed', 4),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '8 kits needed', 2),
+      ],
+      'Mullaitivu': const [
+        _DistrictNeedSeed('Drinking water', '950 L needed', 6),
+        _DistrictNeedSeed('Mosquito Nets', '32 nets needed', 2),
+        _DistrictNeedSeed('Temporary Shelter Kits', '12 kits needed', 2),
+        _DistrictNeedSeed('Food packs', '175 packs needed', 3),
+      ],
+      'Vavuniya': const [
+        _DistrictNeedSeed('Food packs', '230 packs needed', 4),
+        _DistrictNeedSeed('Drinking water', '800 L needed', 6),
+        _DistrictNeedSeed('Sleeping Supplies', '25 sets needed', 2),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '10 kits needed', 2),
+        _DistrictNeedSeed('Mosquito Nets', '20 nets needed', 2),
+      ],
+      'Batticaloa': const [
+        _DistrictNeedSeed('Drinking water', '1,300 L needed', 8),
+        _DistrictNeedSeed('Mosquito Nets', '40 nets needed', 3),
+        _DistrictNeedSeed('Food packs', '260 packs needed', 4),
+        _DistrictNeedSeed('Sanitary Care Packs', '50 packs needed', 4),
+        _DistrictNeedSeed('Temporary Shelter Kits', '11 kits needed', 2),
+      ],
+      'Ampara': const [
+        _DistrictNeedSeed('Food packs', '240 packs needed', 4),
+        _DistrictNeedSeed('Drinking water', '1,050 L needed', 7),
+        _DistrictNeedSeed('Mosquito Nets', '30 nets needed', 2),
+        _DistrictNeedSeed('Hygiene Equipment', '14 kits needed', 2),
+      ],
+      'Trincomalee': const [
+        _DistrictNeedSeed('Drinking water', '1,250 L needed', 8),
+        _DistrictNeedSeed('Temporary Shelter Kits', '15 kits needed', 2),
+        _DistrictNeedSeed('Food packs', '290 packs needed', 4),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '12 kits needed', 2),
+        _DistrictNeedSeed('Mosquito Nets', '25 nets needed', 2),
+      ],
+      'Kurunegala': const [
+        _DistrictNeedSeed('Food packs', '310 packs needed', 5),
+        _DistrictNeedSeed('Drinking water', '1,150 L needed', 8),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '15 kits needed', 2),
+        _DistrictNeedSeed('Sleeping Supplies', '20 sets needed', 2),
+        _DistrictNeedSeed('Clothing Supplies', '100 items needed', 3),
+      ],
+      'Puttalam': const [
+        _DistrictNeedSeed('Drinking water', '1,500 L needed', 10),
+        _DistrictNeedSeed('Mosquito Nets', '35 nets needed', 3),
+        _DistrictNeedSeed('Food packs', '220 packs needed', 4),
+        _DistrictNeedSeed('Temporary Shelter Kits', '10 kits needed', 2),
+      ],
+      'Anuradhapura': const [
+        _DistrictNeedSeed('Drinking water', '1,350 L needed', 8),
+        _DistrictNeedSeed('Food packs', '270 packs needed', 4),
+        _DistrictNeedSeed('Mosquito Nets', '30 nets needed', 2),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '11 kits needed', 2),
+        _DistrictNeedSeed('Sleeping Supplies', '18 sets needed', 2),
+      ],
+      'Polonnaruwa': const [
+        _DistrictNeedSeed('Food packs', '210 packs needed', 4),
+        _DistrictNeedSeed('Drinking water', '900 L needed', 6),
+        _DistrictNeedSeed('Mosquito Nets', '25 nets needed', 2),
+        _DistrictNeedSeed('Hygiene Equipment', '12 kits needed', 2),
+      ],
+      'Badulla': const [
+        _DistrictNeedSeed('Sleeping Supplies', '35 sets needed', 3),
+        _DistrictNeedSeed('Clothing Supplies', '160 items needed', 4),
+        _DistrictNeedSeed('Food packs', '200 packs needed', 4),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '9 kits needed', 2),
+        _DistrictNeedSeed('Temporary Shelter Kits', '8 kits needed', 1),
+      ],
+      'Monaragala': const [
+        _DistrictNeedSeed('Drinking water', '1,100 L needed', 7),
+        _DistrictNeedSeed('Food packs', '190 packs needed', 3),
+        _DistrictNeedSeed('Mosquito Nets', '28 nets needed', 2),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '8 kits needed', 2),
+      ],
+      'Ratnapura': const [
+        _DistrictNeedSeed('Temporary Shelter Kits', '18 kits needed', 2),
+        _DistrictNeedSeed('Drinking water', '1,400 L needed', 8),
+        _DistrictNeedSeed('Food packs', '340 packs needed', 5),
+        _DistrictNeedSeed(
+            'First Aid Kits & Medical Supplies', '16 kits needed', 2),
+        _DistrictNeedSeed('Sleeping Supplies', '24 sets needed', 2),
+      ],
+      'Kegalle': const [
+        _DistrictNeedSeed('Temporary Shelter Kits', '14 kits needed', 2),
+        _DistrictNeedSeed('Food packs', '230 packs needed', 4),
+        _DistrictNeedSeed('Drinking water', '850 L needed', 6),
+        _DistrictNeedSeed('Sleeping Supplies', '20 sets needed', 2),
+        _DistrictNeedSeed('Hygiene Equipment', '15 kits needed', 2),
+      ],
+    };
+
+    final seeds = districtProfiles[district] ??
+        const [
+          _DistrictNeedSeed('Food packs', '200 packs needed', 3),
+          _DistrictNeedSeed('Drinking water', '800 L needed', 5),
+          _DistrictNeedSeed(
+              'First Aid Kits & Medical Supplies', '10 kits needed', 2),
+          _DistrictNeedSeed('Clothing Supplies', '100 items needed', 2),
+        ];
+
+    final mapped = seeds.map((seed) {
+      final base = _DonationItemCatalog.find(seed.title);
+      return _Need(
+        title: base.title,
+        quantity: seed.quantity,
+        asset: base.asset,
+        fallback: base.fallback,
+        unit: base.unit,
+        defaultQuantity: seed.defaultQuantity,
+        location: '$district Sample Centre (Demo)',
+        badgeBg: base.badgeBg,
+        badgeFg: base.badgeFg,
+      );
+    }).toList();
+
+    return _orderNeeds(mapped);
+  }
+
+  static List<_Need> _orderNeeds(List<_Need> items) {
+    final foodPacks = <_Need>[];
+    final drinkingWater = <_Need>[];
+    final clothingSupplies = <_Need>[];
+    final others = <_Need>[];
+
+    for (final item in items) {
+      final title = item.title.trim().toLowerCase();
+      if (title.startsWith('food pack')) {
+        foodPacks.add(item);
+      } else if (title.startsWith('drinking water')) {
+        drinkingWater.add(item);
+      } else if (title.startsWith('clothing suppl')) {
+        clothingSupplies.add(item);
+      } else {
+        others.add(item);
+      }
+    }
+
+    return [
+      ...foodPacks,
+      ...drinkingWater,
+      ...clothingSupplies,
+      ...others,
+    ];
+  }
+
   @override
   void initState() {
     super.initState();
-    _selected = Set<String>.from(widget.initialSelected);
+    _currentArea = widget.area;
+    _districtSelections[_currentArea] =
+        Set<String>.from(widget.initialSelected);
+  }
+
+  @override
+  void didUpdateWidget(covariant DonationNeedsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.area != widget.area) {
+      _currentArea = widget.area;
+    }
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _showDistrictPicker() {
+    showSriLankaDistrictPicker(
+      context,
+      selectedDistrict: _currentArea,
+    ).then((selected) {
+      if (selected != null && selected != _currentArea) {
+        setState(() {
+          _currentArea = selected;
+        });
+        widget.onChangeArea?.call();
+      }
+    });
   }
 
   void _toggle(String title) {
@@ -193,6 +492,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
     final result = DonationNeedsResult(
       selectedItems: Set<String>.from(_selected),
       continueDonation: continueDonation,
+      area: _currentArea,
     );
 
     setState(() {
@@ -222,29 +522,21 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         if (!didPop) _close();
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFEFFAFF),
-        body: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFE4F7FA), Color(0xFFEFFAFF), Colors.white],
-              stops: [0.0, 0.35, 0.75],
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: Stack(
-                  children: [
-                    // Scrollable content (independent vertical scroll)
-                    Positioned.fill(
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.only(bottom: 110),
+        backgroundColor: const Color(0xFFECF7FD),
+        body: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: Stack(
+                children: [
+                  // Scrollable content (independent vertical scroll)
+                  Positioned.fill(
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.only(bottom: 125),
+                      child: RescueLinkBackground(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -259,7 +551,45 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  for (final need in _needs) ...[
+                                  // Compact Demo Notice Banner
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFFF7ED),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: const Color(0xFFFFEDD5),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 15,
+                                          color: Color(0xFFC2410C),
+                                        ),
+                                        SizedBox(width: 7),
+                                        Expanded(
+                                          child: Text(
+                                            'Demo data — not verified relief requests',
+                                            style: TextStyle(
+                                              color: Color(0xFF9A3412),
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.1,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  for (final need
+                                      in _getNeedsForDistrict(_currentArea)) ...[
                                     _buildNeedCard(need),
                                     const SizedBox(height: 10),
                                   ],
@@ -303,16 +633,22 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                         ),
                       ),
                     ),
+                  ),
 
-                    // Fixed bottom navigation bar
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: _buildBottomNavigation(),
+                  // Fixed bottom navigation bar
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: RescueLinkDonorBottomNav(
+                      activeTab: RescueLinkDonorTab.home,
+                      area: _currentArea,
+                      onHomeTap: _close,
+                      onDonationsTap: _openDonations,
+                      onProfileTap: _openProfile,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -332,68 +668,68 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          // RescueLink LK Original Logo
-          Image.asset(
-            _logoAsset,
-            width: 44,
-            height: 44,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => const Icon(
-              Icons.health_and_safety_rounded,
-              color: _teal,
-              size: 38,
-            ),
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          // Flutter logo & branding text hidden with Opacity 0 so only the background artwork logo is visible
+          Opacity(
+            opacity: 0.0,
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'RescueLink ',
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                      Text(
-                        'LK',
-                        style: TextStyle(
-                          color: _teal,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ],
+                Image.asset(
+                  _logoAsset,
+                  width: 44,
+                  height: 44,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.health_and_safety_rounded,
+                    color: _teal,
+                    size: 38,
                   ),
                 ),
-                SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Relief • Donate • Support',
-                    style: TextStyle(
-                      color: _navy,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
+                const SizedBox(width: 10),
+                const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'RescueLink ',
+                          style: TextStyle(
+                            color: _navy,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        Text(
+                          'LK',
+                          style: TextStyle(
+                            color: _teal,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
+                    SizedBox(height: 2),
+                    Text(
+                      'Relief • Donate • Support',
+                      style: TextStyle(
+                        color: _navy,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
+
+          const Spacer(),
 
           // Three Individual Rounded White Icon Containers matching Image 2
           _buildHeaderSquircle(
@@ -472,7 +808,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute(
                   builder: (context) => DonorProfileScreen(
-                    area: widget.area,
+                    area: _currentArea,
                     onNotifications: widget.onNotifications,
                     onDonations: widget.onDonations,
                   ),
@@ -529,25 +865,6 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            // Original Image 1 transparent illustration positioned behind and to the right
-            Positioned(
-              right: -12,
-              top: 0,
-              bottom: 0,
-              child: IgnorePointer(
-                child: SizedBox(
-                  height: 110,
-                  child: Image.asset(
-                    _heroOriginalAsset,
-                    fit: BoxFit.fitHeight,
-                    alignment: Alignment.centerRight,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const SizedBox(),
-                  ),
-                ),
-              ),
-            ),
-
             // Left Hero Content (Heading, Underline, Location Selector)
             Positioned(
               left: 0,
@@ -565,8 +882,8 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                         'Nearby Needs',
                         style: TextStyle(
                           color: _navy,
-                          fontSize: 25,
-                          fontWeight: FontWeight.w900,
+                          fontSize: 23,
+                          fontWeight: FontWeight.bold,
                           letterSpacing: -0.5,
                         ),
                       ),
@@ -599,7 +916,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         borderRadius: BorderRadius.circular(20),
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
-          onTap: () => _open(widget.onChangeArea, 'Area selection'),
+          onTap: _showDistrictPicker,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             child: Row(
@@ -608,11 +925,11 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                 const Icon(Icons.location_on, size: 16, color: _teal),
                 const SizedBox(width: 4),
                 Text(
-                  widget.area,
+                  _currentArea,
                   style: const TextStyle(
                     color: _navy,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(width: 3),
@@ -659,15 +976,16 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
             borderRadius: BorderRadius.circular(20),
             onTap: () => _toggle(need.title),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   // Photo thumbnail
                   ClipRRect(
                     borderRadius: BorderRadius.circular(14),
                     child: Container(
-                      width: 76,
-                      height: 54,
+                      width: 60,
+                      height: 56,
                       color: const Color(0xFFF7FDFC),
                       child: Image.asset(
                         need.asset,
@@ -685,41 +1003,37 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            need.title,
-                            style: const TextStyle(
-                              color: _navy,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                            ),
+                        Text(
+                          need.title,
+                          maxLines: 3,
+                          style: const TextStyle(
+                            color: _navy,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
                           ),
                         ),
                         const SizedBox(height: 3),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.home_work_outlined,
-                                size: 13,
-                                color: _teal,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const Icon(
+                              Icons.home_work_outlined,
+                              size: 13,
+                              color: _teal,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
                                 need.location,
                                 style: const TextStyle(
                                   color: _secondary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -732,36 +1046,33 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                     height: 24,
                     color: const Color(0xFF007C80).withValues(alpha: 0.3),
                   ),
-                  const SizedBox(width: 7),
+                  const SizedBox(width: 6),
 
                   // Consistently aligned Quantity Badge with fixed container width
                   SizedBox(
-                    width: 100,
+                    width: 88,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 4.5,
+                        horizontal: 4,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: need.badgeBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       alignment: Alignment.center,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          need.quantity,
-                          maxLines: 1,
-                          style: TextStyle(
-                            color: need.badgeFg,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                          ),
+                      child: Text(
+                        need.quantity,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: need.badgeFg,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 7),
+                  const SizedBox(width: 6),
 
                   // Circular Selection Button matching Image 2
                   AnimatedContainer(
@@ -816,7 +1127,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
             : null,
       ),
       child: TextButton(
-        onPressed: enabled ? _continue : null,
+        onPressed: _continue,
         style: TextButton.styleFrom(
           foregroundColor: Colors.white,
           disabledForegroundColor: const Color(0xFFF2F7F7),
@@ -844,133 +1155,33 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
     );
   }
 
-  // ============================================================================
-  // 5. BOTTOM NAVIGATION BAR (FIXED 3 TABS WITH SUBTLE WAVE ACCENT)
-  // ============================================================================
-
-  Widget _buildBottomNavigation() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        border: Border.all(color: const Color(0xFFE5FBFC), width: 1.5),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x14081344),
-            blurRadius: 18,
-            offset: Offset(0, -2),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // Subtle wave decoration along the lower edge matching Image 2
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: 12,
-            child: CustomPaint(painter: _NeedsBottomWavePainter()),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Row(
-              children: [
-                _navDockItem(
-                  label: 'Home',
-                  icon: Icons.home_rounded,
-                  active: true,
-                  onTap: () => _close(),
-                ),
-                _navDockItem(
-                  label: 'Donations',
-                  icon: Icons.inventory_2_outlined,
-                  active: false,
-                  onTap: () {
-                    if (widget.onDonations != null) {
-                      widget.onDonations!();
-                      return;
-                    }
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => MyDonationsScreen(
-                          area: widget.area,
-                          onNotifications: widget.onNotifications,
-                          onProfile: widget.onProfile,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                _navDockItem(
-                  label: 'Profile',
-                  icon: Icons.person_outline_rounded,
-                  active: false,
-                  onTap: () {
-                    if (widget.onProfile != null) {
-                      widget.onProfile!();
-                      return;
-                    }
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => DonorProfileScreen(
-                          area: widget.area,
-                          onNotifications: widget.onNotifications,
-                          onDonations: widget.onDonations,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-        ],
+  void _openDonations() {
+    if (widget.onDonations != null) {
+      widget.onDonations!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => MyDonationsScreen(
+          area: _currentArea,
+          onNotifications: widget.onNotifications,
+          onProfile: widget.onProfile,
+        ),
       ),
     );
   }
 
-  Widget _navDockItem({
-    required String label,
-    required IconData icon,
-    required bool active,
-    required VoidCallback onTap,
-  }) {
-    return Expanded(
-      child: Semantics(
-        selected: active,
-        button: true,
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: active
-                  ? BoxDecoration(
-                      color: const Color(0xFFCCFBF1),
-                      borderRadius: BorderRadius.circular(20),
-                    )
-                  : null,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 24, color: active ? _teal : _navy),
-                  const SizedBox(height: 3),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: active ? _teal : _navy,
-                      fontSize: 11,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+  void _openProfile() {
+    if (widget.onProfile != null) {
+      widget.onProfile!();
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => DonorProfileScreen(
+          area: _currentArea,
+          onNotifications: widget.onNotifications,
+          onDonations: widget.onDonations,
         ),
       ),
     );
@@ -978,45 +1189,280 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
 }
 
 // ============================================================================
-// SUBTLE WAVE DECORATION PAINTER FOR CARD & DOCK BOTTOM
+// 25 SRI LANKAN DISTRICTS SEARCHABLE BOTTOM SHEET PICKER
 // ============================================================================
 
-class _NeedsBottomWavePainter extends CustomPainter {
+Future<String?> showSriLankaDistrictPicker(
+  BuildContext context, {
+  required String selectedDistrict,
+}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (context) {
+      return DistrictPickerSheet(
+        selectedDistrict: selectedDistrict,
+        districts: kSriLankaDistricts,
+        onSelect: (selected) {
+          Navigator.of(context).pop(selected);
+        },
+      );
+    },
+  );
+}
+
+class DistrictPickerSheet extends StatefulWidget {
+  const DistrictPickerSheet({
+    super.key,
+    required this.selectedDistrict,
+    required this.districts,
+    required this.onSelect,
+  });
+
+  final String selectedDistrict;
+  final List<String> districts;
+  final ValueChanged<String> onSelect;
+
   @override
-  void paint(Canvas canvas, Size size) {
-    final wavePaint = Paint()
-      ..color = const Color(0xFF12C9D4).withValues(alpha: 0.35)
-      ..style = PaintingStyle.fill;
+  State<DistrictPickerSheet> createState() => _DistrictPickerSheetState();
+}
 
-    final path = Path()
-      ..moveTo(0, size.height * 0.7)
-      ..quadraticBezierTo(
-        size.width * 0.3,
-        size.height * 0.2,
-        size.width * 0.65,
-        size.height * 0.8,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.85,
-        size.height * 1.1,
-        size.width,
-        size.height * 0.5,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
+class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
+  late final TextEditingController _searchController;
+  String _searchQuery = '';
 
-    canvas.drawPath(path, wavePaint);
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController();
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = widget.districts.where((district) {
+      if (_searchQuery.isEmpty) return true;
+      return district.toLowerCase().contains(_searchQuery.toLowerCase().trim());
+    }).toList();
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.of(context).size.height * 0.75,
+      ),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x1F081344),
+            blurRadius: 20,
+            offset: Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            // Drag handle
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD0D7DE),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Header Row
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  const Text(
+                    'Select District',
+                    style: TextStyle(
+                      color: Color(0xFF081344),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Color(0xFF4A5568),
+                      size: 22,
+                    ),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+
+            // Search Box
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FAFA),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFBCEBEB),
+                    width: 1,
+                  ),
+                ),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: (val) {
+                    setState(() {
+                      _searchQuery = val;
+                    });
+                  },
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF081344),
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: 'Search 25 Sri Lankan districts...',
+                    hintStyle: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF718096),
+                      fontWeight: FontWeight.w500,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: Color(0xFF007C80),
+                      size: 20,
+                    ),
+                    suffixIcon: _searchQuery.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(
+                              Icons.cancel,
+                              color: Color(0xFFA0AEC0),
+                              size: 18,
+                            ),
+                            onPressed: () {
+                              _searchController.clear();
+                              setState(() {
+                                _searchQuery = '';
+                              });
+                            },
+                          )
+                        : null,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Districts List
+            Expanded(
+              child: filtered.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24.0),
+                        child: Text(
+                          'No districts matching "$_searchQuery"',
+                          style: const TextStyle(
+                            color: Color(0xFF4A5568),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      itemCount: filtered.length,
+                      itemBuilder: (context, index) {
+                        final district = filtered[index];
+                        final isSelected = district == widget.selectedDistrict;
+
+                        return Container(
+                          margin: const EdgeInsets.symmetric(vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFFD9F5FA)
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 2,
+                            ),
+                            leading: Icon(
+                              Icons.location_on_outlined,
+                              size: 20,
+                              color: isSelected
+                                  ? const Color(0xFF007C80)
+                                  : const Color(0xFF718096),
+                            ),
+                            title: Text(
+                              district,
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? const Color(0xFF007C80)
+                                    : const Color(0xFF081344),
+                              ),
+                            ),
+                            trailing: isSelected
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: Color(0xFF007C80),
+                                    size: 20,
+                                  )
+                                : null,
+                            onTap: () => widget.onSelect(district),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ============================================================================
 
-class _Need {
-  const _Need({
+class _DistrictNeedSeed {
+  const _DistrictNeedSeed(this.title, this.quantity, this.defaultQuantity);
+  final String title;
+  final String quantity;
+  final int defaultQuantity;
+}
+
+class DonationNeedItem {
+  const DonationNeedItem({
     required this.title,
     required this.quantity,
     required this.asset,
@@ -1038,6 +1484,8 @@ class _Need {
   final Color badgeBg;
   final Color badgeFg;
 }
+
+typedef _Need = DonationNeedItem;
 
 class _DonationItemCatalog {
   _DonationItemCatalog._();
@@ -1127,6 +1575,9 @@ class _DonationItemCatalog {
       fallback: Icons.inventory_2_outlined,
       unit: 'packs',
       defaultQuantity: 5,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFFFF3E0),
+      badgeFg: Color(0xFFE65100),
     ),
     _Need(
       title: 'Drinking water',
@@ -1135,6 +1586,9 @@ class _DonationItemCatalog {
       fallback: Icons.water_drop_outlined,
       unit: 'bottles',
       defaultQuantity: 10,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFE0F7FA),
+      badgeFg: Color(0xFF00838F),
     ),
     _Need(
       title: 'Clothing Supplies',
@@ -1143,6 +1597,9 @@ class _DonationItemCatalog {
       fallback: Icons.checkroom,
       unit: 'sets',
       defaultQuantity: 4,
+      location: 'Mannar Relief Centre',
+      badgeBg: Color(0xFFEDE7F6),
+      badgeFg: Color(0xFF512DA8),
     ),
   ];
 
@@ -1299,13 +1756,10 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
   static const _teal = Color(0xFF007C80);
   static const _emeraldTeal = Color(0xFF009B89);
   static const _secondary = Color(0xFF4A5568);
-  static const _background = Color(0xFFEAF8F7);
   static const _mintInput = Color(0xFFE2FAF7);
   static const _borderMint = Color(0xFFBCEBE5);
 
   static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
-  static const _heroOriginalAsset =
-      'assets/images/rescuelink/rescuelink_hero_original.png';
 
   static const List<String> _conditionOptions = [
     'Brand New / Sealed',
@@ -1420,21 +1874,14 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
     _selectedDate = _todayNormalized;
     _selectedFoodReadyTime = _defaultFoodReadyTime;
 
-    final standardTitles = [
-      'Food packs',
-      'Drinking water',
-      'Clothing supplies',
-      'Sleeping supplies',
-    ];
-
-    final allTitles = <String>[...standardTitles];
+    final titles = <String>[];
     for (final title in widget.selectedItemTitles) {
-      if (!allTitles.any((t) => t.toLowerCase() == title.toLowerCase())) {
-        allTitles.add(title);
+      if (!titles.any((t) => t.toLowerCase() == title.toLowerCase())) {
+        titles.add(title);
       }
     }
 
-    _items = allTitles.map((title) {
+    _items = titles.map((title) {
       final info = _DonationItemCatalog.find(title);
       return DonationItemPledge(
         title: info.title,
@@ -1794,61 +2241,54 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFE2F6F8), Color(0xFFEDF9FB), Color(0xFFF7FCFD)],
-          ),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: Form(
-                      key: _formKey,
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildReliefCentreCard(),
-                            const SizedBox(height: 10),
-                            _buildZeroChargesNotice(),
-                            const SizedBox(height: 12),
-                            _buildItemsCard(),
-                            const SizedBox(height: 12),
-                            _buildFulfillmentCard(),
-                            const SizedBox(height: 12),
-                            _buildSupplyReadinessCard(),
-                            if (_hasValidFoodPackQuantity) ...[
-                              const SizedBox(height: 12),
-                              _buildFoodPackTypeCard(),
-                            ],
-                            const SizedBox(height: 12),
-                            _buildDonorContactCard(),
-                            const SizedBox(height: 16),
-                            _buildProceedButton(),
-                            const SizedBox(height: 12),
-                            _buildBottomWaveDecoration(),
-                          ],
-                        ),
-                      ),
+      backgroundColor: const Color(0xFFECF7FD),
+      body: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: RescueLinkBackground(
+                child: Form(
+                  key: _formKey,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(context),
+                        const SizedBox(height: 10),
+                        _buildReliefCentreCard(),
+                        const SizedBox(height: 10),
+                        _buildZeroChargesNotice(),
+                        const SizedBox(height: 12),
+                        _buildItemsCard(),
+                        const SizedBox(height: 12),
+                        _buildFulfillmentCard(),
+                        const SizedBox(height: 12),
+                        _buildSupplyReadinessCard(),
+                        if (_hasValidFoodPackQuantity) ...[
+                          const SizedBox(height: 12),
+                          _buildFoodPackTypeCard(),
+                        ],
+                        const SizedBox(height: 12),
+                        _buildDonorContactCard(),
+                        const SizedBox(height: 16),
+                        _buildProceedButton(),
+                        const SizedBox(height: 12),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: widget.area,
       ),
     );
   }
@@ -1890,63 +2330,19 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Image.asset(
-                    _logoAsset,
-                    height: 28,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.health_and_safety,
-                          color: _emeraldTeal,
-                          size: 20,
-                        ),
-                        SizedBox(width: 4),
-                        Text(
-                          'RescueLink LK',
-                          style: TextStyle(
-                            color: _navy,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ],
-                    ),
+              const Expanded(
+                child: Text(
+                  'Donation Details',
+                  style: TextStyle(
+                    color: _navy,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.4,
                   ),
-                  const SizedBox(height: 1),
-                  const Text(
-                    'Donation Details',
-                    style: TextStyle(
-                      color: _navy,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.4,
-                    ),
-                  ),
-                ],
+                ),
               ),
               const Spacer(),
             ],
-          ),
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              child: Image.asset(
-                _heroOriginalAsset,
-                height: 78,
-                fit: BoxFit.contain,
-                alignment: Alignment.centerRight,
-                errorBuilder: (context, error, stackTrace) =>
-                    const SizedBox.shrink(),
-              ),
-            ),
           ),
         ],
       ),
@@ -3201,14 +3597,6 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
       ),
     );
   }
-
-  Widget _buildBottomWaveDecoration() {
-    return const SizedBox(
-      height: 48,
-      width: double.infinity,
-      child: CustomPaint(painter: _DonationDetailsBottomWavePainter()),
-    );
-  }
 }
 
 class ContainerIndicator extends StatelessWidget {
@@ -3226,96 +3614,6 @@ class ContainerIndicator extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DonationDetailsBottomWavePainter extends CustomPainter {
-  const _DonationDetailsBottomWavePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final backPaint = Paint()
-      ..color = const Color(0xFF13C8D9).withValues(alpha: 0.4)
-      ..style = PaintingStyle.fill;
-    final backPath = Path()
-      ..moveTo(0, size.height * 0.55)
-      ..quadraticBezierTo(
-        size.width * 0.25,
-        size.height * 0.15,
-        size.width * 0.55,
-        size.height * 0.5,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.8,
-        size.height * 0.8,
-        size.width,
-        size.height * 0.35,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(backPath, backPaint);
-
-    final frontPaint = Paint()
-      ..color = const Color(0xFF009B89).withValues(alpha: 0.65)
-      ..style = PaintingStyle.fill;
-    final frontPath = Path()
-      ..moveTo(0, size.height * 0.72)
-      ..quadraticBezierTo(
-        size.width * 0.35,
-        size.height * 0.42,
-        size.width * 0.7,
-        size.height * 0.68,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.88,
-        size.height * 0.85,
-        size.width,
-        size.height * 0.58,
-      )
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(frontPath, frontPaint);
-
-    _drawPalmTree(canvas, Offset(size.width * 0.08, size.height * 0.52), 15);
-    _drawPalmTree(canvas, Offset(size.width * 0.14, size.height * 0.58), 12);
-    _drawPalmTree(canvas, Offset(size.width * 0.82, size.height * 0.65), 13);
-    _drawPalmTree(canvas, Offset(size.width * 0.89, size.height * 0.58), 16);
-  }
-
-  void _drawPalmTree(Canvas canvas, Offset pos, double height) {
-    final trunkPaint = Paint()
-      ..color = const Color(0xFF007A6E)
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final trunkPath = Path()
-      ..moveTo(pos.dx, pos.dy)
-      ..quadraticBezierTo(
-        pos.dx - 2,
-        pos.dy - height * 0.5,
-        pos.dx + 1,
-        pos.dy - height,
-      );
-    canvas.drawPath(trunkPath, trunkPaint);
-
-    final leavesPaint = Paint()
-      ..color = const Color(0xFF007A6E)
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final top = Offset(pos.dx + 1, pos.dy - height);
-    canvas.drawLine(top, top + const Offset(-8, 3), leavesPaint);
-    canvas.drawLine(top, top + const Offset(-5, -4), leavesPaint);
-    canvas.drawLine(top, top + const Offset(6, -3), leavesPaint);
-    canvas.drawLine(top, top + const Offset(8, 3), leavesPaint);
-    canvas.drawLine(top, top + const Offset(0, -5), leavesPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 // ============================================================================
@@ -3346,51 +3644,45 @@ class DonationReviewScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFD7F5F2), _background, Color(0xFFBDECE8)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildNoticeBanner(),
-                          const SizedBox(height: 12),
-                          _buildReliefSummaryCard(),
-                          const SizedBox(height: 12),
-                          _buildItemsListCard(),
-                          const SizedBox(height: 12),
-                          _buildFulfillmentSummaryCard(),
-                          const SizedBox(height: 12),
-                          _buildDonorSummaryCard(),
-                          const SizedBox(height: 12),
-                          _buildZeroChargesCommitment(),
-                          const SizedBox(height: 20),
-                          _buildActionButtons(context),
-                        ],
-                      ),
-                    ),
+      backgroundColor: const Color(0xFFECF7FD),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: RescueLinkBackground(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(context),
+                      const SizedBox(height: 8),
+                      _buildNoticeBanner(),
+                      const SizedBox(height: 12),
+                      _buildReliefSummaryCard(),
+                      const SizedBox(height: 12),
+                      _buildItemsListCard(),
+                      const SizedBox(height: 12),
+                      _buildFulfillmentSummaryCard(),
+                      const SizedBox(height: 12),
+                      _buildDonorSummaryCard(),
+                      const SizedBox(height: 12),
+                      _buildZeroChargesCommitment(),
+                      const SizedBox(height: 20),
+                      _buildActionButtons(context),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: pledge.area,
       ),
     );
   }
@@ -3405,29 +3697,15 @@ class DonationReviewScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_rounded, color: _navy, size: 26),
           ),
-          Expanded(
-            child: Column(
-              children: [
-                Image.asset(
-                  'assets/images/rescuelink/rescuelink_logo.png',
-                  height: 34,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.health_and_safety_rounded,
-                    color: _teal,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Review Donation (Step 2 of 3)',
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+          const Expanded(
+            child: Text(
+              'Review Donation (Step 2 of 3)',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(width: 48),
@@ -3880,47 +4158,41 @@ class DonationConfirmationScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFD7F5F2), _background, Color(0xFFBDECE8)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildStatusCard(),
-                          const SizedBox(height: 14),
-                          _buildReferenceCard(),
-                          const SizedBox(height: 14),
-                          _buildSummaryCard(),
-                          const SizedBox(height: 14),
-                          _buildTechnicalNoteCard(),
-                          const SizedBox(height: 22),
-                          _buildHomeButton(context),
-                        ],
-                      ),
-                    ),
+      backgroundColor: const Color(0xFFECF7FD),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: RescueLinkBackground(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(context),
+                      const SizedBox(height: 8),
+                      _buildStatusCard(),
+                      const SizedBox(height: 14),
+                      _buildReferenceCard(),
+                      const SizedBox(height: 14),
+                      _buildSummaryCard(),
+                      const SizedBox(height: 14),
+                      _buildTechnicalNoteCard(),
+                      const SizedBox(height: 22),
+                      _buildHomeButton(context),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: pledge.area,
       ),
     );
   }
@@ -3935,17 +4207,14 @@ class DonationConfirmationScreen extends StatelessWidget {
             onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
             icon: const Icon(Icons.close_rounded, color: _navy, size: 26),
           ),
-          Expanded(
-            child: Center(
-              child: Image.asset(
-                'assets/images/rescuelink/rescuelink_logo.png',
-                height: 38,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.health_and_safety_rounded,
-                  color: _teal,
-                  size: 30,
-                ),
+          const Expanded(
+            child: Text(
+              'Donation Confirmed',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -4593,58 +4862,53 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFD7F5F2), _background, Color(0xFFBDECE8)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildNoticeBanner(),
-                            const SizedBox(height: 14),
-                            _buildCategorySelectorCard(),
-                            const SizedBox(height: 14),
-                            _buildItemDetailsCard(),
-                            const SizedBox(height: 14),
-                            _buildFulfillmentCard(),
-                            const SizedBox(height: 14),
-                            _buildPrivacyCard(),
-                            const SizedBox(height: 14),
-                            _buildNotesCard(),
-                            const SizedBox(height: 14),
-                            _buildZeroChargesCommitment(),
-                            const SizedBox(height: 20),
-                            _buildProceedButton(),
-                          ],
-                        ),
-                      ),
+      backgroundColor: const Color(0xFFECF7FD),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: RescueLinkBackground(
+                child: Form(
+                  key: _formKey,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(context),
+                        const SizedBox(height: 8),
+                        _buildNoticeBanner(),
+                        const SizedBox(height: 14),
+                        _buildCategorySelectorCard(),
+                        const SizedBox(height: 14),
+                        _buildItemDetailsCard(),
+                        const SizedBox(height: 14),
+                        _buildFulfillmentCard(),
+                        const SizedBox(height: 14),
+                        _buildPrivacyCard(),
+                        const SizedBox(height: 14),
+                        _buildNotesCard(),
+                        const SizedBox(height: 14),
+                        _buildZeroChargesCommitment(),
+                        const SizedBox(height: 20),
+                        _buildProceedButton(),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: widget.area,
+        onDonationsTap: _openDonations,
+        onProfileTap: _openProfile,
+      ),
     );
   }
 
@@ -4658,29 +4922,15 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_rounded, color: _navy, size: 26),
           ),
-          Expanded(
-            child: Column(
-              children: [
-                Image.asset(
-                  'assets/images/rescuelink/rescuelink_logo.png',
-                  height: 34,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.health_and_safety_rounded,
-                    color: _teal,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Offer Supplies (Step 1 of 3)',
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
+          const Expanded(
+            child: Text(
+              'Offer Supplies (Step 1 of 3)',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
           const SizedBox(width: 48),
@@ -5591,34 +5841,39 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
     final pledges = _pledges;
 
     return Scaffold(
-      backgroundColor: _background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFD7F5F2), _background, Color(0xFFBDECE8)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: pledges.isEmpty
-                        ? _buildEmptyState()
-                        : _buildRecordsList(pledges),
+      backgroundColor: const Color(0xFFECF7FD),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: RescueLinkBackground(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(context),
+                      const SizedBox(height: 8),
+                      if (pledges.isEmpty)
+                        _buildEmptyState()
+                      else
+                        _buildRecordsList(pledges),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.donations,
+        area: widget.area,
+        onDonationsTap: () {},
+        onProfileTap: _openProfile,
+      ),
     );
   }
 
@@ -5632,29 +5887,15 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_rounded, color: _navy, size: 26),
           ),
-          Expanded(
-            child: Column(
-              children: [
-                Image.asset(
-                  'assets/images/rescuelink/rescuelink_logo.png',
-                  height: 34,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.health_and_safety_rounded,
-                    color: _teal,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'My Donations',
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+          const Expanded(
+            child: Text(
+              'My Donations',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           if (_pledges.isNotEmpty && widget.customPledges == null)
@@ -5686,8 +5927,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
   }
 
   Widget _buildEmptyState() {
-    return SingleChildScrollView(
-      physics: const ClampingScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
       child: Column(
         children: [
@@ -5830,8 +6070,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
   }
 
   Widget _buildRecordsList(List<DonationPledge> pledges) {
-    return SingleChildScrollView(
-      physics: const ClampingScrollPhysics(),
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -6298,49 +6537,44 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
     final profile = DonorProfileData.current;
 
     return Scaffold(
-      backgroundColor: _background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFD7F5F2), _background, Color(0xFFBDECE8)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildIdentityCard(profile),
-                          const SizedBox(height: 14),
-                          _buildDetailsCard(profile),
-                          const SizedBox(height: 14),
-                          _buildAuthCard(),
-                          const SizedBox(height: 14),
-                          _buildPrivacyCard(),
-                          const SizedBox(height: 20),
-                          _buildEditButton(),
-                        ],
-                      ),
-                    ),
+      backgroundColor: const Color(0xFFECF7FD),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: RescueLinkBackground(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(context),
+                      const SizedBox(height: 8),
+                      _buildIdentityCard(profile),
+                      const SizedBox(height: 14),
+                      _buildDetailsCard(profile),
+                      const SizedBox(height: 14),
+                      _buildAuthCard(),
+                      const SizedBox(height: 14),
+                      _buildPrivacyCard(),
+                      const SizedBox(height: 20),
+                      _buildEditButton(),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNavigation(),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.profile,
+        area: widget.area,
+        onDonationsTap: _openDonations,
+        onProfileTap: () {},
+      ),
     );
   }
 
@@ -6354,29 +6588,15 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_rounded, color: _navy, size: 26),
           ),
-          Expanded(
-            child: Column(
-              children: [
-                Image.asset(
-                  'assets/images/rescuelink/rescuelink_logo.png',
-                  height: 34,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.health_and_safety_rounded,
-                    color: _teal,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Donor Profile',
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+          const Expanded(
+            child: Text(
+              'Donor Profile',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           const SizedBox(width: 48),
@@ -6948,48 +7168,43 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFD7F5F2), _background, Color(0xFFBDECE8)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Column(
-                children: [
-                  _buildHeader(context),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _buildNoticeBanner(),
-                            const SizedBox(height: 14),
-                            _buildFieldsCard(),
-                            const SizedBox(height: 14),
-                            _buildPreferencesCard(),
-                            const SizedBox(height: 20),
-                            _buildSaveButton(),
-                          ],
-                        ),
-                      ),
+      backgroundColor: const Color(0xFFECF7FD),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              child: RescueLinkBackground(
+                child: Form(
+                  key: _formKey,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(context),
+                        const SizedBox(height: 8),
+                        _buildNoticeBanner(),
+                        const SizedBox(height: 14),
+                        _buildFieldsCard(),
+                        const SizedBox(height: 14),
+                        _buildPreferencesCard(),
+                        const SizedBox(height: 20),
+                        _buildSaveButton(),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
         ),
+      ),
+      bottomNavigationBar: RescueLinkDonorBottomNav(
+        activeTab: RescueLinkDonorTab.profile,
+        area: 'Mannar',
+        onProfileTap: () => Navigator.of(context).pop(),
       ),
     );
   }
@@ -7004,29 +7219,15 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.arrow_back_rounded, color: _navy, size: 26),
           ),
-          Expanded(
-            child: Column(
-              children: [
-                Image.asset(
-                  'assets/images/rescuelink/rescuelink_logo.png',
-                  height: 34,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.health_and_safety_rounded,
-                    color: _teal,
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Edit Donor Profile',
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+          const Expanded(
+            child: Text(
+              'Edit Donor Profile',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _navy,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
             ),
           ),
           const SizedBox(width: 48),

@@ -13,6 +13,7 @@ import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 import 'package:aran/modules/rescuelink/donations/donation_needs_screen.dart';
 import 'package:aran/modules/rescuelink/donations/donor_home_screen.dart';
+import 'package:aran/modules/rescuelink/volunteers/volunteer_screens.dart';
 import 'package:aran/rescuelink_preview.dart';
 
 void main() {
@@ -202,7 +203,12 @@ void main() {
           const MaterialApp(
             home: DonationDetailsScreen(
               area: 'Mannar',
-              selectedItemTitles: ['Food packs'],
+              selectedItemTitles: [
+                'Food packs',
+                'Drinking water',
+                'Clothing supplies',
+                'Sleeping supplies',
+              ],
             ),
           ),
         );
@@ -244,7 +250,12 @@ void main() {
           const MaterialApp(
             home: DonationDetailsScreen(
               area: 'Mannar',
-              selectedItemTitles: ['Food packs'],
+              selectedItemTitles: [
+                'Food packs',
+                'Drinking water',
+                'Clothing supplies',
+                'Sleeping supplies',
+              ],
             ),
           ),
         );
@@ -344,6 +355,121 @@ void main() {
         await tester.tap(find.text('Review Donation →'));
         await tester.pumpAndSettle();
         expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Donation Details: shows ONLY selected items (Drinking water & Clothing Supplies), hides food sections, and prevents duplicate additions',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: DonationDetailsScreen(
+              area: 'Mannar',
+              selectedItemTitles: ['Drinking water', 'Clothing Supplies'],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Must ONLY show Drinking water and Clothing supplies
+        expect(find.text('Drinking water'), findsOneWidget);
+        expect(
+          find.textContaining(
+            RegExp(r'Clothing supplies', caseSensitive: false),
+          ),
+          findsOneWidget,
+        );
+        // Must NOT show Food packs or Sleeping supplies
+        expect(find.text('Food packs'), findsNothing);
+        expect(
+          find.textContaining(
+            RegExp(r'Sleeping supplies', caseSensitive: false),
+          ),
+          findsNothing,
+        );
+
+        // Food pack sections must be completely hidden
+        expect(find.text('Food Pack Type (for food donations)'), findsNothing);
+        expect(find.text('Expected Food Ready Time'), findsNothing);
+
+        // Quantity input boxes for the 2 items (+ 1 phone field in contact card)
+        final textFormFields = find.byType(TextFormField);
+        expect(textFormFields, findsNWidgets(3)); // 2 items + 1 phone field
+        for (int i = 0; i < 2; i++) {
+          final widget =
+              textFormFields.at(i).evaluate().first.widget as TextFormField;
+          expect(widget.controller?.text ?? '', isEmpty);
+        }
+
+        // Entering quantity for Drinking water does NOT show food pack section
+        await tester.enterText(textFormFields.first, '20');
+        await tester.pumpAndSettle();
+        expect(find.text('Food Pack Type (for food donations)'), findsNothing);
+
+        // Test "+ Add Item": bottom sheet only lists non-selected items (no duplicates)
+        await tester.tap(find.text('Add Item'));
+        await tester.pumpAndSettle();
+
+        // Bottom sheet appears
+        expect(find.text('Add Donation Item'), findsOneWidget);
+        // Drinking water and Clothing supplies are not in the bottom sheet
+        expect(find.widgetWithText(ListTile, 'Food packs'), findsOneWidget);
+        expect(find.widgetWithText(ListTile, 'Drinking water'), findsNothing);
+
+        // Add Food packs from sheet
+        await tester.tap(find.widgetWithText(ListTile, 'Food packs'));
+        await tester.pumpAndSettle();
+
+        // Now Food packs is in the items list
+        expect(find.text('Food packs'), findsOneWidget);
+        // But its quantity is empty initially, so food pack type is still hidden
+        expect(find.text('Food Pack Type (for food donations)'), findsNothing);
+
+        // Typing a quantity for Food packs reveals the Food Pack Type section
+        final allFields = find.byType(TextFormField);
+        expect(allFields, findsNWidgets(4)); // 3 items + 1 phone field
+        await tester.enterText(allFields.at(2), '5');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Food Pack Type (for food donations)'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Donor Home Screen: shows validation message when continuing with empty selection',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: DonorHomeScreen(area: 'Mannar')),
+        );
+        await tester.pumpAndSettle();
+
+        // Uncheck all 3 initially selected items
+        await tester.tap(find.text('Food packs'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Drinking water'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Clothing Supplies'));
+        await tester.pumpAndSettle();
+
+        // Tap Continue Donation with nothing selected
+        await tester.ensureVisible(find.text('Continue Donation'));
+        await tester.tap(find.text('Continue Donation'));
+        await tester.pumpAndSettle();
+
+        // Validation snackbar message appears
+        expect(find.text('Select an item to donate.'), findsOneWidget);
       },
     );
 
@@ -847,8 +973,8 @@ void main() {
       expect(find.text('RescueLink '), findsOneWidget);
       expect(find.text('Support'), findsOneWidget);
       expect(find.text('Relief Efforts'), findsOneWidget);
-      expect(find.text('Donors'), findsOneWidget);
-      expect(find.text('Volunteers'), findsOneWidget);
+      expect(find.text('Donors'), findsNothing);
+      expect(find.text('Volunteers'), findsNothing);
       expect(find.text('Nearby Needs'), findsOneWidget);
       expect(find.text('Food packs'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -869,8 +995,8 @@ void main() {
       expect(find.text('RescueLink '), findsOneWidget);
       expect(find.text('Support'), findsOneWidget);
       expect(find.text('Relief Efforts'), findsOneWidget);
-      expect(find.text('Donors'), findsOneWidget);
-      expect(find.text('Volunteers'), findsOneWidget);
+      expect(find.text('Donors'), findsNothing);
+      expect(find.text('Volunteers'), findsNothing);
       expect(find.text('Nearby Needs'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -890,8 +1016,8 @@ void main() {
         expect(find.text('RescueLink '), findsOneWidget);
         expect(find.text('Support'), findsOneWidget);
         expect(find.text('Relief Efforts'), findsOneWidget);
-        expect(find.text('Donors'), findsOneWidget);
-        expect(find.text('Volunteers'), findsOneWidget);
+        expect(find.text('Donors'), findsNothing);
+        expect(find.text('Volunteers'), findsNothing);
         expect(find.text('Nearby Needs'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
@@ -927,8 +1053,8 @@ void main() {
           expect(find.text('RescueLink '), findsOneWidget);
           expect(find.text('Support'), findsOneWidget);
           expect(find.text('Relief Efforts'), findsOneWidget);
-          expect(find.text('Donors'), findsOneWidget);
-          expect(find.text('Volunteers'), findsOneWidget);
+          expect(find.text('Donors'), findsNothing);
+          expect(find.text('Volunteers'), findsNothing);
           expect(find.text('Nearby Needs'), findsOneWidget);
           expect(find.text('Food packs'), findsOneWidget);
           expect(find.text('Drinking water'), findsOneWidget);
@@ -978,8 +1104,8 @@ void main() {
 
           expect(find.text('Support'), findsOneWidget);
           expect(find.text('Relief Efforts'), findsOneWidget);
-          expect(find.text('Donors'), findsOneWidget);
-          expect(find.text('Volunteers'), findsOneWidget);
+          expect(find.text('Donors'), findsNothing);
+          expect(find.text('Volunteers'), findsNothing);
           expect(find.text('Food packs'), findsOneWidget);
           expect(tester.takeException(), isNull);
         }
@@ -1101,6 +1227,170 @@ void main() {
           expect(tester.takeException(), isNull);
         }
         tester.view.resetPhysicalSize();
+      },
+    );
+  });
+
+  // ============================================================================
+  // RESCUELINK LK VOLUNTEER MODULE TESTS (ALL 8 SCREENS & WORKFLOWS)
+  // ============================================================================
+
+  group('RescueLink LK Volunteer Module Tests', () {
+    testWidgets(
+      'Screen 1 - Volunteer Home: displays elements & navigates to Screen 2 and 4',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(const MaterialApp(home: VolunteerHomeScreen()));
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Volunteer\nHome'), findsOneWidget);
+        expect(
+          find.text('Be part of community support efforts in need.'),
+          findsOneWidget,
+        );
+        expect(find.text('DEMO / NOT LIVE'), findsOneWidget);
+        expect(find.text('Volunteering is FREE'), findsOneWidget);
+        expect(find.text('Choose District (Demo)'), findsOneWidget);
+        expect(find.text('Find Opportunities'), findsOneWidget);
+        expect(find.text('Offer My Help'), findsOneWidget);
+        expect(find.text('My Volunteer Summary (Demo)'), findsOneWidget);
+
+        // Tap Find Opportunities -> navigates to Volunteer Opportunities
+        await tester.tap(find.text('Find Opportunities'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Volunteer\nOpportunities'), findsOneWidget);
+      },
+    );
+
+    testWidgets('Screen 2 & 3 - Opportunities List and Details workflow', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: VolunteerOpportunitiesScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sorting & Distribution (DEMO)'), findsOneWidget);
+      expect(find.text('Packing Supplies (DEMO)'), findsOneWidget);
+      expect(find.text('Logistics Support (DEMO)'), findsOneWidget);
+      expect(find.text('Community Support (DEMO)'), findsOneWidget);
+
+      // Tap first opportunity -> opens Opportunity Details
+      await tester.tap(find.text('Sorting & Distribution (DEMO)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Opportunity Details'), findsOneWidget);
+      expect(find.text('Activity Details (Demo)'), findsOneWidget);
+      expect(find.text('Location (Demo)'), findsOneWidget);
+      expect(find.text('Date (Demo)'), findsOneWidget);
+      expect(find.text('Time (Demo)'), findsOneWidget);
+      expect(find.text('Needed Skills (Example)'), findsOneWidget);
+      expect(find.text('Offer My Help for This Activity'), findsOneWidget);
+    });
+
+    testWidgets(
+      'Screen 4 & 5 & 6 - Availability, Review and My Activity saving workflow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: VolunteerAvailabilityScreen(
+              initialOpportunity: 'Packing Supplies (DEMO)',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Volunteer Availability & Skills'), findsOneWidget);
+        expect(
+          find.text('1. Your Skills (Select all that apply)'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('2. Type of Help (Select one or more)'),
+          findsOneWidget,
+        );
+
+        await tester.ensureVisible(find.text('Review My Offer'));
+        await tester.tap(find.text('Review My Offer'));
+        await tester.pumpAndSettle();
+
+        // Screen 5: Review Volunteer Offer
+        expect(find.text('Review Volunteer Offer'), findsOneWidget);
+        expect(find.text('Packing Supplies (DEMO)'), findsOneWidget);
+        expect(find.text('Save on This Device (Demo)'), findsOneWidget);
+
+        // Save locally
+        await tester.tap(find.text('Save on This Device (Demo)'));
+        await tester.pumpAndSettle();
+
+        // Screen 6: My Volunteer Activity
+        expect(find.text('My Volunteer Activity'), findsOneWidget);
+        expect(find.text('Status: Not Sent'), findsWidgets);
+      },
+    );
+
+    testWidgets('Screen 7 & 8 - Volunteer Profile and Edit Profile workflow', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: VolunteerProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Volunteer Profile'), findsOneWidget);
+      expect(find.text('Demo Volunteer'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsOneWidget);
+
+      // Tap Edit Profile -> Screen 8
+      await tester.tap(find.text('Edit Profile'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Volunteer Profile'), findsOneWidget);
+      expect(find.text('Display Name (Optional)'), findsOneWidget);
+      expect(find.text('Save Locally (Demo)'), findsOneWidget);
+
+      // Save locally and return to profile
+      await tester.tap(find.text('Save Locally (Demo)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Volunteer Profile'), findsOneWidget);
+    });
+
+    testWidgets(
+      'DonorHomeScreen: Volunteer journey is removed from active flow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(800, 1600);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: DonorHomeScreen(area: 'Mannar')),
+        );
+        await tester.pumpAndSettle();
+
+        // Volunteers and Donors role cards should not be present in active flow
+        expect(find.text('Volunteers'), findsNothing);
+        expect(find.text('Donors'), findsNothing);
       },
     );
   });
