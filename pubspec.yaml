@@ -62,3 +62,8 @@ flutter:
     - assets/images/nearfix/provider_avatar.png
     - assets/images/nearfix/nearfix_logo.png
     - assets/images/rescuelink/
+    - assets/images/rescuelink/flood_safety_photo.png
+    - assets/images/rescuelink/cyclone_safety_photo.png
+    - assets/images/rescuelink/earthquake_safety_photo.png
+    - assets/images/rescuelink/fire_safety_photo.png
+    - assets/images/rescuelink/landslide_safety_photo.png

@@ -60,10 +60,8 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                       color: const Color(0xFFE2F5F3),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(
-                      instruction.icon,
-                      color: const Color(0xFF007D83),
-                      size: 26,
+                    child: Center(
+                      child: _buildInstructionIcon(instruction, size: 26),
                     ),
                   ),
                   const SizedBox(width: 14),
@@ -189,29 +187,27 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _heroSection(),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 12),
                         _disasterTypeSection(),
-                        const SizedBox(height: 18),
-                        if (_selectedDisaster == DisasterType.flood) ...[
-                          _floodBanner(),
-                          const SizedBox(height: 18),
+                        const SizedBox(height: 10),
+                        if (_selectedDisaster.hasGuidance) ...[
+                          _disasterBanner(),
+                          const SizedBox(height: 10),
                           _tabsRow(),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 10),
                           _instructionsCard(),
                         ] else ...[
                           _comingSoonCard(),
                         ],
-                        const SizedBox(height: 24),
-                        _quickResourcesHeader(),
                         const SizedBox(height: 12),
+                        _quickResourcesHeader(),
+                        const SizedBox(height: 8),
                         _emergencyContactsCard(),
-                        const SizedBox(height: 24),
-                        _bottomWaveDecoration(),
                       ],
                     ),
                   ),
@@ -231,9 +227,9 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
   Widget _topHeader() {
     return Container(
       color: RescueLinkColors.background,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
       child: SizedBox(
-        height: 44,
+        height: 42,
         child: Stack(
           alignment: Alignment.center,
           children: [
@@ -247,8 +243,8 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                   borderRadius: BorderRadius.circular(12),
                   onTap: () => Navigator.of(context).pop(),
                   child: Container(
-                    width: 42,
-                    height: 42,
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: const Color(0xFFE2E9F0)),
@@ -264,7 +260,7 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                     child: const Icon(
                       Icons.arrow_back_rounded,
                       color: RescueLinkColors.teal,
-                      size: 24,
+                      size: 22,
                     ),
                   ),
                 ),
@@ -282,13 +278,13 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                   children: [
                     Image.asset(
                       RescueLinkAssets.logo,
-                      width: 38,
-                      height: 38,
+                      width: 36,
+                      height: 36,
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) {
                         return const Icon(
                           Icons.health_and_safety_rounded,
-                          size: 34,
+                          size: 32,
                           color: RescueLinkColors.teal,
                         );
                       },
@@ -300,7 +296,7 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                           TextSpan(
                             text: 'RescueLink ',
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 19,
                               fontWeight: FontWeight.w900,
                               color: RescueLinkColors.navy,
                             ),
@@ -308,7 +304,7 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                           TextSpan(
                             text: 'LK',
                             style: TextStyle(
-                              fontSize: 20,
+                              fontSize: 19,
                               fontWeight: FontWeight.w900,
                               color: RescueLinkColors.teal,
                             ),
@@ -336,9 +332,9 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
         final availableWidth = constraints.maxWidth;
         final isCompact = availableWidth <= 370;
 
-        final titleSize = isCompact ? 24.5 : 28.0;
-        final subtitleSize = isCompact ? 12.5 : 13.5;
-        final illustrationSize = isCompact ? 88.0 : 104.0;
+        final titleSize = isCompact ? 27.0 : 31.0;
+        final subtitleSize = isCompact ? 12.0 : 13.0;
+        final illustrationSize = isCompact ? 104.0 : 124.0;
 
         return Row(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -348,30 +344,46 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Safety Guide',
-                    style: TextStyle(
-                      fontSize: titleSize,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.5,
-                      color: RescueLinkColors.navy,
-                      height: 1.15,
+                  Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: 'Safety ',
+                          style: TextStyle(
+                            fontSize: titleSize,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.6,
+                            color: RescueLinkColors.navy,
+                            height: 1.12,
+                          ),
+                        ),
+                        TextSpan(
+                          text: 'Guide',
+                          style: TextStyle(
+                            fontSize: titleSize,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.6,
+                            color: const Color(0xFF007D83),
+                            height: 1.12,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     'Learn what to do before, during and after a disaster.',
                     style: TextStyle(
                       fontSize: subtitleSize,
                       fontWeight: FontWeight.w500,
                       color: const Color(0xFF4C5E70),
-                      height: 1.35,
+                      height: 1.3,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             // Prominent Medical safety illustration (Checklist, Shield, First-Aid Kit)
             SizedBox(
               width: illustrationSize,
@@ -389,7 +401,7 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                     child: const Center(
                       child: Icon(
                         Icons.health_and_safety_rounded,
-                        size: 44,
+                        size: 48,
                         color: Color(0xFF007D83),
                       ),
                     ),
@@ -414,121 +426,182 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
         const Text(
           'Choose a Disaster Type',
           style: TextStyle(
-            fontSize: 17,
+            fontSize: 16,
             fontWeight: FontWeight.w800,
             color: RescueLinkColors.navy,
-            letterSpacing: -0.3,
+            letterSpacing: -0.2,
           ),
         ),
-        const SizedBox(height: 12),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          child: Row(
-            children: DisasterType.values.map((type) {
-              final isSelected = type == _selectedDisaster;
-              return Padding(
-                padding: const EdgeInsets.only(right: 10),
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      setState(() {
-                        _selectedDisaster = type;
-                      });
-                    },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      curve: Curves.easeInOut,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      constraints: const BoxConstraints(minWidth: 74),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? const Color(0xFF007D83)
-                            : Colors.white,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0xFF007D83)
-                              : const Color(0xFFE2E8F0),
-                          width: isSelected ? 1.5 : 1.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: isSelected
-                                ? const Color(0xFF007D83)
-                                      .withValues(alpha: 0.25)
-                                : const Color(0xFF071B4D)
-                                      .withValues(alpha: 0.04),
-                            blurRadius: isSelected ? 8 : 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            type.icon,
-                            color: isSelected
-                                ? Colors.white
-                                : const Color(0xFF007D83),
-                            size: 26,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            type.displayName,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: isSelected
-                                  ? FontWeight.w800
-                                  : FontWeight.w600,
-                              color: isSelected
-                                  ? Colors.white
-                                  : RescueLinkColors.navy,
-                            ),
-                          ),
-                        ],
-                      ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.maxWidth;
+            if (availableWidth >= 340) {
+              return Row(
+                children: DisasterType.values.map((type) {
+                  final isSelected = type == _selectedDisaster;
+                  final isLast = type == DisasterType.values.last;
+                  return Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(right: isLast ? 0 : 7),
+                      child: _disasterCard(type, isSelected),
                     ),
-                  ),
-                ),
+                  );
+                }).toList(),
               );
-            }).toList(),
-          ),
+            }
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              child: Row(
+                children: DisasterType.values.map((type) {
+                  final isSelected = type == _selectedDisaster;
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: SizedBox(
+                      width: 66,
+                      child: _disasterCard(type, isSelected),
+                    ),
+                  );
+                }).toList(),
+              ),
+            );
+          },
         ),
       ],
     );
   }
 
+  Widget _disasterCard(DisasterType type, bool isSelected) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          setState(() {
+            _selectedDisaster = type;
+            _selectedStage = SafetyStage.before;
+          });
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeInOut,
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 8),
+          decoration: BoxDecoration(
+            color: isSelected ? const Color(0xFF007D83) : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isSelected
+                  ? const Color(0xFF007D83)
+                  : const Color(0xFFE2E8F0),
+              width: isSelected ? 1.5 : 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: isSelected
+                    ? const Color(0xFF007D83).withValues(alpha: 0.22)
+                    : const Color(0xFF071B4D).withValues(alpha: 0.04),
+                blurRadius: isSelected ? 6 : 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                type.icon,
+                color: isSelected
+                    ? Colors.white
+                    : (type == DisasterType.fire
+                          ? const Color(0xFFF4511E)
+                          : const Color(0xFF007D83)),
+                size: 24,
+              ),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  type.displayName,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                    color: isSelected ? Colors.white : RescueLinkColors.navy,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // ==========================================================================
-  // FLOOD SAFETY GUIDE BANNER
+  // DISASTER SAFETY GUIDE BANNER (ALL 5 DISASTERS)
   // ==========================================================================
 
-  Widget _floodBanner() {
+  Widget _disasterBanner() {
     return LayoutBuilder(
       builder: (context, constraints) {
         final isCompact = constraints.maxWidth < 340;
-        final illustrationWidth = isCompact ? 82.0 : 94.0;
-        final illustrationHeight = isCompact ? 64.0 : 72.0;
+        final photoWidth = isCompact ? 86.0 : 100.0;
+        final photoHeight = isCompact ? 65.0 : 75.0;
+
+        final String title;
+        final String subtitle;
+        final String assetPath;
+        final IconData fallbackIcon;
+
+        switch (_selectedDisaster) {
+          case DisasterType.flood:
+            title = 'Flood Safety Guide';
+            subtitle = 'Stay safe and reduce risks during a flood.';
+            assetPath = 'assets/images/rescuelink/flood_safety_photo.png';
+            fallbackIcon = Icons.flood_rounded;
+            break;
+          case DisasterType.cyclone:
+            title = 'Cyclone Safety Guide';
+            subtitle = 'Stay safe before, during and after a cyclone.';
+            assetPath = 'assets/images/rescuelink/cyclone_safety_photo.png';
+            fallbackIcon = Icons.cyclone_rounded;
+            break;
+          case DisasterType.earthquake:
+            title = 'Earthquake Safety Guide';
+            subtitle =
+                'Stay prepared and protect yourself during an earthquake.';
+            assetPath = 'assets/images/rescuelink/earthquake_safety_photo.png';
+            fallbackIcon = Icons.show_chart_rounded;
+            break;
+          case DisasterType.fire:
+            title = 'Fire Safety Guide';
+            subtitle = 'Know how to prevent fires and escape safely.';
+            assetPath = 'assets/images/rescuelink/fire_safety_photo.png';
+            fallbackIcon = Icons.local_fire_department_rounded;
+            break;
+          case DisasterType.landslide:
+            title = 'Landslide Safety Guide';
+            subtitle = 'Recognize warning signs and move to safety.';
+            assetPath = 'assets/images/rescuelink/landslide_safety_photo.png';
+            fallbackIcon = Icons.landslide_rounded;
+            break;
+        }
 
         return Container(
           padding: EdgeInsets.symmetric(
-            horizontal: isCompact ? 14 : 18,
-            vertical: isCompact ? 13 : 16,
+            horizontal: isCompact ? 10 : 12,
+            vertical: isCompact ? 8 : 10,
           ),
           decoration: BoxDecoration(
             color: const Color(0xFFE2F4F7),
-            borderRadius: BorderRadius.circular(18),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: const Color(0xFFCCEBF0), width: 1.0),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF071B4D).withValues(alpha: 0.03),
-                blurRadius: 10,
+                blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
             ],
@@ -536,40 +609,66 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              // 1. Realistic disaster photograph in rounded rectangle (100x75)
+              ClipRRect(
+                borderRadius: BorderRadius.circular(11),
+                child: SizedBox(
+                  width: photoWidth,
+                  height: photoHeight,
+                  child: Image.asset(
+                    assetPath,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (context, error, stackTrace) {
+                      return Container(
+                        color: const Color(0xFFB2EBF2),
+                        child: Center(
+                          child: Icon(
+                            fallbackIcon,
+                            color: const Color(0xFF007D83),
+                            size: 32,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              // 2. Vertical teal divider bar
+              Container(
+                width: 1.5,
+                height: isCompact ? 48 : 56,
+                color: const Color(0xFF80CBC4).withValues(alpha: 0.7),
+              ),
+              const SizedBox(width: 10),
+              // 3. Title & Subtitle on the RIGHT
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Flood Safety Guide',
+                      title,
                       style: TextStyle(
-                        fontSize: isCompact ? 17.5 : 19.0,
+                        fontSize: isCompact ? 15.0 : 16.5,
                         fontWeight: FontWeight.w900,
                         color: RescueLinkColors.navy,
                         letterSpacing: -0.3,
                       ),
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 3),
                     Text(
-                      'Stay safe and reduce risks during a flood.',
+                      subtitle,
                       style: TextStyle(
-                        fontSize: isCompact ? 12.0 : 13.0,
+                        fontSize: isCompact ? 10.5 : 11.5,
                         fontWeight: FontWeight.w500,
                         color: const Color(0xFF4C5E70),
-                        height: 1.3,
+                        height: 1.25,
                       ),
                     ),
                   ],
-                ),
-              ),
-              const SizedBox(width: 12),
-              // Prominent professional floodwater & house illustration
-              SizedBox(
-                width: illustrationWidth,
-                height: illustrationHeight,
-                child: const CustomPaint(
-                  painter: _FloodBannerIllustrationPainter(),
                 ),
               ),
             ],
@@ -590,19 +689,23 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
           child: _tabButton(
             SafetyStage.before,
             'Before',
-            Icons.hourglass_top_rounded,
+            Icons.event_available_rounded,
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 7),
         Expanded(
-          child: _tabButton(SafetyStage.during, 'During', Icons.bolt_rounded),
+          child: _tabButton(
+            SafetyStage.during,
+            'During',
+            Icons.directions_run_rounded,
+          ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 7),
         Expanded(
           child: _tabButton(
             SafetyStage.after,
             'After',
-            Icons.check_circle_outline_rounded,
+            Icons.verified_user_outlined,
           ),
         ),
       ],
@@ -615,7 +718,7 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(13),
         onTap: () {
           setState(() {
             _selectedStage = stage;
@@ -624,7 +727,7 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
           decoration: BoxDecoration(
             gradient: isSelected
                 ? const LinearGradient(
@@ -634,7 +737,7 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                   )
                 : null,
             color: isSelected ? null : Colors.white,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(13),
             border: Border.all(
               color: isSelected ? Colors.transparent : const Color(0xFFDCE4EC),
               width: 1.0,
@@ -642,9 +745,9 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
             boxShadow: [
               BoxShadow(
                 color: isSelected
-                    ? const Color(0xFF007D83).withValues(alpha: 0.28)
+                    ? const Color(0xFF007D83).withValues(alpha: 0.25)
                     : const Color(0xFF071B4D).withValues(alpha: 0.04),
-                blurRadius: isSelected ? 8 : 4,
+                blurRadius: isSelected ? 6 : 3,
                 offset: const Offset(0, 2),
               ),
             ],
@@ -656,14 +759,14 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
               children: [
                 Icon(
                   icon,
-                  size: 16,
+                  size: 15,
                   color: isSelected ? Colors.white : const Color(0xFF007D83),
                 ),
                 const SizedBox(width: 5),
                 Text(
                   label,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.1,
                     color: isSelected ? Colors.white : RescueLinkColors.navy,
@@ -690,13 +793,13 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
         boxShadow: [
           BoxShadow(
             color: const Color(0xFF071B4D).withValues(alpha: 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 3),
+            blurRadius: 10,
+            offset: const Offset(0, 2),
           ),
         ],
       ),
@@ -706,10 +809,10 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
             if (i > 0)
               const Divider(
                 height: 1,
-                thickness: 1,
-                color: Color(0xFFF0F4F8),
-                indent: 74,
-                endIndent: 16,
+                thickness: 0.8,
+                color: Color(0xFFF1F5F9),
+                indent: 62,
+                endIndent: 14,
               ),
             _instructionRow(instructions[i]),
           ],
@@ -722,45 +825,39 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => _showInstructionDetails(item),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8.5),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
-                width: 46,
-                height: 46,
+                width: 38,
+                height: 38,
                 decoration: BoxDecoration(
                   color: const Color(0xFFE2F5F3),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(11),
                 ),
-                child: Center(
-                  child: Icon(
-                    item.icon,
-                    color: const Color(0xFF007D83),
-                    size: 24,
-                  ),
-                ),
+                child: Center(child: _buildInstructionIcon(item, size: 20)),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   item.title,
                   style: const TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w700,
                     color: RescueLinkColors.navy,
-                    height: 1.3,
+                    height: 1.25,
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               const Icon(
                 Icons.chevron_right_rounded,
                 color: RescueLinkColors.teal,
-                size: 22,
+                size: 20,
               ),
             ],
           ),
@@ -852,7 +949,7 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
     return const Text(
       'Quick Resources',
       style: TextStyle(
-        fontSize: 17,
+        fontSize: 16,
         fontWeight: FontWeight.w800,
         color: RescueLinkColors.navy,
         letterSpacing: -0.2,
@@ -863,9 +960,9 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
   Widget _emergencyContactsCard() {
     return Material(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(15),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(15),
         onTap: () {
           Navigator.of(context).push(
             MaterialPageRoute<void>(
@@ -876,62 +973,48 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
         child: Container(
           decoration: BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(15),
             border: Border.all(color: const Color(0xFFE2E8F0), width: 1.0),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF071B4D).withValues(alpha: 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 3),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9.5),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              // Solid dark teal container with white phone handset (matching G.png, H.png, I.png)
               Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE2F5F3),
-                  borderRadius: BorderRadius.circular(13),
+                width: 38,
+                height: 38,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF007D83),
+                  borderRadius: BorderRadius.all(Radius.circular(11)),
                 ),
                 child: const Center(
                   child: Icon(
                     Icons.phone_in_talk_rounded,
-                    color: Color(0xFF007D83),
-                    size: 24,
+                    color: Colors.white,
+                    size: 19,
                   ),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Emergency Contacts',
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: RescueLinkColors.navy,
-                      ),
-                    ),
-                    SizedBox(height: 3),
-                    Text(
-                      'Disaster Management Centre, Police & Medical',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: Color(0xFF5A6B82),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'Emergency Contacts',
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: RescueLinkColors.navy,
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               const Icon(
                 Icons.chevron_right_rounded,
                 color: RescueLinkColors.teal,
@@ -943,215 +1026,313 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
       ),
     );
   }
+}
 
-  // ==========================================================================
-  // BOTTOM TEAL WAVE DECORATION
-  // ==========================================================================
+// ============================================================================
+// CUSTOM INSTRUCTION ICONS (MATCHING G.png, H.png, I.png)
+// ============================================================================
 
-  Widget _bottomWaveDecoration() {
-    return const SizedBox(
-      height: 40,
-      width: double.infinity,
-      child: CustomPaint(painter: _SafetyGuideWavePainter()),
+/// Resolves the specific icon for each instruction, using dedicated custom
+/// vector painters for icons matching the final approved designs in G, H, I.
+Widget _buildInstructionIcon(
+  SafetyInstruction item, {
+  Color color = const Color(0xFF007D83),
+  double size = 24,
+}) {
+  switch (item.id) {
+    case 'flood_before_4':
+      return _RouteLocationIcon(color: color, size: size);
+    case 'flood_during_1':
+      return _WaterRisingIcon(color: color, size: size);
+    case 'flood_during_3':
+      return _NoFloodwaterIcon(color: color, size: size);
+    case 'flood_after_3':
+      return _WaterBottleIcon(color: color, size: size);
+    default:
+      return Icon(item.icon, color: color, size: size);
+  }
+}
+
+/// Upward arrow rising from water wave ripples (H.png during #1).
+class _WaterRisingIcon extends StatelessWidget {
+  final Color color;
+  final double size;
+
+  const _WaterRisingIcon({
+    this.color = const Color(0xFF007D83),
+    this.size = 24,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _WaterRisingPainter(color: color)),
     );
   }
 }
 
-// ============================================================================
-// VECTOR ARTWORK PAINTERS
-// ============================================================================
-
-/// Paints a prominent professional flood banner illustration featuring a house,
-/// turbulent water waves, rain clouds and stylized raindrops.
-class _FloodBannerIllustrationPainter extends CustomPainter {
-  const _FloodBannerIllustrationPainter();
+class _WaterRisingPainter extends CustomPainter {
+  final Color color;
+  const _WaterRisingPainter({required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
     final w = size.width;
     final h = size.height;
 
-    // 1. Rain Cloud on top-left
-    final cloudPaint = Paint()
-      ..color = const Color(0xFF5A6B82).withValues(alpha: 0.35)
+    // Upward arrow stem
+    canvas.drawLine(
+      Offset(w * 0.5, h * 0.56),
+      Offset(w * 0.5, h * 0.12),
+      paint,
+    );
+    // Arrowhead left barb
+    canvas.drawLine(
+      Offset(w * 0.5, h * 0.12),
+      Offset(w * 0.30, h * 0.30),
+      paint,
+    );
+    // Arrowhead right barb
+    canvas.drawLine(
+      Offset(w * 0.5, h * 0.12),
+      Offset(w * 0.70, h * 0.30),
+      paint,
+    );
+
+    // Wave ripple 1
+    final wave1 = Path()
+      ..moveTo(w * 0.16, h * 0.72)
+      ..quadraticBezierTo(w * 0.33, h * 0.65, w * 0.50, h * 0.72)
+      ..quadraticBezierTo(w * 0.67, h * 0.79, w * 0.84, h * 0.72);
+    canvas.drawPath(wave1, paint);
+
+    // Wave ripple 2
+    final wave2 = Path()
+      ..moveTo(w * 0.16, h * 0.88)
+      ..quadraticBezierTo(w * 0.33, h * 0.81, w * 0.50, h * 0.88)
+      ..quadraticBezierTo(w * 0.67, h * 0.95, w * 0.84, h * 0.88);
+    canvas.drawPath(wave2, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WaterRisingPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Prohibited swimming / floodwater wading (H.png during #3).
+class _NoFloodwaterIcon extends StatelessWidget {
+  final Color color;
+  final double size;
+
+  const _NoFloodwaterIcon({
+    this.color = const Color(0xFF007D83),
+    this.size = 24,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _NoFloodwaterPainter(color: color)),
+    );
+  }
+}
+
+class _NoFloodwaterPainter extends CustomPainter {
+  final Color color;
+  const _NoFloodwaterPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final strokePaint = Paint()
+      ..color = color
+      ..strokeWidth = 1.9
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    final fillPaint = Paint()
+      ..color = color
       ..style = PaintingStyle.fill;
 
-    canvas.drawCircle(Offset(w * 0.28, h * 0.22), 10, cloudPaint);
-    canvas.drawCircle(Offset(w * 0.40, h * 0.18), 13, cloudPaint);
-    canvas.drawCircle(Offset(w * 0.52, h * 0.23), 10, cloudPaint);
+    final w = size.width;
+    final h = size.height;
+    final center = Offset(w * 0.5, h * 0.5);
+    final radius = w * 0.44;
 
-    final cloudBase = RRect.fromRectAndRadius(
-      Rect.fromLTWH(w * 0.20, h * 0.22, w * 0.38, 10),
-      const Radius.circular(5),
-    );
-    canvas.drawRRect(cloudBase, cloudPaint);
+    // Outer circular boundary
+    canvas.drawCircle(center, radius, strokePaint);
 
-    // Raindrops
-    final dropPaint = Paint()
-      ..color = const Color(0xFF009F9F)
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round;
-
+    // Diagonal slash
+    final offset = radius * 0.707;
     canvas.drawLine(
-      Offset(w * 0.24, h * 0.36),
-      Offset(w * 0.20, h * 0.46),
-      dropPaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.36, h * 0.34),
-      Offset(w * 0.32, h * 0.44),
-      dropPaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.48, h * 0.36),
-      Offset(w * 0.44, h * 0.46),
-      dropPaint,
+      Offset(center.dx - offset, center.dy - offset),
+      Offset(center.dx + offset, center.dy + offset),
+      strokePaint,
     );
 
-    // 2. House Structure
-    // Chimney
-    canvas.drawRect(
-      Rect.fromLTWH(w * 0.70, h * 0.22, w * 0.07, h * 0.15),
-      Paint()..color = const Color(0xFF071B4D),
-    );
+    // Person head in water
+    canvas.drawCircle(Offset(w * 0.48, h * 0.38), w * 0.08, fillPaint);
 
-    // Pitched Roof
-    final roofPath = Path()
-      ..moveTo(w * 0.62, h * 0.24)
-      ..lineTo(w * 0.90, h * 0.46)
-      ..lineTo(w * 0.34, h * 0.46)
+    // Water wave inside circle
+    final wave = Path()
+      ..moveTo(w * 0.22, h * 0.64)
+      ..quadraticBezierTo(w * 0.36, h * 0.58, w * 0.50, h * 0.64)
+      ..quadraticBezierTo(w * 0.64, h * 0.70, w * 0.78, h * 0.64);
+    canvas.drawPath(wave, strokePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _NoFloodwaterPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Bottle of clean drinking water (I.png after #3).
+class _WaterBottleIcon extends StatelessWidget {
+  final Color color;
+  final double size;
+
+  const _WaterBottleIcon({
+    this.color = const Color(0xFF007D83),
+    this.size = 24,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _WaterBottlePainter(color: color)),
+    );
+  }
+}
+
+class _WaterBottlePainter extends CustomPainter {
+  final Color color;
+  const _WaterBottlePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..style = PaintingStyle.stroke;
+
+    final w = size.width;
+    final h = size.height;
+
+    // Cap
+    final capRect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(w * 0.38, h * 0.10, w * 0.24, h * 0.10),
+      const Radius.circular(2),
+    );
+    canvas.drawRRect(capRect, paint);
+
+    // Bottle outline
+    final body = Path()
+      ..moveTo(w * 0.40, h * 0.20)
+      ..lineTo(w * 0.40, h * 0.28)
+      ..quadraticBezierTo(w * 0.26, h * 0.36, w * 0.26, h * 0.46)
+      ..lineTo(w * 0.26, h * 0.82)
+      ..quadraticBezierTo(w * 0.26, h * 0.90, w * 0.36, h * 0.90)
+      ..lineTo(w * 0.64, h * 0.90)
+      ..quadraticBezierTo(w * 0.74, h * 0.90, w * 0.74, h * 0.82)
+      ..lineTo(w * 0.74, h * 0.46)
+      ..quadraticBezierTo(w * 0.74, h * 0.36, w * 0.60, h * 0.28)
+      ..lineTo(w * 0.60, h * 0.20)
       ..close();
-    canvas.drawPath(roofPath, Paint()..color = const Color(0xFF071B4D));
+    canvas.drawPath(body, paint);
 
-    // House Walls
-    final wallRect = Rect.fromLTWH(w * 0.40, h * 0.46, w * 0.44, h * 0.36);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(wallRect, const Radius.circular(3)),
+    // Water level wavy line
+    final waterLine = Path()
+      ..moveTo(w * 0.32, h * 0.62)
+      ..quadraticBezierTo(w * 0.42, h * 0.58, w * 0.50, h * 0.62)
+      ..quadraticBezierTo(w * 0.58, h * 0.66, w * 0.68, h * 0.62);
+    canvas.drawPath(waterLine, paint..strokeWidth = 1.4);
+  }
+
+  @override
+  bool shouldRepaint(covariant _WaterBottlePainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+/// Route map pins with curved dashed path (G.png before #4).
+class _RouteLocationIcon extends StatelessWidget {
+  final Color color;
+  final double size;
+
+  const _RouteLocationIcon({
+    this.color = const Color(0xFF007D83),
+    this.size = 24,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _RouteLocationPainter(color: color)),
+    );
+  }
+}
+
+class _RouteLocationPainter extends CustomPainter {
+  final Color color;
+  const _RouteLocationPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fillPaint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill;
+
+    final w = size.width;
+    final h = size.height;
+
+    // Start location pin (lower-left)
+    canvas.drawCircle(Offset(w * 0.28, h * 0.72), w * 0.11, fillPaint);
+    canvas.drawCircle(
+      Offset(w * 0.28, h * 0.72),
+      w * 0.04,
       Paint()..color = Colors.white,
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(wallRect, const Radius.circular(3)),
-      Paint()
-        ..color = const Color(0xFFCCEBF0)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0,
-    );
 
-    // Attic circular window
+    // Destination pin (upper-right)
+    final pinPath = Path()
+      ..moveTo(w * 0.74, h * 0.56)
+      ..quadraticBezierTo(w * 0.60, h * 0.38, w * 0.60, h * 0.28)
+      ..arcToPoint(
+        Offset(w * 0.88, h * 0.28),
+        radius: Radius.circular(w * 0.14),
+        clockwise: true,
+      )
+      ..quadraticBezierTo(w * 0.88, h * 0.38, w * 0.74, h * 0.56)
+      ..close();
+    canvas.drawPath(pinPath, fillPaint);
     canvas.drawCircle(
-      Offset(w * 0.62, h * 0.38),
-      4.5,
-      Paint()..color = const Color(0xFFB0F0E0),
+      Offset(w * 0.74, h * 0.28),
+      w * 0.045,
+      Paint()..color = Colors.white,
     );
 
-    // First Floor Windows
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.45, h * 0.52, w * 0.10, h * 0.11),
-        const Radius.circular(2),
-      ),
-      Paint()..color = const Color(0xFFB0F0E0),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.69, h * 0.52, w * 0.10, h * 0.11),
-        const Radius.circular(2),
-      ),
-      Paint()..color = const Color(0xFFB0F0E0),
-    );
-
-    // Front Door
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.57, h * 0.58, w * 0.10, h * 0.24),
-        const Radius.circular(2),
-      ),
-      Paint()..color = const Color(0xFF007D83),
-    );
-
-    // 3. Multi-layered Floodwater Waves at the base
-    // Back wave (Light mint)
-    final backWavePaint = Paint()
-      ..color = const Color(0xFFB0F0E0).withValues(alpha: 0.70)
-      ..style = PaintingStyle.fill;
-    final backWave = Path()
-      ..moveTo(0, h * 0.68)
-      ..cubicTo(w * 0.25, h * 0.60, w * 0.55, h * 0.74, w * 0.82, h * 0.64)
-      ..cubicTo(w * 0.92, h * 0.60, w * 0.97, h * 0.65, w, h * 0.68)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(backWave, backWavePaint);
-
-    // Mid wave (Vibrant Teal)
-    final midWavePaint = Paint()
-      ..color = const Color(0xFF009F9F).withValues(alpha: 0.65)
-      ..style = PaintingStyle.fill;
-    final midWave = Path()
-      ..moveTo(0, h * 0.76)
-      ..cubicTo(w * 0.22, h * 0.70, w * 0.48, h * 0.84, w * 0.75, h * 0.72)
-      ..cubicTo(w * 0.88, h * 0.66, w * 0.96, h * 0.74, w, h * 0.76)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(midWave, midWavePaint);
-
-    // Foreground wave (Deep Teal)
-    final frontWavePaint = Paint()
-      ..color = const Color(0xFF007D83)
-      ..style = PaintingStyle.fill;
-    final frontWave = Path()
-      ..moveTo(0, h * 0.84)
-      ..cubicTo(w * 0.28, h * 0.80, w * 0.58, h * 0.92, w * 0.85, h * 0.82)
-      ..cubicTo(w * 0.92, h * 0.80, w * 0.97, h * 0.84, w, h * 0.85)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(frontWave, frontWavePaint);
+    // Route path dots connecting pins
+    canvas.drawCircle(Offset(w * 0.40, h * 0.64), 1.3, fillPaint);
+    canvas.drawCircle(Offset(w * 0.50, h * 0.55), 1.3, fillPaint);
+    canvas.drawCircle(Offset(w * 0.59, h * 0.45), 1.3, fillPaint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Paints subtle curved teal waves at the bottom of the Safety Guide screen.
-class _SafetyGuideWavePainter extends CustomPainter {
-  const _SafetyGuideWavePainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    // Layer 1: Mint background curve
-    final wavePaint1 = Paint()
-      ..color = const Color(0xFFD2F1E9).withValues(alpha: 0.65)
-      ..style = PaintingStyle.fill;
-
-    final path1 = Path()
-      ..moveTo(0, h * 0.40)
-      ..cubicTo(w * 0.25, h * 0.12, w * 0.55, h * 0.68, w * 0.82, h * 0.32)
-      ..cubicTo(w * 0.92, h * 0.20, w * 0.97, h * 0.28, w, h * 0.32)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(path1, wavePaint1);
-
-    // Layer 2: Deep Teal foreground curve
-    final wavePaint2 = Paint()
-      ..color = const Color(0xFF007D83).withValues(alpha: 0.15)
-      ..style = PaintingStyle.fill;
-
-    final path2 = Path()
-      ..moveTo(0, h * 0.65)
-      ..cubicTo(w * 0.28, h * 0.85, w * 0.62, h * 0.55, w * 0.86, h * 0.68)
-      ..cubicTo(w * 0.93, h * 0.72, w * 0.97, h * 0.64, w, h * 0.66)
-      ..lineTo(w, h)
-      ..lineTo(0, h)
-      ..close();
-    canvas.drawPath(path2, wavePaint2);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _RouteLocationPainter oldDelegate) =>
+      oldDelegate.color != color;
 }

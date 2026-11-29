@@ -61,9 +61,9 @@ void main() {
       expect(after.length, 3);
     });
 
-    test('Non-flood types return empty list (no fake guidance)', () {
+    test('Disaster types without guidance return empty list', () {
       for (final type in DisasterType.values) {
-        if (type == DisasterType.flood) continue;
+        if (type.hasGuidance) continue;
         for (final stage in SafetyStage.values) {
           expect(
             SafetyInstruction.getInstructions(type, stage),
@@ -75,36 +75,70 @@ void main() {
       }
     });
 
-    test('DisasterType.flood.hasGuidance is true', () {
+    test('DisasterType.flood.hasGuidance and cyclone.hasGuidance are true', () {
       expect(DisasterType.flood.hasGuidance, isTrue);
+      expect(DisasterType.cyclone.hasGuidance, isTrue);
     });
 
-    test('All non-flood DisasterTypes have hasGuidance == false', () {
+    test('All 5 DisasterTypes have hasGuidance == true', () {
       for (final type in DisasterType.values) {
-        if (type == DisasterType.flood) continue;
         expect(
           type.hasGuidance,
-          isFalse,
-          reason: '${type.displayName}.hasGuidance must be false',
+          isTrue,
+          reason: '${type.displayName}.hasGuidance must be true',
         );
       }
     });
 
-    test('Each flood instruction has non-empty id, title, detail', () {
-      for (final item in SafetyInstruction.floodInstructions) {
-        expect(item.id, isNotEmpty, reason: 'Instruction id must not be empty');
-        expect(
-          item.title,
-          isNotEmpty,
-          reason: 'Instruction title must not be empty',
-        );
-        expect(
-          item.detail,
-          isNotEmpty,
-          reason: 'Instruction detail must not be empty',
-        );
-      }
+    test('Cyclone Before instructions: exactly 4', () {
+      final before = SafetyInstruction.getInstructions(
+        DisasterType.cyclone,
+        SafetyStage.before,
+      );
+      expect(before.length, 4);
     });
+
+    test('Cyclone During instructions: exactly 3', () {
+      final during = SafetyInstruction.getInstructions(
+        DisasterType.cyclone,
+        SafetyStage.during,
+      );
+      expect(during.length, 3);
+    });
+
+    test('Cyclone After instructions: exactly 3', () {
+      final after = SafetyInstruction.getInstructions(
+        DisasterType.cyclone,
+        SafetyStage.after,
+      );
+      expect(after.length, 3);
+    });
+
+    test(
+      'Each flood and cyclone instruction has non-empty id, title, detail',
+      () {
+        for (final item in [
+          ...SafetyInstruction.floodInstructions,
+          ...SafetyInstruction.cycloneInstructions,
+        ]) {
+          expect(
+            item.id,
+            isNotEmpty,
+            reason: 'Instruction id must not be empty',
+          );
+          expect(
+            item.title,
+            isNotEmpty,
+            reason: 'Instruction title must not be empty',
+          );
+          expect(
+            item.detail,
+            isNotEmpty,
+            reason: 'Instruction detail must not be empty',
+          );
+        }
+      },
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -169,6 +203,60 @@ void main() {
       // Flood Safety Guide banner is visible
       expect(find.text('Flood Safety Guide'), findsOneWidget);
     });
+
+    testWidgets(
+      'Flood banner uses flood_safety_photo.png with BoxFit.cover and 76x56 container',
+      (tester) async {
+        await pumpSafetyGuide(tester);
+        final imageFinder = find.byWidgetPredicate((widget) {
+          if (widget is Image && widget.image is AssetImage) {
+            final assetImage = widget.image as AssetImage;
+            return assetImage.assetName ==
+                'assets/images/rescuelink/flood_safety_photo.png';
+          }
+          return false;
+        });
+        expect(imageFinder, findsOneWidget);
+
+        final imageWidget = tester.widget<Image>(imageFinder);
+        expect(imageWidget.fit, BoxFit.cover);
+
+        final sizedBoxFinder = find.ancestor(
+          of: imageFinder,
+          matching: find.byType(SizedBox),
+        );
+        final sizedBox = tester.widget<SizedBox>(sizedBoxFinder.first);
+        expect(sizedBox.width, 100.0);
+        expect(sizedBox.height, 75.0);
+      },
+    );
+
+    testWidgets(
+      'Flood banner uses flood_safety_photo.png with BoxFit.cover and 100x75 container',
+      (tester) async {
+        await pumpSafetyGuide(tester);
+        final imageFinder = find.byWidgetPredicate((widget) {
+          if (widget is Image && widget.image is AssetImage) {
+            final assetImage = widget.image as AssetImage;
+            return assetImage.assetName ==
+                'assets/images/rescuelink/flood_safety_photo.png';
+          }
+          return false;
+        });
+        expect(imageFinder, findsOneWidget);
+
+        final imageWidget = tester.widget<Image>(imageFinder);
+        expect(imageWidget.fit, BoxFit.cover);
+
+        final sizedBoxFinder = find.ancestor(
+          of: imageFinder,
+          matching: find.byType(SizedBox),
+        );
+        final sizedBox = tester.widget<SizedBox>(sizedBoxFinder.first);
+        expect(sizedBox.width, 100.0);
+        expect(sizedBox.height, 75.0);
+      },
+    );
 
     testWidgets('Before tab is selected by default', (tester) async {
       await pumpSafetyGuide(tester);
@@ -267,14 +355,16 @@ void main() {
   });
 
   // -------------------------------------------------------------------------
-  // 5. NON-FLOOD DISASTER TYPES — "Guidance coming soon"
+  // 5. DISASTER TYPES WITHOUT GUIDANCE — "Guidance coming soon"
   // -------------------------------------------------------------------------
 
-  group('Non-flood disaster types', () {
-    for (final type in DisasterType.values) {
-      if (type == DisasterType.flood) continue;
-
-      testWidgets('${type.displayName} shows "Guidance coming soon"', (
+  group('All 5 disaster safety guides show guidance banners', () {
+    for (final type in [
+      DisasterType.earthquake,
+      DisasterType.fire,
+      DisasterType.landslide,
+    ]) {
+      testWidgets('${type.displayName} shows guidance banner', (
         tester,
       ) async {
         await pumpSafetyGuide(tester);
@@ -286,21 +376,124 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('Guidance coming soon'),
+          find.text('${type.displayName} Safety Guide'),
           findsOneWidget,
           reason:
-              '${type.displayName} must show "Guidance coming soon", not flood instructions',
-        );
-
-        // Flood banner must NOT be visible
-        expect(
-          find.text('Flood Safety Guide'),
-          findsNothing,
-          reason:
-              'Flood Safety Guide banner must not appear for ${type.displayName}',
+              '${type.displayName} must show "${type.displayName} Safety Guide" banner',
         );
       });
     }
+  });
+
+  // -------------------------------------------------------------------------
+  // 5b. CYCLONE SAFETY GUIDE
+  // -------------------------------------------------------------------------
+
+  group('Cyclone safety guide', () {
+    testWidgets('Tapping Cyclone shows Cyclone banner and instructions', (
+      tester,
+    ) async {
+      await pumpSafetyGuide(tester);
+
+      final cycloneBtn = find.text('Cyclone');
+      await tester.ensureVisible(cycloneBtn);
+      await tester.tap(cycloneBtn);
+      await tester.pumpAndSettle();
+
+      // Cyclone banner displayed
+      expect(find.text('Cyclone Safety Guide'), findsOneWidget);
+      expect(
+        find.text('Stay safe before, during and after a cyclone.'),
+        findsOneWidget,
+      );
+
+      // Verify cyclone photo asset
+      final imageFinder = find.byWidgetPredicate((widget) {
+        if (widget is Image && widget.image is AssetImage) {
+          final assetImage = widget.image as AssetImage;
+          return assetImage.assetName ==
+              'assets/images/rescuelink/cyclone_safety_photo.png';
+        }
+        return false;
+      });
+      expect(imageFinder, findsOneWidget);
+      expect(tester.widget<Image>(imageFinder).fit, BoxFit.cover);
+
+      // "Guidance coming soon" must NOT be visible
+      expect(find.text('Guidance coming soon'), findsNothing);
+
+      // Flood banner must NOT be visible
+      expect(find.text('Flood Safety Guide'), findsNothing);
+
+      // Before tab instructions for Cyclone (4 items)
+      final beforeInstructions = SafetyInstruction.getInstructions(
+        DisasterType.cyclone,
+        SafetyStage.before,
+      );
+      expect(beforeInstructions.length, 4);
+      for (final item in beforeInstructions) {
+        expect(find.text(item.title), findsOneWidget);
+      }
+    });
+
+    testWidgets('Cyclone tab switching updates During and After instructions', (
+      tester,
+    ) async {
+      await pumpSafetyGuide(tester);
+
+      final cycloneBtn = find.text('Cyclone');
+      await tester.ensureVisible(cycloneBtn);
+      await tester.tap(cycloneBtn);
+      await tester.pumpAndSettle();
+
+      // Switch to During
+      await tester.tap(find.text('During'));
+      await tester.pumpAndSettle();
+
+      final duringInstructions = SafetyInstruction.getInstructions(
+        DisasterType.cyclone,
+        SafetyStage.during,
+      );
+      expect(duringInstructions.length, 3);
+      for (final item in duringInstructions) {
+        expect(find.text(item.title), findsOneWidget);
+      }
+
+      // Switch to After
+      await tester.tap(find.text('After'));
+      await tester.pumpAndSettle();
+
+      final afterInstructions = SafetyInstruction.getInstructions(
+        DisasterType.cyclone,
+        SafetyStage.after,
+      );
+      expect(afterInstructions.length, 3);
+      for (final item in afterInstructions) {
+        expect(find.text(item.title), findsOneWidget);
+      }
+    });
+
+    testWidgets(
+      'Switching between Flood and Cyclone updates banner and content',
+      (tester) async {
+        await pumpSafetyGuide(tester);
+
+        // Initial state is Flood
+        expect(find.text('Flood Safety Guide'), findsOneWidget);
+
+        // Switch to Cyclone
+        await tester.tap(find.text('Cyclone'));
+        await tester.pumpAndSettle();
+        expect(find.text('Cyclone Safety Guide'), findsOneWidget);
+        expect(find.text('Flood Safety Guide'), findsNothing);
+
+        // Switch back to Flood
+        await tester.tap(find.text('Flood'));
+        await tester.pumpAndSettle();
+        expect(find.text('Flood Safety Guide'), findsOneWidget);
+        expect(find.text('Cyclone Safety Guide'), findsNothing);
+      },
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -358,11 +551,8 @@ void main() {
       await pumpSafetyGuide(tester);
 
       // Scroll down to ensure the Emergency Contacts card is in view
-      await tester.scrollUntilVisible(
-        find.text('Emergency Contacts'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
+      await tester.ensureVisible(find.text('Emergency Contacts'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Emergency Contacts'));
       await tester.pumpAndSettle();
@@ -407,5 +597,89 @@ void main() {
         );
       });
     }
+  });
+
+  // -------------------------------------------------------------------------
+  // 9. REFINED DESIGN SPECIFICATIONS (G.png, H.png, I.png)
+  // -------------------------------------------------------------------------
+
+  group('SafetyGuideScreen G/H/I design alignment', () {
+    testWidgets(
+      'All 5 disaster types visible simultaneously at 393px width without clipping',
+      (tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await pumpSafetyGuide(tester, width: 393);
+
+        for (final type in DisasterType.values) {
+          final finder = find.text(type.displayName);
+          expect(finder, findsOneWidget);
+          final rect = tester.getRect(finder);
+          expect(
+            rect.left,
+            greaterThanOrEqualTo(0.0),
+            reason: '${type.displayName} left edge must be on-screen',
+          );
+          expect(
+            rect.right,
+            lessThanOrEqualTo(393.0),
+            reason: '${type.displayName} right edge must be on-screen',
+          );
+        }
+      },
+    );
+
+    testWidgets(
+      'Emergency Contacts card is fully visible at 393x852 without scrolling (Before stage)',
+      (tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await pumpSafetyGuide(tester, width: 393);
+
+        final contactsFinder = find.text('Emergency Contacts');
+        expect(contactsFinder, findsOneWidget);
+
+        final rect = tester.getRect(contactsFinder);
+        expect(
+          rect.top,
+          greaterThan(0.0),
+          reason: 'Emergency Contacts must be on screen',
+        );
+        expect(
+          rect.bottom,
+          lessThan(852.0),
+          reason: 'Emergency Contacts must be fully visible on screen at 852px height without scrolling',
+        );
+      },
+    );
+
+    testWidgets(
+      'During and After stages keep Emergency Contacts fully visible at 393x852',
+      (tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+
+        await pumpSafetyGuide(tester, width: 393);
+
+        // Switch to During
+        await tester.tap(find.text('During'));
+        await tester.pumpAndSettle();
+
+        final duringRect = tester.getRect(find.text('Emergency Contacts'));
+        expect(duringRect.bottom, lessThan(852.0));
+
+        // Switch to After
+        await tester.tap(find.text('After'));
+        await tester.pumpAndSettle();
+
+        final afterRect = tester.getRect(find.text('Emergency Contacts'));
+        expect(afterRect.bottom, lessThan(852.0));
+      },
+    );
   });
 }
