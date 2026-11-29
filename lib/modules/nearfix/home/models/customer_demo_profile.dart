@@ -1,0 +1,38 @@
+import 'dart:typed_data';
+
+class CustomerDemoProfile {
+  const CustomerDemoProfile({
+    required this.name,
+    required this.email,
+    required this.phoneNumber,
+    this.photoBytes,
+  });
+
+  static const String photoAssetPath =
+      'assets/images/nearfix/customer_profile.jpg';
+
+  static const CustomerDemoProfile localPreview = CustomerDemoProfile(
+    name: 'Stefani',
+    email: 'stefanimariya@gmail.com',
+    phoneNumber: '+94 77 123 4567',
+  );
+
+  final String name;
+  final String email;
+  final String phoneNumber;
+  final Uint8List? photoBytes;
+
+  CustomerDemoProfile copyWith({
+    String? name,
+    String? email,
+    String? phoneNumber,
+    Uint8List? photoBytes,
+  }) {
+    return CustomerDemoProfile(
+      name: name ?? this.name,
+      email: email ?? this.email,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      photoBytes: photoBytes ?? this.photoBytes,
+    );
+  }
+}
