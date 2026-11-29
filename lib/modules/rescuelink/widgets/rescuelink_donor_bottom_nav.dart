@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../donations/donation_needs_screen.dart';
+import '../donations/donor_activity_screen.dart';
 
 enum RescueLinkDonorTab {
   home,
@@ -60,15 +61,12 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
       case RescueLinkDonorTab.activity:
         if (onActivityTap != null) {
           onActivityTap!();
-        } else {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Donation Activity tracker will be available in connected mode.',
+        } else if (activeTab != RescueLinkDonorTab.activity) {
+          Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (context) => DonationActivityScreen(
+                area: area ?? 'Mannar',
               ),
-              duration: Duration(seconds: 2),
-              behavior: SnackBarBehavior.floating,
             ),
           );
         }
