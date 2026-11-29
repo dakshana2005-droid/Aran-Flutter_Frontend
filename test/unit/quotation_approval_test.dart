@@ -3,6 +3,12 @@ import 'package:aran/core/storage/local_booking_storage.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
+import 'package:aran/modules/nearfix/earnings/models/earnings_models.dart';
+import 'package:aran/modules/nearfix/earnings/services/demo_earnings_store.dart';
+import 'package:aran/modules/nearfix/earnings/services/olympus_commission_calculator.dart';
+import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
+import 'package:aran/modules/nearfix/providers/models/transport_fee_model.dart';
+import 'package:aran/modules/nearfix/providers/repositories/transport_fee_repository.dart';
 import 'package:aran/modules/nearfix/quotations/models/demo_quote.dart';
 
 void main() {
@@ -704,6 +710,143 @@ void main() {
       // 4. Duplicate completion is rejected
       expect(BookingRepository.completeJob(inProgress.id), isFalse);
       expect(BookingRepository.simulateWorkFinished(inProgress.id), isFalse);
+    });
+  });
+
+  group('One Active Booking Restriction', () {
+    setUp(() {
+      LocalBookingStorage.clear();
+      BookingRepository.resetDemoState();
+      NewRequestsScreen.resetDemoState();
+      DemoQuoteStore.clear();
+      DemoEarningsStore.reset();
+      DemoAvailabilityStore.reset();
+      TransportFeeRepository.reset();
+    });
+
+    test('1. Initial active booking count for ravi_ac_01 is zero', () {
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isFalse);
+      expect(BookingRepository.activeBookingCountForProvider('ravi_ac_01'), 0);
+    });
+
+    test('2. First request acceptance creates one active booking and snapshots charges', () {
+      final req = NewRequestsScreen.mockRequests.first; // Tap Repair, distance 2.3 km, serviceCharge 3500
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isTrue);
+      expect(BookingRepository.activeBookingCountForProvider('ravi_ac_01'), 1);
+      expect(booking.serviceCharge, 3500);
+      // ravi_ac_01 default distanceBased: 250 + 2.3 * 60 = 388.0
+      expect(booking.transportFee, closeTo(388.0, 0.01));
+      expect(booking.estimatedTotal, closeTo(3888.0, 0.01));
+    });
+
+    test('3. Second same-day and future-date requests are blocked while active booking exists', () {
+      final req1 = NewRequestsScreen.mockRequests[0]; // Today
+      final req2 = NewRequestsScreen.mockRequests[1]; // Today
+      final req3 = NewRequestsScreen.mockRequests[2]; // Tomorrow
+      BookingRepository.confirmRequestBooking(req1, isDirectCharge: true);
+      expect(() => BookingRepository.confirmRequestBooking(req2, isDirectCharge: true),
+          throwsA(isA<StateError>()));
+      expect(() => BookingRepository.confirmRequestBooking(req3, isDirectCharge: true),
+          throwsA(isA<StateError>()));
+    });
+
+    test('4. Transport fee snapshot is preserved when provider later changes transport settings', () async {
+      final req = NewRequestsScreen.mockRequests.first;
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+      final originalTransport = booking.transportFee;
+
+      await TransportFeeRepository.instance.saveSettings(
+        const TransportFeeSettings(
+          providerId: 'ravi_ac_01',
+          feeType: TransportFeeType.fixed,
+          fixedFee: 999,
+        ),
+      );
+
+      final reloaded = BookingRepository.getBookingById(booking.id)!;
+      expect(reloaded.transportFee, equals(originalTransport));
+    });
+
+    test('5. Free and Fixed transport fee options are recorded accurately (0 for Free)', () async {
+      await TransportFeeRepository.instance.saveSettings(
+        const TransportFeeSettings(
+          providerId: 'ravi_ac_01',
+          feeType: TransportFeeType.free,
+        ),
+      );
+      final req = NewRequestsScreen.mockRequests.first;
+      final freeBooking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+      expect(freeBooking.transportFee, 0);
+
+      BookingRepository.startJob(freeBooking.id, providerId: 'ravi_ac_01');
+      BookingRepository.completeJob(freeBooking.id, providerId: 'ravi_ac_01');
+
+      await TransportFeeRepository.instance.saveSettings(
+        const TransportFeeSettings(
+          providerId: 'ravi_ac_01',
+          feeType: TransportFeeType.fixed,
+          fixedFee: 500,
+        ),
+      );
+      final req2 = NewRequestsScreen.mockRequests[1];
+      final fixedBooking = BookingRepository.confirmRequestBooking(req2, isDirectCharge: true);
+      expect(fixedBooking.transportFee, 500);
+    });
+
+    test('6. Start Job and Complete Job enforce provider identity and prevent duplicate completion', () {
+      final req = NewRequestsScreen.mockRequests.first;
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+
+      // Wrong provider cannot start or complete
+      expect(BookingRepository.startJob(booking.id, providerId: 'other_provider'), isFalse);
+      expect(BookingRepository.startJob(booking.id, providerId: 'ravi_ac_01'), isTrue);
+      expect(BookingRepository.getBookingById(booking.id)!.status, BookingStatus.inProgress);
+
+      expect(BookingRepository.completeJob(booking.id, providerId: 'other_provider'), isFalse);
+      expect(BookingRepository.completeJob(booking.id, providerId: 'ravi_ac_01'), isTrue);
+
+      final completed = BookingRepository.getBookingById(booking.id)!;
+      expect(completed.status, BookingStatus.completed);
+      expect(completed.completionDateTime, isNotNull);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isFalse);
+
+      // Duplicate completion rejected
+      expect(BookingRepository.completeJob(booking.id, providerId: 'ravi_ac_01'), isFalse);
+    });
+
+    test('7. Valid cancellation and completion unlock next request without touching manual availability', () {
+      DemoAvailabilityStore.emergencyPause = true;
+      final req1 = NewRequestsScreen.mockRequests[0];
+      final req2 = NewRequestsScreen.mockRequests[1];
+      final b1 = BookingRepository.confirmRequestBooking(req1, isDirectCharge: true);
+      expect(BookingRepository.cancelBooking(b1.id, reason: 'Provider unavailable'), isTrue);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isFalse);
+      // Manual unavailability preserved
+      expect(DemoAvailabilityStore.isUnavailable, isTrue);
+
+      // Second request succeeds at repository level after first is cancelled
+      final b2 = BookingRepository.confirmRequestBooking(req2, isDirectCharge: true);
+      expect(b2.status, BookingStatus.confirmed);
+    });
+
+    test('8. Completed service records pending earnings excluding transport fee from commissionable labour', () {
+      final req = NewRequestsScreen.mockRequests.first; // serviceCharge 3500, transport 388
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+      BookingRepository.startJob(booking.id, providerId: 'ravi_ac_01');
+      BookingRepository.completeJob(booking.id, providerId: 'ravi_ac_01');
+      DemoEarningsStore.recordCompletedService(booking);
+      // Duplicate call ignored
+      DemoEarningsStore.recordCompletedService(booking);
+
+      final matches = DemoEarningsStore.records.where((r) => r.id == booking.id).toList();
+      expect(matches.length, 1);
+      final record = matches.first;
+      expect(record.paymentStatus, CustomerPaymentStatus.pending);
+      expect(record.laborAmount, 3500.0);
+      expect(record.materialsAmount, closeTo(388.0, 0.01));
+      // Commission is calculated only on laborAmount (10% of 3500 = 350), not transport
+      expect(OlympusCommissionCalculator.calculate(record.laborAmount).totalCommission, 350.0);
     });
   });
 }
