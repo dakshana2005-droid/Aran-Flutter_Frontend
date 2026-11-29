@@ -4,6 +4,8 @@ import '../../disaster_info/screens/disaster_updates_screen.dart';
 import '../../disaster_info/screens/safety_guide_screen.dart';
 import '../../shelters/screens/find_shelters_screen.dart';
 import '../../sos/screens/request_help_screen.dart';
+import 'my_profile_screen.dart';
+import 'my_requests_screen.dart';
 
 // ======================================
 // RESCUELINK LK COLOURS
@@ -267,127 +269,11 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   // ======================================
 
   Widget _buildMyRequestsContent(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final horizontalPadding = width < 360 ? 12.0 : 16.0;
-
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            8,
-            horizontalPadding,
-            24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(context),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 2),
-                child: Text(
-                  'My Requests',
-                  style: TextStyle(
-                    fontSize: width < 360 ? 22.0 : 25.0,
-                    fontWeight: FontWeight.w800,
-                    color: RescueLinkColors.navy,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Track and review your emergency help requests.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF334A64),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 16),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: [
-                    _buildStatusChip('All', isSelected: true),
-                    const SizedBox(width: 8),
-                    _buildStatusChip('Active (0)', isSelected: false),
-                    const SizedBox(width: 8),
-                    _buildStatusChip('Demo / Offline (0)', isSelected: false),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: RescueLinkColors.navy.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 60,
-                      height: 60,
-                      decoration: const BoxDecoration(
-                        color: RescueLinkColors.aquaMint,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.assignment_outlined,
-                        color: RescueLinkColors.darkTeal,
-                        size: 30,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    const Text(
-                      'No Active SOS Requests',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: RescueLinkColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Emergency requests you prepare will be saved locally. Show your demonstration QR code to rescue responders for offline verification.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF66758D),
-                        height: 1.4,
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    FilledButton.icon(
-                      onPressed: () => _openFeature(context, 'Request Help'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: RescueLinkColors.darkTeal,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(Icons.add_rounded, size: 20),
-                      label: const Text(
-                        'New Help Request',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
+    return MyRequestsScreen(
+      onBack: () {
+        setState(() {
+          _currentIndex = 0;
+        });
       },
     );
   }
@@ -397,207 +283,12 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   // ======================================
 
   Widget _buildProfileContent(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final horizontalPadding = width < 360 ? 12.0 : 16.0;
-
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            8,
-            horizontalPadding,
-            24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(context),
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.only(top: 2, bottom: 2),
-                child: Text(
-                  'Profile',
-                  style: TextStyle(
-                    fontSize: width < 360 ? 22.0 : 25.0,
-                    fontWeight: FontWeight.w800,
-                    color: RescueLinkColors.navy,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Emergency contact details and app preferences.',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: Color(0xFF334A64),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: RescueLinkColors.navy.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      decoration: const BoxDecoration(
-                        color: RescueLinkColors.aquaMint,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.person_rounded,
-                        color: RescueLinkColors.darkTeal,
-                        size: 28,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'RescueLink User',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: RescueLinkColors.navy,
-                            ),
-                          ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Offline Mode Active · Sri Lanka',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF66758D),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              _buildProfileOption(
-                icon: Icons.contact_phone_outlined,
-                title: 'Emergency Contacts',
-                subtitle: '119, 110, 117 Hotline shortcuts',
-                onTap: () => _openFeature(context, 'Disaster Updates'),
-              ),
-              const SizedBox(height: 10),
-              _buildProfileOption(
-                icon: Icons.language_outlined,
-                title: 'App Language',
-                subtitle: 'English (Sinhala & Tamil coming soon)',
-                onTap: () => _showNotReady(context, 'Language Settings'),
-              ),
-              const SizedBox(height: 10),
-              _buildProfileOption(
-                icon: Icons.shield_outlined,
-                title: 'Privacy & Demo Disclaimer',
-                subtitle: 'Emergency data stored locally',
-                onTap: () => _showNotReady(context, 'Privacy Details'),
-              ),
-            ],
-          ),
-        );
+    return MyProfileScreen(
+      onBack: () {
+        setState(() {
+          _currentIndex = 0;
+        });
       },
-    );
-  }
-
-  Widget _buildStatusChip(String label, {required bool isSelected}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: isSelected ? RescueLinkColors.darkTeal : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isSelected ? RescueLinkColors.darkTeal : const Color(0xFFCBD5E1),
-        ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          color: isSelected ? Colors.white : RescueLinkColors.navy,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProfileOption({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: RescueLinkColors.aquaMint.withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: RescueLinkColors.darkTeal, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: RescueLinkColors.navy,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF66758D),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Color(0xFF94A3B8),
-                size: 20,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -653,45 +344,124 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
             ],
           ),
 
-          // Profile icon button aligned to the right
+          // Notification and Profile buttons aligned to the right
           Align(
             alignment: Alignment.centerRight,
-            child: Material(
-              color: Colors.white,
-              shape: const CircleBorder(),
-              elevation: 0,
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () {
-                  setState(() {
-                    _currentIndex = 2;
-                  });
-                  _showNotReady(context, 'Profile');
-                },
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFE2E9F0)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: RescueLinkColors.navy.withValues(alpha: 0.04),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.person_rounded,
-                    size: 22,
-                    color: RescueLinkColors.navy,
-                  ),
-                ),
-              ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildNotificationButton(context),
+                const SizedBox(width: 8),
+                _buildProfileButton(context),
+              ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildNotificationButton(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 0,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          _showNotReady(context, 'Notifications');
+        },
+        child: SizedBox(
+          width: 40,
+          height: 40,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFE2E9F0)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: RescueLinkColors.navy.withValues(alpha: 0.04),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.notifications_outlined,
+                  size: 22,
+                  color: RescueLinkColors.navy,
+                ),
+              ),
+              Positioned(
+                top: 2,
+                right: 2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE53935),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  constraints: const BoxConstraints(
+                    minWidth: 16,
+                    minHeight: 16,
+                  ),
+                  child: const Center(
+                    child: Text(
+                      '3',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileButton(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      elevation: 0,
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: () {
+          setState(() {
+            _currentIndex = 2;
+          });
+        },
+        child: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFE2E9F0)),
+            boxShadow: [
+              BoxShadow(
+                color: RescueLinkColors.navy.withValues(alpha: 0.04),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: const Icon(
+            Icons.person_rounded,
+            size: 22,
+            color: RescueLinkColors.navy,
+          ),
+        ),
       ),
     );
   }
@@ -1016,10 +786,11 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                     label: 'My Requests',
                     selected: _currentIndex == 1,
                     onTap: () {
-                      setState(() {
-                        _currentIndex = 1;
-                      });
-                      _showNotReady(context, 'My Requests');
+                      if (_currentIndex != 1) {
+                        setState(() {
+                          _currentIndex = 1;
+                        });
+                      }
                     },
                   ),
                   _navItem(
@@ -1027,10 +798,11 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                     label: 'Profile',
                     selected: _currentIndex == 2,
                     onTap: () {
-                      setState(() {
-                        _currentIndex = 2;
-                      });
-                      _showNotReady(context, 'Profile');
+                      if (_currentIndex != 2) {
+                        setState(() {
+                          _currentIndex = 2;
+                        });
+                      }
                     },
                   ),
                 ],
@@ -1063,18 +835,30 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
               icon,
               size: 24,
               color: selected
-                  ? RescueLinkColors.mainTeal
-                  : RescueLinkColors.navy,
+                  ? RescueLinkColors.darkTeal
+                  : const Color(0xFF66758D),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1.5),
             Text(
               label,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
                 color: selected
-                    ? RescueLinkColors.mainTeal
-                    : RescueLinkColors.navy,
+                    ? RescueLinkColors.darkTeal
+                    : const Color(0xFF66758D),
+              ),
+            ),
+            const SizedBox(height: 2),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              width: selected ? 32 : 0,
+              height: 3.0,
+              decoration: BoxDecoration(
+                color: selected
+                    ? RescueLinkColors.darkTeal
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
           ],

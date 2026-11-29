@@ -1,5 +1,5 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:qr/qr.dart';
 
 import '../../home/screens/rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 import '../models/rescue_request_model.dart';
@@ -10,10 +10,10 @@ import '../widgets/request_confirmation_sheet.dart';
 // ============================================================================
 
 /// Full-page secondary screen presenting prepared SOS request details,
-/// demonstration QR verification code, and offline backup reference.
+/// dynamic QR verification code, manual code entry, and confirmation workflow.
 ///
 /// Must NEVER display the bottom navigation bar.
-class RequestDetailsScreen extends StatelessWidget {
+class RequestDetailsScreen extends StatefulWidget {
   final RescueRequestModel request;
 
   const RequestDetailsScreen({
@@ -21,13 +21,39 @@ class RequestDetailsScreen extends StatelessWidget {
     required this.request,
   });
 
+  @override
+  State<RequestDetailsScreen> createState() => _RequestDetailsScreenState();
+}
+
+class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
+  late final TextEditingController _codeController;
+
+  RescueRequestModel get request => widget.request;
+
+  @override
+  void initState() {
+    super.initState();
+    _codeController = TextEditingController(
+      text: widget.request.effectiveVerificationCode ?? '',
+    );
+  }
+
+  @override
+  void dispose() {
+    _codeController.dispose();
+    super.dispose();
+  }
+
   // ==========================================================================
   // NAVIGATION ACTIONS
   // ==========================================================================
 
   Future<void> _handleContinue(BuildContext context) async {
-    // Open animated Thank You bottom sheet
-    final result = await showRescueConfirmationSheet(context);
+    // Open animated Thank You bottom sheet passing dynamic transmission status
+    final result = await showRescueConfirmationSheet(
+      context,
+      transmissionStatus: widget.request.transmissionStatus,
+    );
 
     // If user tapped "OK", pop back to RescueLink Home screen
     if (result == true && context.mounted) {
@@ -78,17 +104,12 @@ class RequestDetailsScreen extends StatelessWidget {
 
                         const SizedBox(height: 14),
 
-                        // Section D: QR Code Section (Custom painted QR + 4 digit boxes)
+                        // Section D: QR Code & Manual Verification Code
                         _buildQrCodeSection(),
-
-                        const SizedBox(height: 14),
-
-                        // Section E: Status Card ("Not sent" notice & explanation)
-                        _buildStatusCard(),
 
                         const SizedBox(height: 20),
 
-                        // Section F: Full-width Continue Button
+                        // Section E: Full-width Continue Button
                         _buildContinueButton(context),
                       ],
                     ),
@@ -221,7 +242,7 @@ class RequestDetailsScreen extends StatelessWidget {
         ),
         SizedBox(height: 4),
         Text(
-          'Review your emergency request details and offline demonstration QR code.',
+          'Review your emergency request details and QR verification code.',
           style: TextStyle(
             fontSize: 13,
             color: Color(0xFF334A64),
@@ -238,6 +259,9 @@ class RequestDetailsScreen extends StatelessWidget {
   // ==========================================================================
 
   Widget _buildReferenceCard() {
+    final isServerId = request.serverRequestId != null && request.serverRequestId!.isNotEmpty;
+    final idLabel = isServerId ? 'Request ID' : 'Reference ID';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -259,14 +283,14 @@ class RequestDetailsScreen extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              // Reference Label and ID
+              // Reference / Request Label and ID
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Reference ID',
-                      style: TextStyle(
+                    Text(
+                      idLabel,
+                      style: const TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w600,
                         color: Color(0xFF66758D),
@@ -278,7 +302,7 @@ class RequestDetailsScreen extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        request.localReferenceId,
+                        request.displayRequestId,
                         style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
@@ -293,34 +317,8 @@ class RequestDetailsScreen extends StatelessWidget {
 
               const SizedBox(width: 8),
 
-              // Status indicator chip showing "Not sent"
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4E5),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFFFCC80), width: 1.2),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Icon(
-                      Icons.cloud_off_rounded,
-                      size: 13,
-                      color: Color(0xFFB76E00),
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      'Not sent',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFFB76E00),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+              // Status indicator chip showing dynamic transmission status
+              _buildStatusBadge(),
             ],
           ),
 
@@ -348,6 +346,62 @@ class RequestDetailsScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatusBadge() {
+    final Color bgColor;
+    final Color borderColor;
+    final Color textColor;
+    final IconData icon;
+    final String label;
+
+    if (request.isReceived) {
+      bgColor = const Color(0xFFE6F7F5);
+      borderColor = const Color(0xFF80CBC4);
+      textColor = RescueLinkColors.darkTeal;
+      icon = Icons.check_circle_rounded;
+      label = 'Received';
+    } else if (request.isSending) {
+      bgColor = const Color(0xFFE8F0FE);
+      borderColor = const Color(0xFF90CAF9);
+      textColor = const Color(0xFF1976D2);
+      icon = Icons.sync_rounded;
+      label = 'Sending';
+    } else {
+      bgColor = const Color(0xFFFFF4E5);
+      borderColor = const Color(0xFFFFCC80);
+      textColor = const Color(0xFFB76E00);
+      icon = Icons.cloud_off_rounded;
+      label = 'Not sent';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: 1.2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            icon,
+            size: 13,
+            color: textColor,
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              color: textColor,
+            ),
           ),
         ],
       ),
@@ -423,11 +477,13 @@ class RequestDetailsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
 
-          // Contact Number (masked for privacy)
+          // Contact Number (full number entered by user)
           _buildSummaryRow(
             icon: Icons.phone_rounded,
             label: 'Contact',
-            value: request.formattedContactNumber,
+            value: request.contactNumber.trim().isNotEmpty
+                ? request.contactNumber
+                : 'Not provided',
           ),
           const SizedBox(height: 10),
 
@@ -566,196 +622,157 @@ class RequestDetailsScreen extends StatelessWidget {
   }
 
   // ==========================================================================
-  // SECTION D: QR CODE SECTION
+  // SECTION D: QR CODE & MANUAL VERIFICATION CODE
   // ==========================================================================
 
   Widget _buildQrCodeSection() {
-    final codeDigits = request.demoBackupReferenceCode.padLeft(4, '0').split('');
+    final String qrData = (request.toQrPayload() != null && request.toQrPayload()!.trim().isNotEmpty)
+        ? request.toQrPayload()!
+        : 'https://rescuelink.lk/verify?id=${request.displayRequestId}&cat=${Uri.encodeComponent(request.emergencyCategory)}';
+
+    QrImage? qrImage;
+    try {
+      final payload = QrPayload.fromString(qrData);
+      final qrCode = QrCode(payload: payload, errorCorrectLevel: QrErrorCorrectLevel.medium);
+      qrImage = QrImage(qrCode);
+    } catch (_) {
+      // Fallback if encoding issues occur
+    }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFE2E9F0)),
         boxShadow: [
           BoxShadow(
-            color: RescueLinkColors.navy.withValues(alpha: 0.06),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
+            color: RescueLinkColors.navy.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
           ),
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Section Heading
-          const Text(
-            'Demonstration QR Code',
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w900,
-              color: RescueLinkColors.navy,
-            ),
-          ),
-          const SizedBox(height: 4),
-
-          // Caption
-          const Text(
-            'Show this code to first responders or shelter volunteers for quick offline verification.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: Color(0xFF66758D),
-              height: 1.35,
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          // Centered QR Code Container with subtle quiet zone
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFFDCE6EE), width: 1.5),
-              boxShadow: [
-                BoxShadow(
-                  color: RescueLinkColors.navy.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-            ),
-            child: CustomPaint(
-              size: const Size(170, 170),
-              painter: _RescueQrCodePainter(
-                payload: request.toQrPayload(),
+          // Heading: "Request QR Code"
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Request QR Code',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
                 color: RescueLinkColors.navy,
               ),
             ),
           ),
-
-          const SizedBox(height: 18),
-
-          // Demo Backup Reference Code Label
-          const Text(
-            'Demo Backup Reference Code',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF4C5E70),
-              letterSpacing: 0.2,
+          const SizedBox(height: 4),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Show this QR code to emergency responders to verify your request.',
+              style: TextStyle(
+                fontSize: 12.5,
+                color: Color(0xFF66758D),
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
+          const SizedBox(height: 16),
 
-          const SizedBox(height: 8),
-
-          // 4 individual rounded digit boxes with large bold numbers
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: codeDigits.take(4).map((digit) {
-                return Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: 44,
-                  height: 48,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: RescueLinkColors.background,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: RescueLinkColors.darkTeal.withValues(alpha: 0.5),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: RescueLinkColors.navy.withValues(alpha: 0.03),
-                        blurRadius: 4,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                  ),
-                  child: Text(
-                    digit,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
-                      color: RescueLinkColors.navy,
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ==========================================================================
-  // SECTION E: STATUS CARD
-  // ==========================================================================
-
-  Widget _buildStatusCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF3FBFB),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFCCEBF0)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          // QR Code Container - centered, clean white rounded with subtle border & shadow
           Container(
-            width: 36,
-            height: 36,
-            decoration: const BoxDecoration(
-              color: RescueLinkColors.aquaMint,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.info_outline_rounded,
-              color: RescueLinkColors.darkTeal,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Status: Not sent',
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                    color: RescueLinkColors.navy,
-                  ),
-                ),
-                SizedBox(height: 3),
-                Text(
-                  'Your request details are ready — not sent yet.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: RescueLinkColors.darkTeal,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'This emergency request has been prepared locally. It can be verified via the demonstration QR code above or transmitted once network connectivity is restored.',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Color(0xFF4C5E70),
-                    height: 1.35,
-                  ),
+            width: 190,
+            height: 190,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E9F0), width: 1.5),
+              boxShadow: [
+                BoxShadow(
+                  color: RescueLinkColors.navy.withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
+            child: Center(
+              child: qrImage != null
+                  ? CustomPaint(
+                      size: const Size(166, 166),
+                      painter: _RescueQrCodePainter(
+                        qrImage: qrImage,
+                        color: RescueLinkColors.navy,
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ),
+
+          const SizedBox(height: 18),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFEEF2F6)),
+          const SizedBox(height: 14),
+
+          // Manual Code Entry Field Below QR
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Enter Verification Code',
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: RescueLinkColors.navy,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Responder can enter or verify this 4-digit code manually.',
+              style: TextStyle(
+                fontSize: 12,
+                color: Color(0xFF66758D),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Styled editable TextField
+          TextField(
+            controller: _codeController,
+            keyboardType: TextInputType.text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 4,
+              color: RescueLinkColors.navy,
+            ),
+            decoration: InputDecoration(
+              hintText: 'e.g. 4829',
+              hintStyle: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 2,
+                color: Color(0xFF94A3B8),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE2E9F0), width: 1.2),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: RescueLinkColors.darkTeal, width: 1.5),
+              ),
+            ),
           ),
         ],
       ),
@@ -763,7 +780,7 @@ class RequestDetailsScreen extends StatelessWidget {
   }
 
   // ==========================================================================
-  // SECTION F: CONTINUE BUTTON
+  // SECTION E: CONTINUE BUTTON
   // ==========================================================================
 
   Widget _buildContinueButton(BuildContext context) {
@@ -810,81 +827,37 @@ class RequestDetailsScreen extends StatelessWidget {
 }
 
 // ============================================================================
-// DEMO QR CODE CUSTOM PAINTER
+// RESCUE QR CODE PAINTER
 // ============================================================================
 
-/// Clean, self-contained CustomPainter that draws a standard-looking,
-/// high-fidelity 2D QR matrix with finder patterns, timing patterns,
-/// alignment patterns and payload-derived data modules with zero external packages.
+/// Custom painter to cleanly render the QR matrix with RescueLink branding color.
 class _RescueQrCodePainter extends CustomPainter {
-  final String payload;
+  final QrImage qrImage;
   final Color color;
 
   const _RescueQrCodePainter({
-    required this.payload,
+    required this.qrImage,
     required this.color,
   });
 
-  static const int _gridSize = 25;
-
   @override
   void paint(Canvas canvas, Size size) {
-    final moduleSize = size.width / _gridSize;
     final paint = Paint()
       ..color = color
       ..style = PaintingStyle.fill;
 
-    // Build boolean matrix: true = dark module, false = light module
-    final matrix = List.generate(
-      _gridSize,
-      (_) => List<bool>.filled(_gridSize, false),
-    );
+    final moduleCount = qrImage.moduleCount;
+    if (moduleCount == 0) return;
+    final moduleSize = size.width / moduleCount;
 
-    // 1. Draw 3 Finder Patterns (7x7) at (0,0), (0, 18), (18, 0)
-    _stampFinderPattern(matrix, 0, 0);
-    _stampFinderPattern(matrix, 0, _gridSize - 7);
-    _stampFinderPattern(matrix, _gridSize - 7, 0);
-
-    // 2. Timing Patterns at row 6 and col 6
-    for (int i = 7; i < _gridSize - 7; i++) {
-      matrix[6][i] = (i % 2 == 0);
-      matrix[i][6] = (i % 2 == 0);
-    }
-
-    // 3. Alignment Pattern (5x5) at (_gridSize - 9, _gridSize - 9)
-    _stampAlignmentPattern(matrix, _gridSize - 9, _gridSize - 9);
-
-    // 4. Fill remaining data modules deterministically using payload hash/bytes
-    final bytes = utf8.encode(payload);
-    int byteIdx = 0;
-    int bitIdx = 0;
-
-    for (int r = 0; r < _gridSize; r++) {
-      for (int c = 0; c < _gridSize; c++) {
-        // Skip reserved finder pattern regions
-        if (_isReserved(r, c)) continue;
-
-        final currentByte = bytes[byteIdx % bytes.length];
-        final bit = ((currentByte >> (bitIdx % 8)) & 1) == 1;
-
-        // Alternate with coordinate hash for high entropy 2D pattern
-        final coordHash = ((r * 17 + c * 31 + byteIdx * 7) % 3) == 0;
-        matrix[r][c] = bit ^ coordHash;
-
-        bitIdx++;
-        if (bitIdx % 8 == 0) byteIdx++;
-      }
-    }
-
-    // Paint all dark modules
-    for (int r = 0; r < _gridSize; r++) {
-      for (int c = 0; c < _gridSize; c++) {
-        if (matrix[r][c]) {
+    for (int row = 0; row < moduleCount; row++) {
+      for (int col = 0; col < moduleCount; col++) {
+        if (qrImage.isDark(row, col)) {
           final rect = Rect.fromLTWH(
-            c * moduleSize,
-            r * moduleSize,
-            moduleSize - 0.2,
-            moduleSize - 0.2,
+            col * moduleSize,
+            row * moduleSize,
+            moduleSize + 0.05,
+            moduleSize + 0.05,
           );
           canvas.drawRect(rect, paint);
         }
@@ -892,45 +865,8 @@ class _RescueQrCodePainter extends CustomPainter {
     }
   }
 
-  void _stampFinderPattern(List<List<bool>> matrix, int top, int left) {
-    for (int r = 0; r < 7; r++) {
-      for (int c = 0; c < 7; c++) {
-        final isBorder = (r == 0 || r == 6 || c == 0 || c == 6);
-        final isInner = (r >= 2 && r <= 4 && c >= 2 && c <= 4);
-        matrix[top + r][left + c] = isBorder || isInner;
-      }
-    }
-  }
-
-  void _stampAlignmentPattern(List<List<bool>> matrix, int top, int left) {
-    for (int r = 0; r < 5; r++) {
-      for (int c = 0; c < 5; c++) {
-        final isBorder = (r == 0 || r == 4 || c == 0 || c == 4);
-        final isCenter = (r == 2 && c == 2);
-        matrix[top + r][left + c] = isBorder || isCenter;
-      }
-    }
-  }
-
-  bool _isReserved(int r, int c) {
-    // Top-left finder + separator (8x8)
-    if (r < 8 && c < 8) return true;
-    // Top-right finder + separator (8x8)
-    if (r < 8 && c >= _gridSize - 8) return true;
-    // Bottom-left finder + separator (8x8)
-    if (r >= _gridSize - 8 && c < 8) return true;
-    // Timing lines
-    if (r == 6 || c == 6) return true;
-    // Alignment pattern (5x5) at (_gridSize - 9, _gridSize - 9)
-    if (r >= _gridSize - 9 && r < _gridSize - 4 &&
-        c >= _gridSize - 9 && c < _gridSize - 4) {
-      return true;
-    }
-    return false;
-  }
-
   @override
   bool shouldRepaint(covariant _RescueQrCodePainter oldDelegate) {
-    return oldDelegate.payload != payload || oldDelegate.color != color;
+    return oldDelegate.qrImage != qrImage || oldDelegate.color != color;
   }
 }

@@ -1,11 +1,13 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:intl/intl.dart';
 
-/// Strongly-typed data model representing a prepared SOS emergency request in RescueLink LK.
+/// Strongly-typed data model representing an SOS emergency request in RescueLink LK.
+///
+/// Supports local preparation ("Not sent") and dynamic updates from actual backend
+/// responses (serverRequestId, qrPayload, verificationCode, transmissionStatus, acknowledgedAt).
 class RescueRequestModel {
-  /// Unique local reference identifier (e.g., 'RL-DEMO-4829').
+  /// Unique local reference identifier (e.g., 'RL-REQ-4829').
   final String localReferenceId;
 
   /// Server-issued request ID if acknowledged by server (null when unsent).
@@ -21,10 +23,10 @@ class RescueRequestModel {
   final double? latitude;
   final double? longitude;
 
-  /// Number of people affected (optional).
+  /// Number of people affected (optional, preserved for backend schema compatibility).
   final int? affectedPersonCount;
 
-  /// Urgency level (e.g., 'Critical', 'High', 'Medium', 'Low', or null if unprovided).
+  /// Urgency level (optional, preserved for backend schema compatibility).
   final String? urgency;
 
   /// User's description of their situation and need.
@@ -42,11 +44,20 @@ class RescueRequestModel {
   /// Timestamp when the request was prepared locally.
   final DateTime createdAt;
 
-  /// Current transmission status (e.g., 'Not sent', 'Pending', 'Received').
+  /// Current transmission status: 'Not sent', 'Sending', or 'Received'.
   final String transmissionStatus;
 
-  /// 4-digit demo backup verification code (e.g., '4829').
-  final String demoBackupReferenceCode;
+  /// Standards-compliant QR payload issued by the backend (null if unsent/unavailable).
+  final String? qrPayload;
+
+  /// Dynamic 4-digit backup verification code issued by backend (null if unsent/unavailable).
+  final String? verificationCode;
+
+  /// Server acknowledgment timestamp.
+  final DateTime? acknowledgedAt;
+
+  /// Optional backward-compatible fallback code for testing fixtures.
+  final String? demoBackupReferenceCode;
 
   const RescueRequestModel({
     required this.localReferenceId,
@@ -63,11 +74,39 @@ class RescueRequestModel {
     this.photoReference,
     required this.createdAt,
     this.transmissionStatus = 'Not sent',
-    required this.demoBackupReferenceCode,
+    this.qrPayload,
+    this.verificationCode,
+    this.acknowledgedAt,
+    this.demoBackupReferenceCode,
   });
 
+  /// Displays the server-issued request ID when available; otherwise falls back to local reference ID.
+  String get displayRequestId => serverRequestId ?? localReferenceId;
+
   /// True if an image is attached.
-  bool get hasPhoto => (photoBytes != null && photoBytes!.isNotEmpty) || (photoReference != null && photoReference!.isNotEmpty);
+  bool get hasPhoto =>
+      (photoBytes != null && photoBytes!.isNotEmpty) ||
+      (photoReference != null && photoReference!.isNotEmpty);
+
+  /// True if the request has been received/acknowledged by the server.
+  bool get isReceived =>
+      transmissionStatus.toLowerCase() == 'received' || acknowledgedAt != null;
+
+  /// True if the request is currently transmitting.
+  bool get isSending => transmissionStatus.toLowerCase() == 'sending';
+
+  /// True if the request has not yet been transmitted or acknowledged.
+  bool get isNotSent =>
+      !isReceived && !isSending;
+
+  /// Dynamic verification code from backend or fallback fixture code (if any).
+  String? get effectiveVerificationCode =>
+      (verificationCode != null && verificationCode!.trim().isNotEmpty)
+          ? verificationCode
+          : ((demoBackupReferenceCode != null &&
+                  demoBackupReferenceCode!.trim().isNotEmpty)
+              ? demoBackupReferenceCode
+              : null);
 
   /// Returns masked contact number with +94 country code for privacy (e.g. +94 7X XXX XX89).
   String get formattedContactNumber {
@@ -75,7 +114,6 @@ class RescueRequestModel {
     if (cleaned.isEmpty) {
       return 'Not provided';
     }
-    // If standard 9 digits starting with 7
     if (cleaned.length == 9) {
       final prefix = cleaned.substring(0, 1);
       final suffix = cleaned.substring(7);
@@ -107,19 +145,12 @@ class RescueRequestModel {
     }
   }
 
-  /// Non-sensitive demonstration QR code payload.
-  String toQrPayload() {
-    final payload = <String, dynamic>{
-      'DEMO_MODE': true,
-      'ref': localReferenceId,
-      'category': emergencyCategory,
-      'location': location.trim(),
-      'contact': formattedContactNumber,
-      'status': 'NOT_SENT',
-      'createdAt': createdAt.toIso8601String(),
-      'backupCode': demoBackupReferenceCode,
-    };
-    return jsonEncode(payload);
+  /// Returns standard QR code payload without exposing sensitive personal info.
+  String? toQrPayload() {
+    if (qrPayload != null && qrPayload!.trim().isNotEmpty) {
+      return qrPayload;
+    }
+    return null;
   }
 
   RescueRequestModel copyWith({
@@ -137,6 +168,9 @@ class RescueRequestModel {
     String? photoReference,
     DateTime? createdAt,
     String? transmissionStatus,
+    String? qrPayload,
+    String? verificationCode,
+    DateTime? acknowledgedAt,
     String? demoBackupReferenceCode,
   }) {
     return RescueRequestModel(
@@ -154,7 +188,55 @@ class RescueRequestModel {
       photoReference: photoReference ?? this.photoReference,
       createdAt: createdAt ?? this.createdAt,
       transmissionStatus: transmissionStatus ?? this.transmissionStatus,
-      demoBackupReferenceCode: demoBackupReferenceCode ?? this.demoBackupReferenceCode,
+      qrPayload: qrPayload ?? this.qrPayload,
+      verificationCode: verificationCode ?? this.verificationCode,
+      acknowledgedAt: acknowledgedAt ?? this.acknowledgedAt,
+      demoBackupReferenceCode:
+          demoBackupReferenceCode ?? this.demoBackupReferenceCode,
     );
   }
+
+  factory RescueRequestModel.fromJson(Map<String, dynamic> json) {
+    return RescueRequestModel(
+      localReferenceId: json['localReferenceId'] as String? ?? '',
+      serverRequestId: json['serverRequestId'] as String?,
+      emergencyCategory: json['emergencyCategory'] as String? ?? 'Other',
+      location: json['location'] as String? ?? '',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
+      affectedPersonCount: json['affectedPersonCount'] as int?,
+      urgency: json['urgency'] as String?,
+      description: json['description'] as String? ?? '',
+      contactNumber: json['contactNumber'] as String? ?? '',
+      photoReference: json['photoReference'] as String?,
+      createdAt: json['createdAt'] != null
+          ? DateTime.tryParse(json['createdAt'] as String) ?? DateTime.now()
+          : DateTime.now(),
+      transmissionStatus: json['transmissionStatus'] as String? ?? 'Not sent',
+      qrPayload: json['qrPayload'] as String?,
+      verificationCode: json['verificationCode'] as String?,
+      acknowledgedAt: json['acknowledgedAt'] != null
+          ? DateTime.tryParse(json['acknowledgedAt'] as String)
+          : null,
+      demoBackupReferenceCode: json['demoBackupReferenceCode'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'localReferenceId': localReferenceId,
+        if (serverRequestId != null) 'serverRequestId': serverRequestId,
+        'emergencyCategory': emergencyCategory,
+        'location': location,
+        if (latitude != null) 'latitude': latitude,
+        if (longitude != null) 'longitude': longitude,
+        'description': description,
+        'contactNumber': contactNumber,
+        if (photoReference != null) 'photoReference': photoReference,
+        'createdAt': createdAt.toIso8601String(),
+        'transmissionStatus': transmissionStatus,
+        if (qrPayload != null) 'qrPayload': qrPayload,
+        if (verificationCode != null) 'verificationCode': verificationCode,
+        if (acknowledgedAt != null)
+          'acknowledgedAt': acknowledgedAt?.toIso8601String(),
+      };
 }
