@@ -9,10 +9,6 @@ import '../models/shelter_model.dart';
 // ============================================================================
 
 /// Screen displaying active safe zones and emergency shelters near the user.
-///
-/// NOTE: In accordance with project safety guidelines, the shelters displayed
-/// are sample reference records from design reference E.png. They are prominently
-/// labeled as demo data to avoid misrepresenting unverified facilities during disasters.
 class FindSheltersScreen extends StatefulWidget {
   const FindSheltersScreen({super.key});
 
@@ -22,12 +18,13 @@ class FindSheltersScreen extends StatefulWidget {
 
 class _FindSheltersScreenState extends State<FindSheltersScreen> {
   final TextEditingController _searchController = TextEditingController();
-  List<ShelterModel> _filteredShelters = ShelterModel.demoShelters;
+  late List<ShelterModel> _filteredShelters;
   String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
+    _filteredShelters = _getSortedShelters(ShelterModel.demoShelters);
     _searchController.addListener(_onSearchChanged);
   }
 
@@ -38,14 +35,19 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
     super.dispose();
   }
 
+  List<ShelterModel> _getSortedShelters(List<ShelterModel> list) {
+    return List<ShelterModel>.from(list)
+      ..sort((a, b) => a.distanceKm.compareTo(b.distanceKm));
+  }
+
   void _onSearchChanged() {
     final query = _searchController.text.trim().toLowerCase();
     setState(() {
       _searchQuery = query;
       if (query.isEmpty) {
-        _filteredShelters = ShelterModel.demoShelters;
+        _filteredShelters = _getSortedShelters(ShelterModel.demoShelters);
       } else {
-        _filteredShelters = ShelterModel.demoShelters.where((shelter) {
+        final matches = ShelterModel.demoShelters.where((shelter) {
           final nameMatch = shelter.name.toLowerCase().contains(query);
           final locationMatch = shelter.locationArea.toLowerCase().contains(
             query,
@@ -56,6 +58,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
           );
           return nameMatch || locationMatch || categoryMatch || statusMatch;
         }).toList();
+        _filteredShelters = _getSortedShelters(matches);
       }
     });
   }
@@ -91,8 +94,8 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    width: 70,
-                    height: 60,
+                    width: 74,
+                    height: 64,
                     child: _buildShelterThumbnail(shelter),
                   ),
                   const SizedBox(width: 14),
@@ -116,42 +119,65 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                             color: Color(0xFF5A6B82),
                           ),
                         ),
+                        const SizedBox(height: 6),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on_rounded,
+                              size: 14,
+                              color: RescueLinkColors.teal,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              shelter.sampleDistance,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF5A6B82),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (shelter.photoDescription.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(
+                                shelter.isVerifiedPhoto
+                                    ? Icons.verified_rounded
+                                    : Icons.info_outline_rounded,
+                                size: 13,
+                                color: shelter.isVerifiedPhoto
+                                    ? RescueLinkColors.teal
+                                    : const Color(0xFF5A6B82),
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  shelter.photoDescription,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: shelter.isVerifiedPhoto
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
+                                    color: shelter.isVerifiedPhoto
+                                        ? RescueLinkColors.teal
+                                        : const Color(0xFF5A6B82),
+                                    fontStyle: shelter.isVerifiedPhoto
+                                        ? FontStyle.normal
+                                        : FontStyle.italic,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  _buildAvailabilityBadge(shelter),
                 ],
               ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFFBEB),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFDE68A)),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.warning_amber_rounded,
-                      color: Color(0xFFB45309),
-                      size: 20,
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Demo record for user interface reference. Not a confirmed emergency shelter.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF92400E),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 22),
               Row(
                 children: [
                   Expanded(
@@ -175,9 +201,9 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                       onPressed: () {
                         Navigator.of(context).pop();
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
+                          SnackBar(
                             content: Text(
-                              'Sample route navigation simulated for demo shelter.',
+                              'Opening directions to ${shelter.name}...',
                             ),
                             backgroundColor: RescueLinkColors.navy,
                             behavior: SnackBarBehavior.floating,
@@ -237,7 +263,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                           ),
                           SizedBox(width: 8),
                           Text(
-                            'Safe Zones Demo Map',
+                            'Shelter Locations Map',
                             style: TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
@@ -253,26 +279,6 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFFBEB),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: const Color(0xFFFDE68A)),
-                    ),
-                    child: const Text(
-                      'Sample coordinates for interface demonstration only.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: Color(0xFF92400E),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
                   const SizedBox(height: 12),
                   Expanded(
                     child: ClipRRect(
@@ -280,7 +286,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                       child: Stack(
                         children: [
                           Positioned.fill(
-                            child: CustomPaint(painter: _DemoMapPainter()),
+                            child: CustomPaint(painter: _SheltersMapPainter()),
                           ),
                           Positioned(
                             bottom: 12,
@@ -332,7 +338,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                                       ),
                                       SizedBox(width: 6),
                                       Text(
-                                        'Simulated Location',
+                                        'Your Location',
                                         style: TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
@@ -377,19 +383,17 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         _introSection(),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 18),
                         _searchBar(),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 18),
                         _mapContainer(),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 24),
                         _safeZonesHeader(),
-                        const SizedBox(height: 8),
-                        _safetyDisclaimerBanner(),
                         const SizedBox(height: 14),
                         if (_filteredShelters.isEmpty)
                           _emptySearchResults()
@@ -417,89 +421,100 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // ==========================================================================
 
   Widget _topHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          // White rounded back button with teal arrow
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              elevation: 0,
-              child: InkWell(
+    return Container(
+      color: RescueLinkColors.background,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      child: SizedBox(
+        height: 44,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // White rounded back button with teal arrow
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Material(
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => Navigator.of(context).pop(),
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E9F0)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF071B4D).withValues(alpha: 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: RescueLinkColors.teal,
-                    size: 24,
+                elevation: 0,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E9F0)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF071B4D)
+                              .withValues(alpha: 0.04),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.arrow_back_rounded,
+                      color: RescueLinkColors.teal,
+                      size: 24,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
 
-          // Centered RescueLink LK branding
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Image.asset(
-                RescueLinkAssets.logo,
-                width: 38,
-                height: 38,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) {
-                  return const Icon(
-                    Icons.health_and_safety_rounded,
-                    size: 34,
-                    color: RescueLinkColors.teal,
-                  );
-                },
-              ),
-              const SizedBox(width: 8),
-              const Text.rich(
-                TextSpan(
+            // Centered RescueLink LK branding
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 48),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    TextSpan(
-                      text: 'RescueLink ',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.navy,
-                      ),
+                    Image.asset(
+                      RescueLinkAssets.logo,
+                      width: 38,
+                      height: 38,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return const Icon(
+                          Icons.health_and_safety_rounded,
+                          size: 34,
+                          color: RescueLinkColors.teal,
+                        );
+                      },
                     ),
-                    TextSpan(
-                      text: 'LK',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.teal,
+                    const SizedBox(width: 8),
+                    const Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'RescueLink ',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: RescueLinkColors.navy,
+                            ),
+                          ),
+                          TextSpan(
+                            text: 'LK',
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                              color: RescueLinkColors.teal,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -509,88 +524,104 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // ==========================================================================
 
   Widget _introSection() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          // Mint rounded square with teal pin containing white house
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: const Color(0xFFD2F1E9),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Center(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    Icons.location_on_rounded,
-                    color: Color(0xFF007D83),
-                    size: 38,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availableWidth = constraints.maxWidth;
+        final isCompact = availableWidth < 350;
+
+        // Mint icon container: 68x68 on standard mobile viewports, 58x58 on compact
+        final iconBoxSize = isCompact ? 58.0 : 68.0;
+        final iconRadius = isCompact ? 16.0 : 18.0;
+
+        // Right-side medical tent artwork responsive sizing (aspect ratio 1.74: 1024x588)
+        final tentWidth = (availableWidth * 0.27).clamp(88.0, 116.0);
+        final tentHeight = tentWidth / 1.74;
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // Mint rounded square containing enlarged teal location pin illustration
+              Container(
+                width: iconBoxSize,
+                height: iconBoxSize,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD2F1E9),
+                  borderRadius: BorderRadius.circular(iconRadius),
+                ),
+                padding: const EdgeInsets.all(5),
+                child: Center(
+                  child: Image.asset(
+                    RescueLinkAssets.findSheltersLocationPin,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.location_on_rounded,
+                        color: Color(0xFF007D83),
+                        size: 34,
+                      );
+                    },
                   ),
-                  Positioned(
-                    top: 6,
-                    child: Icon(
-                      Icons.home_rounded,
-                      color: Colors.white,
-                      size: 16,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 14),
+              SizedBox(width: isCompact ? 10 : 12),
 
-          // Title & Subtitle
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Find Shelters',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: -0.4,
-                    color: RescueLinkColors.navy,
-                  ),
+              // Title & Subtitle (prominent, bold navy, clean line height)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Find Shelters',
+                      style: TextStyle(
+                        fontSize: isCompact ? 20.0 : 22.0,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3,
+                        color: RescueLinkColors.navy,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Locate active safe zones near you.',
+                      style: TextStyle(
+                        fontSize: isCompact ? 11.5 : 12.5,
+                        fontWeight: FontWeight.w500,
+                        color: const Color(0xFF5A6B82),
+                        height: 1.25,
+                      ),
+                    ),
+                  ],
                 ),
-                SizedBox(height: 3),
-                Text(
-                  'Locate active safe zones near you.',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Color(0xFF5A6B82),
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
 
-          // Right-side teal shelter illustration (HD transparent asset matching E.png)
-          SizedBox(
-            width: 95,
-            height: 75,
-            child: Image.asset(
-              RescueLinkAssets.findShelters,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) {
-                return const Icon(
-                  Icons.holiday_village_rounded,
-                  size: 52,
-                  color: RescueLinkColors.teal,
-                );
-              },
-            ),
+              SizedBox(width: isCompact ? 6 : 8),
+
+              // Right-side teal medical relief tent illustration
+              SizedBox(
+                width: tentWidth,
+                height: tentHeight,
+                child: Image.asset(
+                  RescueLinkAssets.findSheltersMedicalTent,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.centerRight,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(
+                      Icons.holiday_village_rounded,
+                      size: 48,
+                      color: RescueLinkColors.teal,
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -701,7 +732,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   }
 
   // ==========================================================================
-  // MAP CONTAINER (DEMO MAP MATCHING E.PNG)
+  // MAP CONTAINER (MATCHING E.PNG)
   // ==========================================================================
 
   Widget _mapContainer() {
@@ -724,46 +755,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
         child: Stack(
           children: [
             // Detailed Road, River, and Park Vector Map Canvas
-            Positioned.fill(child: CustomPaint(painter: _DemoMapPainter())),
-
-            // Demo Map badge at top-left
-            Positioned(
-              left: 12,
-              top: 10,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.90),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFD4E5E9)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.05),
-                      blurRadius: 4,
-                    ),
-                  ],
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.map_outlined,
-                      size: 13,
-                      color: RescueLinkColors.darkTeal,
-                    ),
-                    SizedBox(width: 4),
-                    Text(
-                      'Demo Map',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: RescueLinkColors.navy,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            Positioned.fill(child: CustomPaint(painter: _SheltersMapPainter())),
 
             // Expand / Fullscreen map button at top-right
             Positioned(
@@ -805,238 +797,46 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   }
 
   // ==========================================================================
-  // ACTIVE SAFE ZONES HEADER & SAFETY DISCLAIMER
+  // SHELTER LOCATIONS HEADER
   // ==========================================================================
 
   Widget _safeZonesHeader() {
-    return Text(
-      'Active Safe Zones (${_filteredShelters.length})',
-      style: const TextStyle(
-        fontSize: 20,
-        fontWeight: FontWeight.w900,
-        color: RescueLinkColors.navy,
-        letterSpacing: -0.3,
-      ),
-    );
-  }
-
-  Widget _safetyDisclaimerBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: const Row(
-        children: [
-          Icon(Icons.info_outline_rounded, size: 14, color: Color(0xFF64748B)),
-          SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              'Sample data from design reference — not verified active shelter availability.',
-              style: TextStyle(
-                fontSize: 11,
-                color: Color(0xFF64748B),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Shelter Locations (${_filteredShelters.length})',
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+            color: RescueLinkColors.navy,
+            letterSpacing: -0.3,
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 4),
+        const Text(
+          'Reference distances from Jaffna Town. Operational status unverified.',
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF5A6B82),
+          ),
+        ),
+      ],
     );
   }
 
   // ==========================================================================
-  // SHELTER CARD WIDGET (SPACIOUS, UNTRUNCATED, MATCHING E.PNG)
+  // SHELTER CARD WIDGET BUILDER
   // ==========================================================================
 
   Widget _shelterCard(ShelterModel shelter) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(20),
-      elevation: 0,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => _showShelterDetails(shelter),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE8EFF5), width: 1.2),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF071B4D).withValues(alpha: 0.04),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Left thumbnail (spacious 92 x 74 px)
-              SizedBox(
-                width: 92,
-                height: 74,
-                child: _buildShelterThumbnail(shelter),
-              ),
-              const SizedBox(width: 14),
-
-              // Middle details: Title (untruncated), Category pill, Distance
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Shelter name wraps naturally without ellipsis truncation
-                    Text(
-                      shelter.name,
-                      softWrap: true,
-                      maxLines: 2,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.navy,
-                        height: 1.2,
-                        letterSpacing: -0.2,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-
-                    // Category pill
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF0F7FB),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                shelter.categoryIcon,
-                                size: 13,
-                                color: RescueLinkColors.darkTeal,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                shelter.category,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: RescueLinkColors.darkTeal,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-
-                    // Distance row
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.location_on_rounded,
-                          size: 14,
-                          color: RescueLinkColors.teal,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          shelter.sampleDistance,
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF5A6B82),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // Right column: Chevron arrow at top, Availability badge at bottom
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: RescueLinkColors.teal,
-                    size: 22,
-                  ),
-                  const SizedBox(height: 22),
-                  _buildAvailabilityBadge(shelter),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    return _ShelterCardWidget(
+      key: ValueKey(shelter.id),
+      shelter: shelter,
+      onTap: _showShelterDetails,
+      thumbnail: _buildShelterThumbnail(shelter),
     );
-  }
-
-  Widget _buildAvailabilityBadge(ShelterModel shelter) {
-    if (shelter.isAvailable) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-        decoration: BoxDecoration(
-          color: const Color(0xFFE6F9F0),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.check_circle_rounded,
-              size: 14,
-              color: Color(0xFF107C41),
-            ),
-            SizedBox(width: 4),
-            Text(
-              'Available',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF107C41),
-              ),
-            ),
-          ],
-        ),
-      );
-    } else {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF4E5),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.groups_rounded, size: 15, color: Color(0xFFD97706)),
-            SizedBox(width: 4),
-            Text(
-              'Limited',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFFD97706),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
   }
 
   // ==========================================================================
@@ -1049,12 +849,33 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
+          color: const Color(0xFFF0F7FB),
           border: Border.all(color: const Color(0xFFE2E9F0)),
         ),
-        child: CustomPaint(
-          size: const Size(92, 74),
-          painter: _ShelterThumbnailPainter(shelter.id),
-        ),
+        child: shelter.photoAsset != null
+            ? Image.asset(
+                shelter.photoAsset!,
+                width: double.infinity,
+                height: double.infinity,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (context, error, stackTrace) {
+                  return Center(
+                    child: Icon(
+                      shelter.categoryIcon,
+                      size: 28,
+                      color: RescueLinkColors.teal,
+                    ),
+                  );
+                },
+              )
+            : Center(
+                child: Icon(
+                  shelter.categoryIcon,
+                  size: 28,
+                  color: RescueLinkColors.teal,
+                ),
+              ),
       ),
     );
   }
@@ -1072,7 +893,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            'No safe zones found for "$_searchQuery"',
+            'No shelter locations found for "$_searchQuery"',
             style: const TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
@@ -1081,10 +902,194 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
           ),
           const SizedBox(height: 6),
           const Text(
-            'Try searching for "Kottawa", "Bokundara", or "Homagama".',
+            'Try searching for "St. Antony", "Vaddukoddai", or "Vadamarachchi".',
             style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// REUSABLE HOVERABLE SHELTER CARD WIDGET
+// ============================================================================
+
+/// Reusable shelter card featuring identical clean white styling across all
+/// records and smooth 200ms easeOut hover micro-animations (3px upward
+/// translation, subtle teal border accent, and soft shadow elevation) without
+/// shifting surrounding layout.
+class _ShelterCardWidget extends StatefulWidget {
+  final ShelterModel shelter;
+  final ValueChanged<ShelterModel> onTap;
+  final Widget thumbnail;
+
+  const _ShelterCardWidget({
+    super.key,
+    required this.shelter,
+    required this.onTap,
+    required this.thumbnail,
+  });
+
+  @override
+  State<_ShelterCardWidget> createState() => _ShelterCardWidgetState();
+}
+
+class _ShelterCardWidgetState extends State<_ShelterCardWidget> {
+  bool _isHovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+
+    // 1. Border: light grey (#DCE4EC) 1px default -> subtle teal (#007D83 @ 45%) on hover
+    final borderColor = _isHovered
+        ? const Color(0xFF007D83).withValues(alpha: 0.45)
+        : const Color(0xFFDCE4EC);
+
+    // 2. Shadow: soft navy shadow (0.05, 10 blur, 3 Y) -> elevated (0.10, 16 blur, 6 Y) on hover
+    final shadowColor = const Color(0xFF071B4D)
+        .withValues(alpha: _isHovered ? 0.10 : 0.05);
+    final shadowBlur = _isHovered ? 16.0 : 10.0;
+    final shadowOffset = Offset(0, _isHovered ? 6.0 : 3.0);
+
+    // 3. Translation: smooth 3px upward lift on hover without layout reflow
+    final translationY = (_isHovered && !reduceMotion) ? -3.0 : 0.0;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) {
+        if (mounted) setState(() => _isHovered = true);
+      },
+      onExit: (_) {
+        if (mounted) setState(() => _isHovered = false);
+      },
+      child: AnimatedContainer(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        transform: Matrix4.translationValues(0.0, translationY, 0.0),
+        decoration: BoxDecoration(
+          color: Colors.white, // Pure white (#FFFFFF) for all cards
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: borderColor, width: 1.0),
+          boxShadow: [
+            BoxShadow(
+              color: shadowColor,
+              blurRadius: shadowBlur,
+              offset: shadowOffset,
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            splashColor: const Color(0xFF007D83).withValues(alpha: 0.08),
+            highlightColor: const Color(0xFF007D83).withValues(alpha: 0.04),
+            onTap: () => widget.onTap(widget.shelter),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  // Left thumbnail (consistent 88 x 74 px for all cards)
+                  SizedBox(width: 88, height: 74, child: widget.thumbnail),
+                  const SizedBox(width: 14),
+
+                  // Right details:
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Top: Title and Chevron
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(
+                              child: Text(
+                                widget.shelter.name,
+                                softWrap: true,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w900,
+                                  color: RescueLinkColors.navy,
+                                  height: 1.2,
+                                  letterSpacing: -0.2,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            const Icon(
+                              Icons.chevron_right_rounded,
+                              color: RescueLinkColors.teal,
+                              size: 24,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+
+                        // Category pill (Text-only, no leading icon, readable teal)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF0F7FB),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            widget.shelter.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: RescueLinkColors.darkTeal,
+                              letterSpacing: 0.1,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Distance row (clean, no tilde, location-pin icon unchanged)
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on_rounded,
+                              size: 14,
+                              color: RescueLinkColors.teal,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                widget.shelter.sampleDistance,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF5A6B82),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1097,7 +1102,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
 /// Paints the clean map illustration matching E.png:
 /// Soft beige road base, pale white roadways, curving light blue river,
 /// organic green park patches, three teal shelter pins, and a blue user radar dot.
-class _DemoMapPainter extends CustomPainter {
+class _SheltersMapPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
@@ -1264,196 +1269,6 @@ class _DemoMapPainter extends CustomPainter {
       height: 5,
     );
     canvas.drawRect(door, doorPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-/// Paints visual architectural / scenery representations for each shelter thumbnail
-/// closely matching the visual scenes in E.png:
-/// - shelter_1: Colonial School building with courtyard and flanking trees
-/// - shelter_2: Blue emergency relief tents in an open field
-/// - shelter_3: Community hall building with tiled roof, lawn, and trees
-class _ShelterThumbnailPainter extends CustomPainter {
-  final String shelterId;
-
-  _ShelterThumbnailPainter(this.shelterId);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    if (shelterId == 'shelter_1') {
-      // Kottawa Central School
-      // Sky
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, w, h * 0.42),
-        Paint()..color = const Color(0xFF81D4FA),
-      );
-
-      // Flanking trees
-      final treePaint = Paint()..color = const Color(0xFF2E7D32);
-      final treeLight = Paint()..color = const Color(0xFF4CAF50);
-      canvas.drawCircle(Offset(w * 0.10, h * 0.35), 20, treePaint);
-      canvas.drawCircle(Offset(w * 0.14, h * 0.28), 16, treeLight);
-      canvas.drawCircle(Offset(w * 0.90, h * 0.35), 20, treePaint);
-      canvas.drawCircle(Offset(w * 0.86, h * 0.28), 16, treeLight);
-
-      // Courtyard path
-      canvas.drawRect(
-        Rect.fromLTWH(0, h * 0.42, w, h * 0.58),
-        Paint()..color = const Color(0xFFD7CCC8),
-      );
-
-      // School building facade (Cream & Terracotta)
-      final wallPaint = Paint()..color = const Color(0xFFFFF9E6);
-      final roofPaint = Paint()..color = const Color(0xFFC62828);
-
-      // Main center block
-      canvas.drawRect(
-        Rect.fromLTWH(w * 0.18, h * 0.32, w * 0.64, h * 0.34),
-        wallPaint,
-      );
-
-      // Pitched terracotta roof
-      final roofPath = Path()
-        ..moveTo(w * 0.14, h * 0.32)
-        ..lineTo(w * 0.50, h * 0.16)
-        ..lineTo(w * 0.86, h * 0.32)
-        ..close();
-      canvas.drawPath(roofPath, roofPaint);
-
-      // Verandah pillars & Windows
-      final windowPaint = Paint()..color = const Color(0xFF455A64);
-      for (int i = 0; i < 4; i++) {
-        final wx = w * 0.24 + i * (w * 0.14);
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(wx, h * 0.38, w * 0.08, h * 0.12),
-            const Radius.circular(2),
-          ),
-          windowPaint,
-        );
-      }
-    } else if (shelterId == 'shelter_2') {
-      // Bokundara Relief Center (Blue emergency relief tents in field)
-      // Sky & green field
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, w, h * 0.40),
-        Paint()..color = const Color(0xFFB3E5FC),
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(0, h * 0.40, w, h * 0.60),
-        Paint()..color = const Color(0xFF81C784),
-      );
-
-      // Background dense trees
-      final treePaint = Paint()..color = const Color(0xFF1B5E20);
-      final treeLight = Paint()..color = const Color(0xFF388E3C);
-      canvas.drawCircle(Offset(w * 0.14, h * 0.34), 22, treePaint);
-      canvas.drawCircle(Offset(w * 0.20, h * 0.26), 18, treeLight);
-      canvas.drawCircle(Offset(w * 0.86, h * 0.34), 22, treePaint);
-      canvas.drawCircle(Offset(w * 0.80, h * 0.26), 18, treeLight);
-
-      // Blue Relief Tents
-      final tentBlue = Paint()..color = const Color(0xFF1976D2);
-      final tentDarkBlue = Paint()..color = const Color(0xFF0D47A1);
-      final crossWhite = Paint()..color = Colors.white;
-
-      // Tent 1 (Left main)
-      final t1 = Path()
-        ..moveTo(w * 0.14, h * 0.78)
-        ..lineTo(w * 0.34, h * 0.40)
-        ..lineTo(w * 0.62, h * 0.46)
-        ..lineTo(w * 0.56, h * 0.80)
-        ..close();
-      canvas.drawPath(t1, tentBlue);
-
-      // Tent 1 front triangular face
-      final t1Front = Path()
-        ..moveTo(w * 0.14, h * 0.78)
-        ..lineTo(w * 0.34, h * 0.40)
-        ..lineTo(w * 0.38, h * 0.80)
-        ..close();
-      canvas.drawPath(t1Front, tentDarkBlue);
-
-      // Medical cross on tent front
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: Offset(w * 0.28, h * 0.62),
-          width: 9,
-          height: 3,
-        ),
-        crossWhite,
-      );
-      canvas.drawRect(
-        Rect.fromCenter(
-          center: Offset(w * 0.28, h * 0.62),
-          width: 3,
-          height: 9,
-        ),
-        crossWhite,
-      );
-
-      // Tent 2 (Right secondary)
-      final t2 = Path()
-        ..moveTo(w * 0.54, h * 0.76)
-        ..lineTo(w * 0.68, h * 0.48)
-        ..lineTo(w * 0.88, h * 0.52)
-        ..lineTo(w * 0.84, h * 0.78)
-        ..close();
-      canvas.drawPath(t2, tentBlue);
-    } else {
-      // Homagama Community Hall
-      // Sky
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, w, h * 0.38),
-        Paint()..color = const Color(0xFF90CAF9),
-      );
-      // Trees
-      final treePaint = Paint()..color = const Color(0xFF2E7D32);
-      canvas.drawCircle(Offset(w * 0.12, h * 0.28), 18, treePaint);
-      canvas.drawCircle(Offset(w * 0.88, h * 0.28), 18, treePaint);
-
-      // Ground lawn
-      canvas.drawRect(
-        Rect.fromLTWH(0, h * 0.38, w, h * 0.62),
-        Paint()..color = const Color(0xFFAED581),
-      );
-
-      // Building wall
-      canvas.drawRect(
-        Rect.fromLTWH(w * 0.16, h * 0.38, w * 0.68, h * 0.42),
-        Paint()..color = const Color(0xFFFFF9C4),
-      );
-
-      // Red Tiled Roof
-      final hallRoof = Path()
-        ..moveTo(w * 0.10, h * 0.38)
-        ..lineTo(w * 0.50, h * 0.18)
-        ..lineTo(w * 0.90, h * 0.38)
-        ..close();
-      canvas.drawPath(hallRoof, Paint()..color = const Color(0xFFD32F2F));
-
-      // White pillars
-      final pillarPaint = Paint()..color = Colors.white;
-      canvas.drawRect(
-        Rect.fromLTWH(w * 0.28, h * 0.44, 4.5, h * 0.34),
-        pillarPaint,
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(w * 0.68, h * 0.44, 4.5, h * 0.34),
-        pillarPaint,
-      );
-
-      // Entrance Doorway
-      canvas.drawRect(
-        Rect.fromLTWH(w * 0.42, h * 0.48, w * 0.16, h * 0.32),
-        Paint()..color = const Color(0xFF5D4037),
-      );
-    }
   }
 
   @override

@@ -56,4 +56,3 @@ class NearFixAssets {
     return serviceTapRepair3D;
   }
 }
-

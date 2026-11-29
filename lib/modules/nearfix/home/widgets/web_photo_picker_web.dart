@@ -41,4 +41,3 @@ Future<Uint8List?> pickImageFromBrowser() async {
 
   return completer.future;
 }
-

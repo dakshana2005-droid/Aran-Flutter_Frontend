@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../../providers/models/transport_fee_model.dart';
+import '../../providers/repositories/transport_fee_repository.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// In-memory store for provider services preview state.
@@ -59,18 +61,32 @@ class _ServiceOption {
   });
 }
 
-/// Screen: My Services (Provider Preview)
+/// Navigation tabs on the My Services screen.
+enum _MyServicesTab {
+  services,
+  transportFees,
+}
+
+/// Screen: My Services (Provider Preview & Configuration)
 ///
-/// Closely matches the reference design:
-/// - Circular back button returning to Profile screen
-/// - Centered "My Services" title with active "Services" tab indicator
-/// - Select Your Services section with 6 selectable rows:
-///   Plumbing, Electrical Work, AC Service & Repair, Home Appliances, Carpentry, Painting
-/// - Years of Experience rounded dropdown selector
-/// - About You multiline bio input with 500-char limit and live character counter
-/// - Full-width orange-to-gold gradient Save button with validation
+/// Contains two interactive tabs:
+/// 1. Services Tab:
+///    - Select Your Services section (6 selectable services)
+///    - Years of Experience rounded dropdown selector
+///    - About You multiline bio input with live character counter
+///    - Save Services button with validation
+/// 2. Transport Fees Tab:
+///    - 3 Selectable transport fee options: Free Transport, Fixed Fee, Distance-Based Fee
+///    - Input fields for fixed or base/per-km fee amounts
+///    - Example distance slider & dynamic estimated transport fee calculation
+///    - Local persistence & Save Transport Fees button
 class MyServicesScreen extends StatefulWidget {
-  const MyServicesScreen({super.key});
+  final String providerId;
+
+  const MyServicesScreen({
+    super.key,
+    this.providerId = 'ravi_ac_01',
+  });
 
   @override
   State<MyServicesScreen> createState() => _MyServicesScreenState();
@@ -131,23 +147,65 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     'More than 10 years',
   ];
 
+  _MyServicesTab _selectedTab = _MyServicesTab.services;
+
+  // Services tab state
   late Set<String> _selectedServices;
   late String _selectedExperience;
   late final TextEditingController _bioController;
 
+  // Transport Fees tab state
+  late TransportFeeType _selectedFeeType;
+  late final TextEditingController _fixedFeeController;
+  late final TextEditingController _baseFeeController;
+  late final TextEditingController _chargePerKmController;
+  double _previewDistance = 15.0;
+
   @override
   void initState() {
     super.initState();
+    // Initialize services state
     _selectedServices = Set<String>.from(DemoServicesStore.selectedServices);
-    _selectedExperience = _experienceChoices.contains(DemoServicesStore.experience)
-        ? DemoServicesStore.experience
-        : '5 - 10 years';
+    _selectedExperience =
+        _experienceChoices.contains(DemoServicesStore.experience)
+            ? DemoServicesStore.experience
+            : '5 - 10 years';
     _bioController = TextEditingController(text: DemoServicesStore.bio);
+
+    // Initialize transport fees state from repository for the provider
+    final transportSettings =
+        TransportFeeRepository.instance.getSettings(widget.providerId);
+    _selectedFeeType = transportSettings.feeType;
+
+    _fixedFeeController = TextEditingController(
+      text: transportSettings.fixedFee > 0
+          ? (transportSettings.fixedFee % 1 == 0
+              ? transportSettings.fixedFee.toInt().toString()
+              : transportSettings.fixedFee.toString())
+          : '350',
+    );
+    _baseFeeController = TextEditingController(
+      text: transportSettings.baseFee > 0
+          ? (transportSettings.baseFee % 1 == 0
+              ? transportSettings.baseFee.toInt().toString()
+              : transportSettings.baseFee.toString())
+          : '200',
+    );
+    _chargePerKmController = TextEditingController(
+      text: transportSettings.chargePerKm > 0
+          ? (transportSettings.chargePerKm % 1 == 0
+              ? transportSettings.chargePerKm.toInt().toString()
+              : transportSettings.chargePerKm.toString())
+          : '50',
+    );
   }
 
   @override
   void dispose() {
     _bioController.dispose();
+    _fixedFeeController.dispose();
+    _baseFeeController.dispose();
+    _chargePerKmController.dispose();
     super.dispose();
   }
 
@@ -161,27 +219,10 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     });
   }
 
-  void _handleSave() {
+  void _handleSaveServices() {
     final l10n = NearFixLocalizations.of(context);
     if (_selectedServices.isEmpty) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _darkNavy,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          content: Text(
-            l10n.errSelectAtLeastOneService,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      _showErrorSnackBar(l10n.errSelectAtLeastOneService);
       return;
     }
 
@@ -192,6 +233,84 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
       newBio: _bioController.text,
     );
 
+    _showSuccessSnackBar(l10n.msgServicesSavedSuccess);
+    Navigator.of(context).pop(true);
+  }
+
+  void _handleSaveTransportFees() {
+    final l10n = NearFixLocalizations.of(context);
+
+    double parsedFixed = 0.0;
+    double parsedBase = 0.0;
+    double parsedChargePerKm = 0.0;
+
+    if (_selectedFeeType == TransportFeeType.fixed) {
+      final text = _fixedFeeController.text.trim();
+      if (text.isEmpty) {
+        _showErrorSnackBar(l10n.errEmptyAmount);
+        return;
+      }
+      final parsed = double.tryParse(text);
+      if (parsed == null || parsed < 0) {
+        _showErrorSnackBar(l10n.errInvalidAmount);
+        return;
+      }
+      parsedFixed = parsed;
+    } else if (_selectedFeeType == TransportFeeType.distanceBased) {
+      final baseText = _baseFeeController.text.trim();
+      final kmText = _chargePerKmController.text.trim();
+
+      if (baseText.isEmpty || kmText.isEmpty) {
+        _showErrorSnackBar(l10n.errEmptyAmount);
+        return;
+      }
+      final parsedB = double.tryParse(baseText);
+      final parsedKm = double.tryParse(kmText);
+
+      if (parsedB == null || parsedB < 0 || parsedKm == null || parsedKm < 0) {
+        _showErrorSnackBar(l10n.errInvalidAmount);
+        return;
+      }
+      parsedBase = parsedB;
+      parsedChargePerKm = parsedKm;
+    }
+
+    // Save settings associated with current provider
+    final updatedSettings = TransportFeeSettings(
+      providerId: widget.providerId,
+      feeType: _selectedFeeType,
+      fixedFee: parsedFixed,
+      baseFee: parsedBase,
+      chargePerKm: parsedChargePerKm,
+    );
+
+    TransportFeeRepository.instance.saveSettings(updatedSettings);
+
+    _showSuccessSnackBar(l10n.msgTransportFeesSavedSuccess);
+  }
+
+  void _showErrorSnackBar(String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: _darkNavy,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        content: Text(
+          message,
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _showSuccessSnackBar(String message) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -201,11 +320,12 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         content: Row(
           children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
+            const Icon(Icons.check_circle_rounded,
+                color: Colors.white, size: 20),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                l10n.msgServicesSavedSuccess,
+                message,
                 style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w600,
@@ -218,8 +338,23 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
+  }
 
-    Navigator.of(context).pop(true);
+  /// Calculates preview fee for the example distance reusing TransportFeeSettings.
+  double get _calculatedPreviewFee {
+    final fixedVal = double.tryParse(_fixedFeeController.text.trim()) ?? 0.0;
+    final baseVal = double.tryParse(_baseFeeController.text.trim()) ?? 0.0;
+    final perKmVal = double.tryParse(_chargePerKmController.text.trim()) ?? 0.0;
+
+    final currentSettings = TransportFeeSettings(
+      providerId: widget.providerId,
+      feeType: _selectedFeeType,
+      fixedFee: fixedVal,
+      baseFee: baseVal,
+      chargePerKm: perKmVal,
+    );
+
+    return currentSettings.calculateFee(_previewDistance);
   }
 
   @override
@@ -237,18 +372,9 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildSelectServicesSection(l10n),
-                      const SizedBox(height: 22),
-                      _buildExperienceSection(l10n),
-                      const SizedBox(height: 22),
-                      _buildAboutYouSection(l10n),
-                      const SizedBox(height: 28),
-                      _buildSaveButton(context, l10n),
-                    ],
-                  ),
+                  child: _selectedTab == _MyServicesTab.services
+                      ? _buildServicesTabBody(l10n)
+                      : _buildTransportFeesTabBody(l10n),
                 ),
               ),
             ],
@@ -305,25 +431,81 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           ),
         ),
         const SizedBox(height: 10),
-        // Active Services Tab Indicator
-        Column(
-          mainAxisSize: MainAxisSize.min,
+        // Interactive Two-Tab Header: Services & Transport Fees
+        Row(
           children: [
-            Text(
-              l10n.services,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: _primaryOrange,
+            Expanded(
+              child: GestureDetector(
+                key: const Key('tab_services'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (_selectedTab != _MyServicesTab.services) {
+                    setState(() => _selectedTab = _MyServicesTab.services);
+                  }
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.services,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: _selectedTab == _MyServicesTab.services
+                            ? _primaryOrange
+                            : _slateGrey,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      height: 3.5,
+                      width: 140,
+                      decoration: BoxDecoration(
+                        color: _selectedTab == _MyServicesTab.services
+                            ? _primaryOrange
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 6),
-            Container(
-              width: 140,
-              height: 3.5,
-              decoration: BoxDecoration(
-                color: _primaryOrange,
-                borderRadius: BorderRadius.circular(2),
+            Expanded(
+              child: GestureDetector(
+                key: const Key('tab_transport_fees'),
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (_selectedTab != _MyServicesTab.transportFees) {
+                    setState(() => _selectedTab = _MyServicesTab.transportFees);
+                  }
+                },
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      l10n.transportFees,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: _selectedTab == _MyServicesTab.transportFees
+                            ? _primaryOrange
+                            : _slateGrey,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      height: 3.5,
+                      width: 140,
+                      decoration: BoxDecoration(
+                        color: _selectedTab == _MyServicesTab.transportFees
+                            ? _primaryOrange
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -333,6 +515,28 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           height: 1,
           thickness: 1,
           color: const Color(0xFFE2E8F0).withValues(alpha: 0.7),
+        ),
+      ],
+    );
+  }
+
+  // -------------------------------------------------------------
+  // TAB 1: SERVICES (PRESERVED IMPLEMENTATION)
+  // -------------------------------------------------------------
+  Widget _buildServicesTabBody(NearFixLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSelectServicesSection(l10n),
+        const SizedBox(height: 22),
+        _buildExperienceSection(l10n),
+        const SizedBox(height: 22),
+        _buildAboutYouSection(l10n),
+        const SizedBox(height: 28),
+        _buildSaveButton(
+          label: l10n.save,
+          onTap: _handleSaveServices,
+          key: const Key('btn_save_services'),
         ),
       ],
     );
@@ -372,7 +576,11 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     );
   }
 
-  Widget _buildServiceRow(_ServiceOption service, bool isSelected, NearFixLocalizations l10n) {
+  Widget _buildServiceRow(
+    _ServiceOption service,
+    bool isSelected,
+    NearFixLocalizations l10n,
+  ) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _toggleService(service.title),
@@ -382,7 +590,8 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: isSelected ? const Color(0xFFFED7AA) : const Color(0xFFF1F5F9),
+            color:
+                isSelected ? const Color(0xFFFED7AA) : const Color(0xFFF1F5F9),
             width: 1,
           ),
           boxShadow: const [
@@ -395,7 +604,6 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         ),
         child: Row(
           children: [
-            // Icon container
             Container(
               width: 44,
               height: 44,
@@ -412,7 +620,6 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
               ),
             ),
             const SizedBox(width: 14),
-            // Service Name
             Expanded(
               child: Text(
                 l10n.serviceTitle(service.title),
@@ -424,7 +631,6 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
                 ),
               ),
             ),
-            // Checkbox on the right
             Container(
               width: 24,
               height: 24,
@@ -527,15 +733,18 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Text(
-              l10n.aboutYou,
-              style: const TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
-                color: _darkNavy,
-                letterSpacing: -0.2,
+            Expanded(
+              child: Text(
+                l10n.aboutYou,
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                  color: _darkNavy,
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               l10n.briefBio,
               style: const TextStyle(
@@ -613,12 +822,740 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     );
   }
 
-  Widget _buildSaveButton(BuildContext context, NearFixLocalizations l10n) {
+  // -------------------------------------------------------------
+  // TAB 2: TRANSPORT FEES CONFIGURATION
+  // -------------------------------------------------------------
+  Widget _buildTransportFeesTabBody(NearFixLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.transportFeeSettings,
+          style: const TextStyle(
+            fontSize: 18.5,
+            fontWeight: FontWeight.w900,
+            color: _darkNavy,
+            letterSpacing: -0.3,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          l10n.transportFeeSettingsSubtitle,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            color: _slateGrey,
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Three selectable transport fee options (Single Selection)
+        _buildFeeTypeCard(
+          key: const Key('option_free_transport'),
+          type: TransportFeeType.free,
+          title: l10n.freeTransport,
+          subtitle: l10n.freeTransportSubtitle,
+          icon: Icons.local_shipping_outlined,
+          l10n: l10n,
+        ),
+        const SizedBox(height: 10),
+        _buildFeeTypeCard(
+          key: const Key('option_fixed_fee'),
+          type: TransportFeeType.fixed,
+          title: l10n.fixedFee,
+          subtitle: l10n.fixedFeeSubtitle,
+          icon: Icons.payments_outlined,
+          l10n: l10n,
+        ),
+        const SizedBox(height: 10),
+        _buildFeeTypeCard(
+          key: const Key('option_distance_fee'),
+          type: TransportFeeType.distanceBased,
+          title: l10n.distanceBasedFee,
+          subtitle: l10n.distanceBasedFeeSubtitle,
+          icon: Icons.alt_route_rounded,
+          l10n: l10n,
+        ),
+        const SizedBox(height: 20),
+
+        // Dynamic Input Fields depending on fee type
+        if (_selectedFeeType == TransportFeeType.free)
+          _buildFreeTransportInfoCard(l10n)
+        else if (_selectedFeeType == TransportFeeType.fixed)
+          _buildFixedFeeInputSection(l10n)
+        else if (_selectedFeeType == TransportFeeType.distanceBased)
+          _buildDistanceBasedInputSection(l10n),
+
+        const SizedBox(height: 18),
+
+        // Humanitarian assistance & billing disclaimer
+        _buildDisclaimerSection(l10n),
+
+        const SizedBox(height: 26),
+
+        // Save Transport Fees button
+        _buildSaveButton(
+          label: l10n.saveTransportFees,
+          onTap: _handleSaveTransportFees,
+          key: const Key('btn_save_transport_fees'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFeeTypeCard({
+    required Key key,
+    required TransportFeeType type,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required NearFixLocalizations l10n,
+  }) {
+    final isSelected = _selectedFeeType == type;
+
+    return GestureDetector(
+      key: key,
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        setState(() {
+          _selectedFeeType = type;
+        });
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color:
+                isSelected ? _primaryOrange : const Color(0xFFF1F5F9),
+            width: isSelected ? 1.8 : 1.0,
+          ),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: _primaryOrange.withValues(alpha: 0.12),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
+              : const [
+                  BoxShadow(
+                    color: Color(0x08161B35),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: isSelected
+                    ? const Color(0xFFFFF4EA)
+                    : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(
+                child: Icon(
+                  icon,
+                  color: isSelected ? _primaryOrange : _slateGrey,
+                  size: 22,
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: isSelected ? _darkNavy : const Color(0xFF334155),
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: _slateGrey,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Custom Radio Indicator
+            Container(
+              width: 22,
+              height: 22,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isSelected ? _primaryOrange : _unselectedGrey,
+                  width: 2,
+                ),
+              ),
+              child: isSelected
+                  ? Center(
+                      child: Container(
+                        width: 11,
+                        height: 11,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _primaryOrange,
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFreeTransportInfoCard(NearFixLocalizations l10n) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0FDF4),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: const BoxDecoration(
+              color: Color(0xFFDCFCE7),
+              shape: BoxShape.circle,
+            ),
+            child: const Center(
+              child: Icon(
+                Icons.check_circle_outline_rounded,
+                color: Color(0xFF16A34A),
+                size: 20,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Text(
+              'Transport fee is set to LKR 0. Customers will not be charged any travel or transport fees.',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: Color(0xFF166534),
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFixedFeeInputSection(NearFixLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          l10n.fixedTransportFeeLabel,
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            color: _darkNavy,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x06161B35),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Row(
+            children: [
+              const Text(
+                'LKR ',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: _primaryOrange,
+                ),
+              ),
+              Expanded(
+                child: TextField(
+                  key: const Key('input_fixed_fee'),
+                  controller: _fixedFeeController,
+                  keyboardType:
+                      const TextInputType.numberWithOptions(decimal: true),
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+                  ],
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: _darkNavy,
+                  ),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    isDense: true,
+                    hintText: '350',
+                    hintStyle: TextStyle(
+                      color: Color(0xFF94A3B8),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  onChanged: (val) => setState(() {}),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDistanceBasedInputSection(NearFixLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Two inputs: Base Fee & Charge per km
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.baseTransportFeeLabel,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: _darkNavy,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x06161B35),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'LKR ',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: _primaryOrange,
+                          ),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            key: const Key('input_base_fee'),
+                            controller: _baseFeeController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                  RegExp(r'^\d*\.?\d*')),
+                            ],
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: _darkNavy,
+                            ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              hintText: '200',
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      l10n.chargePerKmLabel,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: _darkNavy,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x06161B35),
+                          blurRadius: 8,
+                          offset: Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                    child: Row(
+                      children: [
+                        const Text(
+                          'LKR ',
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: _primaryOrange,
+                          ),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            key: const Key('input_charge_per_km'),
+                            controller: _chargePerKmController,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true,
+                            ),
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                  RegExp(r'^\d*\.?\d*')),
+                            ],
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w700,
+                              color: _darkNavy,
+                            ),
+                            decoration: const InputDecoration(
+                              border: InputBorder.none,
+                              isDense: true,
+                              hintText: '50',
+                            ),
+                            onChanged: (_) => setState(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 18),
+
+        // Preview Distance Slider
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x06161B35),
+                blurRadius: 8,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      l10n.previewDistance,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: _darkNavy,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF4EA),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      '${_previewDistance.toStringAsFixed(0)} km',
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: _primaryOrange,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  activeTrackColor: _primaryOrange,
+                  inactiveTrackColor: const Color(0xFFFFEDD5),
+                  thumbColor: _primaryOrange,
+                  overlayColor: _primaryOrange.withValues(alpha: 0.15),
+                  trackHeight: 4,
+                  thumbShape:
+                      const RoundSliderThumbShape(enabledThumbRadius: 9),
+                ),
+                child: Slider(
+                  key: const Key('slider_preview_distance'),
+                  value: _previewDistance,
+                  min: 1.0,
+                  max: 50.0,
+                  divisions: 49,
+                  onChanged: (val) {
+                    setState(() {
+                      _previewDistance = val;
+                    });
+                  },
+                ),
+              ),
+              Text(
+                l10n.previewDistanceNote,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: _slateGrey,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // Estimated Transport Fee Preview Card
+        _buildEstimatedFeeCard(l10n),
+      ],
+    );
+  }
+
+  Widget _buildEstimatedFeeCard(NearFixLocalizations l10n) {
+    final base = double.tryParse(_baseFeeController.text.trim()) ?? 0.0;
+    final perKm = double.tryParse(_chargePerKmController.text.trim()) ?? 0.0;
+    final distance = _previewDistance;
+    final total = _calculatedPreviewFee;
+
+    return Container(
+      key: const Key('card_estimated_transport_fee'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF9F2),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFED7AA)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0A161B35),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFFFEDD5),
+                  shape: BoxShape.circle,
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.calculate_rounded,
+                    color: _primaryOrange,
+                    size: 20,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  l10n.estimatedTransportFee,
+                  style: const TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    color: _darkNavy,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Calculation Preview: Base LKR ${base.toStringAsFixed(0)} + (${distance.toStringAsFixed(0)} km × LKR ${perKm.toStringAsFixed(0)}/km)',
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: _slateGrey,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              const Text(
+                'LKR ',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: _primaryOrange,
+                ),
+              ),
+              Text(
+                total.toStringAsFixed(0),
+                style: const TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  color: _darkNavy,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDisclaimerSection(NearFixLocalizations l10n) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(top: 1),
+                child: Icon(
+                  Icons.shield_outlined,
+                  size: 16,
+                  color: _primaryOrange,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  l10n.transportFeeHelpPaidOnly,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF475569),
+                    height: 1.35,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(
+                Icons.cloud_sync_outlined,
+                size: 14,
+                color: _slateGrey,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.localSimulationNotice,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w500,
+                    color: _slateGrey,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // -------------------------------------------------------------
+  // REUSABLE SAVE BUTTON
+  // -------------------------------------------------------------
+  Widget _buildSaveButton({
+    required String label,
+    required VoidCallback onTap,
+    required Key key,
+  }) {
     return NearFixTapSpotlightTarget(
       borderRadius: 16,
       isNavigation: false,
-      onTap: _handleSave,
+      onTap: onTap,
       child: Container(
+        key: key,
         width: double.infinity,
         height: 52,
         decoration: BoxDecoration(
@@ -636,7 +1573,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         ),
         child: Center(
           child: Text(
-            l10n.save,
+            label,
             style: const TextStyle(
               color: Colors.white,
               fontSize: 17,

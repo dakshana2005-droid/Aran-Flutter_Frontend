@@ -165,10 +165,12 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
                                 // Booking Information Card
                                 _buildBookingInfoCard(booking),
 
-                                const SizedBox(height: 16),
-
-                                // Payment Information Card
-                                _buildPaymentInfoCard(booking),
+                                // Payment Information Card (ONLY for bookings cancelled after a genuine payment)
+                                if (booking.hasActualPayment &&
+                                    !booking.isCancelledBeforeAcceptance) ...[
+                                  const SizedBox(height: 16),
+                                  _buildPaymentInfoCard(booking),
+                                ],
 
                                 const SizedBox(height: 16),
                               ],
@@ -374,23 +376,33 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Booking Cancelled',
-                      style: TextStyle(
+                      booking.requestStatus == BookingRequestStatus.declined
+                          ? 'Request Declined'
+                          : (booking.requestStatus ==
+                                  BookingRequestStatus.expired
+                              ? 'Request Expired'
+                              : 'Booking Cancelled'),
+                      style: const TextStyle(
                         color: Color(0xFF991B1B),
                         fontSize: 16.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.2,
                       ),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'This booking has been cancelled. The service will not proceed.',
-                      style: TextStyle(
+                      booking.requestStatus == BookingRequestStatus.declined
+                          ? 'The provider was unable to accept your booking request.'
+                          : (booking.requestStatus ==
+                                  BookingRequestStatus.expired
+                              ? 'The provider did not respond before the booking request deadline.'
+                              : 'This booking has been cancelled. The service will not proceed.'),
+                      style: const TextStyle(
                         color: Color(0xFFB91C1C),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
@@ -600,13 +612,17 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
   // 3. Payment Information Card (White Rounded)
   // ---------------------------------------------------------------------------
   Widget _buildPaymentInfoCard(BookingModel booking) {
-    final paymentMethodStr = booking.selectedPaymentMethod != null &&
-            booking.selectedPaymentMethod!.trim().isNotEmpty
-        ? booking.selectedPaymentMethod!
+    final rawMethod = booking.selectedPaymentMethod;
+    final paymentMethodStr = rawMethod != null && rawMethod.trim().isNotEmpty
+        ? (rawMethod == 'Cash on Delivery' || rawMethod == 'COD'
+            ? 'Cash Payment'
+            : rawMethod)
         : 'Not recorded';
 
-    final isPaid = booking.paymentStatus.contains('Paid');
-    final isCod = booking.selectedPaymentMethod == 'Cash on Delivery';
+    final isPaid = booking.hasActualPayment;
+    final isCod = rawMethod == 'Cash on Delivery' ||
+        rawMethod == 'Cash Payment' ||
+        rawMethod == 'COD';
 
     final refundStatusStr =
         booking.refundStatus != null && booking.refundStatus!.trim().isNotEmpty

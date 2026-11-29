@@ -11,6 +11,7 @@ import 'service_area_screen.dart';
 import 'availability_screen.dart';
 import 'account_settings_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
+import 'provider_schedule_jobs_screen.dart';
 
 /// Screen: Provider Profile (Provider Preview)
 ///
@@ -181,22 +182,26 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   }
 
   void _onBottomNavTapped(int index) {
+    if (index == 3) return; // Already on Profile screen
     if (index == 0) {
-      // Home tab: return to dashboard with Home selected
-      Navigator.of(context).pop();
-    } else if (index == 2) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const EarningScreen(showBottomNav: true),
-        ),
-      );
-    } else if (index == 3) {
-      // Profile tab: already on profile, do nothing
+      // Home tab: return to root dashboard
+      Navigator.of(context).popUntil((route) => route.isFirst);
       return;
+    }
+    Widget targetScreen;
+    if (index == 1) {
+      targetScreen =
+          const ProviderScheduleJobsScreen(showBottomNav: true);
+    } else if (index == 2) {
+      targetScreen = const EarningScreen(showBottomNav: true);
     } else {
       final tabNames = ['Home', 'Jobs', 'Earnings', 'Profile'];
       _showNotAvailable(context, tabNames[index]);
+      return;
     }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => targetScreen),
+    );
   }
 
   Widget _buildFallbackAvatar() {

@@ -1,5 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../core/constants/app_constants.dart';
+import '../../modules/aran/authentication/models/registration_draft.dart';
+import '../../modules/aran/authentication/screens/create_account_screen.dart';
+import '../../modules/aran/authentication/screens/login_screen.dart';
+import '../../modules/aran/authentication/screens/account_success_screen.dart';
+import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
+import '../../modules/aran/authentication/screens/phone_login_screen.dart';
+import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
+import '../../modules/aran/authentication/screens/role_selection_screen.dart';
+import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
+import '../../modules/aran/onboarding/screens/service_provider_profile_screen.dart';
+import '../../modules/aran/onboarding/screens/welcome_screen.dart';
+
 import '../../modules/nearfix/bookings/models/booking_model.dart';
 import '../../modules/nearfix/bookings/repositories/booking_repository.dart';
 import '../../modules/nearfix/bookings/screens/booking_confirmation_screen.dart';
@@ -8,15 +23,53 @@ import '../../modules/nearfix/bookings/screens/cancellation_details_screen.dart'
 import '../../modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
 import '../../modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import '../../modules/nearfix/bookings/screens/service_completion_screen.dart';
-import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
-import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
+import '../../modules/nearfix/notifications/screens/customer_notifications_screen.dart';
+import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
+import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
 import '../../modules/nearfix/providers/screens/provider_profile_screen.dart';
 import '../../modules/nearfix/providers/screens/service_details_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/choose_service_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/set_location_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
+
+/// Central route paths for the application.
+class AppRoutes {
+  AppRoutes._();
+
+  static const String welcome = '/';
+  static const String login = '/login';
+  static const String phoneLogin = '/phone-login';
+  static const String otpVerification = '/otp-verification';
+  static const String register = '/register';
+  static const String registrationOtp = '/register/otp-verification';
+  static const String roleSelection = '/register/role-selection';
+  static const String accountSuccess = '/register/success';
+  static const String providerProfileOnboarding =
+      '/onboarding/provider-profile';
+  static const String createAccount = '/create-account';
+  static const String forgotPassword = '/forgot-password';
+
+  // NearFix module routes
+  static const String nearfixHome = '/nearfix/home';
+  static const String notifications = '/nearfix/notifications';
+  static const String chooseService = '/nearfix/services/choose';
+  static const String setLocation = '/nearfix/location/set';
+  static const String topProfessionals = '/nearfix/providers/top';
+  static const String providerProfile = '/nearfix/providers/:id';
+  static const String providerReviews = '/nearfix/providers/:id/reviews';
+  static const String serviceDetails = '/nearfix/services/details';
+  static const String bookingConfirmation = '/nearfix/bookings/confirmation';
+  static const String bookingSummary = '/nearfix/bookings/summary';
+  static const String bookingChat = '/nearfix/bookings/chat';
+  static const String onlinePayment = '/nearfix/payments/online';
+  static const String serviceCompletion = '/nearfix/bookings/completion';
+  static const String cashOnDeliveryBill = '/nearfix/bookings/bill';
+  static const String cancellationDetails =
+      '/nearfix/bookings/cancellation-details';
+  static const String myBookings = '/nearfix/bookings';
+}
 
 /// Application routing table using GoRouter.
 class AppRouter {
@@ -24,16 +77,150 @@ class AppRouter {
 
   static const String initialRoute = '/nearfix/home';
 
-  static final GoRouter router = GoRouter(
-    initialLocation: initialRoute,
+  static final GoRouter router = createRouter();
+}
+
+/// Riverpod provider delivering the application's GoRouter configuration.
+final appRouterProvider = Provider<GoRouter>((ref) {
+  return AppRouter.router;
+});
+
+/// Creates a GoRouter instance for ARAN.
+GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
+  return GoRouter(
+    initialLocation: initialLocation,
     routes: [
       GoRoute(
-        path: '/',
-        redirect: (context, state) => initialRoute,
+        path: AppRoutes.welcome,
+        name: 'welcome',
+        builder: (context, state) => const WelcomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        name: 'login',
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.phoneLogin,
+        name: 'phone-login',
+        builder: (context, state) {
+          final phone = state.extra is String
+              ? state.extra as String
+              : state.uri.queryParameters['phone'];
+          return PhoneLoginScreen(initialPhoneNumber: phone);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.otpVerification,
+        name: 'otp-verification',
+        builder: (context, state) {
+          final phone = state.extra is String
+              ? state.extra as String
+              : (state.uri.queryParameters['phone'] ?? '+94 77 123 4567');
+          return OtpVerificationScreen(phoneNumber: phone);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        name: 'register',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : null;
+          return CreateAccountScreen(initialDraft: draft);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.registrationOtp,
+        name: 'registration-otp',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : RegistrationDraft(
+                  fullName: '',
+                  phoneNumber:
+                      state.uri.queryParameters['phone'] ?? '+94 77 123 4567',
+                  password: '',
+                  agreedToTerms: true,
+                );
+          return RegistrationOtpScreen(draft: draft);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.roleSelection,
+        name: 'role-selection',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : RegistrationDraft(
+                  fullName: '',
+                  phoneNumber:
+                      state.uri.queryParameters['phone'] ?? '+94 77 123 4567',
+                  password: '',
+                  agreedToTerms: true,
+                );
+          final isVerified = state.uri.queryParameters['verified'] == 'true';
+          return RoleSelectionScreen(
+            draft: draft,
+            isVerified: isVerified,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.accountSuccess,
+        name: 'account-success',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : null;
+          final isGenuine = state.uri.queryParameters['genuine'] == 'true';
+          return AccountSuccessScreen(
+            draft: draft,
+            isGenuineCreation: isGenuine,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.providerProfileOnboarding,
+        name: 'provider-profile-onboarding',
+        builder: (context, state) {
+          RegistrationDraft? draft;
+          ProviderProfileDraft? providerDraft;
+          if (state.extra is RegistrationDraft) {
+            draft = state.extra as RegistrationDraft;
+          } else if (state.extra is ProviderProfileDraft) {
+            providerDraft = state.extra as ProviderProfileDraft;
+            draft = providerDraft.registrationDraft;
+          }
+          final isPreview =
+              state.uri.queryParameters['preview'] == 'true' || draft == null;
+          return ServiceProviderProfileScreen(
+            registrationDraft: draft,
+            initialDraft: providerDraft,
+            isDebugPreview: isPreview,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.createAccount,
+        name: 'create-account',
+        redirect: (context, state) => AppRoutes.register,
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        name: 'forgot-password',
+        builder: (context, state) => const PendingScreen(
+          title: 'Forgot Password',
+          message: 'Password recovery flow is pending backend integration.',
+        ),
       ),
       GoRoute(
         path: '/nearfix/home',
         builder: (context, state) => const NearfixHomeScreen(),
+      ),
+      GoRoute(
+        path: '/nearfix/notifications',
+        builder: (context, state) => const CustomerNotificationsScreen(),
       ),
       GoRoute(
         path: '/nearfix/services/choose',
@@ -251,6 +438,7 @@ class AppRouter {
           String location = 'Colombo 03, Colombo';
           String? otherServiceDescription;
 
+          num? estimatedTotal;
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
             providerId = map['providerId'] as String? ?? providerId;
@@ -269,6 +457,9 @@ class AppRouter {
             otherServiceDescription =
                 map['otherServiceDescription'] as String? ??
                     map['other'] as String?;
+            if (map['estimatedTotal'] is num) {
+              estimatedTotal = map['estimatedTotal'] as num;
+            }
           }
 
           providerId = state.uri.queryParameters['providerId'] ?? providerId;
@@ -285,6 +476,10 @@ class AppRouter {
           otherServiceDescription = state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'] ??
               otherServiceDescription;
+          final queryEst = state.uri.queryParameters['estimatedTotal'];
+          if (queryEst != null && estimatedTotal == null) {
+            estimatedTotal = num.tryParse(queryEst);
+          }
 
           if (serviceNames.isEmpty &&
               (otherServiceDescription == null ||
@@ -297,6 +492,7 @@ class AppRouter {
             initialServices: serviceNames,
             initialLocation: location,
             initialOtherServiceDescription: otherServiceDescription,
+            initialEstimatedTotal: estimatedTotal,
           );
         },
       ),
@@ -496,4 +692,72 @@ class AppRouter {
       ),
     ),
   );
+}
+
+/// Fallback screen displaying a clear message for screens pending implementation.
+class PendingScreen extends StatelessWidget {
+  final String title;
+  final String message;
+
+  const PendingScreen({super.key, required this.title, required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(title),
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(AppRoutes.welcome);
+            }
+          },
+        ),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                decoration: BoxDecoration(
+                  color: AppColors.orange.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.construction_rounded,
+                  size: 56,
+                  color: AppColors.orange,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.darkNavy,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 15,
+                  color: AppColors.secondaryText,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
