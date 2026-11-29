@@ -1,9 +1,11 @@
+
 import 'package:flutter/material.dart';
 
 import '../../disaster_info/screens/disaster_updates_screen.dart';
 import '../../disaster_info/screens/safety_guide_screen.dart';
 import '../../shelters/screens/find_shelters_screen.dart';
 import '../../sos/screens/request_help_screen.dart';
+import '../../widgets/rescuelink_background.dart';
 import 'my_profile_screen.dart';
 import 'my_requests_screen.dart';
 
@@ -31,11 +33,14 @@ class RescueLinkColors {
 class RescueLinkAssets {
   RescueLinkAssets._();
 
-  static const logo = 'assets/images/rescuelink/rescuelink_logo.png';
+  static const logo =
+      'assets/images/rescuelink/rescuelink_logo.png';
 
-  static const flood = 'assets/images/rescuelink/rescuelink_flood_banner.png';
+  static const flood =
+      'assets/images/rescuelink/rescuelink_flood_banner.png';
 
-  static const relief = 'assets/images/rescuelink/rescuelink_relief_banner.png';
+  static const relief =
+      'assets/images/rescuelink/rescuelink_relief_banner.png';
 
   static const requestHelp =
       'assets/images/rescuelink/RescueLink_request_help_HD_transparent.png';
@@ -77,7 +82,10 @@ class _FeatureInfo {
 class RescueLinkHomeScreen extends StatefulWidget {
   final int initialIndex;
 
-  const RescueLinkHomeScreen({super.key, this.initialIndex = 0});
+  const RescueLinkHomeScreen({
+    super.key,
+    this.initialIndex = 0,
+  });
 
   static const List<_FeatureInfo> _features = [
     _FeatureInfo(
@@ -104,17 +112,20 @@ class RescueLinkHomeScreen extends StatefulWidget {
     _FeatureInfo(
       name: 'Safety Guide',
       title: 'Safety\nGuide',
-      description: 'Learn what to do before, during and after disasters.',
+      description:
+          'Learn what to do before, during and after disasters.',
       image: RescueLinkAssets.safetyGuide,
       fallbackIcon: Icons.verified_user_rounded,
     ),
   ];
 
   @override
-  State<RescueLinkHomeScreen> createState() => _RescueLinkHomeScreenState();
+  State<RescueLinkHomeScreen> createState() =>
+      _RescueLinkHomeScreenState();
 }
 
-class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
+class _RescueLinkHomeScreenState
+    extends State<RescueLinkHomeScreen> {
   late int _currentIndex;
 
   @override
@@ -129,6 +140,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
 
   void _showNotReady(BuildContext context, String name) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('$name screen is not connected yet.'),
@@ -152,7 +164,8 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
     } else if (name == 'Disaster Updates') {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (context) => const DisasterUpdatesScreen(),
+          builder: (context) =>
+              const DisasterUpdatesScreen(),
         ),
       );
     } else if (name == 'Find Shelters') {
@@ -179,7 +192,8 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: RescueLinkColors.background,
+      backgroundColor: const Color(0xFFECF7FD),
+
       body: SafeArea(
         bottom: false,
         child: Center(
@@ -190,7 +204,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
         ),
       ),
 
-      // Fixed bottom navigation restricted to the 3 main destinations
+      // Bottom navigation appears only on primary screens.
       bottomNavigationBar: _buildBottomNavigation(context),
     );
   }
@@ -201,6 +215,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
     } else if (_currentIndex == 2) {
       return _buildProfileContent(context);
     }
+
     return _buildContent(context);
   }
 
@@ -212,52 +227,63 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final horizontalPadding = width < 360 ? 12.0 : 16.0;
-        final contentWidth = width - horizontalPadding * 2;
-        final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-        final singleColumn = width < 330 || textScale > 1.25;
-        final heroHeight = (contentWidth * 0.32).clamp(105.0, 138.0);
 
-        // Scroll enabled for all screen sizes.
-        // Bottom navigation stays fixed.
+        final horizontalPadding =
+            width < 360 ? 12.0 : 16.0;
+
+        final contentWidth =
+            width - horizontalPadding * 2;
+
+        final textScale =
+            MediaQuery.textScalerOf(context).scale(16) / 16;
+
+        final singleColumn =
+            width < 330 || textScale > 1.25;
+
+        final heroHeight =
+            (contentWidth * 0.32).clamp(105.0, 138.0);
+
         return SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            8,
-            horizontalPadding,
-            24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header with logo and profile
-              _buildHeader(context),
+          child: RescueLinkBackground(
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              8,
+              horizontalPadding,
+              24,
+            ),
+            child: Column(
+              crossAxisAlignment:
+                  CrossAxisAlignment.stretch,
+              children: [
+                // Header and logo
+                _buildHeader(context),
 
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
 
-              // Page title
-              _buildHeading(width),
+                // Page title
+                _buildHeading(width),
 
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
 
-              // Flood banner
-              _buildFloodBanner(heroHeight, width),
+                // Flood banner
+                _buildFloodBanner(heroHeight, width),
 
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
 
-              // Four feature cards
-              _buildFeatureGrid(
-                context,
-                singleColumn: singleColumn,
-                textScale: textScale,
-              ),
+                // Four feature cards
+                _buildFeatureGrid(
+                  context,
+                  singleColumn: singleColumn,
+                  textScale: textScale,
+                ),
 
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
 
-              // Full relief image
-              _buildReliefBanner(),
-            ],
+                // Relief banner
+                _buildReliefBanner(),
+              ],
+            ),
           ),
         );
       },
@@ -293,7 +319,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   }
 
   // ======================================
-  // CENTER HEADER - BALANCED BRANDING & PROFILE
+  // HEADER - LOGO, NOTIFICATION, PROFILE
   // ======================================
 
   Widget _buildHeader(BuildContext context) {
@@ -314,7 +340,8 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                 height: 38,
                 fit: BoxFit.contain,
                 filterQuality: FilterQuality.high,
-                errorBuilder: (context, error, stackTrace) {
+                errorBuilder:
+                    (context, error, stackTrace) {
                   return const Icon(
                     Icons.health_and_safety_rounded,
                     size: 34,
@@ -322,14 +349,18 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                   );
                 },
               ),
+
               const SizedBox(width: 8),
+
               const Text.rich(
                 TextSpan(
                   children: [
                     TextSpan(text: 'RescueLink '),
                     TextSpan(
                       text: 'LK',
-                      style: TextStyle(color: RescueLinkColors.brightTeal),
+                      style: TextStyle(
+                        color: RescueLinkColors.brightTeal,
+                      ),
                     ),
                   ],
                 ),
@@ -344,14 +375,16 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
             ],
           ),
 
-          // Notification and Profile buttons aligned to the right
+          // Notification and Profile buttons
           Align(
             alignment: Alignment.centerRight,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildNotificationButton(context),
+
                 const SizedBox(width: 8),
+
                 _buildProfileButton(context),
               ],
             ),
@@ -360,6 +393,10 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
       ),
     );
   }
+
+  // ======================================
+  // NOTIFICATION BUTTON
+  // ======================================
 
   Widget _buildNotificationButton(BuildContext context) {
     return Material(
@@ -382,10 +419,13 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                 height: 40,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFE2E9F0)),
+                  border: Border.all(
+                    color: const Color(0xFFE2E9F0),
+                  ),
                   boxShadow: [
                     BoxShadow(
-                      color: RescueLinkColors.navy.withValues(alpha: 0.04),
+                      color: RescueLinkColors.navy
+                          .withValues(alpha: 0.04),
                       blurRadius: 6,
                       offset: const Offset(0, 2),
                     ),
@@ -397,14 +437,19 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                   color: RescueLinkColors.navy,
                 ),
               ),
+
               Positioned(
                 top: 2,
                 right: 2,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 1,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFE53935),
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius:
+                        BorderRadius.circular(10),
                   ),
                   constraints: const BoxConstraints(
                     minWidth: 16,
@@ -430,6 +475,10 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
     );
   }
 
+  // ======================================
+  // PROFILE BUTTON
+  // ======================================
+
   Widget _buildProfileButton(BuildContext context) {
     return Material(
       color: Colors.white,
@@ -447,10 +496,13 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
           height: 40,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFE2E9F0)),
+            border: Border.all(
+              color: const Color(0xFFE2E9F0),
+            ),
             boxShadow: [
               BoxShadow(
-                color: RescueLinkColors.navy.withValues(alpha: 0.04),
+                color: RescueLinkColors.navy
+                    .withValues(alpha: 0.04),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -471,17 +523,23 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   // ======================================
 
   Widget _buildHeading(double screenWidth) {
-    final headingSize = screenWidth < 360 ? 22.0 : 25.0;
+    final headingSize =
+        screenWidth < 360 ? 22.0 : 25.0;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 2, bottom: 2),
+      padding: const EdgeInsets.only(
+        top: 2,
+        bottom: 2,
+      ),
       child: Text.rich(
         const TextSpan(
           children: [
             TextSpan(text: 'RescueLink '),
             TextSpan(
               text: 'LK',
-              style: TextStyle(color: RescueLinkColors.brightTeal),
+              style: TextStyle(
+                color: RescueLinkColors.brightTeal,
+              ),
             ),
           ],
         ),
@@ -499,7 +557,10 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   // FLOOD BANNER
   // ======================================
 
-  Widget _buildFloodBanner(double height, double screenWidth) {
+  Widget _buildFloodBanner(
+    double height,
+    double screenWidth,
+  ) {
     final bannerFontSize = screenWidth < 360
         ? 19.0
         : (screenWidth < 400 ? 21.0 : 23.0);
@@ -516,9 +577,13 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
               fit: BoxFit.cover,
               alignment: Alignment.center,
               filterQuality: FilterQuality.high,
-              errorBuilder: (context, error, stackTrace) {
+              errorBuilder:
+                  (context, error, stackTrace) {
                 debugPrint('Flood banner: $error');
-                return const ColoredBox(color: RescueLinkColors.darkTeal);
+
+                return const ColoredBox(
+                  color: RescueLinkColors.darkTeal,
+                );
               },
             ),
 
@@ -529,7 +594,8 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [
-                    RescueLinkColors.navy.withValues(alpha: 0.52),
+                    RescueLinkColors.navy
+                        .withValues(alpha: 0.52),
                     Colors.transparent,
                   ],
                 ),
@@ -540,7 +606,8 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
               alignment: Alignment.centerLeft,
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                  horizontal: screenWidth < 360 ? 14 : 18,
+                  horizontal:
+                      screenWidth < 360 ? 14 : 18,
                 ),
                 child: Text(
                   'Stay Informed,\nStay Safe',
@@ -574,9 +641,9 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
 
     return GridView.builder(
       shrinkWrap: true,
-      // Only the main page scrolls.
       physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+      gridDelegate:
+          SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: singleColumn ? 1 : 2,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
@@ -584,7 +651,10 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
       ),
       itemCount: RescueLinkHomeScreen._features.length,
       itemBuilder: (context, index) {
-        return _buildFeatureCard(context, RescueLinkHomeScreen._features[index]);
+        return _buildFeatureCard(
+          context,
+          RescueLinkHomeScreen._features[index],
+        );
       },
     );
   }
@@ -593,11 +663,15 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   // FEATURE CARD
   // ======================================
 
-  Widget _buildFeatureCard(BuildContext context, _FeatureInfo feature) {
+  Widget _buildFeatureCard(
+    BuildContext context,
+    _FeatureInfo feature,
+  ) {
     return Material(
       color: RescueLinkColors.white,
       elevation: 1.5,
-      shadowColor: RescueLinkColors.navy.withValues(alpha: 0.08),
+      shadowColor: RescueLinkColors.navy
+          .withValues(alpha: 0.08),
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
@@ -607,16 +681,28 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
         child: LayoutBuilder(
           builder: (context, constraints) {
             final cardWidth = constraints.maxWidth;
+
             final isVeryCompact = cardWidth < 170;
             final isCompact = cardWidth < 200;
 
-            final iconSize = isVeryCompact ? 44.0 : (isCompact ? 48.0 : 54.0);
-            final titleFont = isVeryCompact ? 13.5 : (isCompact ? 14.5 : 16.0);
-            final bodyFont = isVeryCompact ? 11.0 : (isCompact ? 11.5 : 12.5);
+            final iconSize = isVeryCompact
+                ? 44.0
+                : (isCompact ? 48.0 : 54.0);
+
+            final titleFont = isVeryCompact
+                ? 13.5
+                : (isCompact ? 14.5 : 16.0);
+
+            final bodyFont = isVeryCompact
+                ? 11.0
+                : (isCompact ? 11.5 : 12.5);
+
             final horizontalPadding = isVeryCompact
                 ? 7.0
                 : (isCompact ? 8.0 : 10.0);
-            final iconGap = isVeryCompact ? 6.0 : 8.0;
+
+            final iconGap =
+                isVeryCompact ? 6.0 : 8.0;
 
             return Padding(
               padding: EdgeInsets.symmetric(
@@ -624,7 +710,8 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                 vertical: 8,
               ),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
+                crossAxisAlignment:
+                    CrossAxisAlignment.center,
                 children: [
                   // HD feature image
                   Container(
@@ -632,23 +719,32 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                     height: iconSize,
                     decoration: BoxDecoration(
                       color: RescueLinkColors.aquaMint,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius:
+                          BorderRadius.circular(12),
                     ),
                     padding: const EdgeInsets.all(4),
                     child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius:
+                          BorderRadius.circular(8),
                       child: Image.asset(
                         feature.image,
                         width: iconSize,
                         height: iconSize,
                         fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
-                        errorBuilder: (context, error, stackTrace) {
-                          debugPrint('Image error: ${feature.image}');
+                        filterQuality:
+                            FilterQuality.high,
+                        errorBuilder:
+                            (context, error, stackTrace) {
+                          debugPrint(
+                            'Image error: ${feature.image}',
+                          );
+
                           return Icon(
                             feature.fallbackIcon,
-                            color: RescueLinkColors.darkTeal,
-                            size: isVeryCompact ? 26 : 30,
+                            color:
+                                RescueLinkColors.darkTeal,
+                            size:
+                                isVeryCompact ? 26 : 30,
                           );
                         },
                       ),
@@ -661,13 +757,16 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment:
+                          MainAxisAlignment.center,
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
                       children: [
                         Text(
                           feature.title,
                           maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                          overflow:
+                              TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: titleFont,
                             fontWeight: FontWeight.w900,
@@ -676,17 +775,22 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                             color: RescueLinkColors.navy,
                           ),
                         ),
+
                         const SizedBox(height: 4),
+
                         Text(
                           feature.description,
                           softWrap: true,
-                          maxLines: isVeryCompact ? 2 : 3,
-                          overflow: TextOverflow.ellipsis,
+                          maxLines:
+                              isVeryCompact ? 2 : 3,
+                          overflow:
+                              TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: bodyFont,
                             fontWeight: FontWeight.w500,
                             height: 1.18,
-                            color: const Color(0xFF334A64),
+                            color:
+                                const Color(0xFF334A64),
                           ),
                         ),
                       ],
@@ -740,20 +844,27 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   }
 
   // ======================================
-  // FIXED BOTTOM NAVIGATION (3 DESTINATIONS ONLY)
+  // FIXED BOTTOM NAVIGATION
   // ======================================
 
   Widget _buildBottomNavigation(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final navHeight = (64.0 * textScale).clamp(64.0, 100.0).toDouble();
+    final textScale =
+        MediaQuery.textScalerOf(context).scale(16) / 16;
+
+    final navHeight = (64.0 * textScale)
+        .clamp(64.0, 100.0)
+        .toDouble();
 
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        borderRadius: const BorderRadius.vertical(
+          top: Radius.circular(22),
+        ),
         boxShadow: [
           BoxShadow(
-            color: RescueLinkColors.navy.withValues(alpha: 0.08),
+            color: RescueLinkColors.navy
+                .withValues(alpha: 0.08),
             blurRadius: 10,
             offset: const Offset(0, -3),
           ),
@@ -764,7 +875,8 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
         child: Center(
           heightFactor: 1,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
+            constraints:
+                const BoxConstraints(maxWidth: 480),
             child: SizedBox(
               height: navHeight,
               child: Row(
@@ -781,6 +893,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                       }
                     },
                   ),
+
                   _navItem(
                     icon: Icons.article_outlined,
                     label: 'My Requests',
@@ -793,6 +906,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                       }
                     },
                   ),
+
                   _navItem(
                     icon: Icons.person_outline_rounded,
                     label: 'Profile',
@@ -838,20 +952,27 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                   ? RescueLinkColors.darkTeal
                   : const Color(0xFF66758D),
             ),
+
             const SizedBox(height: 1.5),
+
             Text(
               label,
               style: TextStyle(
                 fontSize: 11,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
+                fontWeight: selected
+                    ? FontWeight.w800
+                    : FontWeight.w500,
                 color: selected
                     ? RescueLinkColors.darkTeal
                     : const Color(0xFF66758D),
               ),
             ),
+
             const SizedBox(height: 2),
+
             AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
+              duration:
+                  const Duration(milliseconds: 200),
               width: selected ? 32 : 0,
               height: 3.0,
               decoration: BoxDecoration(

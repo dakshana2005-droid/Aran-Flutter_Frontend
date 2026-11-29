@@ -34,11 +34,23 @@ void main() {
       expect(donorRect.left, closeTo(443.5, 0.5));
       expect(donorRect.right, closeTo(1280 - 443.5, 0.5));
 
-      // 4. Verify donor interactive functionality works in preview
-      expect(find.text('Food packs'), findsOneWidget);
+      // Verify a real, visible tap changes the selected state, rather than
+      // tapping a card hidden behind the floating bottom navigation.
+      final food = find.text('Food packs');
+      expect(food, findsOneWidget);
       expect(find.text('Drinking water'), findsOneWidget);
-      await tester.tap(find.text('Food packs'));
+      final foodSelection = find.byWidgetPredicate(
+        (widget) => widget is Semantics &&
+            widget.properties.label == 'Food packs' &&
+            widget.properties.checked != null,
+      );
+      expect(tester.widget<Semantics>(foodSelection).properties.checked, isTrue);
+      await Scrollable.ensureVisible(tester.element(food), alignment: 0.5);
       await tester.pumpAndSettle();
+      expect(food.hitTestable(), findsOneWidget);
+      await tester.tap(food);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Semantics>(foodSelection).properties.checked, isFalse);
 
       expect(tester.takeException(), isNull);
     },

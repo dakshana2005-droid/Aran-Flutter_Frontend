@@ -4,6 +4,7 @@ import '../../../../l10n/nearfix_localizations.dart';
 import '../../home/widgets/nearfix_assets.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
+import '../repositories/booking_repository.dart';
 import 'request_details_screen.dart';
 
 /// Data model representing a mock customer request.
@@ -28,6 +29,9 @@ class DemoRequest {
   final String? customerPhone;
   final bool isContactAuthorized;
   final bool isLocationAuthorized;
+  final double? distanceKm;
+  final String? providerId;
+  final double? serviceCharge;
 
   const DemoRequest({
     this.id = '',
@@ -50,6 +54,9 @@ class DemoRequest {
     this.customerPhone,
     this.isContactAuthorized = true,
     this.isLocationAuthorized = true,
+    this.distanceKm,
+    this.providerId,
+    this.serviceCharge,
   });
 
   String get effectiveId =>
@@ -94,6 +101,9 @@ class DemoRequest {
     String? customerPhone,
     bool? isContactAuthorized,
     bool? isLocationAuthorized,
+    double? distanceKm,
+    String? providerId,
+    double? serviceCharge,
   }) {
     return DemoRequest(
       id: id ?? this.id,
@@ -116,6 +126,9 @@ class DemoRequest {
       customerPhone: customerPhone ?? this.customerPhone,
       isContactAuthorized: isContactAuthorized ?? this.isContactAuthorized,
       isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
+      distanceKm: distanceKm ?? this.distanceKm,
+      providerId: providerId ?? this.providerId,
+      serviceCharge: serviceCharge ?? this.serviceCharge,
     );
   }
 }
@@ -196,6 +209,9 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 79.8541,
       customerName: 'Dilshan Mendis',
       customerPhone: '+94 77 234 5678',
+      distanceKm: 2.3,
+      providerId: 'ravi_ac_01',
+      serviceCharge: 3500,
     ),
     DemoRequest(
       id: 'req_light_installation',
@@ -215,6 +231,9 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 80.6413,
       customerName: 'Suresh Jayawardena',
       customerPhone: '+94 71 345 6789',
+      distanceKm: 4.1,
+      providerId: 'ravi_ac_01',
+      serviceCharge: 2800,
     ),
     DemoRequest(
       id: 'req_ac_service',
@@ -234,6 +253,9 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 80.0174,
       customerName: 'R. Sivakumar',
       customerPhone: '+94 77 567 8901',
+      distanceKm: 6.8,
+      providerId: 'ravi_ac_01',
+      serviceCharge: 4500,
     ),
     DemoRequest(
       id: 'req_washing_machine_repair',
@@ -253,6 +275,9 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 80.2168,
       customerName: 'Manjula Wickramasinghe',
       customerPhone: '+94 76 678 9012',
+      distanceKm: 3.5,
+      providerId: 'ravi_ac_01',
+      serviceCharge: 4200,
     ),
     DemoRequest(
       id: 'req_door_lock_repair',
@@ -272,6 +297,9 @@ class NewRequestsScreen extends StatefulWidget {
       longitude: 79.9224,
       customerName: 'Pradeep Kumara',
       customerPhone: '+94 78 789 0123',
+      distanceKm: 1.8,
+      providerId: 'ravi_ac_01',
+      serviceCharge: 2500,
     ),
   ];
 
@@ -805,60 +833,138 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                 ),
               ),
 
-              // Scrollable List of Demo Requests
+              // Active Booking Warning Banner + Scrollable List of Demo Requests
               Expanded(
-                child: _requests.isEmpty
-                    ? Center(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 40,
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 64,
-                                height: 64,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFFFF7ED),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Center(
-                                  child: Icon(
-                                    Icons.inbox_rounded,
-                                    size: 32,
-                                    color: NearFixPalette.vividOrange,
+                child: AnimatedBuilder(
+                  animation: BookingRepository.bookingsNotifier,
+                  builder: (context, _) {
+                    final hasActive =
+                        BookingRepository.hasActiveBookingForProvider(
+                            'ravi_ac_01');
+                    return Column(
+                      children: [
+                        if (hasActive)
+                          Container(
+                            key: const Key('new_requests_active_booking_banner'),
+                            width: double.infinity,
+                            margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF3E6),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFFED7AA),
+                                width: 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: NearFixPalette.peachCream,
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Center(
+                                    child: Icon(
+                                      Icons.lock_rounded,
+                                      color: NearFixPalette.vividOrange,
+                                      size: 20,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(height: 16),
-                              Text(
-                                l10n.noNewRequests,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w700,
-                                  color: NearFixPalette.navy,
+                                const SizedBox(width: 12),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'You have an active booking',
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF9A3412),
+                                        ),
+                                      ),
+                                      SizedBox(height: 2),
+                                      Text(
+                                        'Complete your current service before accepting another request.',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: Color(0xFF9A3412),
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
+                        Expanded(
+                          child: _requests.isEmpty
+                              ? Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 24,
+                                      vertical: 40,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 64,
+                                          height: 64,
+                                          decoration: const BoxDecoration(
+                                            color: Color(0xFFFFF7ED),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.inbox_rounded,
+                                              size: 32,
+                                              color: NearFixPalette.vividOrange,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 16),
+                                        Text(
+                                          l10n.noNewRequests,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w700,
+                                            color: NearFixPalette.navy,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : SingleChildScrollView(
+                                  physics:
+                                      const AlwaysScrollableScrollPhysics(),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                                  child: Column(
+                                    children: [
+                                      for (int i = 0; i < _requests.length; i++) ...[
+                                        _buildRequestCard(
+                                            context, _requests[i], l10n),
+                                        if (i < _requests.length - 1)
+                                          const SizedBox(height: 16),
+                                      ],
+                                    ],
+                                  ),
+                                ),
                         ),
-                      )
-                    : SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-                        child: Column(
-                          children: [
-                            for (int i = 0; i < _requests.length; i++) ...[
-                              _buildRequestCard(context, _requests[i], l10n),
-                              if (i < _requests.length - 1)
-                                const SizedBox(height: 16),
-                            ],
-                          ],
-                        ),
-                      ),
+                      ],
+                    );
+                  },
+                ),
               ),
             ],
           ),
