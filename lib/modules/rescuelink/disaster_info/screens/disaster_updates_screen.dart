@@ -317,13 +317,15 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        const Text(
-          'Official Disaster Contacts',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            color: RescueLinkColors.navy,
-            letterSpacing: -0.2,
+        const Expanded(
+          child: Text(
+            'Official Disaster Contacts',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: RescueLinkColors.navy,
+              letterSpacing: -0.2,
+            ),
           ),
         ),
       ],
@@ -405,12 +407,14 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                           color: RescueLinkColors.teal,
                         ),
                         const SizedBox(width: 6),
-                        Text(
-                          contact.displayPhone,
-                          style: const TextStyle(
-                            fontSize: 15.5,
-                            fontWeight: FontWeight.w800,
-                            color: RescueLinkColors.navy,
+                        Expanded(
+                          child: Text(
+                            contact.displayPhone,
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: RescueLinkColors.navy,
+                            ),
                           ),
                         ),
                       ],

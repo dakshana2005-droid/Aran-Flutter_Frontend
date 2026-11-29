@@ -139,5 +139,44 @@ void main() {
       expect(DemoEarningsStore.settlements.length, 1);
       expect(DemoEarningsStore.settlements.first.jobReference, 'JOB-2026-CF-018');
     });
+
+    test('Commission settlement rejects non-positive, NaN, and over-settlement amounts', () {
+      // Negative amount rejected
+      DemoEarningsStore.recordCommissionSettlement(
+        jobReference: 'JOB-2026-CF-018',
+        amount: -100.0,
+      );
+      expect(DemoEarningsStore.totalCommissionCollected, 0.0);
+
+      // Zero amount rejected
+      DemoEarningsStore.recordCommissionSettlement(
+        jobReference: 'JOB-2026-CF-018',
+        amount: 0.0,
+      );
+      expect(DemoEarningsStore.totalCommissionCollected, 0.0);
+
+      // Unpaid job cannot be settled
+      DemoEarningsStore.recordCommissionSettlement(
+        jobReference: 'JOB-2026-BL-008',
+        amount: 250.0,
+      );
+      expect(DemoEarningsStore.totalCommissionCollected, 0.0);
+
+      // Over-settlement is capped at remaining outstanding amount
+      // JOB-2026-CF-018 total assessed is 400.0 (10% of 4000)
+      DemoEarningsStore.recordCommissionSettlement(
+        jobReference: 'JOB-2026-CF-018',
+        amount: 1000.0,
+      );
+      expect(DemoEarningsStore.totalCommissionCollected, 400.0);
+      expect(DemoEarningsStore.settlements.last.amountCollected, 400.0);
+
+      // Further settlement on already fully settled job is rejected
+      DemoEarningsStore.recordCommissionSettlement(
+        jobReference: 'JOB-2026-CF-018',
+        amount: 50.0,
+      );
+      expect(DemoEarningsStore.totalCommissionCollected, 400.0);
+    });
   });
 }

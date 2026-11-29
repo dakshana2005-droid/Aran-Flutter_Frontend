@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/screens/new_requests_screen.dart';
 import '../widgets/dashboard_stat_card.dart';
 import '../widgets/dashboard_wave_painter.dart';
@@ -13,6 +14,9 @@ import 'notifications_screen.dart';
 import 'provider_profile_screen.dart';
 import '../models/demo_review.dart';
 import 'ratings_reviews_screen.dart';
+import 'upcoming_today_screen.dart';
+import 'provider_jobs_screen.dart';
+import 'provider_schedule_jobs_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
 import '../../earnings/services/demo_earnings_store.dart';
 
@@ -68,6 +72,52 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
 
   bool _isNavigatingToProfile = false;
   bool _isNavigatingToEarnings = false;
+  bool _isNavigatingToJobs = false;
+  bool _isNavigatingToScheduleJobs = false;
+
+  Future<void> _openActiveJobs() async {
+    if (!mounted || _isNavigatingToJobs) return;
+    _isNavigatingToJobs = true;
+    try {
+      final isReduced =
+          MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+      if (!isReduced) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) =>
+              const ProviderJobsScreen(initialShowActive: true),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _isNavigatingToJobs = false;
+        setState(() {});
+      }
+    }
+  }
+
+  Future<void> _openScheduleJobs({bool showBottomNav = true}) async {
+    if (!mounted || _isNavigatingToScheduleJobs) return;
+    _isNavigatingToScheduleJobs = true;
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (context) =>
+              ProviderScheduleJobsScreen(showBottomNav: showBottomNav),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        _isNavigatingToScheduleJobs = false;
+        setState(() {
+          _selectedNavIndex = 0;
+        });
+      }
+    }
+  }
 
   Future<void> _openEarnings({bool showBottomNav = false}) async {
     if (!mounted || _isNavigatingToEarnings) return;
@@ -138,6 +188,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       setState(() {
         _selectedNavIndex = 0;
       });
+    } else if (index == 1) {
+      _openScheduleJobs(showBottomNav: true);
     } else if (index == 2) {
       _openEarnings(showBottomNav: true);
     } else if (index == 3) {
@@ -212,31 +264,36 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         const SizedBox(height: 16),
 
                         // 2x2 Metric Cards Grid (compact, smooth corner waves, chevron above wave)
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DashboardStatCard(
-                                icon: Icons.assignment_outlined,
-                                badgeText: l10n.badgeNew,
-                                valueText:
-                                    '${NewRequestsScreen.pendingRequestCount}',
-                                label: l10n.statNewRequests,
-                                isNavigation: true,
-                                onTap: _openNewRequests,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: DashboardStatCard(
-                                icon: Icons.build_outlined,
-                                badgeText: l10n.badgeActive,
-                                valueText: '3',
-                                label: l10n.statActiveJobs,
-                                onTap: () =>
-                                    _showNotAvailable(context, 'Active Jobs'),
-                              ),
-                            ),
-                          ],
+                        AnimatedBuilder(
+                          animation: BookingRepository.bookingsNotifier,
+                          builder: (context, _) {
+                            return Row(
+                              children: [
+                                Expanded(
+                                  child: DashboardStatCard(
+                                    icon: Icons.assignment_outlined,
+                                    badgeText: l10n.badgeNew,
+                                    valueText:
+                                        '${NewRequestsScreen.pendingRequestCount}',
+                                    label: l10n.statNewRequests,
+                                    isNavigation: true,
+                                    onTap: _openNewRequests,
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: DashboardStatCard(
+                                    icon: Icons.build_outlined,
+                                    badgeText: l10n.badgeActive,
+                                    valueText:
+                                        '${BookingRepository.activeJobsCount}',
+                                    label: l10n.statActiveJobs,
+                                    onTap: _openActiveJobs,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 14),
                         Row(
@@ -275,13 +332,24 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         ),
                         const SizedBox(height: 16),
 
-                        // Upcoming Today Section (closer spacing, compact card)
-                        UpcomingScheduleCard(
-                          jobTitle: 'Tap Repair',
-                          location: 'Colombo, Sri Lanka',
-                          statusText: l10n.statusConfirmed,
-                          onViewAllTap: () =>
-                              _showNotAvailable(context, "Today's Schedule"),
+                        // Upcoming Today Section (closer spacing, dynamic cards or empty state)
+                        AnimatedBuilder(
+                          animation: BookingRepository.bookingsNotifier,
+                          builder: (context, _) {
+                            final upcomingBookings =
+                                BookingRepository.getUpcomingTodayBookings();
+                            return UpcomingScheduleCard(
+                              bookings: upcomingBookings,
+                              onViewAllTap: () {
+                                Navigator.of(context).push<void>(
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        const UpcomingTodayScreen(),
+                                  ),
+                                );
+                              },
+                            );
+                          },
                         ),
                       ],
                     ),
