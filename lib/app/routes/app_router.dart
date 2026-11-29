@@ -27,6 +27,7 @@ import '../../modules/nearfix/bookings/screens/service_completion_screen.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
 import '../../modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import '../../modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
 import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
 import '../../modules/nearfix/providers/screens/provider_profile_screen.dart';
@@ -60,6 +61,7 @@ class AppRoutes {
 
   // NearFix module routes
   static const String nearfixHome = '/nearfix/home';
+  static const String notifications = '/nearfix/notifications';
   static const String chooseService = '/nearfix/services/choose';
   static const String setLocation = '/nearfix/location/set';
   static const String topProfessionals = '/nearfix/providers/top';
@@ -248,6 +250,10 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       GoRoute(
         path: '/nearfix/home',
         builder: (context, state) => const NearfixHomeScreen(),
+      ),
+      GoRoute(
+        path: '/nearfix/notifications',
+        builder: (context, state) => const CustomerNotificationsScreen(),
       ),
       GoRoute(
         path: '/nearfix/services/choose',

@@ -114,20 +114,20 @@ class _ProviderScheduleJobsScreenState
   void _onBottomNavTapped(int index) {
     if (index == 1) return; // Already on Jobs screen
     if (index == 0) {
-      Navigator.of(context).pop();
-    } else if (index == 2) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const EarningScreen(showBottomNav: true),
-        ),
-      );
-    } else if (index == 3) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const ProviderProfileScreen(showBottomNav: true),
-        ),
-      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
     }
+    Widget targetScreen;
+    if (index == 2) {
+      targetScreen = const EarningScreen(showBottomNav: true);
+    } else if (index == 3) {
+      targetScreen = const ProviderProfileScreen(showBottomNav: true);
+    } else {
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => targetScreen),
+    );
   }
 
   List<BookingModel> _getDistinctBookings() {

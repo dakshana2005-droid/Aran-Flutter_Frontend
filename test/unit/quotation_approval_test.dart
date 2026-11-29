@@ -670,5 +670,40 @@ void main() {
       expect(DemoQuoteStore.rejectQuote('req_standalone_demo_reject'), isTrue);
       expect(DemoQuoteStore.getDraft('req_standalone_demo_reject')!.quoteStatus, equals(DemoQuoteStatus.rejected));
     });
+
+    test('22. completeJob and simulateWorkFinished enforce valid lifecycle and quotation approval', () {
+      BookingRepository.resetDemoState();
+
+      // 1. Unapproved confirmed booking cannot be completed
+      final unapproved = BookingRepository.getAllBookings().firstWhere(
+        (b) => b.status == BookingStatus.confirmed && !b.isQuoteApproved,
+        orElse: () => BookingRepository.getAllBookings().first,
+      );
+      if (!unapproved.isQuoteApproved) {
+        expect(BookingRepository.completeJob(unapproved.id), isFalse);
+      }
+
+      // 2. Cancelled booking cannot be completed
+      final cancelled = BookingRepository.getAllBookings().firstWhere(
+        (b) => b.status == BookingStatus.cancelled,
+      );
+      expect(BookingRepository.completeJob(cancelled.id), isFalse);
+      expect(BookingRepository.simulateWorkFinished(cancelled.id), isFalse);
+
+      // 3. In-progress job with approved quote can be completed
+      final inProgress = BookingRepository.getAllBookings().firstWhere(
+        (b) => b.status == BookingStatus.inProgress && b.isQuoteApproved,
+      );
+      expect(BookingRepository.completeJob(inProgress.id), isTrue);
+
+      // Verify payment status remains strictly untouched
+      final completed = BookingRepository.getBookingById(inProgress.id);
+      expect(completed!.status, equals(BookingStatus.completed));
+      expect(completed.paymentStatus, equals(inProgress.paymentStatus));
+
+      // 4. Duplicate completion is rejected
+      expect(BookingRepository.completeJob(inProgress.id), isFalse);
+      expect(BookingRepository.simulateWorkFinished(inProgress.id), isFalse);
+    });
   });
 }

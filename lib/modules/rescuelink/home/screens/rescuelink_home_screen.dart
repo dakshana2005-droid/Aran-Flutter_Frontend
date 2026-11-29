@@ -4,6 +4,7 @@ import '../../disaster_info/screens/disaster_updates_screen.dart';
 import '../../disaster_info/screens/safety_guide_screen.dart';
 import '../../shelters/screens/find_shelters_screen.dart';
 import '../../sos/screens/request_help_screen.dart';
+import '../../widgets/rescuelink_background.dart';
 
 // ======================================
 // RESCUELINK LK COLOURS
@@ -162,7 +163,8 @@ class RescueLinkHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: RescueLinkColors.background,
+      backgroundColor: const Color(0xFFECF7FD),
+
       body: SafeArea(
         bottom: false,
         child: Center(
@@ -196,42 +198,44 @@ class RescueLinkHomeScreen extends StatelessWidget {
         // Bottom navigation stays fixed.
         return SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-            horizontalPadding,
-            8,
-            horizontalPadding,
-            24,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Header with logo and profile
-              _buildHeader(context),
+          child: RescueLinkBackground(
+            padding: EdgeInsets.fromLTRB(
+              horizontalPadding,
+              8,
+              horizontalPadding,
+              24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Header and logo
+                _buildHeader(context),
 
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
 
-              // Page title
-              _buildHeading(width),
+                // Page title
+                _buildHeading(width),
 
-              const SizedBox(height: 10),
+                const SizedBox(height: 10),
 
-              // Flood banner
-              _buildFloodBanner(heroHeight, width),
+                // Flood banner
+                _buildFloodBanner(heroHeight, width),
 
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
 
-              // Four feature cards
-              _buildFeatureGrid(
-                context,
-                singleColumn: singleColumn,
-                textScale: textScale,
-              ),
+                // Four feature cards
+                _buildFeatureGrid(
+                  context,
+                  singleColumn: singleColumn,
+                  textScale: textScale,
+                ),
 
-              const SizedBox(height: 14),
+                const SizedBox(height: 14),
 
-              // Full relief image
-              _buildReliefBanner(),
-            ],
+                // Full relief image
+                _buildReliefBanner(),
+              ],
+            ),
           ),
         );
       },

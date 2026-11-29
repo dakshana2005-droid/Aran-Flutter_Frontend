@@ -296,18 +296,28 @@ class DemoEarningsStore {
 
   /// Records a platform commission settlement reconciliation payment.
   /// Supports full or partial collection. Updates collected amount and outstanding balance.
+  /// Validates that amount is positive, finite, and does not exceed outstanding commission.
+  /// Unpaid jobs cannot be settled.
   static void recordCommissionSettlement({
     required String jobReference,
     required double amount,
     String paymentMethod = 'Direct Bank Transfer',
     String? receiptRef,
   }) {
+    if (amount <= 0 || !amount.isFinite) return;
+
     final index = _records.indexWhere((r) => r.jobReference == jobReference);
     if (index == -1) return;
 
     final existing = _records[index];
-    final newCollected = existing.commissionCollected + amount;
+    if (!existing.isPaid) return; // Cannot settle unpaid job commission
+
     final totalAssessed = existing.totalCommissionAssessed;
+    final maxCollectable = (totalAssessed - existing.commissionCollected).clamp(0.0, totalAssessed);
+    if (maxCollectable <= 0) return; // Already fully settled
+
+    final effectiveAmount = amount > maxCollectable ? maxCollectable : amount;
+    final newCollected = existing.commissionCollected + effectiveAmount;
 
     CommissionSettlementStatus newStatus;
     if (newCollected >= totalAssessed - 0.01) {
@@ -329,7 +339,7 @@ class DemoEarningsStore {
             'SETTLE-${DateTime.now().year}-${(_settlements.length + 1).toString().padLeft(3, '0')}',
         jobReference: existing.jobReference,
         serviceName: existing.serviceName,
-        amountCollected: amount,
+        amountCollected: effectiveAmount,
         settlementDate: DateTime.now(),
         paymentMethod: paymentMethod,
         receiptReference: receiptRef ??
