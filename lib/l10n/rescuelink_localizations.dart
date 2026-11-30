@@ -349,6 +349,24 @@ class RescueLinkLocalizations {
           ? 'ඔබ මුහුණ දෙන හදිසි අවස්ථා වර්ගය තෝරන්න'
           : 'Select the type of emergency you are facing');
 
+  String get specifyEmergencyTypeLabel => isTamil
+      ? 'அவசர வகையைக் குறிப்பிடவும்'
+      : (isSinhala
+          ? 'හදිසි අවස්ථා වර්ගය සඳහන් කරන්න'
+          : 'Specify Emergency Type');
+
+  String get specifyEmergencyTypeHint => isTamil
+      ? 'உங்கள் அவசர வகையை உள்ளிடவும்'
+      : (isSinhala
+          ? 'ඔබගේ හදිසි අවස්ථා වර්ගය ඇතුළත් කරන්න'
+          : 'Enter your emergency type');
+
+  String get pleaseSpecifyEmergencyType => isTamil
+      ? 'தயவுசெய்து அவசர வகையைக் குறிப்பிடவும்'
+      : (isSinhala
+          ? 'කරුණාකර හදිසි අවස්ථා වර්ගය සඳහන් කරන්න'
+          : 'Please specify the emergency type');
+
   String get yourLocationLabel =>
       isTamil ? 'உங்கள் இடம்' : (isSinhala ? 'ඔබගේ ස්ථානය' : 'Your Location');
 
@@ -553,6 +571,9 @@ class RescueLinkLocalizations {
 
   String emergencyCategory(String category) {
     final cat = category.trim().toLowerCase();
+    if (cat == 'disaster') {
+      return isTamil ? 'பேரிடர்' : (isSinhala ? 'ආපදා' : 'Disaster');
+    }
     if (cat.contains('flood')) {
       return isTamil ? 'வெள்ளம்' : (isSinhala ? 'ගංවතුර' : 'Flood');
     }
@@ -567,16 +588,41 @@ class RescueLinkLocalizations {
           ? 'மருத்துவ உதவி'
           : (isSinhala ? 'වෛද්‍ය හදිසි' : 'Medical');
     }
-    if (cat.contains('food') || cat.contains('water')) {
+    if (cat.contains('food & water') || (cat.contains('food') && cat.contains('water')) || cat == 'food' || cat == 'water') {
       return isTamil
           ? 'உணவு மற்றும் நீர்'
           : (isSinhala ? 'ආහාර සහ ජලය' : 'Food & Water');
     }
-    if (cat.contains('rescue') || cat.contains('evacuation')) {
+    if (cat == 'rescue / evacuation' || cat == 'evacuation' || cat == 'rescue') {
       return isTamil
           ? 'மீட்பு / வெளியேற்றம்'
           : (isSinhala ? 'මුදාගැනීම / ඉවත් කිරීම' : 'Rescue / Evacuation');
     }
-    return isTamil ? 'மற்றவை' : (isSinhala ? 'වෙනත්' : category);
+    if (cat == 'other') {
+      return isTamil ? 'மற்றவை' : (isSinhala ? 'වෙනත්' : 'Other');
+    }
+    return isEnglish ? category : (isTamil ? 'மற்றவை' : (isSinhala ? 'වෙනත්' : category));
   }
+
+  // ==========================================================================
+  // SAFETY GUIDE TTS
+  // ==========================================================================
+
+  String get voiceUnavailableMessage => isTamil
+      ? 'தேர்ந்தெடுக்கப்பட்ட மொழிக்கான குரல் வாசிப்பு இந்த சாதனத்தில் கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'තෝරාගත් භාෂාව සඳහා හඬ පසුධාවනය මෙම උපාංගයේ නොමැත.'
+          : 'Voice playback is unavailable on this device for the selected language.');
+
+  String get gotItButton => isTamil
+      ? 'புரிந்தது'
+      : (isSinhala ? 'තේරුණා' : 'Got It');
+
+  String get readAloudTooltip => isTamil
+      ? 'குரல் மூலம் வாசிக்க'
+      : (isSinhala ? 'හඬින් අසන්න' : 'Read aloud');
+
+  String get stopReadingTooltip => isTamil
+      ? 'வாசிப்பதை நிறுத்து'
+      : (isSinhala ? 'නැවතීම' : 'Stop reading');
 }

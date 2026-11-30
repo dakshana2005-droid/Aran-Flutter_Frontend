@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../l10n/rescuelink_localizations.dart';
+import '../../home/repositories/rescue_profile_repository.dart';
 import '../models/safety_guide_model.dart';
+import '../models/safety_instruction_translations.dart';
+import '../services/rescue_tts_service.dart';
 import 'disaster_updates_screen.dart';
 
 /// RescueLink LK Safety Guide Screen.
@@ -18,154 +22,205 @@ class SafetyGuideScreen extends StatefulWidget {
 class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
   DisasterType _selectedDisaster = DisasterType.flood;
   SafetyStage _selectedStage = SafetyStage.before;
+  late final RescueTtsService _ttsService;
+
+  @override
+  void initState() {
+    super.initState();
+    _ttsService = RescueTtsService();
+  }
+
+  @override
+  void dispose() {
+    _ttsService.dispose();
+    super.dispose();
+  }
 
   // ==========================================================================
   // INSTRUCTION DETAILS BOTTOM SHEET
   // ==========================================================================
 
   void _showInstructionDetails(SafetyInstruction instruction) {
+    final currentLang =
+        RescueProfileRepository.instance.currentProfile.preferredLanguage;
+    final displayTitle = RescueSafetyTranslations.getTitle(
+      instruction.id,
+      currentLang,
+      instruction.title,
+    );
+    final displayDetail = RescueSafetyTranslations.getDetail(
+      instruction.id,
+      currentLang,
+      instruction.detail,
+    );
+    final l10n = RescueLinkLocalizations.fromLanguage(currentLang);
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) {
-        return Container(
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD4E5E9),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+      builder: (bottomSheetContext) {
+        return ValueListenableBuilder<bool>(
+          valueListenable: _ttsService.isSpeakingNotifier,
+          builder: (sheetBuilderContext, isSpeaking, _) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
-              const SizedBox(height: 18),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Container(
-                    width: 50,
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE2F5F3),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Center(
-                      child: _buildInstructionIcon(instruction, size: 26),
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4E5E9),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          instruction.title,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                            color: RescueLinkColors.navy,
-                            height: 1.25,
+                  const SizedBox(height: 18),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE2F5F3),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Center(
+                          child: _buildInstructionIcon(instruction, size: 26),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              displayTitle,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: RescueLinkColors.navy,
+                                height: 1.25,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${_selectedDisaster.displayName} Safety • ${instruction.stage.label}',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: RescueLinkColors.darkTeal,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Teal Speaker / Stop button
+                      Material(
+                        color: isSpeaking
+                            ? RescueLinkColors.teal.withValues(alpha: 0.12)
+                            : Colors.transparent,
+                        shape: const CircleBorder(),
+                        child: InkWell(
+                          customBorder: const CircleBorder(),
+                          onTap: () async {
+                            if (isSpeaking) {
+                              await _ttsService.stop();
+                            } else {
+                              final textToRead = '$displayTitle. $displayDetail';
+                              final success = await _ttsService.speak(
+                                text: textToRead,
+                                preferredLanguage: currentLang,
+                                instructionId: instruction.id,
+                              );
+                              if (!success && sheetBuilderContext.mounted) {
+                                ScaffoldMessenger.of(sheetBuilderContext).showSnackBar(
+                                  SnackBar(
+                                    content: Text(l10n.voiceUnavailableMessage),
+                                    backgroundColor: RescueLinkColors.navy,
+                                    behavior: SnackBarBehavior.floating,
+                                    duration: const Duration(seconds: 4),
+                                  ),
+                                );
+                              }
+                            }
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(8.0),
+                            child: Icon(
+                              isSpeaking
+                                  ? Icons.stop_rounded
+                                  : Icons.volume_up_rounded,
+                              color: RescueLinkColors.teal,
+                              size: 26,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Flood Safety • ${instruction.stage.label}',
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: RescueLinkColors.darkTeal,
-                          ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF7FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(
+                      displayDetail,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: Color(0xFF2D3748),
+                        fontWeight: FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () {
+                        _ttsService.stop();
+                        Navigator.of(context).pop();
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: RescueLinkColors.darkTeal,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                      ],
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      child: Text(
+                        l10n.gotItButton,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF7FAFC),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFE2E8F0)),
-                ),
-                child: Text(
-                  instruction.detail,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 1.5,
-                    color: Color(0xFF2D3748),
-                    fontWeight: FontWeight.normal,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              // Official Helpline Banner
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 11,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE6F5F4),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Row(
-                  children: [
-                    Icon(
-                      Icons.shield_rounded,
-                      color: Color(0xFF007D83),
-                      size: 20,
-                    ),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'For emergency assistance during floods, dial DMC Hotline 117.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF00666B),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: RescueLinkColors.darkTeal,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                  ),
-                  child: const Text(
-                    'Got It',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            );
+          },
         );
       },
-    );
+    ).whenComplete(() {
+      _ttsService.stop();
+    });
   }
 
   // ==========================================================================
