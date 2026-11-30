@@ -4,19 +4,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/nearfix/home/models/customer_demo_profile.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_account_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/customer_saved_addresses_screen.dart';
+import 'package:aran/modules/nearfix/home/models/customer_saved_address.dart';
+import 'package:aran/modules/nearfix/home/repositories/customer_saved_address_repository.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_change_password_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_personal_information_screen.dart';
 import 'package:aran/shared/widgets/app_button.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/customer_navigation_drawer.dart';
+import 'package:aran/modules/nearfix/notifications/repositories/customer_notification_repository.dart';
+import 'package:aran/modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   Widget buildHomePreview() {
     return ProviderScope(
       child: AranApp(
@@ -30,17 +38,14 @@ void main() {
   Widget buildAccountScreen({
     CustomerDemoProfile? profile,
     ValueChanged<CustomerDemoProfile>? onProfileChanged,
-    Future<String?> Function(String initialAddress)? onSelectAddress,
     VoidCallback? onLogoutRequested,
     bool isDebugPreview = true,
   }) {
     return MaterialApp(
       home: CustomerAccountScreen(
         initialProfile: profile ?? CustomerDemoProfile.localPreview,
-        initialAddress: 'Colombo 07, Sri Lanka',
         isDebugPreview: isDebugPreview,
         onProfileChanged: onProfileChanged ?? (_) {},
-        onSelectAddress: onSelectAddress ?? (_) async => null,
         onLogoutRequested: onLogoutRequested ?? () {},
       ),
     );
@@ -313,32 +318,39 @@ void main() {
       expect(find.text('Stefani'), findsOneWidget);
     });
 
-    testWidgets('Saved Addresses reuses the supplied address selector', (
-      tester,
-    ) async {
-      String? requestedInitialAddress;
-      await tester.pumpWidget(
-        buildAccountScreen(
-          onSelectAddress: (initialAddress) async {
-            requestedInitialAddress = initialAddress;
-            return 'Colombo 03, Sri Lanka';
-          },
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Saved Addresses opens its own screen and Back returns to My Account',
+      (tester) async {
+        await tester.pumpWidget(buildAccountScreen());
+        final savedAddresses = find.byKey(
+          const ValueKey('customer_account_saved_addresses'),
+        );
+        await tester.ensureVisible(savedAddresses);
+        await tester.tap(savedAddresses);
+        await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const ValueKey('customer_account_saved_addresses')),
-      );
-      await tester.pumpAndSettle();
-
-      expect(requestedInitialAddress, 'Colombo 07, Sri Lanka');
-      expect(find.text('Colombo 03, Sri Lanka'), findsOneWidget);
-    });
+        expect(find.byType(CustomerSavedAddressesScreen), findsOneWidget);
+        expect(find.text('No. 42, Galle Road, Colombo 03.'), findsOneWidget);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CustomerAccountScreen), findsOneWidget);
+      },
+    );
 
     testWidgets('preview logout confirms and exits without an auth session', (
       tester,
     ) async {
+      const addressRepository = CustomerSavedAddressRepository();
+      await addressRepository.save([
+        const CustomerSavedAddress(
+          id: 'private',
+          label: 'Private address',
+          street: 'Private street',
+          city: 'Colombo',
+          postalCode: '00300',
+          isDefault: true,
+        ),
+      ]);
       await tester.pumpWidget(buildHomePreview());
       await tester.pumpAndSettle();
 
@@ -368,6 +380,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect((await addressRepository.load()).map((address) => address.id), [
+        'sample-home',
+        'sample-work',
+      ]);
       expect(find.byType(CustomerAccountScreen), findsNothing);
     });
 
@@ -661,7 +677,10 @@ void main() {
       expect(tester.widget<TextField>(newPassword).focusNode?.hasFocus, isTrue);
       await tester.testTextInput.receiveAction(TextInputAction.next);
       await tester.pump();
-      expect(tester.widget<TextField>(confirmation).focusNode?.hasFocus, isTrue);
+      expect(
+        tester.widget<TextField>(confirmation).focusNode?.hasFocus,
+        isTrue,
+      );
       await tester.enterText(current, 'x');
       await tester.enterText(current, '');
       await tester.pumpAndSettle();
@@ -771,24 +790,60 @@ void main() {
       expect(find.byType(CustomerAccountScreen), findsOneWidget);
     });
 
-    testWidgets('unavailable notification preferences are explicit', (
+    testWidgets('Account and Home open the same notifications with shared read state', (
       tester,
     ) async {
-      await tester.pumpWidget(buildAccountScreen());
+      final repository = CustomerNotificationRepository.instance;
+      repository.resetDemoState();
+      addTearDown(repository.resetDemoState);
+      final unreadDot = find.byKey(
+        const ValueKey('unread_dot_notif_booking_confirmed'),
+      );
+      final badge = find.byKey(const ValueKey('home_notification_badge'));
+      final bell = find.byTooltip('Notifications');
+      final back = find.byTooltip('Back');
+      await tester.pumpWidget(buildHomePreview());
       await tester.pumpAndSettle();
+      expect(badge, findsOneWidget);
 
+      await tester.tap(bell);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
+      expect(unreadDot, findsOneWidget);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
+
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
       final notifications = find.byKey(
         const ValueKey('customer_account_notifications'),
       );
       await tester.ensureVisible(notifications);
       await tester.tap(notifications);
       await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'Customer notification preferences are not available in this preview.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
+      expect(unreadDot, findsOneWidget);
+      await tester.tap(find.text('Mark All Read'));
+      await tester.pumpAndSettle();
+      expect(unreadDot, findsNothing);
+      expect(repository.unreadCount, 0);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
+      expect(badge, findsNothing);
+      await tester.tap(bell);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
+      expect(unreadDot, findsNothing);
+      expect(find.text('All caught up!'), findsOneWidget);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
     });
   });
 }

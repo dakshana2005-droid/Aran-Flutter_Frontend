@@ -4,17 +4,28 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/customer_chat_repository.dart';
 import '../../providers/models/provider_model.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../../notifications/repositories/customer_notification_repository.dart';
+import '../../notifications/models/customer_notification.dart';
 import '../../notifications/screens/customer_notifications_screen.dart';
 import '../../service_discovery/screens/choose_service_screen.dart';
 import 'customer_account_screen.dart';
+import 'customer_about_privacy_screens.dart';
+import 'customer_help_support_screen.dart';
 import 'customer_language_settings_screen.dart';
+import 'customer_personal_information_screen.dart';
+import 'customer_saved_addresses_screen.dart';
+import 'customer_settings_screen.dart';
 import '../models/customer_demo_profile.dart';
+import '../repositories/customer_saved_address_repository.dart';
+import '../repositories/customer_notification_preferences.dart';
 import '../widgets/choose_location_sheet.dart';
 import '../widgets/customer_navigation_drawer.dart';
+import '../widgets/customer_information_page.dart';
 import '../widgets/hero_service_banner.dart';
 import '../widgets/home_header.dart';
 import '../widgets/location_and_search_bar.dart';
@@ -169,13 +180,16 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     _searchFocusNode.requestFocus();
   }
 
-  void _navigateToNotifications() {
-    try {
-      context.push('/nearfix/notifications');
-    } catch (_) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const CustomerNotificationsScreen(),
+  void _navigateToNotifications({
+    NotificationFilter initialFilter = NotificationFilter.all,
+  }) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push<void>(AppRoutes.notifications, extra: initialFilter);
+    } else {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => CustomerNotificationsScreen(initialFilter: initialFilter),
         ),
       );
     }
@@ -232,10 +246,6 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     return selectedLocation;
   }
 
-  Future<String?> _chooseLocationForAccount(String initialLocation) {
-    return _chooseLocation(initialLocation: initialLocation);
-  }
-
   void _openCustomerAccount() {
     if (!kDebugMode) {
       _showDrawerComingSoon('Customer account details');
@@ -247,18 +257,46 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       MaterialPageRoute<void>(
         builder: (_) => CustomerAccountScreen(
           initialProfile: profile,
-          initialAddress: _selectedLocation,
           isDebugPreview: kDebugMode,
           onProfileChanged: (updatedProfile) {
             if (mounted && kDebugMode) {
               setState(() => _demoCustomerProfile = updatedProfile);
             }
           },
-          onSelectAddress: _chooseLocationForAccount,
           onLogoutRequested: _confirmPreviewLogout,
         ),
       ),
     );
+  }
+
+  Future<void> _editProfileFromSettings(BuildContext settingsContext) async {
+    if (!kDebugMode) {
+      _showDrawerComingSoon('Customer account details');
+      return;
+    }
+    final updated = await openCustomerPage<CustomerDemoProfile>(
+      settingsContext,
+      CustomerPersonalInformationScreen(
+        profile: _demoCustomerProfile ?? CustomerDemoProfile.localPreview,
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() => _demoCustomerProfile = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: NearFixCustomerText('Changes saved locally for this preview.'),
+      ),
+    );
+  }
+
+  Future<bool> _selectManualServiceLocation() async {
+    final address = await context.push<String>(
+      '/nearfix/location/set?isPicker=true',
+      extra: {'location': _selectedLocation},
+    );
+    if (!mounted || address == null) return false;
+    setState(() => _selectedLocation = address);
+    return true;
   }
 
   void _openBottomNavRoute(int index, String route) {
@@ -314,11 +352,19 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       case CustomerDrawerAction.myBookings:
         context.push('/nearfix/bookings');
       case CustomerDrawerAction.messages:
-        context.push('/nearfix/bookings/chat');
+        _navigateToNotifications(initialFilter: NotificationFilter.messages);
       case CustomerDrawerAction.notifications:
         _navigateToNotifications();
       case CustomerDrawerAction.savedAddresses:
-        _openChooseLocationSheet();
+        if (kDebugMode) {
+          Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => const CustomerSavedAddressesScreen(),
+            ),
+          );
+        } else {
+          _openChooseLocationSheet();
+        }
       case CustomerDrawerAction.language:
         Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
@@ -328,13 +374,25 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       case CustomerDrawerAction.paymentHistory:
         _showDrawerComingSoon('Payment History');
       case CustomerDrawerAction.settings:
-        _showDrawerComingSoon('Customer Settings');
+        openCustomerPage<void>(
+          context,
+          CustomerSettingsScreen(
+            onEditProfile: _editProfileFromSettings,
+            onSelectLocation: _selectManualServiceLocation,
+          ),
+        );
       case CustomerDrawerAction.helpSupport:
-        _showDrawerComingSoon('Help & Support');
+        openCustomerPage<void>(
+          context,
+          CustomerHelpSupportScreen(profile: _supportPreviewProfile),
+        );
       case CustomerDrawerAction.about:
-        _showDrawerComingSoon('About NearFix');
+        openCustomerPage<void>(context, const CustomerAboutNearFixScreen());
       case CustomerDrawerAction.privacyPolicy:
-        _showDrawerComingSoon('Privacy Policy');
+        openCustomerPage<void>(
+          context,
+          CustomerPrivacyPolicyScreen(profile: _supportPreviewProfile),
+        );
       case CustomerDrawerAction.viewProfile:
         _openCustomerAccount();
       case CustomerDrawerAction.backToAranHome:
@@ -343,6 +401,9 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
         _confirmPreviewLogout();
     }
   }
+
+  CustomerDemoProfile? get _supportPreviewProfile =>
+      kDebugMode ? (_demoCustomerProfile ?? CustomerDemoProfile.localPreview) : null;
 
   void _showDrawerComingSoon(String feature) {
     ScaffoldMessenger.of(context)
@@ -392,7 +453,22 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
 
     if (!mounted || confirm != true) return;
     if (isLocalPreview) {
-      context.go('/');
+      try {
+        await const CustomerSavedAddressRepository().clearPreview();
+        await const CustomerNotificationPreferences().clearPreview();
+        CustomerChatRepository.instance.endSession();
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: NearFixCustomerText(
+              'Could not clear local preview data. Try exiting again.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (mounted) context.go('/');
     } else {
       _showDrawerComingSoon(
         'Logout is unavailable until authentication is connected',
@@ -989,8 +1065,8 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                         _openBottomNavRoute(index, '/nearfix/services/choose');
                       } else if (index == 2) {
                         _openBottomNavRoute(index, '/nearfix/bookings');
-                      } else if (widget.isDebugPreview && index == 3) {
-                        _openBottomNavRoute(index, '/nearfix/bookings/chat');
+                      } else if (index == 3) {
+                        _openBottomNavRoute(index, AppRoutes.chats);
                       } else if (index == 4) {
                         _openCustomerAccount();
                       } else {

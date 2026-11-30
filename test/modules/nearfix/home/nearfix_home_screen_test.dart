@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
+import 'package:aran/modules/nearfix/bookings/screens/customer_chats_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_language_settings_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/customer_account_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/customer_saved_addresses_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/hero_service_banner.dart';
 import 'package:aran/modules/nearfix/home/widgets/home_header.dart';
 import 'package:aran/modules/nearfix/home/widgets/choose_location_sheet.dart';
@@ -15,6 +19,7 @@ import 'package:aran/modules/nearfix/home/widgets/location_and_search_bar.dart';
 import 'package:aran/modules/nearfix/home/widgets/nearfix_bottom_nav_bar.dart';
 import 'package:aran/modules/nearfix/home/widgets/service_grid_card.dart';
 import 'package:aran/modules/nearfix/notifications/screens/customer_notifications_screen.dart';
+import 'package:aran/modules/nearfix/notifications/models/customer_notification.dart';
 import 'package:aran/modules/nearfix/notifications/repositories/customer_notification_repository.dart';
 import 'package:aran/modules/nearfix/providers/screens/provider_profile_screen.dart';
 import 'package:aran/modules/nearfix/service_discovery/screens/choose_service_screen.dart';
@@ -22,6 +27,8 @@ import 'package:aran/modules/nearfix/service_discovery/screens/set_location_scre
 import 'package:aran/modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   Widget buildTestApp() {
     return ProviderScope(
       child: AranApp(
@@ -345,7 +352,7 @@ void main() {
 
         await tester.tap(find.text('Chat'));
         await tester.pumpAndSettle();
-        expect(find.byType(CustomerBookingChatScreen), findsOneWidget);
+        expect(find.byType(CustomerChatsScreen), findsOneWidget);
       },
     );
 
@@ -803,6 +810,9 @@ void main() {
     testWidgets('drawer navigates to existing customer screens', (
       WidgetTester tester,
     ) async {
+      final notifications = CustomerNotificationRepository.instance;
+      notifications.resetDemoState();
+      addTearDown(notifications.resetDemoState);
       final router = createRouter(
         initialLocation: AppRoutes.nearfixHomePreview,
       );
@@ -841,9 +851,21 @@ void main() {
         find.byKey(const ValueKey('customer_drawer_item_messages')),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(CustomerBookingChatScreen), findsOneWidget);
-      router.pop();
+      final screen = find.byType(CustomerNotificationsScreen);
+      expect(screen, findsOneWidget);
+      expect(
+        tester.widget<CustomerNotificationsScreen>(screen).initialFilter,
+        NotificationFilter.messages,
+      );
+      expect(find.text('Booking Confirmed'), findsNothing);
+      expect(find.byType(CustomerBookingChatScreen), findsNothing);
+      expect(drawer, findsNothing);
+      expect(find.byKey(const ValueKey('filter_messages')).hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Mark All Read'));
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
@@ -851,23 +873,96 @@ void main() {
         find.byKey(const ValueKey('customer_drawer_item_notifications')),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
+      expect(screen, findsOneWidget);
+      expect(
+        tester.widget<CustomerNotificationsScreen>(screen).initialFilter,
+        NotificationFilter.all,
+      );
+      expect(find.text('Booking Confirmed'), findsOneWidget);
+      expect(find.text('All caught up!'), findsOneWidget);
+      expect(notifications.unreadCount, 0);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
     });
 
     testWidgets(
-      'saved addresses opens Choose Location and Language opens its screen',
+      'drawer and My Account share saved addresses and return to their caller',
       (WidgetTester tester) async {
         await tester.pumpWidget(buildDebugPreviewTestApp());
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const ValueKey('home_menu_button')));
+        final addresses = find.byType(CustomerSavedAddressesScreen);
+        final back = find.byTooltip('Back');
+        Future<void> openDrawerAddresses() async {
+          await tester.tap(find.byKey(const ValueKey('home_menu_button')));
+          await tester.pumpAndSettle();
+          final saved = find.byKey(
+            const ValueKey('customer_drawer_item_savedAddresses'),
+          );
+          await revealInList(tester, saved, drawer);
+          await tester.tap(saved);
+          await tester.pumpAndSettle();
+          expect(addresses, findsOneWidget);
+          expect(drawer, findsNothing);
+          expect(find.byType(ChooseLocationSheet), findsNothing);
+        }
+
+        Future<void> renameWork(String label) async {
+          final edit = find.byKey(const ValueKey('edit_address_sample-work'));
+          await tester.ensureVisible(edit);
+          await tester.pumpAndSettle();
+          await tester.tap(edit);
+          await tester.pumpAndSettle();
+          await tester.enterText(find.byKey(const ValueKey('address_label')), label);
+          final save = find.byKey(const ValueKey('save_address'));
+          await tester.ensureVisible(save);
+          await tester.pumpAndSettle();
+          await tester.tap(save);
+          await tester.pumpAndSettle();
+          expect(find.text(label), findsOneWidget);
+        }
+
+        await openDrawerAddresses();
+        await renameWork('Office');
+        await tester.tap(back);
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const ValueKey('customer_drawer_item_savedAddresses')),
+        expect(find.byType(NearfixHomeScreen), findsOneWidget);
+
+        // Let the shared save confirmation clear the bottom navigation.
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        final accountAddresses = find.byKey(
+          const ValueKey('customer_account_saved_addresses'),
         );
+        await tester.ensureVisible(accountAddresses);
         await tester.pumpAndSettle();
-        expect(find.text('Choose Location'), findsOneWidget);
-        await tester.tap(find.byKey(const ValueKey('close_location_sheet')));
+        await tester.tap(accountAddresses);
+        await tester.pumpAndSettle();
+        expect(addresses, findsOneWidget);
+        expect(find.text('Office'), findsOneWidget);
+        await renameWork('New Office');
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(find.byType(CustomerAccountScreen), findsOneWidget);
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+
+        await openDrawerAddresses();
+        expect(find.text('New Office'), findsOneWidget);
+        expect(find.text('Office'), findsNothing);
+        await tester.tap(back);
+        await tester.pumpAndSettle();
+        expect(find.byType(NearfixHomeScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'drawer Language opens its existing settings screen',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(buildDebugPreviewTestApp());
         await tester.pumpAndSettle();
 
         await tester.tap(find.byKey(const ValueKey('home_menu_button')));
