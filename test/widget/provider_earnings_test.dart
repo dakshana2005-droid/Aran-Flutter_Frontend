@@ -48,6 +48,7 @@ void main() {
         expect(find.text('Earnings'), findsWidgets);
 
         // 2. Tap Earnings card
+        await tester.ensureVisible(find.text('LKR 12,450'));
         final earningsCard = find.byWidgetPredicate(
           (widget) =>
               widget is InkWell &&

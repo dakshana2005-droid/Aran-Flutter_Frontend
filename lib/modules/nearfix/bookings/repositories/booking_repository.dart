@@ -7,6 +7,9 @@ import '../models/booking_draft.dart';
 import '../models/booking_model.dart';
 import '../screens/new_requests_screen.dart';
 import '../utils/booking_schedule_utils.dart';
+import '../../providers/models/transport_fee_model.dart';
+import '../../providers/repositories/transport_fee_repository.dart';
+import '../../quotations/models/demo_quote.dart';
 
 /// Response types emitted when a provider response event occurs.
 enum BookingResponseType {
@@ -83,10 +86,9 @@ class BookingRepository {
   static List<BookingModel> get _initialDemoBookings {
     final slNow = getSriLankaNow();
     final today = DateTime(slNow.year, slNow.month, slNow.day, 10, 0);
-    final tomorrow = today.add(const Duration(days: 1));
     final yesterday = today.subtract(const Duration(days: 1));
-
-    return [
+    final List<BookingModel> seed = [
+      // Existing demo bookings (retain unchanged)
       BookingModel(
         id: 'NF-88242',
         providerId: 'ravi_ac_01',
@@ -98,13 +100,13 @@ class BookingRepository {
         locationLabel: 'Home',
         scheduledDate: today,
         timeSlot: 'Today; 10:00 AM',
-        status: BookingStatus.confirmed,
+        status: BookingStatus.completed,
         requestStatus: BookingRequestStatus.accepted,
         createdAt: yesterday,
         estimatedTotal: 4800,
         approvedQuoteAmount: 4800,
         isQuoteApproved: true,
-        isWorkFinished: false,
+        isWorkFinished: true,
         selectedPaymentMethod: 'Credit / Debit Card (Demo)',
         paymentStatus: 'Paid (Demo)',
         hasSavedBill: true,
@@ -129,7 +131,7 @@ class BookingRepository {
         category: 'Painting',
         location: 'Negombo, Sri Lanka',
         locationLabel: 'Home',
-        scheduledDate: tomorrow,
+        scheduledDate: today.add(const Duration(days: 1)),
         timeSlot: 'Tomorrow; 09:00 AM',
         status: BookingStatus.confirmed,
         requestStatus: BookingRequestStatus.accepted,
@@ -199,59 +201,129 @@ class BookingRepository {
         status: BookingStatus.completed,
         requestStatus: BookingRequestStatus.accepted,
         createdAt: yesterday.subtract(const Duration(days: 1)),
-        estimatedTotal: 3800,
-        approvedQuoteAmount: 3800,
+        estimatedTotal: 7200,
+        approvedQuoteAmount: 7200,
         isQuoteApproved: true,
         isWorkFinished: true,
-        selectedPaymentMethod: 'Credit / Debit Card (Demo)',
-        paymentStatus: 'Pending',
+        selectedPaymentMethod: 'Cash on Completion (Demo)',
+        paymentStatus: 'Paid (Demo)',
         hasSavedBill: true,
         billReference: '#INV-61204',
         isSimulated: true,
         hasShownResponsePopup: true,
-        fullAddress: 'No. 82, Hospital Road, Jaffna, Sri Lanka',
-        landmark: 'Near Jaffna Teaching Hospital',
+        fullAddress: 'No. 55, Main Road, Jaffna, Sri Lanka',
+        landmark: 'Near Jaffna Library',
         latitude: 9.6615,
         longitude: 80.0255,
-        customerName: 'K. Thangarajah',
-        customerPhone: '+94 77 444 3322',
+        customerName: 'Madhavi Rajan',
+        customerPhone: '+94 72 222 3333',
         isContactAuthorized: true,
         isLocationAuthorized: true,
       ),
-      BookingModel(
-        id: 'NF-50192',
-        providerId: 'galle_green_01',
-        providerName: 'Galle Green Gardens',
-        providerAvatar: 'assets/images/nearfix/provider_avatar.png',
-        serviceNames: const ['Garden Maintenance'],
-        category: 'Gardening',
-        location: 'Galle, Sri Lanka',
-        locationLabel: 'Home',
-        scheduledDate: yesterday,
-        timeSlot: 'Yesterday; 03:00 PM',
-        status: BookingStatus.cancelled,
-        requestStatus: BookingRequestStatus.cancelled,
-        createdAt: yesterday.subtract(const Duration(days: 2)),
-        cancellationDateTime: yesterday,
-        cancelledBy: 'Customer',
-        cancellationReason: 'Customer requested reschedule due to conflict',
-        estimatedTotal: 3500,
-        isQuoteApproved: false,
-        isWorkFinished: false,
-        paymentStatus: 'Pending',
-        hasSavedBill: false,
-        isSimulated: true,
-        hasShownResponsePopup: true,
-        fullAddress: 'No. 54, Rampart Street, Galle Fort, Sri Lanka',
-        landmark: 'Near Galle Lighthouse',
-        latitude: 6.0270,
-        longitude: 80.2170,
-        customerName: 'Anura De Silva',
-        customerPhone: '+94 72 333 2211',
-        isContactAuthorized: false,
-        isLocationAuthorized: false,
-      ),
     ];
+
+    // Generate 120 completed demo bookings for the demo provider (ravi_ac_01)
+    const int completedCount = 120;
+    const int cancelledCount = 5;
+    final List<String> serviceCategories = ['Electrical', 'Plumbing', 'Vehicle Service', 'AC Repair', 'Painting', 'Appliance Repair', 'Cleaning Service', 'Pest Control', 'Locksmith'];
+    const Map<String, String> categoryServiceName = {
+      'Electrical': 'Electrical Repair',
+      'Plumbing': 'Plumbing Repair',
+      'Vehicle Service': 'Vehicle Service',
+      'AC Repair': 'AC Service',
+      'Painting': 'House Painting',
+      'Appliance Repair': 'Appliance Repair',
+      'Cleaning Service': 'Home Cleaning',
+      'Pest Control': 'Pest Control',
+      'Locksmith': 'Lock Repair',
+    };
+    final random = math.Random(0); // deterministic seed
+    final List<BookingModel> generated = [];
+    for (int i = 0; i < completedCount; i++) {
+      final daysAgo = random.nextInt(365) + 1; // 1..365 days ago
+      final scheduled = DateTime(slNow.year, slNow.month, slNow.day).subtract(Duration(days: daysAgo));
+      final category = serviceCategories[i % serviceCategories.length];
+      final serviceName = categoryServiceName[category] ?? category;
+      generated.add(
+        BookingModel(
+          id: 'NF-HIST-COMP-${i.toString().padLeft(3, '0')}',
+          providerId: 'ravi_ac_01',
+          providerName: 'Ravi AC Service',
+          providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+          serviceNames: [serviceName],
+          category: category,
+          location: 'Colombo, Sri Lanka',
+          locationLabel: 'Home',
+          scheduledDate: scheduled,
+          timeSlot: '${scheduled.day}/${scheduled.month}/${scheduled.year}',
+          status: BookingStatus.completed,
+          requestStatus: BookingRequestStatus.accepted,
+          createdAt: scheduled.subtract(const Duration(days: 1)),
+          estimatedTotal: 5000,
+          approvedQuoteAmount: 5000,
+          isQuoteApproved: true,
+          isWorkFinished: true,
+          selectedPaymentMethod: 'Credit / Debit Card (Demo)',
+          paymentStatus: 'Paid (Demo)',
+          hasSavedBill: true,
+          billReference: '#INV-HIST-COMP-${i.toString().padLeft(3, '0')}',
+          isSimulated: true,
+          hasShownResponsePopup: true,
+          fullAddress: 'No. 10, Main St, Colombo, Sri Lanka',
+          landmark: 'Near City Hall',
+          latitude: 6.9271,
+          longitude: 79.8612,
+          customerName: 'Demo Customer ${i + 1}',
+          customerPhone: '+94 70 ${i % 1000}'.padLeft(10, '0'),
+          isContactAuthorized: true,
+          isLocationAuthorized: true,
+        ),
+      );
+    }
+    // Generate 5 cancelled demo bookings for the same provider
+    for (int i = 0; i < cancelledCount; i++) {
+      final daysAgo = random.nextInt(365) + 1;
+      final scheduled = DateTime(slNow.year, slNow.month, slNow.day).subtract(Duration(days: daysAgo));
+      final category = serviceCategories[i % serviceCategories.length];
+      final serviceName = categoryServiceName[category] ?? category;
+      generated.add(
+        BookingModel(
+          id: 'NF-HIST-CANC-${i.toString().padLeft(3, '0')}',
+          providerId: 'ravi_ac_01',
+          providerName: 'Ravi AC Service',
+          providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+          serviceNames: [serviceName],
+          category: category,
+          location: 'Colombo, Sri Lanka',
+          locationLabel: 'Home',
+          scheduledDate: scheduled,
+          timeSlot: '${scheduled.day}/${scheduled.month}/${scheduled.year}',
+          status: BookingStatus.cancelled,
+          requestStatus: BookingRequestStatus.declined,
+          createdAt: scheduled.subtract(const Duration(days: 1)),
+          estimatedTotal: 0,
+          approvedQuoteAmount: 0,
+          isQuoteApproved: false,
+          isWorkFinished: false,
+          selectedPaymentMethod: '',
+          paymentStatus: 'Cancelled',
+          hasSavedBill: false,
+          billReference: '',
+          isSimulated: true,
+          hasShownResponsePopup: true,
+          fullAddress: 'No. 10, Main St, Colombo, Sri Lanka',
+          landmark: 'Near City Hall',
+          latitude: 6.9271,
+          longitude: 79.8612,
+          customerName: 'Demo Customer Cancel ${i + 1}',
+          customerPhone: '+94 70 ${i % 1000}'.padLeft(10, '0'),
+          isContactAuthorized: true,
+          isLocationAuthorized: true,
+        ),
+      );
+    }
+    // Combine seed and generated bookings
+    return [...seed, ...generated];
   }
 
   static void _saveToStorage() {
@@ -614,14 +686,167 @@ class BookingRepository {
   }
 
   /// Simulates approving a provider's quotation.
-  static bool simulateQuoteApproval(String id, {num? approvedAmount}) {
+  /// Validates that the quotation exists, is awaiting approval, and synchronizes
+  /// both the BookingModel and DemoQuoteStore.
+  /// Simulates approving a provider's quotation.
+  /// Validates that an exact booking exists, a valid submitted quotation exists in DemoQuoteStore,
+  /// provider identity matches, and synchronizes both the BookingModel and DemoQuoteStore.
+  static bool simulateQuoteApproval(
+    String id, {
+    num? approvedAmount,
+    String? providerId,
+  }) {
     _ensureLoaded();
-    final idx = _bookings.indexWhere((b) => b.id == id);
+    final trimmedId = id.trim();
+    if (trimmedId.isEmpty) return false;
+    final normalizedId = trimmedId.startsWith('#')
+        ? trimmedId.substring(1).trim().toLowerCase()
+        : trimmedId.toLowerCase();
+    if (normalizedId.isEmpty) return false;
+
+    // Exact booking identifier match - no loose substring or prefix stripping
+    // Reject ambiguous booking matches - must match exactly one booking
+    final matches =
+        _bookings.where((b) => b.id.toLowerCase() == normalizedId).toList();
+    if (matches.length != 1) return false;
+
+    final idx = _bookings.indexWhere((b) => b.id.toLowerCase() == normalizedId);
     if (idx == -1) return false;
     final b = _bookings[idx];
+
+    // Ensure booking has an established, non-blank provider identity
+    if (b.providerId.trim().isEmpty) {
+      return false;
+    }
+
+    // Cannot approve quote for cancelled or completed booking
+    if (b.status == BookingStatus.cancelled ||
+        b.status == BookingStatus.completed) {
+      return false;
+    }
+
+    // Provider isolation check: if providerId is supplied, it cannot be blank and must match the booking
+    if (providerId != null) {
+      if (providerId.trim().isEmpty ||
+          providerId.trim().toLowerCase() != b.providerId.trim().toLowerCase()) {
+        return false;
+      }
+    }
+
+    // A quotation-required booking must have an actual submitted quotation awaiting customer approval
+    // Check if quotation draft exists for this exact booking in DemoQuoteStore
+    final draft = DemoQuoteStore.getDraft(b.id);
+    if (draft == null) {
+      // Approval cannot occur without an actual submitted quotation
+      return false;
+    }
+
+    // Quotation draft must be awaiting approval
+    if (draft.quoteStatus != DemoQuoteStatus.awaitingApproval) {
+      return false;
+    }
+
+    // Provider isolation check: linked quotation must establish a valid, non-blank provider identity matching the booking provider
+    if (draft.providerId == null ||
+        draft.providerId!.trim().isEmpty ||
+        draft.providerId!.trim().toLowerCase() !=
+            b.providerId.trim().toLowerCase()) {
+      return false;
+    }
+
+    // Submitted quotation total must be finite and positive
+    if (draft.total <= 0 || !draft.total.isFinite) {
+      return false;
+    }
+
+    // An external amount parameter cannot override the submitted quotation total with an incorrect amount
+    if (approvedAmount != null) {
+      if (approvedAmount <= 0 ||
+          !approvedAmount.isFinite ||
+          (approvedAmount - draft.total).abs() > 0.01) {
+        return false;
+      }
+    }
+
+    final effectiveApprovedAmount = draft.total;
+
+    // Update quotation draft only after all validation passed
+    final success = DemoQuoteStore.approveQuote(draft.requestId);
+    if (!success) return false;
+
     _bookings[idx] = b.copyWith(
       isQuoteApproved: true,
-      approvedQuoteAmount: approvedAmount ?? b.estimatedTotal,
+      approvedQuoteAmount: effectiveApprovedAmount,
+    );
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Simulates customer rejecting a provider's quotation.
+  /// Updates DemoQuoteStore and marks isQuoteApproved: false with null approvedQuoteAmount.
+  static bool simulateQuoteRejection(
+    String id, {
+    String? rejectionReason,
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final trimmedId = id.trim();
+    if (trimmedId.isEmpty) return false;
+    final normalizedId = trimmedId.startsWith('#')
+        ? trimmedId.substring(1).trim().toLowerCase()
+        : trimmedId.toLowerCase();
+    if (normalizedId.isEmpty) return false;
+
+    // Exact booking identifier match - no loose substring or prefix stripping
+    // Reject ambiguous booking matches - must match exactly one booking
+    final matches =
+        _bookings.where((b) => b.id.toLowerCase() == normalizedId).toList();
+    if (matches.length != 1) return false;
+
+    final idx = _bookings.indexWhere((b) => b.id.toLowerCase() == normalizedId);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+
+    // Ensure booking has an established, non-blank provider identity
+    if (b.providerId.trim().isEmpty) {
+      return false;
+    }
+
+    // Cannot reject quotation for already cancelled or completed booking
+    if (b.status == BookingStatus.cancelled ||
+        b.status == BookingStatus.completed) {
+      return false;
+    }
+
+    // Provider isolation check: if providerId is supplied, it cannot be blank and must match the booking
+    if (providerId != null) {
+      if (providerId.trim().isEmpty ||
+          providerId.trim().toLowerCase() != b.providerId.trim().toLowerCase()) {
+        return false;
+      }
+    }
+
+    final draft = DemoQuoteStore.getDraft(b.id);
+    if (draft == null || draft.quoteStatus != DemoQuoteStatus.awaitingApproval) {
+      return false;
+    }
+
+    // Provider isolation check: linked quotation must establish a valid, non-blank provider identity matching the booking provider
+    if (draft.providerId == null ||
+        draft.providerId!.trim().isEmpty ||
+        draft.providerId!.trim().toLowerCase() !=
+            b.providerId.trim().toLowerCase()) {
+      return false;
+    }
+
+    // Transition quotation draft to rejected only after all validation passed
+    final success = DemoQuoteStore.rejectQuote(draft.requestId);
+    if (!success) return false;
+
+    _bookings[idx] = b.copyWith(
+      isQuoteApproved: false,
+      clearApprovedQuoteAmount: true,
     );
     _saveToStorage();
     _notify();
@@ -634,6 +859,14 @@ class BookingRepository {
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
     final b = _bookings[idx];
+    if (b.status == BookingStatus.cancelled ||
+        b.status == BookingStatus.completed) {
+      return false;
+    }
+    // Pending and rejected quotations cannot authorize work
+    if (!b.isQuoteApproved) {
+      return false;
+    }
     _bookings[idx] = b.copyWith(
       status: BookingStatus.inProgress,
       serviceProgress: 'Work in Progress',
@@ -644,11 +877,23 @@ class BookingRepository {
   }
 
   /// Simulates technician completing the service work on site.
+  /// Validates that:
+  /// - The booking exists and is not already cancelled or completed.
+  /// - Only inProgress jobs (or confirmed jobs) can have work finished.
+  /// - Quotation must be approved before work can be finished.
   static bool simulateWorkFinished(String id) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
     final b = _bookings[idx];
+    if (b.status == BookingStatus.cancelled ||
+        b.status == BookingStatus.completed ||
+        b.isWorkFinished) {
+      return false;
+    }
+    if (!b.isQuoteApproved) {
+      return false;
+    }
     _bookings[idx] = b.copyWith(
       isWorkFinished: true,
     );
@@ -726,9 +971,17 @@ class BookingRepository {
   /// Retrieves confirmed bookings scheduled for today (Sri Lanka time),
   /// excluding started (inProgress), completed, and cancelled bookings.
   /// Deduplicates by booking ID to prevent duplicate job cards.
-  static List<BookingModel> getUpcomingTodayBookings({DateTime? referenceDate}) {
+  static List<BookingModel> getUpcomingTodayBookings({
+    DateTime? referenceDate,
+    String? providerId,
+  }) {
     _ensureLoaded();
     final eligible = _bookings.where((b) {
+      if (providerId != null &&
+          providerId.isNotEmpty &&
+          b.providerId != providerId) {
+        return false;
+      }
       // Must be confirmed; remove started, completed, or cancelled jobs
       if (b.status != BookingStatus.confirmed) {
         return false;
@@ -760,12 +1013,62 @@ class BookingRepository {
         .length;
   }
 
+  /// Returns true if the given provider has any active booking (confirmed or inProgress).
+  /// Used to enforce the one-active-booking restriction.
+  static bool hasActiveBookingForProvider(String providerId) {
+    _ensureLoaded();
+    if (providerId.isEmpty) return false;
+    return _bookings.any((b) =>
+        b.providerId == providerId &&
+        (b.status == BookingStatus.confirmed ||
+            b.status == BookingStatus.inProgress));
+  }
+
+  /// Returns the count of active bookings for a specific provider (should be 0 or 1).
+  static int activeBookingCountForProvider(String providerId) {
+    _ensureLoaded();
+    if (providerId.isEmpty) return 0;
+    return _bookings
+        .where((b) =>
+            b.providerId == providerId &&
+            (b.status == BookingStatus.confirmed ||
+                b.status == BookingStatus.inProgress))
+        .length;
+  }
+
+  /// Returns the first active booking for the given provider, if any.
+  static BookingModel? getActiveBookingForProvider(String providerId) {
+    _ensureLoaded();
+    if (providerId.isEmpty) return null;
+    try {
+      return _bookings.firstWhere((b) =>
+          b.providerId == providerId &&
+          (b.status == BookingStatus.confirmed ||
+              b.status == BookingStatus.inProgress));
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Starts an active job, transitioning its status to inProgress.
-  static bool startJob(String id) {
+  /// Work cannot start unless the quotation is approved and (if provided)
+  /// [providerId] matches the assigned provider.
+  static bool startJob(String id, {String? providerId}) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx != -1) {
       final b = _bookings[idx];
+      if (providerId != null &&
+          providerId.isNotEmpty &&
+          b.providerId != providerId) {
+        return false;
+      }
+      if (b.status != BookingStatus.confirmed) {
+        return false;
+      }
+      if (!b.isQuoteApproved) {
+        return false;
+      }
       _bookings[idx] = b.copyWith(
         status: BookingStatus.inProgress,
         serviceProgress: 'Work in Progress',
@@ -778,15 +1081,37 @@ class BookingRepository {
   }
 
   /// Completes an active job, transitioning its status to completed.
-  /// Customer payment status remains separate and is not automatically marked paid.
-  static bool completeJob(String id) {
+  /// Validates that:
+  /// - The booking exists and is not already completed or cancelled.
+  /// - If [providerId] is provided, it matches the assigned provider.
+  /// - Work cannot be completed unless quotation is approved (for quotation-required jobs).
+  /// - Only confirmed or inProgress jobs can transition to completed.
+  /// Customer payment status remains strictly separate and is not automatically marked paid.
+  static bool completeJob(String id, {String? providerId}) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx != -1) {
       final b = _bookings[idx];
+      if (providerId != null &&
+          providerId.isNotEmpty &&
+          b.providerId != providerId) {
+        return false;
+      }
+      // Prevent completing already completed or cancelled bookings
+      if (b.status == BookingStatus.completed ||
+          b.status == BookingStatus.cancelled ||
+          b.status == BookingStatus.pendingConfirmation) {
+        return false;
+      }
+      // Quotation must be approved before job can be completed
+      if (!b.isQuoteApproved) {
+        return false;
+      }
       _bookings[idx] = b.copyWith(
         status: BookingStatus.completed,
         isWorkFinished: true,
+        serviceProgress: 'Completed',
+        completionDateTime: BookingClock.now(),
       );
       _saveToStorage();
       _notify();
@@ -796,7 +1121,13 @@ class BookingRepository {
   }
 
   /// Confirms a booking for an accepted DemoRequest and stores it in the shared state.
-  static BookingModel confirmRequestBooking(DemoRequest request) {
+  /// Accepting a request creates a confirmed booking, but leaves quotation approval
+  /// as separate (isQuoteApproved: false) until customer approval is simulated or received,
+  /// unless the existing booking was already approved.
+  static BookingModel confirmRequestBooking(
+    DemoRequest request, {
+    bool isDirectCharge = false,
+  }) {
     _ensureLoaded();
     final effectiveId = request.effectiveId;
     final existingIdx = _bookings.indexWhere((b) =>
@@ -805,14 +1136,36 @@ class BookingRepository {
 
     if (existingIdx != -1) {
       final existing = _bookings[existingIdx];
+      // Guard: reject re-confirmation if provider already has a *different* active booking
+      final otherActive = _bookings.any((b) =>
+          b.id != existing.id &&
+          b.providerId == existing.providerId &&
+          (b.status == BookingStatus.confirmed ||
+              b.status == BookingStatus.inProgress));
+      if (otherActive) {
+        throw StateError(
+            'Provider ${existing.providerId} already has an active booking. '
+            'Complete or cancel it before accepting another request.');
+      }
+      // Preserve existing approval status if it was previously approved
       final updated = existing.copyWith(
         status: BookingStatus.confirmed,
-        isQuoteApproved: true,
+        isQuoteApproved: existing.isQuoteApproved,
+        clearApprovedQuoteAmount: !existing.isQuoteApproved,
       );
       _bookings[existingIdx] = updated;
       _saveToStorage();
       _notify();
       return updated;
+    }
+
+    final assignedProviderId = request.providerId ?? 'ravi_ac_01';
+
+    // Guard: block new booking creation if provider already has an active booking
+    if (hasActiveBookingForProvider(assignedProviderId)) {
+      throw StateError(
+          'Provider already has an active booking. '
+          'Complete or cancel it before accepting another request.');
     }
 
     final slNow = getSriLankaNow();
@@ -821,9 +1174,28 @@ class BookingRepository {
         ? DateTime(slNow.year, slNow.month, slNow.day).add(const Duration(days: 1))
         : DateTime(slNow.year, slNow.month, slNow.day);
 
+    // Snapshot agreed service charge and transport fee at acceptance time
+    final num? agreedServiceCharge = request.serviceCharge;
+    num? agreedTransportFee;
+    final transportRepo = TransportFeeRepository.instance;
+    if (transportRepo.hasConfiguredSettings(assignedProviderId)) {
+      final settings = transportRepo.getSettings(assignedProviderId);
+      if (settings.feeType == TransportFeeType.free) {
+        agreedTransportFee = 0;
+      } else if (settings.feeType == TransportFeeType.fixed) {
+        agreedTransportFee = settings.calculateFee(request.distanceKm ?? 0);
+      } else if (settings.feeType == TransportFeeType.distanceBased &&
+          request.distanceKm != null) {
+        agreedTransportFee = settings.calculateFee(request.distanceKm!);
+      }
+    }
+
+    final num computedEstimatedTotal =
+        (agreedServiceCharge ?? 0) + (agreedTransportFee ?? 0);
+
     final newBooking = BookingModel(
       id: effectiveId,
-      providerId: 'ravi_ac_01',
+      providerId: assignedProviderId,
       providerName: 'NearFix Provider',
       providerAvatar: 'assets/images/nearfix/provider_avatar.png',
       serviceNames: [request.title],
@@ -834,8 +1206,10 @@ class BookingRepository {
       timeSlot: request.time,
       status: BookingStatus.confirmed,
       createdAt: DateTime.now(),
-      estimatedTotal: 3500,
-      isQuoteApproved: true,
+      estimatedTotal: computedEstimatedTotal,
+      serviceCharge: agreedServiceCharge,
+      transportFee: agreedTransportFee,
+      isQuoteApproved: isDirectCharge, // Direct-charge request acceptance skips separate quote approval; quotation path leaves false.
       isWorkFinished: false,
       isSimulated: true,
       fullAddress: request.fullAddress ??

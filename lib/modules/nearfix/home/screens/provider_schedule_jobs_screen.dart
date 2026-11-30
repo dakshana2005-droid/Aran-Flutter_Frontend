@@ -37,10 +37,12 @@ enum ScheduleTab {
 /// 8. Existing bottom navigation bar with Jobs selected (index 1)
 class ProviderScheduleJobsScreen extends StatefulWidget {
   final bool showBottomNav;
+  final String providerId;
 
   const ProviderScheduleJobsScreen({
     super.key,
     this.showBottomNav = true,
+    this.providerId = 'ravi_ac_01',
   });
 
   @override
@@ -114,20 +116,20 @@ class _ProviderScheduleJobsScreenState
   void _onBottomNavTapped(int index) {
     if (index == 1) return; // Already on Jobs screen
     if (index == 0) {
-      Navigator.of(context).pop();
-    } else if (index == 2) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const EarningScreen(showBottomNav: true),
-        ),
-      );
-    } else if (index == 3) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => const ProviderProfileScreen(showBottomNav: true),
-        ),
-      );
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      return;
     }
+    Widget targetScreen;
+    if (index == 2) {
+      targetScreen = const EarningScreen(showBottomNav: true);
+    } else if (index == 3) {
+      targetScreen = const ProviderProfileScreen(showBottomNav: true);
+    } else {
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => targetScreen),
+    );
   }
 
   List<BookingModel> _getDistinctBookings() {
@@ -135,6 +137,7 @@ class _ProviderScheduleJobsScreenState
     final seen = <String>{};
     final distinct = <BookingModel>[];
     for (final b in all) {
+      if (b.providerId != widget.providerId) continue;
       final key = b.id.trim().toLowerCase();
       if (!seen.contains(key)) {
         seen.add(key);
@@ -151,20 +154,23 @@ class _ProviderScheduleJobsScreenState
     switch (tab) {
       case ScheduleTab.schedule:
         return distinct
-            .where((b) => _isSameDate(b.scheduledDate, _selectedDate))
+            .where((b) =>
+                (b.status == BookingStatus.confirmed ||
+                    b.status == BookingStatus.inProgress) &&
+                _isSameDate(b.scheduledDate, _selectedDate))
             .toList();
 
       case ScheduleTab.upcoming:
-        // Confirmed future jobs that have not yet started (scheduled after today)
+        // Active future jobs scheduled after today
         final upcoming = distinct.where((b) {
           final isFutureDate = DateTime(
             b.scheduledDate.year,
             b.scheduledDate.month,
             b.scheduledDate.day,
           ).isAfter(today);
-          final isConfirmed = b.status == BookingStatus.confirmed ||
-              b.status == BookingStatus.pendingConfirmation;
-          return isFutureDate && isConfirmed;
+          final isActive = b.status == BookingStatus.confirmed ||
+              b.status == BookingStatus.inProgress;
+          return isFutureDate && isActive;
         }).toList();
         upcoming.sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
         return upcoming;
@@ -339,7 +345,11 @@ class _ProviderScheduleJobsScreenState
           child: AnimatedBuilder(
             animation: BookingRepository.bookingsNotifier,
             builder: (context, _) {
-              final allBookings = BookingRepository.getAllBookings();
+              final activeBookings = _getDistinctBookings()
+                  .where((b) =>
+                      b.status == BookingStatus.confirmed ||
+                      b.status == BookingStatus.inProgress)
+                  .toList();
 
               // Counts for tabs
               final scheduleList = _getJobsForTab(ScheduleTab.schedule, slNow);
@@ -372,7 +382,7 @@ class _ProviderScheduleJobsScreenState
                           const SizedBox(height: 18),
 
                           // 4. Job Calendar
-                          _buildWeeklyCalendar(allBookings, slNow, l10n),
+                          _buildWeeklyCalendar(activeBookings, slNow, l10n),
                           const SizedBox(height: 20),
 
                           // 5. Schedule, Upcoming, and History Tabs
@@ -1172,10 +1182,10 @@ class _ProviderScheduleJobsScreenState
     } else {
       switch (_selectedTab) {
         case ScheduleTab.schedule:
-          message = l10n.noJobsScheduledDate;
+          message = 'No scheduled jobs';
           break;
         case ScheduleTab.upcoming:
-          message = l10n.noUpcomingJobs;
+          message = 'No upcoming jobs';
           break;
         case ScheduleTab.history:
           message = l10n.noJobHistory;

@@ -1,3 +1,28 @@
+/// Status of a NearFix quotation lifecycle.
+enum DemoQuoteStatus {
+  awaitingApproval,
+  approved,
+  rejected;
+
+  String get label {
+    switch (this) {
+      case DemoQuoteStatus.awaitingApproval:
+        return 'Awaiting Customer Approval';
+      case DemoQuoteStatus.approved:
+        return 'Approved';
+      case DemoQuoteStatus.rejected:
+        return 'Rejected';
+    }
+  }
+
+  static DemoQuoteStatus fromString(String val) {
+    final clean = val.trim().toLowerCase();
+    if (clean == 'approved') return DemoQuoteStatus.approved;
+    if (clean == 'rejected') return DemoQuoteStatus.rejected;
+    return DemoQuoteStatus.awaitingApproval;
+  }
+}
+
 /// Data model representing an item in an itemized quote.
 class DemoQuoteItem {
   final String id;
@@ -30,22 +55,57 @@ class DemoQuoteItem {
 /// Data model representing a saved local quote draft for a request.
 class DemoQuoteDraft {
   final String requestId;
+  final String? providerId;
   final String serviceTitle;
   final List<DemoQuoteItem> items;
   final double total;
   final DateTime savedAt;
   final bool isSent;
-  final String status;
+  final DemoQuoteStatus quoteStatus;
 
   const DemoQuoteDraft({
     required this.requestId,
+    this.providerId,
     required this.serviceTitle,
     required this.items,
     required this.total,
     required this.savedAt,
     this.isSent = false,
-    this.status = 'Awaiting Customer Approval',
-  });
+    DemoQuoteStatus? quoteStatus,
+    String? status,
+  }) : quoteStatus = quoteStatus ??
+            (status != null
+                ? (status == 'Approved'
+                    ? DemoQuoteStatus.approved
+                    : (status == 'Rejected'
+                        ? DemoQuoteStatus.rejected
+                        : DemoQuoteStatus.awaitingApproval))
+                : DemoQuoteStatus.awaitingApproval);
+
+  /// Backwards-compatible string status accessor.
+  String get status => quoteStatus.label;
+
+  DemoQuoteDraft copyWith({
+    String? requestId,
+    String? providerId,
+    String? serviceTitle,
+    List<DemoQuoteItem>? items,
+    double? total,
+    DateTime? savedAt,
+    bool? isSent,
+    DemoQuoteStatus? quoteStatus,
+  }) {
+    return DemoQuoteDraft(
+      requestId: requestId ?? this.requestId,
+      providerId: providerId ?? this.providerId,
+      serviceTitle: serviceTitle ?? this.serviceTitle,
+      items: items ?? this.items,
+      total: total ?? this.total,
+      savedAt: savedAt ?? this.savedAt,
+      isSent: isSent ?? this.isSent,
+      quoteStatus: quoteStatus ?? this.quoteStatus,
+    );
+  }
 
   double get labour => items
       .where((i) => i.category.toLowerCase().contains('labour'))
@@ -68,8 +128,64 @@ class DemoQuoteDraft {
 class DemoQuoteStore {
   static final Map<String, DemoQuoteDraft> _drafts = {};
 
-  static void saveDraft(DemoQuoteDraft draft) {
+  /// Saves or updates a draft.
+  /// If [preventOverwriteIfApproved] is true and an approved or rejected quote exists,
+  /// or if [preventOverwriteIfSubmitted] is true and any submitted quote exists
+  /// (awaiting approval, approved, or rejected), the save operation is rejected
+  /// to prevent duplicate submissions or silent state resets.
+  /// Legitimate unsent drafts (isSent == false and not approved/rejected) can be freely edited.
+  static bool saveDraft(
+    DemoQuoteDraft draft, {
+    bool preventOverwriteIfApproved = true,
+    bool preventOverwriteIfSubmitted = true,
+  }) {
+    final existing = _drafts[draft.requestId];
+    if (existing != null) {
+      final isSubmitted = existing.isSent ||
+          existing.quoteStatus == DemoQuoteStatus.approved ||
+          existing.quoteStatus == DemoQuoteStatus.rejected;
+
+      if (preventOverwriteIfSubmitted && isSubmitted) {
+        // Protect submitted quotations (pending, approved, rejected) from being overwritten
+        return false;
+      }
+
+      if (preventOverwriteIfApproved &&
+          (existing.quoteStatus == DemoQuoteStatus.approved ||
+              existing.quoteStatus == DemoQuoteStatus.rejected)) {
+        return false; // Cannot overwrite an approved or rejected quotation
+      }
+    }
     _drafts[draft.requestId] = draft;
+    return true;
+  }
+
+  /// Explicitly transitions a pending quotation to approved.
+  /// Returns false if quotation does not exist or is not awaiting approval.
+  static bool approveQuote(String requestId) {
+    final existing = _drafts[requestId];
+    if (existing == null) return false;
+    if (existing.quoteStatus != DemoQuoteStatus.awaitingApproval) {
+      return false; // Can only approve from awaitingApproval state
+    }
+    _drafts[requestId] = existing.copyWith(
+      quoteStatus: DemoQuoteStatus.approved,
+    );
+    return true;
+  }
+
+  /// Explicitly transitions a pending quotation to rejected.
+  /// Returns false if quotation does not exist or is not awaiting approval.
+  static bool rejectQuote(String requestId) {
+    final existing = _drafts[requestId];
+    if (existing == null) return false;
+    if (existing.quoteStatus != DemoQuoteStatus.awaitingApproval) {
+      return false; // Can only reject from awaitingApproval state
+    }
+    _drafts[requestId] = existing.copyWith(
+      quoteStatus: DemoQuoteStatus.rejected,
+    );
+    return true;
   }
 
   static DemoQuoteDraft? getDraft(String requestId) {

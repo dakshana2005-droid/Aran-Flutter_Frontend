@@ -4,6 +4,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
+import '../../notifications/repositories/customer_notification_repository.dart';
 
 /// Model representing a single message in the customer-to-provider chat thread.
 class ChatMessageItem {
@@ -64,6 +65,9 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
     super.initState();
     _booking = _resolveBooking();
     _initializeSampleMessages();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      CustomerNotificationRepository.instance.markConversationAsRead(_booking.id);
+    });
   }
 
   @override
@@ -423,24 +427,31 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(
-                    Icons.build_circle_rounded,
-                    size: 15,
-                    color: AppTheme.primaryOrange,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    primaryService,
-                    style: const TextStyle(
-                      color: Color(0xFF475569),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.build_circle_rounded,
+                      size: 15,
+                      color: AppTheme.primaryOrange,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        primaryService,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF475569),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 8,

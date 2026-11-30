@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../bookings/models/booking_model.dart';
 import '../../home/widgets/nearfix_assets.dart';
 import '../models/earnings_models.dart';
 import 'olympus_commission_calculator.dart';
@@ -296,18 +297,28 @@ class DemoEarningsStore {
 
   /// Records a platform commission settlement reconciliation payment.
   /// Supports full or partial collection. Updates collected amount and outstanding balance.
+  /// Validates that amount is positive, finite, and does not exceed outstanding commission.
+  /// Unpaid jobs cannot be settled.
   static void recordCommissionSettlement({
     required String jobReference,
     required double amount,
     String paymentMethod = 'Direct Bank Transfer',
     String? receiptRef,
   }) {
+    if (amount <= 0 || !amount.isFinite) return;
+
     final index = _records.indexWhere((r) => r.jobReference == jobReference);
     if (index == -1) return;
 
     final existing = _records[index];
-    final newCollected = existing.commissionCollected + amount;
+    if (!existing.isPaid) return; // Cannot settle unpaid job commission
+
     final totalAssessed = existing.totalCommissionAssessed;
+    final maxCollectable = (totalAssessed - existing.commissionCollected).clamp(0.0, totalAssessed);
+    if (maxCollectable <= 0) return; // Already fully settled
+
+    final effectiveAmount = amount > maxCollectable ? maxCollectable : amount;
+    final newCollected = existing.commissionCollected + effectiveAmount;
 
     CommissionSettlementStatus newStatus;
     if (newCollected >= totalAssessed - 0.01) {
@@ -329,7 +340,7 @@ class DemoEarningsStore {
             'SETTLE-${DateTime.now().year}-${(_settlements.length + 1).toString().padLeft(3, '0')}',
         jobReference: existing.jobReference,
         serviceName: existing.serviceName,
-        amountCollected: amount,
+        amountCollected: effectiveAmount,
         settlementDate: DateTime.now(),
         paymentMethod: paymentMethod,
         receiptReference: receiptRef ??
@@ -370,6 +381,48 @@ class DemoEarningsStore {
         }
       }
     }
+  }
+
+  /// Records a newly completed service as payment-pending in the earnings store.
+  /// Called when the provider marks a job complete via the Job Details screen.
+  /// Does NOT mark customer payment as received — that is a separate step.
+  /// Guards against duplicate entries by booking ID.
+  static void recordCompletedService(BookingModel booking) {
+    final existingIdx = _records.indexWhere(
+      (r) => r.id == booking.id || r.jobReference.contains(booking.id),
+    );
+    if (existingIdx != -1) return; // Prevent duplicate records
+
+    final serviceName = booking.serviceNames.isNotEmpty
+        ? booking.serviceNames.first
+        : booking.category;
+    final double laborAmount;
+    if (booking.serviceCharge != null) {
+      laborAmount = booking.serviceCharge!.toDouble();
+    } else {
+      final total =
+          (booking.approvedQuoteAmount ?? booking.estimatedTotal).toDouble();
+      final transport = (booking.transportFee ?? 0).toDouble();
+      laborAmount = (total - transport) > 0 ? (total - transport) : 0.0;
+    }
+
+    final record = DemoJobEarningsRecord(
+      id: booking.id,
+      jobReference:
+          'JOB-${DateTime.now().year}-${booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase().substring(0, booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').length.clamp(0, 6))}',
+      serviceName: serviceName,
+      serviceCategory: booking.category,
+      completionDate: DateTime.now(),
+      laborAmount: laborAmount,
+      materialsAmount: (booking.transportFee ?? 0).toDouble(),
+      paymentStatus: CustomerPaymentStatus.pending,
+      commissionCollected: 0.0,
+      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      customerNameOverride: booking.customerName,
+      customerPhoneOverride: booking.customerPhone,
+    );
+    _records.insert(0, record);
+    notifier.value++;
   }
 
   /// Resets the store back to initial pristine demo state (for tests and teardown).
