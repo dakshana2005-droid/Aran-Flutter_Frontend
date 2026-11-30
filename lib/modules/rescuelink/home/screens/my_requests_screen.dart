@@ -50,7 +50,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   @override
   void initState() {
     super.initState();
-    _requestsRepo = widget.requestsRepository ?? RescueRequestRepository.instance;
+    _requestsRepo =
+        widget.requestsRepository ?? RescueRequestRepository.instance;
     _profileRepo = widget.profileRepository ?? RescueProfileRepository.instance;
     _selectedRequestId = widget.initialSelectedRequestId;
     _syncSelection(_requestsRepo.requests);
@@ -149,7 +150,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Image.asset(
-              'assets/images/logo.png',
+              'assets/images/rescuelink/rescuelink_logo.png',
               width: 38,
               height: 38,
               errorBuilder: (_, _, _) => Container(
@@ -159,7 +160,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                   color: _primaryTeal,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.health_and_safety, color: Colors.white, size: 22),
+                child: const Icon(
+                  Icons.health_and_safety,
+                  color: Colors.white,
+                  size: 22,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -295,7 +300,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           const Divider(height: 20, color: Color(0xFFF1F5F9)),
           _buildInfoRow(
             label: loc.locationLabel,
-            value: request.location.isNotEmpty ? request.location : loc.notProvided,
+            value: request.location.isNotEmpty
+                ? request.location
+                : loc.notProvided,
           ),
           const Divider(height: 20, color: Color(0xFFF1F5F9)),
           _buildInfoRow(
@@ -319,7 +326,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               const SizedBox(width: 12),
               Flexible(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: isReceived ? _lightMint : const Color(0xFFFEE2E2),
                     borderRadius: BorderRadius.circular(12),
@@ -350,12 +360,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            color: _mutedGrey,
-            fontWeight: FontWeight.w500,
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(
+              fontSize: 13,
+              color: _mutedGrey,
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
         const SizedBox(width: 12),
@@ -504,7 +516,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                   MaterialPageRoute(builder: (_) => const RequestHelpScreen()),
                 );
               },
-              icon: const Icon(Icons.sos_rounded, color: Colors.white, size: 20),
+              icon: const Icon(
+                Icons.sos_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
               label: Text(
                 loc.requestHelpHeading,
                 style: const TextStyle(

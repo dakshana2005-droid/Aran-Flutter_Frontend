@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'core/storage/local_booking_storage.dart';
+import 'modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'l10n/nearfix_localizations.dart';
 import 'modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import 'modules/nearfix/home/widgets/nearfix_palette.dart';
@@ -7,7 +9,10 @@ import 'modules/nearfix/home/widgets/nearfix_palette.dart';
 ///
 /// Run this directly using:
 /// `flutter run -t lib/nearfix_provider_preview.dart`
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LocalBookingStorage.initialize();
+  BookingRepository.startExpiryMonitoring();
   runApp(const NearFixProviderPreviewApp());
 }
 

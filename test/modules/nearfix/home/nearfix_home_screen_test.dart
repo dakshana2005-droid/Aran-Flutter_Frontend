@@ -1060,17 +1060,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
-      await tester.tap(
-        find.byKey(const ValueKey('customer_drawer_item_paymentHistory')),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Payment History is not available in this preview yet.'),
-        findsOneWidget,
-      );
-
-      await tester.tap(find.byKey(const ValueKey('home_menu_button')));
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('customer_drawer_item_paymentHistory')), findsNothing);
+      expect(find.text('Payment History'), findsNothing);
       await revealInList(
         tester,
         find.byKey(const ValueKey('customer_drawer_item_backToAranHome')),

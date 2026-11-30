@@ -30,6 +30,9 @@ import '../../modules/nearfix/bookings/screens/customer_booking_chat_screen.dart
 import '../../modules/nearfix/bookings/screens/customer_chats_screen.dart';
 import '../../modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import '../../modules/nearfix/bookings/screens/service_completion_screen.dart';
+import '../../modules/nearfix/bookings/models/customer_chat.dart';
+import '../../modules/nearfix/feedback/screens/report_service_concern_screen.dart';
+import '../../modules/nearfix/feedback/screens/booking_review_screens.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
 import '../../modules/nearfix/home/screens/provider_dashboard_screen.dart';
@@ -708,6 +711,34 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           }
 
           return OnlinePaymentScreen(booking: booking, bookingId: bookingId);
+        },
+      ),
+      GoRoute(
+        path: '/nearfix/bookings/completed',
+        builder: (context, state) => ServiceCompletedScreen(
+          bookingId: state.uri.queryParameters['id'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/nearfix/bookings/review',
+        builder: (context, state) => RateBookingScreen(
+          bookingId: state.uri.queryParameters['id'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/nearfix/bookings/concern',
+        builder: (context, state) {
+          final id = state.uri.queryParameters['id'] ?? '';
+          final booking = BookingRepository.getBookingById(id);
+          final extra = state.extra;
+          final data = extra is ({String customerId, String providerId})
+              ? extra
+              : null;
+          return ReportServiceConcernScreen(
+            bookingId: id,
+            customerId: data?.customerId ?? CustomerChatSession.id,
+            providerId: data?.providerId ?? booking?.providerId ?? '',
+          );
         },
       ),
       GoRoute(

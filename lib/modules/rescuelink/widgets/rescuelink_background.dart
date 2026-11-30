@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Permanent background wrapper for all RescueLink LK screens.
@@ -19,7 +20,8 @@ class RescueLinkBackground extends StatelessWidget {
   final Color backgroundColor;
   final EdgeInsetsGeometry? padding;
 
-  static const String asset = 'assets/images/rescuelink/rescuelink_screen_bg.png';
+  static const String asset =
+      'assets/images/rescuelink/rescuelink_screen_bg.png';
   static const double originalWidth = 477.0;
   static const double originalHeight = 1024.0;
   static const double aspectRatio = originalWidth / originalHeight; // ~0.46582
@@ -74,10 +76,7 @@ class RescueLinkBackground extends StatelessWidget {
 /// Features very light cyan / sky-blue edges and a soft off-white centre
 /// without scenic illustrations or decorative waves.
 class RescueLinkSecondaryBackground extends StatelessWidget {
-  const RescueLinkSecondaryBackground({
-    super.key,
-    required this.child,
-  });
+  const RescueLinkSecondaryBackground({super.key, required this.child});
 
   final Widget child;
 
@@ -90,11 +89,7 @@ class RescueLinkSecondaryBackground extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFD6F0FC),
-            Color(0xFFEAF8FE),
-            Color(0xFFD9F2FC),
-          ],
+          colors: [Color(0xFFD6F0FC), Color(0xFFEAF8FE), Color(0xFFD9F2FC)],
           stops: [0.0, 0.5, 1.0],
         ),
       ),
@@ -122,7 +117,8 @@ class RescueLinkSecondaryBackground extends StatelessWidget {
 class RescueLinkHeaderLogo extends StatelessWidget {
   const RescueLinkHeaderLogo({super.key});
 
-  static const String logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
+  static const String logoAsset =
+      'assets/images/rescuelink/rescuelink_logo.png';
   static const Color _navy = Color(0xFF081344);
   static const Color _teal = Color(0xFF007C80);
 
@@ -166,6 +162,7 @@ class RescueLinkHeaderLogo extends StatelessWidget {
                     ),
                   ],
                 ),
+                semanticsLabel: 'RescueLink LK',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
