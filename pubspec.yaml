@@ -62,13 +62,8 @@ flutter:
     - pubspec.yaml
     - assets/fonts/nearfix/OFL.txt
     - assets/images/
-    - assets/images/aran_logo.png
-    - assets/images/aran_tamil_wordmark.png
-    - assets/images/login_background.png
-    - assets/images/login_google_icon.png
-    - assets/images/login_apple_icon.png
-    - assets/images/otp_resend_icon.png
-    - assets/images/sri_lanka_flag.png
+    - assets/images/aran_login/
+    - assets/icons/aran_login/
     - assets/images/nearfix/
     - assets/icons/nearfix/
     - assets/icons/nearfix/nearfix_tools_logo.png
