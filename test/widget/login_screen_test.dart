@@ -7,6 +7,7 @@ import 'package:aran/modules/aran/authentication/screens/create_account_screen.d
 import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/phone_login_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
+import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 
 void main() {
@@ -15,6 +16,7 @@ void main() {
     VoidCallback? onPhoneOtpPressed,
     VoidCallback? onForgotPasswordPressed,
     VoidCallback? onRegisterPressed,
+    VoidCallback? onGuestPressed,
     void Function(String identifier, String password, bool rememberMe)?
         onLoginSubmit,
   }) {
@@ -24,6 +26,7 @@ void main() {
         onPhoneOtpPressed: onPhoneOtpPressed,
         onForgotPasswordPressed: onForgotPasswordPressed,
         onRegisterPressed: onRegisterPressed,
+        onGuestPressed: onGuestPressed,
         onLoginSubmit: onLoginSubmit,
       ),
     );
@@ -336,6 +339,68 @@ void main() {
         expect(find.text('Welcome Back!'), findsOneWidget);
         expect(find.text('Log In'), findsOneWidget);
       });
+    });
+
+    group('Continue as Guest Tests', () {
+      testWidgets(
+        'renders Continue as Guest button below Google/Apple and above Register',
+        (tester) async {
+          await tester.pumpWidget(buildTestableLoginScreen());
+          await tester.pumpAndSettle();
+
+          final guestFinder =
+              find.byKey(const Key('login_continue_as_guest_button'));
+          expect(guestFinder, findsOneWidget);
+          expect(find.text('Continue as Guest'), findsOneWidget);
+          expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+
+          final googleRect = tester.getRect(find.text('Google'));
+          final appleRect = tester.getRect(find.text('Apple'));
+          final guestRect = tester.getRect(guestFinder);
+          final registerRect = tester.getRect(find.text('Register'));
+
+          expect(guestRect.top, greaterThan(googleRect.bottom));
+          expect(guestRect.top, greaterThan(appleRect.bottom));
+          expect(registerRect.top, greaterThan(guestRect.bottom));
+        },
+      );
+
+      testWidgets('triggers onGuestPressed callback when tapped', (tester) async {
+        bool guestTapped = false;
+        await tester.pumpWidget(
+          buildTestableLoginScreen(
+            onGuestPressed: () => guestTapped = true,
+          ),
+        );
+
+        final guestButton =
+            find.byKey(const Key('login_continue_as_guest_button'));
+        await tester.ensureVisible(guestButton);
+        await tester.tap(guestButton);
+        await tester.pump();
+
+        expect(guestTapped, isTrue);
+      });
+
+      testWidgets(
+        'navigates to AranHomeScreen in guest mode without creating fake identity',
+        (tester) async {
+          await tester.pumpWidget(buildRoutedApp(initialLocation: AppRoutes.login));
+          await tester.pumpAndSettle();
+
+          final guestButton =
+              find.byKey(const Key('login_continue_as_guest_button'));
+          await tester.ensureVisible(guestButton);
+          await tester.tap(guestButton);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AranHomeScreen), findsOneWidget);
+          final homeWidget =
+              tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
+          expect(homeWidget.isGuest, isTrue);
+          expect(homeWidget.draft, isNull);
+        },
+      );
     });
   });
 }

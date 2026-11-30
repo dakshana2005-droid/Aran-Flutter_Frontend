@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/validators.dart';
+import '../../home/screens/aran_home_screen.dart';
 import '../widgets/aran_logo.dart';
+import '../widgets/guest_auth_button.dart';
 
 /// Screen 02: Login Screen (Email / Phone with Password)
 ///
@@ -16,6 +18,7 @@ class LoginScreen extends StatefulWidget {
   final VoidCallback? onPhoneOtpPressed;
   final VoidCallback? onForgotPasswordPressed;
   final VoidCallback? onRegisterPressed;
+  final VoidCallback? onGuestPressed;
   final void Function(String identifier, String password, bool rememberMe)?
       onLoginSubmit;
 
@@ -25,6 +28,7 @@ class LoginScreen extends StatefulWidget {
     this.onPhoneOtpPressed,
     this.onForgotPasswordPressed,
     this.onRegisterPressed,
+    this.onGuestPressed,
     this.onLoginSubmit,
   });
 
@@ -141,6 +145,23 @@ class _LoginScreenState extends State<LoginScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  void _handleGuest() {
+    if (widget.onGuestPressed != null) {
+      widget.onGuestPressed!();
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go('${AppRoutes.aranHome}?guest=true');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => const AranHomeScreen(isGuest: true),
+        ),
+      );
+    }
   }
 
   @override
@@ -295,7 +316,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           // Social Providers (Google & Apple)
                           _buildSocialButtons(),
 
-                          const SizedBox(height: AppSpacing.xl),
+                          const SizedBox(height: AppSpacing.md),
+
+                          // Continue as Guest Button
+                          GuestAuthButton(onTap: _handleGuest),
+
+                          const SizedBox(height: AppSpacing.lg),
 
                           // Registration Footer
                           _buildRegistrationFooter(),

@@ -28,6 +28,7 @@ import '../widgets/sos_swipe_control.dart';
 /// - Full responsive containment supporting viewports from 320x568 up to 1280x800 desktop.
 class AranHomeScreen extends StatefulWidget {
   final RegistrationDraft? draft;
+  final bool isGuest;
   final VoidCallback? onBackPressed;
   final VoidCallback? onRescueLinkPressed;
   final VoidCallback? onNearFixPressed;
@@ -36,6 +37,7 @@ class AranHomeScreen extends StatefulWidget {
   const AranHomeScreen({
     super.key,
     this.draft,
+    this.isGuest = false,
     this.onBackPressed,
     this.onRescueLinkPressed,
     this.onNearFixPressed,
@@ -88,6 +90,11 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
   }
 
   void _handleNearFix() {
+    if (widget.isGuest) {
+      _showGuestRestrictedDialog();
+      return;
+    }
+
     if (widget.onNearFixPressed != null) {
       widget.onNearFixPressed!();
       return;
@@ -132,6 +139,56 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
         );
       }
     }
+  }
+
+  void _showGuestRestrictedDialog() {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16.0),
+          ),
+          title: const Text(
+            'Account Required',
+            style: TextStyle(
+              color: AppColors.darkNavy,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          content: const Text(
+            'Please log in or register to access NearFix bookings, payments, private profiles, and service provider features.',
+            style: TextStyle(
+              color: AppColors.secondaryText,
+              fontSize: 14.0,
+              height: 1.4,
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                final router = GoRouter.maybeOf(context);
+                if (router != null) {
+                  router.go(AppRoutes.login);
+                }
+              },
+              child: const Text(
+                'Log In',
+                style: TextStyle(
+                  color: AppColors.actionBlue,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   Future<void> _handleSos() async {

@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -50,20 +51,23 @@ void main() {
           findsOneWidget,
         );
 
-        // 3. 3-step progress indicator: Details active (1), Role (2) and Verify (3) inactive
+        // 3. Progress indicator: Details active (1), Verify inactive (2)
         expect(find.text('Details'), findsOneWidget);
-        expect(find.text('Role'), findsOneWidget);
         expect(find.text('Verify'), findsOneWidget);
         expect(find.text('1'), findsOneWidget);
         expect(find.text('2'), findsOneWidget);
-        expect(find.text('3'), findsOneWidget);
 
         // Verify Details step label has active color
         final detailsText = tester.widget<Text>(find.text('Details'));
         expect(detailsText.style?.color, equals(AppColors.actionBlue));
 
-        final roleText = tester.widget<Text>(find.text('Role'));
-        expect(roleText.style?.color, equals(AppColors.secondaryText));
+        final verifyText = tester.widget<Text>(find.text('Verify'));
+        expect(verifyText.style?.color, equals(AppColors.secondaryText));
+
+        // 4. Role Selection cards visible above the form
+        expect(find.text('Select Account Type'), findsOneWidget);
+        expect(find.text('Customer'), findsOneWidget);
+        expect(find.text('Service Provider'), findsOneWidget);
 
         // 4. Five input fields
         expect(find.byKey(const Key('create_account_name_field')), findsOneWidget);
@@ -108,6 +112,7 @@ void main() {
 
       expect(find.text('Please enter your full name'), findsOneWidget);
       expect(find.text('Please enter your phone number'), findsOneWidget);
+      expect(find.text('Please enter your email address'), findsOneWidget);
       expect(find.text('Please enter a password'), findsOneWidget);
       expect(
         find.text('Please agree to the Terms & Privacy Policy to continue.'),
@@ -175,12 +180,12 @@ void main() {
       );
     });
 
-    testWidgets('accepts empty optional email and rejects invalid email format', (
+    testWidgets('requires email for customer and allows optional email for provider', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestableCreateAccountScreen());
 
-      // Enter invalid email
+      // Enter invalid email as Customer
       await tester.enterText(
         find.byKey(const Key('create_account_email_field')),
         'not-an-email',
@@ -195,7 +200,7 @@ void main() {
 
       expect(find.text('Please enter a valid email address'), findsOneWidget);
 
-      // Clear email (optional)
+      // Clear email (Customer email is mandatory, so empty triggers error)
       await tester.enterText(
         find.byKey(const Key('create_account_email_field')),
         '',
@@ -208,7 +213,16 @@ void main() {
       await tester.tap(find.byKey(const Key('create_account_next_button')));
       await tester.pump();
 
-      expect(find.text('Please enter a valid email address'), findsNothing);
+      expect(find.text('Please enter your email address'), findsOneWidget);
+
+      // Switch to Service Provider (email is optional)
+      await tester.ensureVisible(
+        find.byKey(const Key('role_card_service_provider')),
+      );
+      await tester.tap(find.byKey(const Key('role_card_service_provider')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Email Address (Optional)'), findsOneWidget);
     });
 
     testWidgets('enforces password policy (min 8 chars, letter and number)', (
@@ -240,6 +254,9 @@ void main() {
         'onlyletters',
       );
       await tester.pump();
+      await tester.ensureVisible(
+        find.byKey(const Key('create_account_next_button')),
+      );
       await tester.tap(find.byKey(const Key('create_account_next_button')));
       await tester.pump();
 
@@ -435,6 +452,421 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(LoginScreen), findsOneWidget);
+    });
+
+    group('Role Switching, No Transport Fee, and NIC Verification Tests', () {
+      final syntheticPng = Uint8List.fromList([
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+        0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+        0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
+        0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
+        0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00,
+        0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE,
+        0x42, 0x60, 0x82,
+      ]);
+
+      final syntheticJpeg = Uint8List.fromList([
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46,
+        0x49, 0x46, 0x00, 0x01, 0x01, 0x01, 0x00, 0x48,
+        0x00, 0x48, 0x00, 0x00, 0xFF, 0xDB, 0x00, 0x43,
+        0x00, 0x08, 0x06, 0x06, 0x07, 0x06, 0x05, 0x08,
+        0x07, 0x07, 0x07, 0x09, 0x09, 0x08, 0x0A, 0x0C,
+        0x14, 0x0D, 0x0C, 0x0B, 0x0B, 0x0C, 0x19, 0x12,
+        0x13, 0x0F, 0x14, 0x1D, 0x1A, 0x1F, 0x1E, 0x1D,
+        0x1A, 0x1C, 0x1C, 0x20, 0x24, 0x2E, 0x27, 0x20,
+        0x22, 0x2C, 0x23, 0x1C, 0x1C, 0x28, 0x37, 0x29,
+        0x2C, 0x30, 0x31, 0x34, 0x34, 0x34, 0x1F, 0x27,
+        0x39, 0x3D, 0x38, 0x32, 0x3C, 0x2E, 0x33, 0x34,
+        0x32, 0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x01,
+        0x00, 0x01, 0x01, 0x01, 0x11, 0x00, 0xFF, 0xC4,
+        0x00, 0x1F, 0x00, 0x00, 0x01, 0x05, 0x01, 0x01,
+        0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04,
+        0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0xFF,
+        0xDA, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3F,
+        0x00, 0xBF, 0x80, 0xFF, 0xD9,
+      ]);
+
+      testWidgets(
+        'Transport Fee is completely absent and provider fields are dynamically displayed on role switch',
+        (tester) async {
+          await tester.pumpWidget(buildTestableCreateAccountScreen());
+
+          // Customer mode default: no provider fields
+          expect(find.text('Offered Services '), findsNothing);
+          expect(find.text('NIC Verification '), findsNothing);
+          expect(find.text('Transport Fee (LKR) '), findsNothing);
+          expect(find.byKey(const Key('provider_profile_fee_field')), findsNothing);
+
+          // Switch to Service Provider
+          await tester.ensureVisible(
+            find.byKey(const Key('role_card_service_provider')),
+          );
+          await tester.tap(find.byKey(const Key('role_card_service_provider')));
+          await tester.pumpAndSettle();
+
+          // Scroll down to reveal provider fields
+          await tester.ensureVisible(find.text('NIC Front Side *'));
+
+          // Provider fields appear
+          expect(find.byKey(const Key('role_card_service_provider')), findsOneWidget);
+          expect(find.text('NIC Front Side *'), findsOneWidget);
+          expect(find.text('NIC Back Side *'), findsOneWidget);
+
+          // Transport Fee is STILL completely absent (removed as requested)
+          expect(find.text('Transport Fee (LKR) '), findsNothing);
+          expect(find.byKey(const Key('provider_profile_fee_field')), findsNothing);
+
+          // Switch back to Customer
+          await tester.ensureVisible(find.byKey(const Key('role_card_customer')));
+          await tester.tap(find.byKey(const Key('role_card_customer')));
+          await tester.pumpAndSettle();
+
+          expect(find.text('NIC Front Side *'), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'preserves common field values when switching roles dynamically',
+        (tester) async {
+          await tester.pumpWidget(buildTestableCreateAccountScreen());
+
+          await tester.enterText(
+            find.byKey(const Key('create_account_name_field')),
+            'Ruwan Fernando',
+          );
+          await tester.enterText(
+            find.byKey(const Key('create_account_phone_field')),
+            '0771234567',
+          );
+          await tester.pump();
+
+          // Switch to Service Provider
+          await tester.ensureVisible(
+            find.byKey(const Key('role_card_service_provider')),
+          );
+          await tester.tap(find.byKey(const Key('role_card_service_provider')));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Ruwan Fernando'), findsOneWidget);
+          expect(find.text('0771234567'), findsOneWidget);
+
+          // Switch back to Customer
+          await tester.tap(find.byKey(const Key('role_card_customer')));
+          await tester.pumpAndSettle();
+
+          expect(find.text('Ruwan Fernando'), findsOneWidget);
+          expect(find.text('0771234567'), findsOneWidget);
+        },
+      );
+
+      testWidgets(
+        'validates Service Provider required fields including NIC photos',
+        (tester) async {
+          final initialProviderDraft = RegistrationDraft(
+            fullName: 'Saman Kumara',
+            phoneNumber: '+94771234567',
+            password: 'SecurePass123',
+            agreedToTerms: true,
+            selectedRole: 'service_provider',
+          );
+
+          await tester.pumpWidget(
+            buildTestableCreateAccountScreen(initialDraft: initialProviderDraft),
+          );
+          await tester.pumpAndSettle();
+
+          // Scroll directly to Next button and tap
+          await tester.scrollUntilVisible(
+            find.byKey(const Key('create_account_next_button')),
+            300,
+            scrollable: find.byType(Scrollable).first,
+          );
+          await tester.tap(
+            find.byKey(const Key('create_account_next_button')),
+            warnIfMissed: false,
+          );
+          await tester.pumpAndSettle();
+
+          // Scroll up to view validation errors
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, 800));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text('Please select a service specialization.'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Please select your years of experience.'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Please select your service area.'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Please provide a brief description about yourself.'),
+            findsOneWidget,
+          );
+
+          await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text('NIC front side photo is required.'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('NIC back side photo is required.'),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets(
+        'prevents identical photos for NIC front and back sides',
+        (tester) async {
+          final draftWithIdenticalNic = RegistrationDraft(
+            fullName: 'Nimal Jay',
+            phoneNumber: '+94771234567',
+            password: 'Password123!',
+            agreedToTerms: true,
+            selectedRole: 'service_provider',
+            selectedServices: {'electrical'},
+            experienceYears: '3–4 years',
+            aboutYou: 'Experienced electrician in Colombo area.',
+            nicFrontPhoto: syntheticPng,
+            nicBackPhoto: syntheticPng, // Identical
+          );
+
+          await tester.pumpWidget(
+            buildTestableCreateAccountScreen(initialDraft: draftWithIdenticalNic),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.ensureVisible(
+            find.byKey(const Key('create_account_next_button')),
+          );
+          await tester.tap(find.byKey(const Key('create_account_next_button')));
+          await tester.pumpAndSettle();
+
+          expect(
+            find.text(
+              'Front and back images cannot be identical. Please upload distinct photos.',
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+
+      testWidgets(
+        'successfully submits valid Service Provider registration with distinct NIC photos',
+        (tester) async {
+          RegistrationDraft? captured;
+
+          final validDraft = RegistrationDraft(
+            fullName: 'Nimal Jay',
+            phoneNumber: '+94771234567',
+            password: 'Password123!',
+            agreedToTerms: true,
+            selectedRole: 'service_provider',
+            selectedServices: {'electrical'},
+            experienceYears: '3–4 years',
+            serviceArea: 'Colombo',
+            aboutYou: 'Experienced electrician with 4 years experience.',
+            nicFrontPhoto: syntheticPng,
+            nicBackPhoto: syntheticJpeg,
+          );
+
+          await tester.pumpWidget(
+            buildTestableCreateAccountScreen(
+              initialDraft: validDraft,
+              onNext: (draft) => captured = draft,
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          // Preview images should be rendered
+          expect(
+            find.byKey(const Key('nic_front_preview_image')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('nic_back_preview_image')),
+            findsOneWidget,
+          );
+
+          // Tap Next
+          await tester.ensureVisible(
+            find.byKey(const Key('create_account_next_button')),
+          );
+          await tester.tap(find.byKey(const Key('create_account_next_button')));
+          await tester.pumpAndSettle();
+
+          expect(captured, isNotNull);
+          expect(captured?.selectedRole, equals('service_provider'));
+          expect(captured?.selectedServices, contains('electrical'));
+          expect(captured?.experienceYears, equals('3–4 years'));
+          expect(captured?.serviceArea, equals('Colombo'));
+          expect(captured?.nicFrontPhoto, equals(syntheticPng));
+          expect(captured?.nicBackPhoto, equals(syntheticJpeg));
+          expect(captured?.hasValidNicPhotos, isTrue);
+        },
+      );
+
+      testWidgets(
+        'phone number field typography matches approved specifications from 194546e on 412x915 viewport',
+        (tester) async {
+          tester.view.physicalSize = const Size(412, 915);
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+
+          await tester.pumpWidget(buildTestableCreateAccountScreen());
+          await tester.pumpAndSettle();
+
+          // Check +94 country code text and styling
+          final countryCodeFinder = find.text('+94');
+          expect(countryCodeFinder, findsOneWidget);
+          final countryCodeText = tester.widget<Text>(countryCodeFinder);
+          expect(countryCodeText.style?.color, equals(AppColors.primaryText));
+          expect(countryCodeText.style?.fontSize, equals(14.5));
+          expect(countryCodeText.style?.fontWeight, equals(FontWeight.w600));
+
+          // Check phone text field styling and placeholder hint styling
+          final phoneFieldFinder =
+              find.byKey(const Key('create_account_phone_field'));
+          expect(phoneFieldFinder, findsOneWidget);
+          final phoneField = tester.widget<TextField>(
+            find.descendant(
+              of: phoneFieldFinder,
+              matching: find.byType(TextField),
+            ),
+          );
+          expect(phoneField.style?.color, equals(AppColors.primaryText));
+          expect(phoneField.style?.fontSize, equals(15.0));
+          expect(phoneField.style?.fontWeight, equals(FontWeight.w500));
+
+          expect(phoneField.decoration?.hintText, equals('71 234 5678'));
+          expect(
+            phoneField.decoration?.hintStyle?.color,
+            equals(AppColors.disabledText),
+          );
+          expect(phoneField.decoration?.hintStyle?.fontSize, equals(14.5));
+
+          // Verify typography persists across role switch to Service Provider
+          await tester.ensureVisible(
+            find.byKey(const Key('role_card_service_provider')),
+          );
+          await tester.tap(find.byKey(const Key('role_card_service_provider')));
+          await tester.pumpAndSettle();
+
+          expect(find.text('+94'), findsOneWidget);
+          final providerCountryCodeText = tester.widget<Text>(find.text('+94'));
+          expect(providerCountryCodeText.style?.fontSize, equals(14.5));
+          expect(
+            providerCountryCodeText.style?.fontWeight,
+            equals(FontWeight.w600),
+          );
+
+          final providerPhoneField = tester.widget<TextField>(
+            find.descendant(
+              of: find.byKey(const Key('create_account_phone_field')),
+              matching: find.byType(TextField),
+            ),
+          );
+          expect(providerPhoneField.style?.fontSize, equals(15.0));
+          expect(providerPhoneField.style?.fontWeight, equals(FontWeight.w500));
+          expect(providerPhoneField.decoration?.hintText, equals('71 234 5678'));
+          expect(
+            providerPhoneField.decoration?.hintStyle?.fontSize,
+            equals(14.5),
+          );
+        },
+      );
+
+      testWidgets(
+        'service specialization selector enforces single selection and allows switching',
+        (tester) async {
+          await tester.pumpWidget(buildTestableCreateAccountScreen());
+
+          // Switch to Service Provider
+          await tester.ensureVisible(
+            find.byKey(const Key('role_card_service_provider')),
+          );
+          await tester.tap(find.byKey(const Key('role_card_service_provider')));
+          await tester.pumpAndSettle();
+
+          await tester.scrollUntilVisible(
+            find.byKey(const Key('service_specialization_electrical')),
+            200,
+            scrollable: find.byType(Scrollable).first,
+          );
+
+          // Check heading and subtitle
+          expect(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is RichText &&
+                  w.text.toPlainText().contains('Service Specialization'),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.text('Select your primary area of expertise.'),
+            findsOneWidget,
+          );
+          expect(
+            find.text('You can select only one service category.'),
+            findsOneWidget,
+          );
+
+          // Select Electrical
+          await tester.ensureVisible(
+            find.byKey(const Key('service_specialization_electrical')),
+          );
+          await tester.tap(
+            find.byKey(const Key('service_specialization_electrical')),
+          );
+          await tester.pumpAndSettle();
+
+          // Select Plumbing -> Electrical should be deselected
+          await tester.ensureVisible(
+            find.byKey(const Key('service_specialization_plumbing')),
+          );
+          await tester.tap(
+            find.byKey(const Key('service_specialization_plumbing')),
+          );
+          await tester.pumpAndSettle();
+
+          // Verify only Plumbing is selected
+          final electricalRow = tester.widget<Semantics>(
+            find
+                .ancestor(
+                  of: find.byKey(
+                    const Key('service_specialization_electrical'),
+                  ),
+                  matching: find.byType(Semantics),
+                )
+                .first,
+          );
+          expect(electricalRow.properties.selected, isFalse);
+
+          final plumbingRow = tester.widget<Semantics>(
+            find
+                .ancestor(
+                  of: find.byKey(
+                    const Key('service_specialization_plumbing'),
+                  ),
+                  matching: find.byType(Semantics),
+                )
+                .first,
+          );
+          expect(plumbingRow.properties.selected, isTrue);
+        },
+      );
     });
 
     group('Responsive Viewport Tests', () {

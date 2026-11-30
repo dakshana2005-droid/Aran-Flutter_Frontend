@@ -446,5 +446,65 @@ void main() {
         },
       );
     }
+
+    // -------------------------------------------------------------------------
+    // Guest Mode Authentication & Authorization Restrictions
+    // -------------------------------------------------------------------------
+    testWidgets(
+      'guest mode restricts NearFix protected access while preserving RescueLink and SOS',
+      (tester) async {
+        bool rescueLinkTapped = false;
+        bool sosTriggered = false;
+        bool nearFixTapped = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AranHomeScreen(
+              isGuest: true,
+              onRescueLinkPressed: () => rescueLinkTapped = true,
+              onNearFixPressed: () => nearFixTapped = true,
+              onSosTriggered: () async => sosTriggered = true,
+            ),
+          ),
+        );
+
+        // 1. NearFix card button tap is restricted and shows Account Required dialog
+        final nearfixButton = find.byKey(const Key('nearfix_card_button'));
+        await tester.ensureVisible(nearfixButton);
+        await tester.tap(nearfixButton);
+        await tester.pumpAndSettle();
+
+        expect(nearFixTapped, isFalse);
+        expect(find.text('Account Required'), findsOneWidget);
+        expect(
+          find.text(
+            'Please log in or register to access NearFix bookings, payments, private profiles, and service provider features.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Log In'), findsOneWidget);
+
+        // Dismiss dialog
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // 2. RescueLink LK public disaster information remains accessible
+        final rescueLinkButton = find.byKey(const Key('rescuelink_card_button'));
+        await tester.ensureVisible(rescueLinkButton);
+        await tester.tap(rescueLinkButton);
+        await tester.pump();
+        expect(rescueLinkTapped, isTrue);
+
+        // 3. Emergency SOS remains accessible without payment requirements
+        final sosHandle = find.byKey(const Key('sos_swipe_handle'));
+        await tester.ensureVisible(sosHandle);
+        await tester.pumpAndSettle();
+        final track = tester.getRect(find.byType(SosSwipeControl));
+        final start = tester.getCenter(sosHandle);
+        await tester.dragFrom(start, Offset(track.right - start.dx - 2, 0));
+        await tester.pumpAndSettle();
+        expect(sosTriggered, isTrue);
+      },
+    );
   });
 }

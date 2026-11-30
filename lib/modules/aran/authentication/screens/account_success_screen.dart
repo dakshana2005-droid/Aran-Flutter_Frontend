@@ -57,12 +57,8 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
         if (context.canPop()) {
           context.pop();
         } else {
-          final isProvider =
-              widget.draft?.role == RegistrationRole.serviceProvider;
           context.go(
-            isProvider
-                ? AppRoutes.providerProfileOnboarding
-                : AppRoutes.roleSelection,
+            AppRoutes.register,
             extra: widget.draft,
           );
         }

@@ -12,6 +12,7 @@ import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
 import '../../modules/aran/authentication/screens/phone_login_screen.dart';
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
 import '../../modules/aran/authentication/screens/role_selection_screen.dart';
+import '../../modules/aran/authentication/screens/verification_pending_screen.dart';
 import '../../modules/aran/home/screens/aran_home_screen.dart';
 import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
 import '../../modules/aran/onboarding/screens/service_provider_profile_screen.dart';
@@ -51,6 +52,7 @@ class AppRoutes {
   static const String registrationOtp = '/register/otp-verification';
   static const String roleSelection = '/register/role-selection';
   static const String accountSuccess = '/register/success';
+  static const String verificationPending = '/register/verification-pending';
   static const String providerProfileOnboarding =
       '/onboarding/provider-profile';
   static const String nearfixHomePreview = '/debug/nearfix/home-preview';
@@ -189,6 +191,18 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
       ),
       GoRoute(
+        path: AppRoutes.verificationPending,
+        name: 'verification-pending',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : null;
+          return VerificationPendingScreen(
+            draft: draft,
+          );
+        },
+      ),
+      GoRoute(
         path: AppRoutes.providerProfileOnboarding,
         name: 'provider-profile-onboarding',
         builder: (context, state) {
@@ -218,10 +232,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         path: AppRoutes.aranHome,
         name: 'aran-home',
         builder: (context, state) {
-          final draft = state.extra is RegistrationDraft
+          final isGuest = state.uri.queryParameters['guest'] == 'true';
+          final draft = !isGuest && state.extra is RegistrationDraft
               ? state.extra as RegistrationDraft
               : null;
-          return AranHomeScreen(draft: draft);
+          return AranHomeScreen(draft: draft, isGuest: isGuest);
         },
       ),
       GoRoute(
