@@ -551,6 +551,43 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
+                                  // Compact Demo Notice Banner
+                                  Container(
+                                    margin: const EdgeInsets.only(bottom: 12),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFFF7ED),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: const Color(0xFFFFEDD5),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: const Row(
+                                      children: [
+                                        Icon(
+                                          Icons.info_outline_rounded,
+                                          size: 15,
+                                          color: Color(0xFFC2410C),
+                                        ),
+                                        SizedBox(width: 7),
+                                        Expanded(
+                                          child: Text(
+                                            'Demo data — not verified relief requests',
+                                            style: TextStyle(
+                                              color: Color(0xFF9A3412),
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              letterSpacing: 0.1,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                   for (final need
                                       in _getNeedsForDistrict(_currentArea)) ...[
                                     _buildNeedCard(need),
@@ -1987,107 +2024,9 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
   }
 
   Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 6, 0, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () => Navigator.of(context).pop(),
-                  borderRadius: BorderRadius.circular(20),
-                  child: Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF081344).withValues(alpha: 0.1),
-                          blurRadius: 6,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back_rounded,
-                      color: _navy,
-                      size: 22,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Image.asset(
-                _logoAsset,
-                width: 38,
-                height: 38,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const Icon(
-                  Icons.health_and_safety_rounded,
-                  color: _teal,
-                  size: 34,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'RescueLink ',
-                          style: TextStyle(
-                            color: _navy,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                        Text(
-                          'LK',
-                          style: TextStyle(
-                            color: _teal,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      'Relief • Donate • Support',
-                      style: TextStyle(
-                        color: _navy,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          const Text(
-            'Donation Details',
-            style: TextStyle(
-              color: _navy,
-              fontSize: 24,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -0.5,
-            ),
-          ),
-        ],
-      ),
+    return RescueLinkSecondaryHeader(
+      title: 'Donation Details',
+      onBack: () => Navigator.of(context).pop(),
     );
   }
 
@@ -3160,7 +3099,7 @@ class _DonationConfirmationScreenState
 
   Widget _buildHeader(BuildContext context) {
     return RescueLinkSecondaryHeader(
-      title: 'Donation Confirmed',
+      title: 'Donation Draft — Not Submitted',
       backIcon: Icons.close_rounded,
       backTooltip: 'Home',
       onBack: () => Navigator.of(context).popUntil((r) => r.isFirst),
@@ -5423,12 +5362,19 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
 // ============================================================================
 
 class DonorProfileData {
+  static const String defaultPhotoAsset =
+      'assets/images/rescuelink/rescuelink_icon_donors.png';
+
   DonorProfileData({
     required this.displayName,
     required this.contactPhone,
     required this.email,
     required this.preferredLanguage,
     required this.district,
+    this.personalAddress = 'No. 26, Vaddukoddai, Jaffna 41000',
+    this.donationUpdatesEnabled = true,
+    this.needAlertsEnabled = true,
+    this.photoAsset = defaultPhotoAsset,
     this.isAuthenticated = false,
   });
 
@@ -5437,24 +5383,44 @@ class DonorProfileData {
   String email;
   String preferredLanguage;
   String district;
+  String personalAddress;
+  bool donationUpdatesEnabled;
+  bool needAlertsEnabled;
+  String photoAsset;
   bool isAuthenticated;
 
   static final DonorProfileData current = DonorProfileData(
-    displayName: 'Anonymous Donor',
-    contactPhone: '+94 77 123 4567',
+    displayName: 'Joash',
+    contactPhone: '0771234528',
     email: '',
     preferredLanguage: 'English',
-    district: 'Mannar',
+    district: 'Jaffna',
+    personalAddress: 'No. 26, Vaddukoddai, Jaffna 41000',
+    donationUpdatesEnabled: true,
+    needAlertsEnabled: true,
+    photoAsset: defaultPhotoAsset,
     isAuthenticated: false,
   );
 
   static void resetForTesting() {
-    current.displayName = 'Anonymous Donor';
-    current.contactPhone = '+94 77 123 4567';
+    current.displayName = 'Joash';
+    current.contactPhone = '0771234528';
     current.email = '';
     current.preferredLanguage = 'English';
-    current.district = 'Mannar';
+    current.district = 'Jaffna';
+    current.personalAddress = 'No. 26, Vaddukoddai, Jaffna 41000';
+    current.donationUpdatesEnabled = true;
+    current.needAlertsEnabled = true;
+    current.photoAsset = defaultPhotoAsset;
     current.isAuthenticated = false;
+  }
+
+  static String maskPhone(String phone) {
+    final compact = phone.replaceAll(RegExp(r'[\s\-]'), '');
+    if (compact.length >= 7) {
+      return '${compact.substring(0, 3)}••••${compact.substring(compact.length - 3)}';
+    }
+    return phone;
   }
 }
 
@@ -5475,6 +5441,12 @@ class DonorProfileScreen extends StatefulWidget {
 }
 
 class _DonorProfileScreenState extends State<DonorProfileScreen> {
+  static const List<String> _languageOptions = [
+    'English',
+    'Sinhala (සිංහල)',
+    'Tamil (தமிழ்)',
+  ];
+
   void _openEditProfile() {
     Navigator.of(context)
         .push(
@@ -5482,11 +5454,9 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
             builder: (context) => const EditDonorProfileScreen(),
           ),
         )
-        .then((_) => setState(() {}));
-  }
-
-  void _openAuthDialog() {
-    showDialog(context: context, builder: (context) => const DonorAuthDialog());
+        .then((_) {
+          if (mounted) setState(() {});
+        });
   }
 
   void _openHome() {
@@ -5501,7 +5471,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (context) => MyDonationsScreen(
-          area: widget.area,
+          area: DonorProfileData.current.district,
           onNotifications: widget.onNotifications,
           onProfile: () => Navigator.of(context).pop(),
         ),
@@ -5509,37 +5479,206 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
     );
   }
 
+  void _openLanguagePicker() {
+    final profile = DonorProfileData.current;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Select Language',
+                  style: TextStyle(
+                    color: _navy,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                for (final lang in _languageOptions)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      lang,
+                      style: const TextStyle(
+                        color: _navy,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
+                    ),
+                    trailing: profile.preferredLanguage == lang
+                        ? const Icon(Icons.check_circle_rounded, color: _teal)
+                        : null,
+                    onTap: () {
+                      setState(() {
+                        profile.preferredLanguage = lang;
+                      });
+                      Navigator.of(sheetContext).pop();
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  void _openNotificationPreferences() {
+    final profile = DonorProfileData.current;
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Notification Preferences',
+                      style: TextStyle(
+                        color: _navy,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: _teal,
+                      title: const Text(
+                        'Donation updates',
+                        style: TextStyle(
+                          color: _navy,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      value: profile.donationUpdatesEnabled,
+                      onChanged: (val) {
+                        setSheetState(() {
+                          profile.donationUpdatesEnabled = val;
+                        });
+                        setState(() {});
+                      },
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeThumbColor: _teal,
+                      title: const Text(
+                        'Need alerts',
+                        style: TextStyle(
+                          color: _navy,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                        ),
+                      ),
+                      value: profile.needAlertsEnabled,
+                      onChanged: (val) {
+                        setSheetState(() {
+                          profile.needAlertsEnabled = val;
+                        });
+                        setState(() {});
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  String _notificationSummary(DonorProfileData profile) {
+    final parts = <String>[];
+    if (profile.donationUpdatesEnabled) parts.add('Donation updates');
+    if (profile.needAlertsEnabled) parts.add('need alerts');
+    if (parts.isEmpty) return 'Notifications off';
+    final joined = parts.join(', ');
+    return joined[0].toUpperCase() + joined.substring(1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final profile = DonorProfileData.current;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFECF7FD),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: RescueLinkBackground(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildHeader(context),
-                      const SizedBox(height: 8),
-                      _buildIdentityCard(profile),
-                      const SizedBox(height: 14),
-                      _buildDetailsCard(profile),
-                      const SizedBox(height: 14),
-                      _buildAuthCard(),
-                      const SizedBox(height: 14),
-                      _buildPrivacyCard(),
-                      const SizedBox(height: 20),
-                      _buildEditButton(),
-                    ],
-                  ),
+      backgroundColor: const Color(0xFFD6F0FC),
+      body: RescueLinkSecondaryBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 110),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const RescueLinkHeaderLogo(),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'My Profile',
+                      style: TextStyle(
+                        color: _navy,
+                        fontSize: 24,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildProfileHeroRow(profile),
+                    const SizedBox(height: 18),
+                    _buildProfileCard(
+                      icon: Icons.phone_rounded,
+                      title: 'Contact number',
+                      subtitle: DonorProfileData.maskPhone(
+                        profile.contactPhone,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    _buildProfileCard(
+                      icon: Icons.home_rounded,
+                      title: 'Personal Address',
+                      subtitle: profile.personalAddress,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildProfileCard(
+                      icon: Icons.language_rounded,
+                      title: 'Language',
+                      subtitle: profile.preferredLanguage,
+                      showChevron: true,
+                      onTap: _openLanguagePicker,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildProfileCard(
+                      icon: Icons.notifications_none_rounded,
+                      title: 'Notification preferences',
+                      subtitle: _notificationSummary(profile),
+                      showChevron: true,
+                      onTap: _openNotificationPreferences,
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -5548,7 +5687,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
       ),
       bottomNavigationBar: RescueLinkDonorBottomNav(
         activeTab: RescueLinkDonorTab.profile,
-        area: widget.area,
+        area: profile.district,
         onHomeTap: _openHome,
         onDonationsTap: _openDonations,
         onProfileTap: () {},
@@ -5556,388 +5695,178 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Back',
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.arrow_back_rounded, color: _navy, size: 26),
-          ),
-          const Expanded(
-            child: Text(
-              'Donor Profile',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: _navy,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildIdentityCard(DonorProfileData profile) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFE1F1F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x120A6D78),
-            blurRadius: 16,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 76,
-            height: 76,
-            decoration: const BoxDecoration(
-              color: Color(0xFFE2FAF7),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.person_rounded, color: _teal, size: 46),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            profile.displayName,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: _navy,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            decoration: BoxDecoration(
-              color: _amberLight,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFFCD34D)),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.cloud_off_rounded, color: _amber, size: 16),
-                SizedBox(width: 6),
-                Text(
-                  'Demo Profile – Not Signed In',
-                  style: TextStyle(
-                    color: _amber,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Humanitarian Relief Contributor',
-            style: TextStyle(
-              color: _secondary,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDetailsCard(DonorProfileData profile) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE1F1F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0C0A6D78),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Donor Information',
-                style: TextStyle(
-                  color: _navy,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              TextButton.icon(
-                onPressed: _openEditProfile,
-                icon: const Icon(Icons.edit_outlined, size: 16, color: _teal),
-                label: const Text(
-                  'Edit',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: _teal,
-                  ),
-                ),
-                style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
+  Widget _buildProfileHeroRow(DonorProfileData profile) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+            border: Border.all(color: Colors.white, width: 2.5),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x18081344),
+                blurRadius: 10,
+                offset: Offset(0, 3),
               ),
             ],
           ),
-          const Divider(height: 18, color: Color(0xFFE9F5F3)),
-          _buildInfoRow(
-            icon: Icons.phone_outlined,
-            label: 'Contact Number',
-            value: profile.contactPhone,
+          child: ClipOval(
+            child: Image.asset(
+              profile.photoAsset,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => const ColoredBox(
+                color: Color(0xFFE2FAF7),
+                child: Icon(Icons.person_rounded, color: _teal, size: 38),
+              ),
+            ),
           ),
-          const SizedBox(height: 10),
-          _buildInfoRow(
-            icon: Icons.mail_outline_rounded,
-            label: 'Email Address',
-            value: profile.email.isEmpty
-                ? 'Not Provided (Optional)'
-                : profile.email,
-          ),
-          const SizedBox(height: 10),
-          _buildInfoRow(
-            icon: Icons.language_rounded,
-            label: 'Preferred Language',
-            value: profile.preferredLanguage,
-          ),
-          const SizedBox(height: 10),
-          _buildInfoRow(
-            icon: Icons.location_on_outlined,
-            label: 'Location / District',
-            value: profile.district,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoRow({
-    required IconData icon,
-    required String label,
-    required String value,
-  }) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(icon, color: _teal, size: 20),
-        const SizedBox(width: 10),
+        ),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                label,
-                style: const TextStyle(
-                  color: _secondary,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                value,
+                profile.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: _navy,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -0.3,
                 ),
               ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.location_on_rounded,
+                    color: Color(0xFF009B89),
+                    size: 16,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      profile.district,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _secondary,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: _openEditProfile,
+          icon: const Icon(
+            Icons.edit_outlined,
+            size: 16,
+            color: Color(0xFF009B89),
+          ),
+          label: const Text(
+            'Edit Profile',
+            style: TextStyle(
+              color: _navy,
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: Colors.white,
+            side: const BorderSide(color: Color(0xFF009B89), width: 1.2),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            shape: const StadiumBorder(),
           ),
         ),
       ],
     );
   }
 
-  Widget _buildAuthCard() {
+  Widget _buildProfileCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    bool showChevron = false,
+    VoidCallback? onTap,
+  }) {
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE1F1F0)),
+        borderRadius: BorderRadius.circular(18),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0C0A6D78),
-            blurRadius: 10,
+            color: Color(0x10081344),
+            blurRadius: 12,
             offset: Offset(0, 4),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Account & Cloud Sync',
-            style: TextStyle(
-              color: _navy,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: _amberLight,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFFCD34D)),
-            ),
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(
               children: [
-                Icon(Icons.info_outline_rounded, color: _amber, size: 20),
-                SizedBox(width: 8),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2FAF7),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: const Color(0xFF009B89), size: 22),
+                ),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Authentication Service Offline',
-                        style: TextStyle(
-                          color: _amber,
+                        title,
+                        style: const TextStyle(
+                          color: _navy,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.w800,
-                          fontSize: 12.5,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 2),
                       Text(
-                        'Signing in with a verified account is currently unavailable because the backend authentication service is not connected. All donor workflows remain 100% free and open without signing in.',
-                        style: TextStyle(
-                          color: Color(0xFF92400E),
-                          fontSize: 11.5,
-                          height: 1.35,
+                        subtitle,
+                        style: const TextStyle(
+                          color: _secondary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
                   ),
                 ),
+                if (showChevron)
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Color(0xFF009B89),
+                    size: 24,
+                  ),
               ],
             ),
-          ),
-          const SizedBox(height: 14),
-          OutlinedButton.icon(
-            onPressed: _openAuthDialog,
-            icon: const Icon(Icons.login_rounded, size: 18),
-            label: const Text(
-              'Sign In / Register →',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-            ),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _teal,
-              side: const BorderSide(color: _teal, width: 1.5),
-              minimumSize: const Size.fromHeight(46),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPrivacyCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0FDFB),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFCCFBF1)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.security_rounded, color: _teal, size: 22),
-              SizedBox(width: 8),
-              Text(
-                'Donor Privacy & Protection',
-                style: TextStyle(
-                  color: _navy,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            '• Identity Protected: Donations and supply offers can be placed anonymously. Personal contact numbers are used strictly for local volunteer handover coordination.',
-            style: TextStyle(color: _secondary, fontSize: 12, height: 1.35),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            '• Zero-Charges Commitment: RescueLink LK is completely free for all humanitarian donors. No monetary transactions or fees are ever requested.',
-            style: TextStyle(color: _secondary, fontSize: 12, height: 1.35),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            '• Demonstration State: In this build, profile data is kept in device memory for this session and is not sent to external unverified servers.',
-            style: TextStyle(color: _secondary, fontSize: 12, height: 1.35),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEditButton() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(19),
-        gradient: const LinearGradient(colors: [Color(0xFF098F96), _teal]),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x220A6D78),
-            blurRadius: 12,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: TextButton(
-        onPressed: _openEditProfile,
-        style: TextButton.styleFrom(
-          foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(56),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(19),
-          ),
-        ),
-        child: const Text(
-          'Edit Profile Information',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
           ),
         ),
       ),
@@ -5957,36 +5886,22 @@ class EditDonorProfileScreen extends StatefulWidget {
 }
 
 class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
-  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
-
   late final TextEditingController _nameController;
   late final TextEditingController _phoneController;
-  late final TextEditingController _emailController;
-  late String _selectedLanguage;
+  late final TextEditingController _addressController;
   late String _selectedDistrict;
+  late final String _originalPhone;
 
-  static const List<String> _languages = [
-    'English',
-    'Sinhala (à·ƒà·’à¶‚à·„à¶½)',
-    'Tamil (à®¤à®®à®¿à®´à¯)',
-  ];
+  static const _tealGreen = Color(0xFF0A9396);
+  static const _fieldBorder = Color(0xFFBCEBE5);
+  static const _fieldFill = Color(0xFFF7FDFC);
 
-  static const List<String> _districts = [
-    'Mannar',
-    'Colombo',
-    'Gampaha',
-    'Kandy',
-    'Galle',
-    'Jaffna',
-    'Vavuniya',
-    'Batticaloa',
-    'Trincomalee',
-    'Anuradhapura',
-    'Kurunegala',
-    'Ratnapura',
-    'Badulla',
-    'Matara',
-    'Kalutara',
+  static const List<String> _allDistricts = [
+    'Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo',
+    'Galle', 'Gampaha', 'Hambantota', 'Jaffna', 'Kalutara',
+    'Kandy', 'Kegalle', 'Kilinochchi', 'Kurunegala', 'Mannar',
+    'Matale', 'Matara', 'Monaragala', 'Mullaitivu', 'Nuwara Eliya',
+    'Polonnaruwa', 'Puttalam', 'Ratnapura', 'Trincomalee', 'Vavuniya',
   ];
 
   @override
@@ -5994,91 +5909,393 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
     super.initState();
     final profile = DonorProfileData.current;
     _nameController = TextEditingController(text: profile.displayName);
-    _phoneController = TextEditingController(text: profile.contactPhone);
-    _emailController = TextEditingController(text: profile.email);
-    _selectedLanguage = _languages.contains(profile.preferredLanguage)
-        ? profile.preferredLanguage
-        : _languages.first;
-    _selectedDistrict = _districts.contains(profile.district)
+    _originalPhone = profile.contactPhone;
+    _phoneController = TextEditingController(
+      text: DonorProfileData.maskPhone(profile.contactPhone),
+    );
+    _addressController = TextEditingController(
+      text: profile.personalAddress,
+    );
+    _selectedDistrict = _allDistricts.contains(profile.district)
         ? profile.district
-        : _districts.first;
+        : 'Jaffna';
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _phoneController.dispose();
-    _emailController.dispose();
+    _addressController.dispose();
     super.dispose();
   }
 
   void _saveProfile() {
-    if (!_formKey.currentState!.validate()) {
+    final name = _nameController.text.trim();
+    if (name.length < 2) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text(
-              'Please correct the highlighted fields before saving.',
-            ),
+            content: Text('Full name must be at least 2 characters.'),
             backgroundColor: Color(0xFFC53030),
           ),
         );
       return;
     }
 
-    setState(() {
-      DonorProfileData.current.displayName = _nameController.text.trim();
-      DonorProfileData.current.contactPhone = _phoneController.text.trim();
-      DonorProfileData.current.email = _emailController.text.trim();
-      DonorProfileData.current.preferredLanguage = _selectedLanguage;
-      DonorProfileData.current.district = _selectedDistrict;
-    });
+    final typedPhone = _phoneController.text.trim();
+    final maskedOriginal = DonorProfileData.maskPhone(_originalPhone);
+    final phoneChanged = typedPhone != maskedOriginal;
 
+    final profile = DonorProfileData.current;
+    profile.displayName = name;
+    if (!phoneChanged) {
+      profile.contactPhone = _originalPhone;
+    }
+    profile.district = _selectedDistrict;
+    profile.personalAddress = _addressController.text.trim();
+
+    if (phoneChanged) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Phone number change requires verification. Contact number was not updated.',
+            ),
+            backgroundColor: Color(0xFFC53030),
+          ),
+        );
+    }
+
+    Navigator.of(context).pop();
+  }
+
+  void _onChangePhoto() {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
           content: Text(
-            'Profile updated for this session (Demonstration Mode — Not Saved to Cloud).',
+            'Photo change requires account verification. Not available in offline mode.',
           ),
-          backgroundColor: _teal,
         ),
       );
+  }
 
-    Navigator.of(context).pop();
+  Future<void> _pickDistrict() async {
+    final picked = await showSriLankaDistrictPicker(
+      context,
+      selectedDistrict: _selectedDistrict,
+    );
+    if (picked != null && picked != _selectedDistrict) {
+      setState(() => _selectedDistrict = picked);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final profile = DonorProfileData.current;
     return Scaffold(
-      backgroundColor: const Color(0xFFECF7FD),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
-              child: RescueLinkBackground(
-                child: Form(
-                  key: _formKey,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildHeader(context),
-                        const SizedBox(height: 8),
-                        _buildNoticeBanner(),
-                        const SizedBox(height: 14),
-                        _buildFieldsCard(),
-                        const SizedBox(height: 14),
-                        _buildPreferencesCard(),
-                        const SizedBox(height: 20),
-                        _buildSaveButton(),
-                      ],
+      backgroundColor: const Color(0xFFD6F0FC),
+      body: RescueLinkSecondaryBackground(
+        child: SafeArea(
+          bottom: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Header: back + logo
+                    Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 4),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          _buildBackButton(context),
+                          const SizedBox(width: 10),
+                          const Expanded(child: RescueLinkHeaderLogo()),
+                        ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 10),
+                    // "Edit Profile" heading
+                    const Text(
+                      'Edit Profile',
+                      style: TextStyle(
+                        color: _navy,
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // Profile photo
+                    Center(
+                      child: Column(
+                        children: [
+                          GestureDetector(
+                            onTap: _onChangePhoto,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Container(
+                                  width: 110,
+                                  height: 110,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 4,
+                                    ),
+                                    boxShadow: const [
+                                      BoxShadow(
+                                        color: Color(0x280A6D78),
+                                        blurRadius: 14,
+                                        offset: Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: ClipOval(
+                                    child: Image.asset(
+                                      profile.photoAsset,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, e, s) => Container(
+                                        color: const Color(0xFFD6F0FC),
+                                        child: const Icon(
+                                          Icons.person_rounded,
+                                          size: 60,
+                                          color: _teal,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  bottom: 2,
+                                  right: 2,
+                                  child: Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF20A87C),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(
+                                      Icons.camera_alt_rounded,
+                                      color: Colors.white,
+                                      size: 17,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          OutlinedButton.icon(
+                            onPressed: _onChangePhoto,
+                            icon: const Icon(
+                              Icons.camera_alt_rounded,
+                              size: 18,
+                              color: _tealGreen,
+                            ),
+                            label: const Text(
+                              'Change Profile Photo',
+                              style: TextStyle(
+                                color: _tealGreen,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            style: OutlinedButton.styleFrom(
+                              side: const BorderSide(
+                                color: _tealGreen,
+                                width: 1.5,
+                              ),
+                              shape: const StadiumBorder(),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 10,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    // Form card
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: const Color(0xFFE1F1F0)),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x140A6D78),
+                            blurRadius: 12,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Full Name
+                          _fieldLabel(
+                            icon: Icons.person_outline_rounded,
+                            label: 'Full Name',
+                          ),
+                          const SizedBox(height: 6),
+                          _buildTextField(
+                            controller: _nameController,
+                            hint: 'Your full name',
+                          ),
+                          const SizedBox(height: 16),
+                          // Contact Number
+                          _fieldLabel(
+                            icon: Icons.phone_outlined,
+                            label: 'Contact Number',
+                          ),
+                          const SizedBox(height: 6),
+                          _buildTextField(
+                            controller: _phoneController,
+                            hint: '077',
+                            keyboardType: TextInputType.phone,
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Change requires verification.',
+                            style: TextStyle(
+                              color: Color(0xFF7A8899),
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // District
+                          _fieldLabel(
+                            icon: Icons.location_on_outlined,
+                            label: 'District',
+                          ),
+                          const SizedBox(height: 6),
+                          GestureDetector(
+                            onTap: _pickDistrict,
+                            child: Container(
+                              height: 50,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _fieldFill,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _fieldBorder),
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _selectedDistrict,
+                                      style: const TextStyle(
+                                        color: _navy,
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  const Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    color: _tealGreen,
+                                    size: 24,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // Personal Address
+                          _fieldLabel(
+                            icon: Icons.home_outlined,
+                            label: 'Personal Address',
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _addressController,
+                            maxLines: 3,
+                            minLines: 3,
+                            style: const TextStyle(
+                              color: _navy,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'No. 26, Vaddukoddai, Jaffna 41000',
+                              hintStyle: const TextStyle(
+                                color: Color(0xFFAABBC8),
+                                fontSize: 13,
+                              ),
+                              filled: true,
+                              fillColor: _fieldFill,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide:
+                                    const BorderSide(color: _fieldBorder),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide:
+                                    const BorderSide(color: _fieldBorder),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: _tealGreen,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    // Save Changes button
+                    SizedBox(
+                      height: 56,
+                      child: ElevatedButton.icon(
+                        onPressed: _saveProfile,
+                        icon: const Icon(
+                          Icons.check_circle_outline_rounded,
+                          size: 22,
+                          color: Colors.white,
+                        ),
+                        label: const Text(
+                          'Save Changes',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF0A9396),
+                          foregroundColor: Colors.white,
+                          elevation: 4,
+                          shadowColor: const Color(0x440A9396),
+                          shape: const StadiumBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
                 ),
               ),
             ),
@@ -6087,320 +6304,93 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
       ),
       bottomNavigationBar: RescueLinkDonorBottomNav(
         activeTab: RescueLinkDonorTab.profile,
-        area: 'Mannar',
+        area: DonorProfileData.current.district,
         onProfileTap: () => Navigator.of(context).pop(),
       ),
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Back',
-            onPressed: () => Navigator.of(context).pop(),
-            icon: const Icon(Icons.arrow_back_rounded, color: _navy, size: 26),
-          ),
-          const Expanded(
-            child: Text(
-              'Edit Donor Profile',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: _navy,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
+  Widget _buildBackButton(BuildContext context) {
+    return GestureDetector(
+      onTap: () => Navigator.of(context).pop(),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.10),
+              blurRadius: 6,
+              offset: const Offset(0, 2),
             ),
-          ),
-          const SizedBox(width: 48),
-        ],
+          ],
+        ),
+        child: const Icon(
+          Icons.arrow_back_rounded,
+          color: _navy,
+          size: 22,
+        ),
       ),
     );
   }
 
-  Widget _buildNoticeBanner() {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: _amberLight,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFFCD34D)),
-      ),
-      child: const Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.info_outline_rounded, color: _amber, size: 20),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Demonstration Mode Notice: Changes made here are saved in local device memory for this session only. Cloud database synchronization is not active.',
-              style: TextStyle(
-                color: Color(0xFF92400E),
-                fontSize: 12,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFieldsCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE1F1F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0C0A6D78),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Personal Information',
-            style: TextStyle(
-              color: _navy,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _nameController,
-            style: const TextStyle(
-              color: _navy,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Display Name *',
-              hintText: 'e.g. Priyantha Silva, Anonymous Donor',
-              prefixIcon: const Icon(Icons.person_rounded, color: _teal),
-              filled: true,
-              fillColor: const Color(0xFFF7FDFC),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFBCEBE5)),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-            ),
-            validator: (val) {
-              if (val == null || val.trim().length < 2) {
-                return 'Please enter a valid display name (min 2 characters)';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _phoneController,
-            keyboardType: TextInputType.phone,
-            style: const TextStyle(
-              color: _navy,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Contact Number *',
-              hintText: 'e.g. +94 77 123 4567',
-              prefixIcon: const Icon(Icons.phone_rounded, color: _teal),
-              filled: true,
-              fillColor: const Color(0xFFF7FDFC),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFBCEBE5)),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-            ),
-            validator: (val) {
-              if (val == null || val.trim().length < 7) {
-                return 'Please enter a valid contact number';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 12),
-          TextFormField(
-            controller: _emailController,
-            keyboardType: TextInputType.emailAddress,
-            style: const TextStyle(
-              color: _navy,
-              fontWeight: FontWeight.w700,
-              fontSize: 15,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Email Address (Optional)',
-              hintText: 'e.g. donor@rescuelink.lk',
-              prefixIcon: const Icon(Icons.mail_outline_rounded, color: _teal),
-              filled: true,
-              fillColor: const Color(0xFFF7FDFC),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFBCEBE5)),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14,
-                vertical: 12,
-              ),
-            ),
-            validator: (val) {
-              if (val != null &&
-                  val.trim().isNotEmpty &&
-                  (!val.contains('@') || !val.contains('.'))) {
-                return 'Please enter a valid email address';
-              }
-              return null;
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPreferencesCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFE1F1F0)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0C0A6D78),
-            blurRadius: 10,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Language & Location',
-            style: TextStyle(
-              color: _navy,
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            initialValue: _selectedLanguage,
-            items: _languages.map((lang) {
-              return DropdownMenuItem<String>(
-                value: lang,
-                child: Text(
-                  lang,
-                  style: const TextStyle(fontSize: 14, color: _navy),
-                ),
-              );
-            }).toList(),
-            onChanged: (val) {
-              if (val != null) setState(() => _selectedLanguage = val);
-            },
-            decoration: InputDecoration(
-              labelText: 'Preferred Language',
-              prefixIcon: const Icon(Icons.language_rounded, color: _teal),
-              filled: true,
-              fillColor: const Color(0xFFF7FDFC),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFBCEBE5)),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<String>(
-            isExpanded: true,
-            initialValue: _selectedDistrict,
-            items: _districts.map((dist) {
-              return DropdownMenuItem<String>(
-                value: dist,
-                child: Text(
-                  dist,
-                  style: const TextStyle(fontSize: 14, color: _navy),
-                ),
-              );
-            }).toList(),
-            onChanged: (val) {
-              if (val != null) setState(() => _selectedDistrict = val);
-            },
-            decoration: InputDecoration(
-              labelText: 'General Location / District',
-              prefixIcon: const Icon(Icons.location_on_outlined, color: _teal),
-              filled: true,
-              fillColor: const Color(0xFFF7FDFC),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFBCEBE5)),
-              ),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSaveButton() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(19),
-        gradient: const LinearGradient(colors: [Color(0xFF098F96), _teal]),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x220A6D78),
-            blurRadius: 12,
-            offset: Offset(0, 6),
-          ),
-        ],
-      ),
-      child: TextButton(
-        onPressed: _saveProfile,
-        style: TextButton.styleFrom(
-          foregroundColor: Colors.white,
-          minimumSize: const Size.fromHeight(56),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(19),
+  Widget _fieldLabel({required IconData icon, required String label}) {
+    return Row(
+      children: [
+        Icon(icon, color: const Color(0xFF0A9396), size: 20),
+        const SizedBox(width: 8),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFF0A9396),
+            fontSize: 14,
+            fontWeight: FontWeight.w800,
           ),
         ),
-        child: const Text(
-          'Save Profile Changes',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.3,
-          ),
+      ],
+    );
+  }
+
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String hint,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return TextField(
+      controller: controller,
+      keyboardType: keyboardType,
+      style: const TextStyle(
+        color: _navy,
+        fontSize: 15,
+        fontWeight: FontWeight.w500,
+      ),
+      decoration: InputDecoration(
+        hintText: hint,
+        hintStyle: const TextStyle(color: Color(0xFFAABBC8), fontSize: 14),
+        filled: true,
+        fillColor: _fieldFill,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: _fieldBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: _fieldBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: _tealGreen, width: 1.5),
         ),
       ),
     );
   }
 }
-
 // ============================================================================
 // PHASE 4A: AUTHENTICATION DIALOG (UNCONNECTED NOTICE)
 // ============================================================================
