@@ -148,28 +148,26 @@ class RescueLinkHeaderLogo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'RescueLink ',
-                    style: TextStyle(
-                      color: _navy,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.4,
-                    ),
+              Text.rich(
+                TextSpan(
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.4,
                   ),
-                  Text(
-                    'LK',
-                    style: TextStyle(
-                      color: _teal,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.4,
+                  children: [
+                    TextSpan(
+                      text: 'RescueLink ',
+                      style: TextStyle(color: _navy),
                     ),
-                  ),
-                ],
+                    TextSpan(
+                      text: 'LK',
+                      style: TextStyle(color: _teal),
+                    ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               Text(
                 'Relief • Donate • Support',
@@ -247,7 +245,7 @@ class RescueLinkSecondaryHeader extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               const Expanded(child: RescueLinkHeaderLogo()),
-              if (trailing != null) trailing!,
+              ?trailing,
             ],
           ),
           const SizedBox(height: 12),

@@ -3,7 +3,7 @@ import 'package:qr/qr.dart';
 
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../repositories/rescue_profile_repository.dart';
-import '../../sos/models/rescue_request.dart';
+import '../../sos/models/rescue_request_model.dart';
 import '../../sos/repositories/rescue_request_repository.dart';
 import '../../sos/screens/request_help_screen.dart';
 
@@ -20,11 +20,13 @@ class MyRequestsScreen extends StatefulWidget {
     this.requestsRepository,
     this.profileRepository,
     this.initialSelectedRequestId,
+    this.onBack,
   });
 
   final RescueRequestRepository? requestsRepository;
   final RescueProfileRepository? profileRepository;
   final String? initialSelectedRequestId;
+  final VoidCallback? onBack;
 
   @override
   State<MyRequestsScreen> createState() => _MyRequestsScreenState();
@@ -43,9 +45,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   late final RescueRequestRepository _requestsRepo;
   late final RescueProfileRepository _profileRepo;
 
-  List<RescueRequest> _requests = const [];
   String? _selectedRequestId;
-  bool _loading = true;
 
   @override
   void initState() {
@@ -53,81 +53,89 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     _requestsRepo = widget.requestsRepository ?? RescueRequestRepository.instance;
     _profileRepo = widget.profileRepository ?? RescueProfileRepository.instance;
     _selectedRequestId = widget.initialSelectedRequestId;
-    _loadRequests();
+    _syncSelection(_requestsRepo.requests);
+  }
+
+  void _syncSelection(List<RescueRequestModel> requests) {
+    if (requests.isEmpty) {
+      _selectedRequestId = null;
+      return;
+    }
+    final matchesCurrent = requests.any(
+      (r) =>
+          r.displayRequestId == _selectedRequestId ||
+          r.localReferenceId == _selectedRequestId,
+    );
+    if (!matchesCurrent) {
+      _selectedRequestId = requests.first.displayRequestId;
+    }
   }
 
   Future<void> _loadRequests() async {
-    final list = await _requestsRepo.getRequests();
     if (!mounted) return;
     setState(() {
-      _requests = list;
-      if (_requests.isNotEmpty) {
-        final matchesInitial = _requests.any((r) => r.id == _selectedRequestId);
-        if (!matchesInitial) {
-          _selectedRequestId = _requests.first.id;
-        }
-      } else {
-        _selectedRequestId = null;
-      }
-      _loading = false;
+      _syncSelection(_requestsRepo.requests);
     });
   }
 
-  RescueRequest? get _selectedRequest {
-    if (_requests.isEmpty) return null;
+  RescueRequestModel? _resolveSelectedRequest(List<RescueRequestModel> requests) {
+    if (requests.isEmpty) return null;
     try {
-      return _requests.firstWhere((r) => r.id == _selectedRequestId);
+      return requests.firstWhere(
+        (r) =>
+            r.displayRequestId == _selectedRequestId ||
+            r.localReferenceId == _selectedRequestId,
+      );
     } catch (_) {
-      return _requests.first;
+      return requests.first;
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _profileRepo,
+      animation: Listenable.merge([
+        _profileRepo.profileNotifier,
+        _requestsRepo.requestsNotifier,
+      ]),
       builder: (context, _) {
-        final languageCode = _profileRepo.profile.preferredLanguage;
-        final loc = RescueLinkLocalizations(languageCode);
+        final languageCode = _profileRepo.currentProfile.preferredLanguage;
+        final loc = RescueLinkLocalizations.fromLanguage(languageCode);
+        final requests = _requestsRepo.requests;
+        final selectedRequest = _resolveSelectedRequest(requests);
 
         return Scaffold(
           backgroundColor: _pageBackground,
           body: SafeArea(
             top: true,
             bottom: false,
-            child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(_primaryTeal),
-                    ),
-                  )
-                : RefreshIndicator(
-                    color: _primaryTeal,
-                    onRefresh: _loadRequests,
-                    child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildHeader(loc),
-                          const SizedBox(height: 20),
-                          if (_requests.isEmpty)
-                            _buildEmptyState(loc)
-                          else ...[
-                            _buildRequestSelector(_requests),
-                            const SizedBox(height: 16),
-                            if (_selectedRequest != null) ...[
-                              _buildRequestInfoCard(_selectedRequest!, loc),
-                              const SizedBox(height: 16),
-                              _buildQrCodeCard(_selectedRequest!, loc),
-                              const SizedBox(height: 24),
-                            ],
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
+            child: RefreshIndicator(
+              color: _primaryTeal,
+              onRefresh: _loadRequests,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(loc),
+                    const SizedBox(height: 20),
+                    if (requests.isEmpty)
+                      _buildEmptyState(loc)
+                    else ...[
+                      _buildRequestSelector(requests, selectedRequest),
+                      const SizedBox(height: 16),
+                      if (selectedRequest != null) ...[
+                        _buildRequestInfoCard(selectedRequest, loc),
+                        const SizedBox(height: 16),
+                        _buildQrCodeCard(selectedRequest, loc),
+                        const SizedBox(height: 24),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            ),
           ),
         );
       },
@@ -144,7 +152,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               'assets/images/logo.png',
               width: 38,
               height: 38,
-              errorBuilder: (_, __, ___) => Container(
+              errorBuilder: (_, _, _) => Container(
                 width: 38,
                 height: 38,
                 decoration: const BoxDecoration(
@@ -155,23 +163,25 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.3,
+            Flexible(
+              child: RichText(
+                text: const TextSpan(
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.3,
+                  ),
+                  children: [
+                    TextSpan(
+                      text: 'RescueLink',
+                      style: TextStyle(color: _darkNavy),
+                    ),
+                    TextSpan(
+                      text: ' LK',
+                      style: TextStyle(color: _accentTeal),
+                    ),
+                  ],
                 ),
-                children: [
-                  TextSpan(
-                    text: 'RescueLink',
-                    style: TextStyle(color: _darkNavy),
-                  ),
-                  TextSpan(
-                    text: ' LK',
-                    style: TextStyle(color: _accentTeal),
-                  ),
-                ],
               ),
             ),
           ],
@@ -200,17 +210,21 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  Widget _buildRequestSelector(List<RescueRequest> requests) {
+  Widget _buildRequestSelector(
+    List<RescueRequestModel> requests,
+    RescueRequestModel? selectedRequest,
+  ) {
     return SizedBox(
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         itemCount: requests.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final req = requests[index];
-          final isSelected = req.id == _selectedRequestId;
+          final isSelected =
+              selectedRequest != null && req.displayRequestId == selectedRequest.displayRequestId;
 
           return ChoiceChip(
             label: Text(
@@ -236,7 +250,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             onSelected: (selected) {
               if (selected) {
-                setState(() => _selectedRequestId = req.id);
+                setState(() => _selectedRequestId = req.displayRequestId);
               }
             },
           );
@@ -245,9 +259,12 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  Widget _buildRequestInfoCard(RescueRequest request, RescueLinkLocalizations loc) {
+  Widget _buildRequestInfoCard(
+    RescueRequestModel request,
+    RescueLinkLocalizations loc,
+  ) {
     final statusText = _resolveStatusText(request, loc);
-    final isOnlineSynced = request.syncStatus == RequestSyncStatus.synced;
+    final isReceived = request.isReceived;
 
     return Container(
       decoration: BoxDecoration(
@@ -273,12 +290,12 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           const Divider(height: 20, color: Color(0xFFF1F5F9)),
           _buildInfoRow(
             label: loc.helpTypeLabel,
-            value: _localizeEmergencyType(request.emergencyType, loc),
+            value: loc.emergencyCategory(request.emergencyCategory),
           ),
           const Divider(height: 20, color: Color(0xFFF1F5F9)),
           _buildInfoRow(
             label: loc.locationLabel,
-            value: request.location.isNotEmpty ? request.location : loc.notSpecifiedLabel,
+            value: request.location.isNotEmpty ? request.location : loc.notProvided,
           ),
           const Divider(height: 20, color: Color(0xFFF1F5F9)),
           _buildInfoRow(
@@ -289,26 +306,31 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                loc.currentStatusLabel,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: _mutedGrey,
-                  fontWeight: FontWeight.w500,
+              Flexible(
+                child: Text(
+                  loc.currentStatusLabel,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: _mutedGrey,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isOnlineSynced ? _lightMint : const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  statusText,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: isOnlineSynced ? _primaryTeal : const Color(0xFFDC2626),
+              const SizedBox(width: 12),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: isReceived ? _lightMint : const Color(0xFFFEE2E2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    statusText,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: isReceived ? _primaryTeal : const Color(0xFFDC2626),
+                    ),
                   ),
                 ),
               ),
@@ -352,9 +374,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  Widget _buildQrCodeCard(RescueRequest request, RescueLinkLocalizations loc) {
-    final qrData = request.toQrPayload() ??
-        'RESCUELINK:${request.displayRequestId}:${request.createdAt.millisecondsSinceEpoch}';
+  Widget _buildQrCodeCard(
+    RescueRequestModel request,
+    RescueLinkLocalizations loc,
+  ) {
+    final qrPayload = request.toQrPayload();
+    final qrData = (qrPayload != null && qrPayload.trim().isNotEmpty)
+        ? qrPayload
+        : 'RESCUELINK:${request.displayRequestId}:${request.emergencyCategory}';
 
     return Container(
       decoration: BoxDecoration(
@@ -372,7 +399,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       child: Column(
         children: [
           Text(
-            loc.requestQrCodeTitle,
+            loc.requestQrCodeHeading,
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
@@ -397,30 +424,24 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
   Widget _buildQrImage(String data, double size) {
     try {
-      final qr = QrCode(4, QrErrorCorrectLevel.M)..addData(data);
-      final qrImage = QrImage(qr);
+      final payload = QrPayload.fromString(data);
+      final qrCode = QrCode(
+        payload: payload,
+        errorCorrectLevel: QrErrorCorrectLevel.medium,
+      );
+      final qrImage = QrImage(qrCode);
       return CustomPaint(
         size: Size(size, size),
         painter: _RescueQrCodePainter(qrImage: qrImage, color: _darkNavy),
       );
     } catch (_) {
-      try {
-        final payload = QrPayload.fromString(data);
-        final qr = QrCode(payload.typeNumber, QrErrorCorrectLevel.M)..addData(data);
-        final qrImage = QrImage(qr);
-        return CustomPaint(
-          size: Size(size, size),
-          painter: _RescueQrCodePainter(qrImage: qrImage, color: _darkNavy),
-        );
-      } catch (_) {
-        return Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          color: Colors.grey.shade100,
-          child: const Icon(Icons.qr_code_2_rounded, size: 80, color: _mutedGrey),
-        );
-      }
+      return Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        color: Colors.grey.shade100,
+        child: const Icon(Icons.qr_code_2_rounded, size: 80, color: _mutedGrey),
+      );
     }
   }
 
@@ -455,7 +476,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           ),
           const SizedBox(height: 18),
           Text(
-            loc.noRequestsFoundTitle,
+            loc.noActiveRequestsTitle,
             style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w700,
@@ -465,7 +486,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            loc.noRequestsFoundSubtitle,
+            loc.noActiveRequestsDesc,
             style: const TextStyle(
               fontSize: 13,
               color: _mutedGrey,
@@ -485,7 +506,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               },
               icon: const Icon(Icons.sos_rounded, color: Colors.white, size: 20),
               label: Text(
-                loc.requestHelpButton,
+                loc.requestHelpHeading,
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -506,37 +527,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  String _resolveStatusText(RescueRequest req, RescueLinkLocalizations loc) {
-    if (req.syncStatus != RequestSyncStatus.synced) {
+  String _resolveStatusText(RescueRequestModel req, RescueLinkLocalizations loc) {
+    if (req.isSending) {
+      return loc.statusSending;
+    }
+    if (!req.isReceived) {
       return loc.statusNotSent;
     }
-    switch (req.status) {
-      case RequestStatus.underReview:
-        return loc.statusUnderReview;
-      case RequestStatus.inProgress:
-        return loc.statusInProgress;
-      case RequestStatus.completed:
-        return loc.statusCompleted;
-      case RequestStatus.submitted:
-      default:
-        return loc.statusSubmitted;
-    }
-  }
-
-  String _localizeEmergencyType(EmergencyType type, RescueLinkLocalizations loc) {
-    switch (type) {
-      case EmergencyType.disaster:
-      case EmergencyType.flood:
-      case EmergencyType.landslide:
-      case EmergencyType.fire:
-        return loc.emergencyTypeDisaster;
-      case EmergencyType.foodWater:
-        return loc.emergencyTypeFoodWater;
-      case EmergencyType.medical:
-        return loc.emergencyTypeMedical;
-      case EmergencyType.other:
-        return loc.emergencyTypeOther;
-    }
+    return loc.statusReceived;
   }
 
   String _formatTimestamp(DateTime dt) {

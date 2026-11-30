@@ -97,7 +97,6 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   static const _teal = Color(0xFF007C80);
   static const _emeraldTeal = Color(0xFF009B89);
   static const _paleAqua = Color(0xFFD9F5FA);
-  static const _secondary = Color(0xFF4A5568);
 
   // 7 cards matching Reference Image 2 in exact order
   static const List<_Need> _needs = [
@@ -4038,20 +4037,6 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
     super.dispose();
   }
 
-  void _onCategorySelected(SupplyCategory category) {
-    setState(() {
-      _selectedCategory = category;
-      final currentText = _itemNameController.text.trim();
-      final isPreviousDefault = _categories.any(
-        (c) => c.defaultItemName == currentText,
-      );
-      if (currentText.isEmpty || isPreviousDefault) {
-        _itemNameController.text = category.defaultItemName;
-      }
-      _selectedUnit = category.defaultUnit;
-    });
-  }
-
   void _proceedToReview() {
     if (!_formKey.currentState!.validate()) {
       ScaffoldMessenger.of(context)
@@ -5492,6 +5477,10 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
         .then((_) {
           if (mounted) setState(() {});
         });
+  }
+
+  void _openHome() {
+    Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
   void _openDonations() {
