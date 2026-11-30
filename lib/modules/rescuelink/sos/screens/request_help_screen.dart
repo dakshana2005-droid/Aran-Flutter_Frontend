@@ -29,8 +29,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   final _locationController = TextEditingController();
   final _descriptionController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _otherEmergencyController = TextEditingController();
 
-  String _selectedEmergency = 'Flood';
+  String _selectedEmergency = 'Disaster';
 
   Uint8List? _photoBytes;
   bool _cameraOpening = false;
@@ -44,6 +45,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     });
   }
 
+  String? _emergencyError;
   String? _locationError;
   String? _phoneError;
 
@@ -88,6 +90,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     _locationController.dispose();
     _descriptionController.dispose();
     _phoneController.dispose();
+    _otherEmergencyController.dispose();
     super.dispose();
   }
 
@@ -112,6 +115,8 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     return _locationController.text.trim().isNotEmpty ||
         _descriptionController.text.trim().isNotEmpty ||
         _phoneController.text.trim().isNotEmpty ||
+        (_selectedEmergency == 'Other' &&
+            _otherEmergencyController.text.trim().isNotEmpty) ||
         _photoBytes != null;
   }
 
@@ -205,6 +210,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
     setState(() {
       _isSubmitting = true;
+      _emergencyError = null;
       _locationError = null;
       _phoneError = null;
     });
@@ -212,8 +218,17 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     final l10n = RescueLinkLocalizations.of(context);
     final locationText = _locationController.text.trim();
     final phoneText = _phoneController.text.trim();
+    final otherText = _otherEmergencyController.text.trim();
 
     bool hasError = false;
+
+    // 0. Required field validation: Custom Emergency Type when Other is selected
+    if (_selectedEmergency == 'Other') {
+      if (otherText.isEmpty) {
+        _emergencyError = l10n.pleaseSpecifyEmergencyType;
+        hasError = true;
+      }
+    }
 
     // 1. Required field validation: Location
     if (locationText.isEmpty) {
@@ -238,17 +253,23 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       return;
     }
 
-    // 3. Construct strongly typed RescueRequestModel with local reference ID
-    final randomSuffix = (1000 + (DateTime.now().millisecondsSinceEpoch % 9000)).toString();
+    // 3. Construct strongly typed RescueRequestModel with standardized local reference ID (RL-YYYYMMDD-XXXX)
+    final now = DateTime.now();
+    final localId = RescueRequestRepository.generateLocalReferenceId(now);
+
+    // Use custom emergency type if "Other" is selected, otherwise use standard category
+    final effectiveEmergencyCategory = (_selectedEmergency == 'Other')
+        ? otherText
+        : _selectedEmergency;
 
     final request = RescueRequestModel(
-      localReferenceId: 'RL-REQ-$randomSuffix',
-      emergencyCategory: _selectedEmergency,
+      localReferenceId: localId,
+      emergencyCategory: effectiveEmergencyCategory,
       location: locationText,
       description: _descriptionController.text.trim(),
       contactNumber: phoneText,
       photoBytes: _photoBytes,
-      createdAt: DateTime.now(),
+      createdAt: now,
       transmissionStatus: 'Not sent',
     );
 
@@ -270,7 +291,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _locationController.clear();
       _descriptionController.clear();
       _phoneController.clear();
+      _otherEmergencyController.clear();
       _photoBytes = null;
+      _emergencyError = null;
       _locationError = null;
       _phoneError = null;
 
@@ -364,6 +387,11 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                               const SizedBox(height: 8),
 
                               _emergencyGrid(l10n),
+
+                              if (_selectedEmergency == 'Other') ...[
+                                const SizedBox(height: 12),
+                                _otherEmergencyField(l10n),
+                              ],
 
                               const SizedBox(height: 16),
 
@@ -629,33 +657,36 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
     return Material(
       color: selected ? RescueLinkColors.lightMint : RescueLinkColors.surface,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(16),
       child: InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         onTap: () {
           setState(() {
             _selectedEmergency = categoryKey;
+            _emergencyError = null;
           });
         },
         child: Container(
-          constraints: BoxConstraints(minHeight: height),
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: selected ? RescueLinkColors.teal : RescueLinkColors.border,
               width: selected ? 1.5 : 1,
             ),
           ),
           child: Stack(
+            clipBehavior: Clip.none,
             children: [
               Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Icon(icon, size: 24, color: RescueLinkColors.teal),
-                    const SizedBox(height: 3),
+                    Icon(icon, size: 28, color: RescueLinkColors.teal),
+                    const SizedBox(height: 6),
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
@@ -663,9 +694,10 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                         maxLines: 2,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w800,
                           color: RescueLinkColors.navy,
+                          height: 1.15,
                         ),
                       ),
                     ),
@@ -678,7 +710,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                   top: 0,
                   right: 0,
                   child: Icon(
-                    Icons.check_circle,
+                    Icons.check_circle_rounded,
                     size: 16,
                     color: RescueLinkColors.teal,
                   ),
@@ -691,75 +723,153 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   }
 
   // ========================================
-  // EMERGENCY GRID
+  // EMERGENCY GRID / ROW (RESPONSIVE)
   // ========================================
 
   Widget _emergencyGrid(RescueLinkLocalizations l10n) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final screenWidth = constraints.maxWidth;
+        final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+        final isNarrow = screenWidth < 300 || textScale > 1.35;
+        final cardHeight = (88.0 * textScale).clamp(88.0, 120.0);
+
+        final items = [
+          _EmergencyTypeItem(
+            key: 'Disaster',
+            title: l10n.emergencyCategory('Disaster'),
+            icon: Icons.warning_rounded,
+          ),
+          _EmergencyTypeItem(
+            key: 'Food & Water',
+            title: l10n.emergencyCategory('Food & Water'),
+            icon: Icons.restaurant_rounded,
+          ),
+          _EmergencyTypeItem(
+            key: 'Medical',
+            title: l10n.emergencyCategory('Medical'),
+            icon: Icons.medical_services_rounded,
+          ),
+          _EmergencyTypeItem(
+            key: 'Other',
+            title: l10n.emergencyCategory('Other'),
+            icon: Icons.more_horiz_rounded,
+          ),
+        ];
+
+        if (isNarrow) {
+          return GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 1.2,
+            ),
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return _emergencyCard(
+                item.key,
+                item.title,
+                item.icon,
+                height: cardHeight,
+              );
+            },
+          );
+        }
+
+        return Row(
+          children: [
+            for (int i = 0; i < items.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: _emergencyCard(
+                  items[i].key,
+                  items[i].title,
+                  items[i].icon,
+                  height: cardHeight,
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  // ========================================
+  // SPECIFY EMERGENCY TYPE (FOR "OTHER")
+  // ========================================
+
+  Widget _otherEmergencyField(RescueLinkLocalizations l10n) {
+    final hasError = _emergencyError != null;
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Expanded(
-              child: _emergencyCard(
-                'Flood',
-                l10n.emergencyCategory('Flood'),
-                Icons.waves_rounded,
-                height: 82,
-              ),
+            const Icon(
+              Icons.edit_note_rounded,
+              size: 20,
+              color: RescueLinkColors.teal,
             ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: _emergencyCard(
-                'Landslide',
-                l10n.emergencyCategory('Landslide'),
-                Icons.terrain_rounded,
-                height: 82,
-              ),
-            ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: _emergencyCard(
-                'Fire',
-                l10n.emergencyCategory('Fire'),
-                Icons.local_fire_department_rounded,
-                height: 82,
-              ),
-            ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: _emergencyCard(
-                'Medical',
-                l10n.emergencyCategory('Medical'),
-                Icons.medical_services_rounded,
-                height: 82,
+            const SizedBox(width: 6),
+            Text(
+              l10n.specifyEmergencyTypeLabel,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: RescueLinkColors.navy,
               ),
             ),
           ],
         ),
-
-        const SizedBox(height: 8),
-
-        Row(
-          children: [
-            Expanded(
-              child: _emergencyCard(
-                'Food & Water',
-                l10n.emergencyCategory('Food & Water'),
-                Icons.restaurant_rounded,
-                height: 64,
+        const SizedBox(height: 6),
+        TextField(
+          controller: _otherEmergencyController,
+          textInputAction: TextInputAction.next,
+          onChanged: (_) {
+            if (_emergencyError != null) {
+              setState(() {
+                _emergencyError = null;
+              });
+            }
+          },
+          style: const TextStyle(fontSize: 13, color: RescueLinkColors.navy),
+          decoration: _fieldStyle(l10n.specifyEmergencyTypeHint).copyWith(
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: hasError ? const Color(0xFFD32F2F) : RescueLinkColors.border,
+                width: hasError ? 1.5 : 1,
               ),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: _emergencyCard(
-                'Other',
-                l10n.emergencyCategory('Other'),
-                Icons.more_horiz_rounded,
-                height: 64,
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(
+                color: hasError ? const Color(0xFFD32F2F) : RescueLinkColors.teal,
+                width: 1.5,
               ),
             ),
-          ],
+          ),
         ),
+        if (hasError) ...[
+          const SizedBox(height: 5),
+          Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Text(
+              _emergencyError!,
+              style: const TextStyle(
+                color: Color(0xFFD32F2F),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1187,4 +1297,16 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       ),
     );
   }
+}
+
+class _EmergencyTypeItem {
+  final String key;
+  final String title;
+  final IconData icon;
+
+  const _EmergencyTypeItem({
+    required this.key,
+    required this.title,
+    required this.icon,
+  });
 }

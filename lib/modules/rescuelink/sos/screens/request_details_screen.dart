@@ -486,6 +486,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   Widget _buildSummaryCard(RescueLinkLocalizations l10n) {
     IconData categoryIcon;
     switch (request.emergencyCategory.toLowerCase()) {
+      case 'disaster':
+        categoryIcon = Icons.warning_rounded;
+        break;
       case 'flood':
         categoryIcon = Icons.waves_rounded;
         break;
@@ -500,6 +503,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
         break;
       case 'food & water':
         categoryIcon = Icons.restaurant_rounded;
+        break;
+      case 'other':
+        categoryIcon = Icons.more_horiz_rounded;
         break;
       default:
         categoryIcon = Icons.emergency_rounded;

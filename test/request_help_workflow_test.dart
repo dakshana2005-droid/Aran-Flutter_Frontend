@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:aran/modules/rescuelink/disaster_info/screens/disaster_updates_screen.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
@@ -19,6 +20,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     RescueProfileRepository.instance.reset();
     RescueRequestRepository.instance.clear();
   });
@@ -991,6 +993,81 @@ void main() {
       expect(find.text('ඉල්ලීම් QR කේතය'), findsOneWidget);
       expect(find.text('අතිරේක තහවුරු කිරීමේ කේතය'), findsOneWidget);
       expect(find.text('ඉදිරියට යන්න'), findsOneWidget);
+    });
+
+    testWidgets('Requirement: 4 Emergency Types and Other Custom Input Field Behavior', (tester) async {
+      RescueProfileRepository.instance.setLanguage('English');
+      tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
+      await tester.pumpAndSettle();
+
+      // 1. Exactly four emergency type cards are displayed
+      expect(find.text('Disaster'), findsOneWidget);
+      expect(find.text('Food & Water'), findsOneWidget);
+      expect(find.text('Medical'), findsOneWidget);
+      expect(find.text('Other'), findsOneWidget);
+
+      // Verify custom input is NOT visible initially (Disaster is selected by default)
+      expect(find.text('Specify Emergency Type'), findsNothing);
+      expect(find.text('Enter your emergency type'), findsNothing);
+
+      // 2. Tap Other -> Specify Emergency Type field appears
+      await tester.tap(find.text('Other'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Specify Emergency Type'), findsOneWidget);
+      expect(find.text('Enter your emergency type'), findsOneWidget);
+
+      // 3. Try to submit with empty Other -> validation error appears
+      // When Other is selected, TextField 0 is Other, TextField 1 is Location, TextField 2 is Description, TextField 3 is Phone
+      await tester.enterText(find.widgetWithText(TextField, 'Enter your village, landmark or address'), 'Galle Fort');
+      await tester.enterText(find.widgetWithText(TextField, '7X XXX XXXX (9 digits without 0)'), '712345678');
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Submit Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit Request'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Please specify the emergency type'), findsOneWidget);
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // Whitespace only also rejected
+      await tester.enterText(find.widgetWithText(TextField, 'Enter your emergency type'), '   ');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit Request'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Please specify the emergency type'), findsOneWidget);
+      expect(find.byType(RequestDetailsScreen), findsNothing);
+
+      // 4. Enter valid custom emergency type -> Submit succeeds and carries custom type to details
+      await tester.enterText(find.widgetWithText(TextField, 'Enter your emergency type'), 'Water Rescue');
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Submit Request'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Submit Request'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RequestDetailsScreen), findsOneWidget);
+      expect(find.text('Water Rescue'), findsOneWidget);
+
+      // 5. Selecting Disaster/Medical/Food & Water hides the Specify field
+      Navigator.of(tester.element(find.byType(RequestDetailsScreen))).pop();
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Medical'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Specify Emergency Type'), findsNothing);
+      expect(find.text('Enter your emergency type'), findsNothing);
     });
   });
 }

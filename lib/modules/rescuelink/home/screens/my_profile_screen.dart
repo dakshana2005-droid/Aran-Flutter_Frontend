@@ -111,11 +111,11 @@ class MyProfileScreen extends StatelessWidget {
               _buildHeader(context),
               const SizedBox(height: 12),
               _buildTitle(l10n),
-              const SizedBox(height: 20),
-              _buildAvatarSection(l10n),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
+              _buildBannerAndAvatar(l10n),
+              const SizedBox(height: 14),
               _buildPersonalDetailsCard(context, profile, l10n),
-              const SizedBox(height: 20),
+              const SizedBox(height: 18),
               _buildEditProfileButton(context, l10n),
               const SizedBox(height: 12),
               _buildLogoutButton(context, l10n),
@@ -127,7 +127,7 @@ class MyProfileScreen extends StatelessWidget {
   }
 
   // ==========================================================================
-  // HEADER (Primary page: NO back button)
+  // HEADER (Primary page: Centered logo, strictly NO notification bell, NO back arrow)
   // ==========================================================================
 
   Widget _buildHeader(BuildContext context) {
@@ -198,6 +198,7 @@ class MyProfileScreen extends StatelessWidget {
       children: [
         Text(
           l10n.myProfileTitle,
+          textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w900,
@@ -208,6 +209,7 @@ class MyProfileScreen extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           l10n.myProfileSubtitle,
+          textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 13,
             color: Color(0xFF334A64),
@@ -219,41 +221,162 @@ class MyProfileScreen extends StatelessWidget {
   }
 
   // ==========================================================================
-  // PROFILE AVATAR SECTION
+  // BANNER AND OVERLAPPING AVATAR SECTION
   // ==========================================================================
 
-  Widget _buildAvatarSection(RescueLinkLocalizations l10n) {
+  Widget _buildBannerAndAvatar(RescueLinkLocalizations l10n) {
+    const bannerHeight = 155.0;
+    const avatarDiameter = 100.0;
+    const halfAvatar = avatarDiameter / 2;
+
     return Column(
       children: [
-        Container(
-          width: 104,
-          height: 104,
-          decoration: BoxDecoration(
-            color: const Color(0xFFD5F3EE),
-            shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFBCEBE3), width: 1.5),
-          ),
-          alignment: Alignment.center,
-          child: Container(
-            width: 86,
-            height: 86,
-            decoration: const BoxDecoration(
-              color: RescueLinkColors.darkTeal,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.person_rounded,
-              color: Colors.white,
-              size: 48,
-            ),
+        SizedBox(
+          height: bannerHeight + halfAvatar,
+          child: Stack(
+            clipBehavior: Clip.none,
+            alignment: Alignment.topCenter,
+            children: [
+              // 1. Mountain landscape banner with curved teal wave styling
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: bannerHeight,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: RescueLinkColors.navy.withValues(alpha: 0.08),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // Approved mountain landscape banner art
+                        Image.asset(
+                          RescueLinkAssets.flood,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.topCenter,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Image.asset(
+                              RescueLinkAssets.relief,
+                              fit: BoxFit.cover,
+                              alignment: Alignment.topCenter,
+                            );
+                          },
+                        ),
+                        // Teal wavy curve accent gradient along the bottom of the banner
+                        Positioned(
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          height: 38,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  const Color(0xFF00A0A0).withValues(alpha: 0.35),
+                                  const Color(0xFF00C0B0).withValues(alpha: 0.65),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // 2. Large circular avatar centered over bottom edge of banner with camera button
+              Positioned(
+                top: bannerHeight - halfAvatar,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Outer white circular frame ring
+                    Container(
+                      width: avatarDiameter,
+                      height: avatarDiameter,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: RescueLinkColors.navy.withValues(alpha: 0.14),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: Container(
+                        width: avatarDiameter - 8,
+                        height: avatarDiameter - 8,
+                        decoration: const BoxDecoration(
+                          color: RescueLinkColors.darkTeal,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.person_rounded,
+                          color: Colors.white,
+                          size: 52,
+                        ),
+                      ),
+                    ),
+
+                    // Small camera button attached to bottom-right side of the avatar
+                    Positioned(
+                      bottom: 2,
+                      right: 2,
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: RescueLinkColors.navy,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.2),
+                              blurRadius: 4,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.camera_alt_rounded,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
+
+        const SizedBox(height: 10),
+
+        // Centered "Your Profile" heading
         Text(
           l10n.yourProfile,
+          textAlign: TextAlign.center,
           style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
             color: RescueLinkColors.navy,
           ),
         ),
