@@ -1,27 +1,75 @@
 import 'dart:convert';
-import 'web_storage_stub.dart'
-    if (dart.library.html) 'web_storage_web.dart';
+
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'web_storage_stub.dart' if (dart.library.html) 'web_storage_web.dart';
 import '../../modules/nearfix/bookings/models/booking_model.dart';
+import '../../modules/nearfix/bookings/models/customer_chat.dart';
 
 /// Scoped local persistence service for NearFix customer demo bookings.
-/// Allows demo bookings and bills to survive page reloads on Chrome without
+/// Allows demo bookings and bills to survive reloads and restarts without
 /// storing sensitive card/wallet payment credentials.
 class LocalBookingStorage {
   static const String _storageKey = 'nearfix_customer_demo_bookings_v5';
+  static SharedPreferences? _nativePreferences;
+
+  static Future<void> initialize() async {
+    if (!kIsWeb) {
+      try {
+        _nativePreferences = await SharedPreferences.getInstance();
+      } catch (_) {
+        // Fall back to session storage when the platform plugin is unavailable.
+      }
+    }
+    final savedId =
+        _nativePreferences?.getString(_sessionKey) ??
+        LocalBookingStoragePlatform.readString(_sessionKey);
+    if (savedId != null && savedId.isNotEmpty) {
+      CustomerChatSession.restore(savedId);
+    }
+    await saveCustomerSession();
+  }
+
+  static const _sessionKey = 'nearfix_customer_demo_session';
+
+  static Future<void> saveCustomerSession() async {
+    try {
+      final preferences = _nativePreferences;
+      if (preferences != null) {
+        await preferences.setString(_sessionKey, CustomerChatSession.id);
+      } else {
+        LocalBookingStoragePlatform.saveString(
+          _sessionKey,
+          CustomerChatSession.id,
+        );
+      }
+    } catch (_) {}
+  }
 
   /// Saves the current list of demo bookings into local storage.
-  static void saveBookings(List<BookingModel> bookings) {
+  static Future<bool> saveBookings(List<BookingModel> bookings) async {
     try {
-      final jsonList = bookings.map((b) => b.toJson()).toList();
-      final encoded = jsonEncode(jsonList);
+      final encoded = jsonEncode(
+        bookings.map((booking) => booking.toJson()).toList(),
+      );
+      final preferences = _nativePreferences;
+      if (preferences != null) {
+        return await preferences.setString(_storageKey, encoded);
+      }
       LocalBookingStoragePlatform.saveString(_storageKey, encoded);
-    } catch (_) {}
+      return LocalBookingStoragePlatform.readString(_storageKey) == encoded;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Loads previously saved demo bookings from local storage.
   static List<BookingModel> loadBookings() {
     try {
-      final raw = LocalBookingStoragePlatform.readString(_storageKey);
+      final raw =
+          _nativePreferences?.getString(_storageKey) ??
+          LocalBookingStoragePlatform.readString(_storageKey);
       if (raw == null || raw.trim().isEmpty) return [];
       final decoded = jsonDecode(raw);
       if (decoded is List) {
@@ -31,11 +79,15 @@ class LocalBookingStorage {
             .toList();
         // Sanitize demo bookings
         return list.map((b) {
-          // Sanitize active demo booking if work is not finished and payment was not genuinely made
-          if (b.id == 'NF-88241' && !b.isWorkFinished && !b.hasActualPayment) {
+          // Repair legacy demo requests that acquired a paid label or invoice
+          // before the service was completed.
+          if (b.isSimulated &&
+              (b.status == BookingStatus.confirmed ||
+                  b.status == BookingStatus.inProgress) &&
+              ((b.id == 'NF-88241' && !b.hasActualPayment) ||
+                  b.hasUnconfirmedPaidLabel)) {
             b = b.copyWith(
-              paymentStatus: 'Not Paid',
-              clearSelectedPaymentMethod: true,
+              paymentStatus: 'Unpaid',
               hasSavedBill: false,
               clearBillReference: true,
             );
@@ -62,9 +114,10 @@ class LocalBookingStorage {
   }
 
   /// Clears stored demo bookings.
-  static void clear() {
+  static Future<void> clear() async {
     try {
       LocalBookingStoragePlatform.removeString(_storageKey);
+      await _nativePreferences?.remove(_storageKey);
     } catch (_) {}
   }
 }

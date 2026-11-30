@@ -97,7 +97,6 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   static const _teal = Color(0xFF007C80);
   static const _emeraldTeal = Color(0xFF009B89);
   static const _paleAqua = Color(0xFFD9F5FA);
-  static const _secondary = Color(0xFF4A5568);
 
   // 7 cards matching Reference Image 2 in exact order
   static const List<_Need> _needs = [
@@ -944,9 +943,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
           color: selected ? const Color(0xFFE6F7F8) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected
-                ? const Color(0xFF008C8C)
-                : const Color(0xFFB2E8E8),
+            color: selected ? const Color(0xFF008C8C) : const Color(0xFFB2E8E8),
             width: selected ? 1.5 : 1.0,
           ),
           boxShadow: [
@@ -1065,9 +1062,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: selected
-                          ? const Color(0xFF008C8C)
-                          : Colors.white,
+                      color: selected ? const Color(0xFF008C8C) : Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: selected
@@ -1847,8 +1842,8 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
     final profile = DonorProfileData.current;
     final authorizedProfilePhone =
         profile.isAuthenticated && profile.contactPhone.trim().isNotEmpty
-            ? profile.contactPhone.trim()
-            : '';
+        ? profile.contactPhone.trim()
+        : '';
 
     if (_fulfillment == DonationFulfillmentType.pickup &&
         authorizedProfilePhone.isEmpty) {
@@ -3190,10 +3185,7 @@ class _DonationConfirmationScreenState
                     SizedBox(height: 2),
                     Text(
                       'Find relief centres and view their location on the map.',
-                      style: TextStyle(
-                        color: _secondary,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: _secondary, fontSize: 12),
                     ),
                   ],
                 ),
@@ -3329,9 +3321,7 @@ class _DonationConfirmationScreenState
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: CustomPaint(
-                      painter: _ReliefCentreDemoMapPainter(),
-                    ),
+                    child: CustomPaint(painter: _ReliefCentreDemoMapPainter()),
                   ),
                   Positioned(
                     left: 10,
@@ -3349,11 +3339,7 @@ class _DonationConfirmationScreenState
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.map_outlined,
-                            size: 12,
-                            color: _teal,
-                          ),
+                          Icon(Icons.map_outlined, size: 12, color: _teal),
                           SizedBox(width: 4),
                           Text(
                             'Demo Map',
@@ -3381,10 +3367,7 @@ class _DonationConfirmationScreenState
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: const Color(0xFFD4E5E9)),
                         boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black12,
-                            blurRadius: 4,
-                          ),
+                          BoxShadow(color: Colors.black12, blurRadius: 4),
                         ],
                       ),
                       child: Row(
@@ -3420,7 +3403,9 @@ class _DonationConfirmationScreenState
           OutlinedButton.icon(
             onPressed: null,
             icon: const Icon(Icons.directions_rounded, size: 18),
-            label: const Text('Get directions (Disabled for Unverified Centres)'),
+            label: const Text(
+              'Get directions (Disabled for Unverified Centres)',
+            ),
             style: OutlinedButton.styleFrom(
               foregroundColor: _secondary,
               disabledForegroundColor: const Color(0xFF94A3B8),
@@ -3512,7 +3497,8 @@ class _DonationConfirmationScreenState
   }
 
   Widget _buildSummaryCard() {
-    final reliefCentreName = _selectedDistrict.trim().isNotEmpty &&
+    final reliefCentreName =
+        _selectedDistrict.trim().isNotEmpty &&
             _selectedDistrict != widget.pledge.area
         ? '$_selectedDistrict Relief Centre (Demonstration Centre)'
         : widget.pledge.reliefCentre;
@@ -3691,7 +3677,8 @@ class _DonationConfirmationScreenState
           onPressed: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (context) => MyDonationsScreen(area: _selectedDistrict),
+                builder: (context) =>
+                    MyDonationsScreen(area: _selectedDistrict),
               ),
             );
           },
@@ -3824,7 +3811,11 @@ class _ReliefCentreDemoMapPainter extends CustomPainter {
     final shadowPaint = Paint()
       ..color = const Color(0xFF071B4D).withValues(alpha: 0.2)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    canvas.drawCircle(Offset(markerCenter.dx, markerCenter.dy + 2), 14, shadowPaint);
+    canvas.drawCircle(
+      Offset(markerCenter.dx, markerCenter.dy + 2),
+      14,
+      shadowPaint,
+    );
 
     final markerBgPaint = Paint()
       ..color = const Color(0xFF2ED573)
@@ -4176,6 +4167,8 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                       children: [
                         _buildHeader(context),
                         const SizedBox(height: 8),
+                        _buildCategorySelectorCard(),
+                        const SizedBox(height: 14),
                         _buildItemDetailsCard(),
                         const SizedBox(height: 14),
                         _buildFulfillmentCard(),
@@ -4209,6 +4202,97 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
     return RescueLinkSecondaryHeader(
       title: 'Offer Supplies (Step 1 of 3)',
       onBack: () => Navigator.of(context).pop(),
+    );
+  }
+
+  Widget _buildCategorySelectorCard() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0C0A6D78),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            '1. Choose Donation Category',
+            style: TextStyle(
+              color: _navy,
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Select the type of supplies you would like to offer:',
+            style: TextStyle(color: _secondary, fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _categories.map((cat) {
+              final isSelected = cat.name == _selectedCategory.name;
+              return Material(
+                color: isSelected ? const Color(0xFFE2FAF7) : Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => _onCategorySelected(cat),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: isSelected ? _teal : const Color(0xFFD6EAE7),
+                        width: isSelected ? 2 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Image.asset(
+                          cat.asset,
+                          width: 26,
+                          height: 26,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) => Icon(
+                            cat.fallback,
+                            size: 20,
+                            color: isSelected ? _teal : _secondary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          cat.name,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: isSelected
+                                ? FontWeight.w800
+                                : FontWeight.w600,
+                            color: isSelected ? _navy : _secondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
     );
   }
 
@@ -5719,7 +5803,6 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
       bottomNavigationBar: RescueLinkDonorBottomNav(
         activeTab: RescueLinkDonorTab.profile,
         area: profile.district,
-        onHomeTap: _openHome,
         onDonationsTap: _openDonations,
         onProfileTap: () {},
       ),
@@ -5928,11 +6011,31 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
   static const _fieldFill = Color(0xFFF7FDFC);
 
   static const List<String> _allDistricts = [
-    'Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo',
-    'Galle', 'Gampaha', 'Hambantota', 'Jaffna', 'Kalutara',
-    'Kandy', 'Kegalle', 'Kilinochchi', 'Kurunegala', 'Mannar',
-    'Matale', 'Matara', 'Monaragala', 'Mullaitivu', 'Nuwara Eliya',
-    'Polonnaruwa', 'Puttalam', 'Ratnapura', 'Trincomalee', 'Vavuniya',
+    'Ampara',
+    'Anuradhapura',
+    'Badulla',
+    'Batticaloa',
+    'Colombo',
+    'Galle',
+    'Gampaha',
+    'Hambantota',
+    'Jaffna',
+    'Kalutara',
+    'Kandy',
+    'Kegalle',
+    'Kilinochchi',
+    'Kurunegala',
+    'Mannar',
+    'Matale',
+    'Matara',
+    'Monaragala',
+    'Mullaitivu',
+    'Nuwara Eliya',
+    'Polonnaruwa',
+    'Puttalam',
+    'Ratnapura',
+    'Trincomalee',
+    'Vavuniya',
   ];
 
   @override
@@ -5944,9 +6047,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
     _phoneController = TextEditingController(
       text: DonorProfileData.maskPhone(profile.contactPhone),
     );
-    _addressController = TextEditingController(
-      text: profile.personalAddress,
-    );
+    _addressController = TextEditingController(text: profile.personalAddress);
     _selectedDistrict = _allDistricts.contains(profile.district)
         ? profile.district
         : 'Jaffna';
@@ -6276,13 +6377,15 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide:
-                                    const BorderSide(color: _fieldBorder),
+                                borderSide: const BorderSide(
+                                  color: _fieldBorder,
+                                ),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide:
-                                    const BorderSide(color: _fieldBorder),
+                                borderSide: const BorderSide(
+                                  color: _fieldBorder,
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -6358,11 +6461,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
             ),
           ],
         ),
-        child: const Icon(
-          Icons.arrow_back_rounded,
-          color: _navy,
-          size: 22,
-        ),
+        child: const Icon(Icons.arrow_back_rounded, color: _navy, size: 22),
       ),
     );
   }

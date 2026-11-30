@@ -204,7 +204,7 @@ void main() {
       // Total Amount (Approved)
       expect(find.byKey(const ValueKey('booking_total_approved_section')),
           findsOneWidget);
-      expect(find.text('Total Amount'), findsOneWidget);
+      expect(find.text('Quoted Amount'), findsOneWidget);
       expect(find.text('Approved'), findsOneWidget);
       expect(find.byKey(const ValueKey('booking_total_approved_text')),
           findsOneWidget);
@@ -237,7 +237,13 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(buildTestBookingSummaryApp());
+      final finished = testBooking.copyWith(
+        status: BookingStatus.inProgress,
+        requestStatus: BookingRequestStatus.accepted,
+        isWorkFinished: true,
+      );
+      BookingRepository.updateBooking(finished);
+      await tester.pumpWidget(buildTestBookingSummaryApp(initialBooking: finished));
       await tester.pumpAndSettle();
 
       // Initial state: Not Selected when no payment method was chosen
@@ -248,7 +254,9 @@ void main() {
           findsOneWidget);
 
       // Tap Choose Payment Method button
-      await tester.tap(find.byKey(const ValueKey('choose_payment_method_button')));
+      final choosePayment = find.byKey(const ValueKey('choose_payment_method_button'));
+      await tester.ensureVisible(choosePayment);
+      await tester.tap(choosePayment);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('payment_method_sheet')), findsOneWidget);
@@ -307,12 +315,12 @@ void main() {
       expect(find.byKey(const ValueKey('bill_reference_banner')), findsOneWidget);
       expect(find.text('Pay in cash after service completion'), findsOneWidget);
       expect(find.text('Payment Method: Cash Payment'), findsOneWidget);
-      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Unpaid'), findsWidgets);
       expect(find.byKey(const ValueKey('download_bill_button')), findsOneWidget);
       expect(find.byKey(const ValueKey('proceed_to_completion_button')), findsOneWidget);
 
       // Screen 12 is NOT yet open
-      expect(find.text('Service Completion'), findsNothing);
+      expect(find.byType(ServiceCompletionScreen), findsNothing);
 
       // Tap Proceed to Service Completion -> Opens Screen 12
       await tester.tap(find.byKey(const ValueKey('proceed_to_completion_button')));
@@ -322,7 +330,7 @@ void main() {
       expect(find.text('Service Completion'), findsOneWidget);
       expect(find.byKey(const ValueKey('completion_booking_card')), findsOneWidget);
       expect(find.text('Cash Payment'), findsWidgets);
-      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Unpaid'), findsWidgets);
 
       // Tap Back on Screen 12 -> Returns to Bill Screen
       await tester.tap(find.byKey(const ValueKey('service_completion_back_button')));

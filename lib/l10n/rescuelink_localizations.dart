@@ -569,6 +569,9 @@ class RescueLinkLocalizations {
   // EMERGENCY CATEGORIES TRANSLATIONS
   // ==========================================================================
 
+  String get emergencyTypeOther =>
+      isTamil ? 'மற்றவை' : (isSinhala ? 'වෙනත්' : 'Other');
+
   String emergencyCategory(String category) {
     final cat = category.trim().toLowerCase();
     if (cat == 'disaster') {
@@ -598,10 +601,8 @@ class RescueLinkLocalizations {
           ? 'மீட்பு / வெளியேற்றம்'
           : (isSinhala ? 'මුදාගැනීම / ඉවත් කිරීම' : 'Rescue / Evacuation');
     }
-    if (cat == 'other') {
-      return isTamil ? 'மற்றவை' : (isSinhala ? 'වෙනත්' : 'Other');
-    }
-    return isEnglish ? category : (isTamil ? 'மற்றவை' : (isSinhala ? 'වෙනත්' : category));
+    if (cat == 'other') return emergencyTypeOther;
+    return isEnglish ? category : emergencyTypeOther;
   }
 
   // ==========================================================================

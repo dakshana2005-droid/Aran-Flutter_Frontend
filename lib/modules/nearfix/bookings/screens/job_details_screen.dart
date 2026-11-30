@@ -165,7 +165,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       if (!mounted) return;
       if (success) {
         // Record earnings entry with payment-pending status
-        DemoEarningsStore.recordCompletedService(booking);
+        final completed = BookingRepository.getBookingById(booking.id)!;
+        DemoEarningsStore.recordCompletedService(completed);
         // Navigate to dashboard, clearing the navigation stack
         nav.pushAndRemoveUntil<void>(
           MaterialPageRoute<void>(
@@ -1721,7 +1722,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                 }
 
                                 if ((widget.isAuthorizedProvider ?? true) &&
-                                    latestStatus == BookingStatus.inProgress) {
+                                    latestStatus == BookingStatus.inProgress &&
+                                    !(latestBooking?.isCustomerConfirmationPending ?? false)) {
                                   // In Progress → Complete Job
                                   return NearFixTapSpotlightTarget(
                                     borderRadius: 16,

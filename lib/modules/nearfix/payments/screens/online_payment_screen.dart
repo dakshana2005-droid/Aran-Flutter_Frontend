@@ -1,10 +1,14 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../bookings/models/booking_model.dart';
+import '../../earnings/services/demo_earnings_store.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import 'cash_on_delivery_bill_screen.dart';
+
+import '../widgets/demo_finish_work_button.dart';
 
 /// Screen 11: NearFix Customer Online Payment (Demo) Screen.
 /// Provides a realistic, simulated customer payment experience:
@@ -74,7 +78,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() {
-          _booking = _resolveBooking();
+          _booking = BookingRepository.getBookingById(_booking.id) ?? _booking;
           _syncSelectedOptionWithBooking();
         });
       }
@@ -153,7 +157,6 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   }
 
   bool get _isQuoteApproved => _booking.isQuoteApproved;
-  bool get _isWorkFinished => _booking.isWorkFinished;
 
   bool get _isValidPaymentOption =>
       _selectedPaymentOption == 'card' || _selectedPaymentOption == 'wallet';
@@ -171,6 +174,13 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     if (!_isQuoteApproved) {
       return 'Payment is locked until the itemized quote is approved.';
     }
+    if (!_booking.isFinalAmountConfirmed &&
+        !_booking.isCustomerConfirmationPending) {
+      return 'Payment is unavailable until the provider marks the work finished.';
+    }
+    if (!_booking.isOnlinePaymentEligible) {
+      return 'Payment is unavailable for this booking.';
+    }
     if (!_isValidPaymentOption) {
       return 'Please select a valid demo payment method.';
     }
@@ -181,12 +191,10 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
   num get _approvedAmount => _booking.effectiveAmount;
 
-  String _formatCurrency(num amount) {
-    final whole = amount.toInt();
-    final s = whole.toString();
-    final reg = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
-    return s.replaceAllMapped(reg, (Match m) => '${m[1]},');
-  }
+  String _formatCurrency(num amount) => NumberFormat.decimalPatternDigits(
+    locale: 'en',
+    decimalDigits: amount % 1 == 0 ? 0 : 2,
+  ).format(amount);
 
   void _onBackTapped() {
     if (context.canPop()) {
@@ -237,15 +245,19 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
           ? 'Mobile Wallet (Demo)'
           : 'Credit / Debit Card (Demo)';
 
-      // Record simulated payment result
-      final updated = _booking.copyWith(
-        paymentStatus: 'Paid (Simulated)',
-        selectedPaymentMethod: chosenMethod,
-        hasSavedBill: true,
-        billReference: '#INV-${_booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}',
-        isWorkFinished: _isWorkFinished,
+      final updated = BookingRepository.confirmDemoPayment(
+        _booking.id,
+        method: chosenMethod,
+        allowBeforeCustomerConfirmation: true,
       );
-      BookingRepository.updateBooking(updated);
+      if (updated == null) {
+        throw StateError('This booking is no longer eligible for payment.');
+      }
+
+      if (updated.isFinalAmountConfirmed) {
+        DemoEarningsStore.recordCompletedService(updated);
+        DemoEarningsStore.recordCustomerPayment(updated.id, method: chosenMethod);
+      }
 
       setState(() {
         _booking = updated;
@@ -254,7 +266,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
       // Open Booking Bill for that same booking
       _openBillScreen(updated);
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isProcessing = false;
@@ -262,12 +274,19 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Payment simulation failed: $error'),
+          content: const NearFixCustomerText('Payment simulation failed. No payment was recorded.'),
           backgroundColor: const Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
         ),
       );
     }
+  }
+
+  bool get _canSimulateFinishingWork {
+    final requestedId = widget.bookingId ?? widget.booking?.id ?? _booking.id;
+    final stored = BookingRepository.getBookingById(requestedId);
+    return stored?.id == _booking.id &&
+        BookingRepository.canSimulateProviderFinishingWork(_booking);
   }
 
   @override
@@ -318,6 +337,10 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
                           // Amount Due Card (Resolved from approved quote)
                           _buildAmountDueCard(),
+                          if (_canSimulateFinishingWork) ...[
+                            const SizedBox(height: 8),
+                            DemoFinishWorkButton(booking: _booking),
+                          ],
 
                           const SizedBox(height: 18),
 

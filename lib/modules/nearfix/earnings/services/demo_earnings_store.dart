@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../bookings/models/booking_model.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../home/widgets/nearfix_assets.dart';
 import '../models/earnings_models.dart';
 import 'olympus_commission_calculator.dart';
@@ -284,6 +285,20 @@ class DemoEarningsStore {
       paymentMethodStr = method;
     }
 
+    if (existing.isPaid) return;
+    final booking = BookingRepository.getBookingById(existing.id);
+    if (booking != null) {
+      if (!booking.isFinalAmountConfirmed) return;
+      if (!booking.hasActualPayment &&
+          BookingRepository.confirmDemoPayment(
+                booking.id,
+                method: paymentMethodStr,
+              ) ==
+              null) {
+        return;
+      }
+    }
+
     _records[index] = existing.copyWith(
       paymentStatus: CustomerPaymentStatus.paid,
       paymentDate: updatedDate,
@@ -388,23 +403,18 @@ class DemoEarningsStore {
   /// Does NOT mark customer payment as received — that is a separate step.
   /// Guards against duplicate entries by booking ID.
   static void recordCompletedService(BookingModel booking) {
+    if (!booking.isFinalAmountConfirmed) return;
     final existingIdx = _records.indexWhere(
-      (r) => r.id == booking.id || r.jobReference.contains(booking.id),
+      (r) => r.id == booking.id || r.jobReference == booking.id,
     );
     if (existingIdx != -1) return; // Prevent duplicate records
 
     final serviceName = booking.serviceNames.isNotEmpty
         ? booking.serviceNames.first
         : booking.category;
-    final double laborAmount;
-    if (booking.serviceCharge != null) {
-      laborAmount = booking.serviceCharge!.toDouble();
-    } else {
-      final total =
-          (booking.approvedQuoteAmount ?? booking.estimatedTotal).toDouble();
-      final transport = (booking.transportFee ?? 0).toDouble();
-      laborAmount = (total - transport) > 0 ? (total - transport) : 0.0;
-    }
+    final laborAmount = (booking.serviceCharge ?? 0).toDouble();
+    final excludedCharges =
+        (booking.effectiveAmount - laborAmount).clamp(0, double.infinity).toDouble();
 
     final record = DemoJobEarningsRecord(
       id: booking.id,
@@ -414,7 +424,7 @@ class DemoEarningsStore {
       serviceCategory: booking.category,
       completionDate: DateTime.now(),
       laborAmount: laborAmount,
-      materialsAmount: (booking.transportFee ?? 0).toDouble(),
+      materialsAmount: excludedCharges,
       paymentStatus: CustomerPaymentStatus.pending,
       commissionCollected: 0.0,
       commissionSettlementStatus: CommissionSettlementStatus.unsettled,
