@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -351,7 +352,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              const NearFixCustomerText(
                 'Service Details',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -948,7 +949,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Sample Estimate Heading INSIDE the card (Image A)
-          const Text(
+          const NearFixCustomerText(
             'Sample Estimate',
             style: TextStyle(
               color: AppTheme.darkNavy,
@@ -970,7 +971,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               ),
               const SizedBox(width: 10),
               const Expanded(
-                child: Text(
+                child: NearFixCustomerText(
                   'Service charge (labour)',
                   style: TextStyle(
                     color: Color(0xFF334155),
@@ -1010,7 +1011,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Transport fee',
                       style: TextStyle(
                         color: Color(0xFF334155),
@@ -1067,7 +1068,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 ),
                 SizedBox(width: 8),
                 Expanded(
-                  child: Text(
+                  child: NearFixCustomerText(
                     'Parts, if needed, are listed separately in the final quote.',
                     style: TextStyle(
                       color: Color(0xFF1E40AF),
@@ -1096,7 +1097,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Expanded(
-                  child: Text(
+                  child: NearFixCustomerText(
                     'Estimated total',
                     style: TextStyle(
                       color: AppTheme.darkNavy,
@@ -1144,7 +1145,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           ),
           SizedBox(width: 10),
           Expanded(
-            child: Text(
+            child: NearFixCustomerText(
               'Review and approve the final quote before work starts.',
               style: TextStyle(
                 color: Color(0xFF1E40AF),
@@ -1200,7 +1201,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Other service request',
                       key: ValueKey('other_service_request_title'),
                       style: TextStyle(
@@ -1219,7 +1220,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: const Color(0xFFFDE68A)),
                       ),
-                      child: const Text(
+                      child: const NearFixCustomerText(
                         'Subject to provider review and quote.',
                         key: ValueKey('other_service_request_badge'),
                         style: TextStyle(
@@ -1238,7 +1239,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             padding: EdgeInsets.symmetric(vertical: 14),
             child: Divider(color: Color(0xFFF1F5F9), height: 1),
           ),
-          const Text(
+          const NearFixCustomerText(
             'Requested Work Description',
             style: TextStyle(
               color: Color(0xFF64748B),
@@ -1331,7 +1332,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
-                child: Text(
+                child: NearFixCustomerText(
                   'Booking Summary',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1428,7 +1429,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   ),
                   const SizedBox(width: 8),
                   const Expanded(
-                    child: Text(
+                    child: NearFixCustomerText(
                       'Other service request',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1447,7 +1448,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                       color: const Color(0xFFFEF3C7),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: const Text(
+                    child: const NearFixCustomerText(
                       'Quote pending',
                       style: TextStyle(
                         color: Color(0xFFB45309),
@@ -1476,7 +1477,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 ),
                 const SizedBox(width: 8),
                 const Expanded(
-                  child: Text(
+                  child: NearFixCustomerText(
                     'Transport fee (shared visit)',
                     style: TextStyle(
                       color: Color(0xFF334155),
@@ -1514,7 +1515,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Expanded(
-                  child: Text(
+                  child: NearFixCustomerText(
                     'Grand Total',
                     style: TextStyle(
                       color: AppTheme.darkNavy,

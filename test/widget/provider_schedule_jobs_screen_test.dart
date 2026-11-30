@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/job_details_screen.dart';
+import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_schedule_jobs_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/provider_bottom_nav_bar.dart';
 import 'package:aran/core/storage/local_booking_storage.dart';
@@ -73,13 +75,10 @@ void main() {
       expect(find.text('Upcoming'), findsOneWidget);
       expect(find.text('History'), findsOneWidget);
 
-      // 6. Dynamic job count
+      // 6. Dynamic job count (0 active scheduled jobs initially for ravi_ac_01)
       expect(find.text("Today's Schedule"), findsOneWidget);
-      expect(find.text('2 Jobs'), findsOneWidget);
-
-      // 7. Job cards (Today has AC Service and Refrigerator Repair)
-      expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('Refrigerator Repair'), findsOneWidget);
+      expect(find.text('0 Jobs'), findsOneWidget);
+      expect(find.text('No scheduled jobs'), findsOneWidget);
 
       // 8. Bottom Navigation Bar with Jobs tab selected (index 1)
       expect(find.byType(ProviderBottomNavBar), findsOneWidget);
@@ -137,20 +136,24 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      // Accept Tap Repair for ravi_ac_01 (today) so search tests active scheduled job
+      BookingRepository.confirmRequestBooking(
+        NewRequestsScreen.mockRequests.first,
+        isDirectCharge: true,
+      );
+
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
-      // Initially both AC Service and Refrigerator Repair are visible on Today
-      expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('Refrigerator Repair'), findsOneWidget);
-      expect(find.text('2 Jobs'), findsOneWidget);
+      // Today's Schedule has Tap Repair
+      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('1 Job'), findsOneWidget);
 
-      // Search for AC
-      await tester.enterText(find.byKey(const Key('jobs_search_field')), 'AC');
+      // Search for Tap
+      await tester.enterText(find.byKey(const Key('jobs_search_field')), 'Tap');
       await tester.pumpAndSettle();
 
-      expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('Refrigerator Repair'), findsNothing);
+      expect(find.text('Tap Repair'), findsOneWidget);
       expect(find.text('1 Job'), findsOneWidget);
     });
 
@@ -161,18 +164,22 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      BookingRepository.confirmRequestBooking(
+        NewRequestsScreen.mockRequests.first,
+        isDirectCharge: true,
+      );
+
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
-      // Search for Kandy (Refrigerator Repair location)
+      // Search for Colombo (Tap Repair location)
       await tester.enterText(
         find.byKey(const Key('jobs_search_field')),
-        'Kandy',
+        'Colombo',
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Refrigerator Repair'), findsOneWidget);
-      expect(find.text('AC Service'), findsNothing);
+      expect(find.text('Tap Repair'), findsOneWidget);
       expect(find.text('1 Job'), findsOneWidget);
     });
 
@@ -182,6 +189,12 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
+
+      final booking = BookingRepository.confirmRequestBooking(
+        NewRequestsScreen.mockRequests.first,
+        isDirectCharge: true,
+      );
+      BookingRepository.startJob(booking.id, providerId: 'ravi_ac_01');
 
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
@@ -193,8 +206,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Refrigerator Repair'), findsOneWidget);
-      expect(find.text('AC Service'), findsNothing);
+      expect(find.text('Tap Repair'), findsOneWidget);
       expect(find.text('1 Job'), findsOneWidget);
     });
 
@@ -205,6 +217,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      BookingRepository.confirmRequestBooking(
+        NewRequestsScreen.mockRequests.first,
+        isDirectCharge: true,
+      );
+
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
@@ -212,7 +229,7 @@ void main() {
       expect(find.byKey(const Key('jobs_search_clear_button')), findsNothing);
 
       // Enter text
-      await tester.enterText(find.byKey(const Key('jobs_search_field')), 'AC');
+      await tester.enterText(find.byKey(const Key('jobs_search_field')), 'Tap');
       await tester.pumpAndSettle();
 
       // Clear button is visible
@@ -225,9 +242,8 @@ void main() {
 
       // Returns to unfiltered state
       expect(find.byKey(const Key('jobs_search_clear_button')), findsNothing);
-      expect(find.text('2 Jobs'), findsOneWidget);
-      expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('Refrigerator Repair'), findsOneWidget);
+      expect(find.text('1 Job'), findsOneWidget);
+      expect(find.text('Tap Repair'), findsOneWidget);
     });
 
     testWidgets('Displays "No jobs found" when search matches nothing',
@@ -271,14 +287,13 @@ void main() {
       final tomorrow = slNow.add(const Duration(days: 1));
       final tomorrowKey = Key('calendar_day_${tomorrow.year}_${tomorrow.month}_${tomorrow.day}');
 
-      // If tomorrow is within the current week row, tap it
+      // If tomorrow is within the current week row, tap it -> 0 active jobs for ravi_ac_01 initially
       if (find.byKey(tomorrowKey).evaluate().isNotEmpty) {
         await tester.tap(find.byKey(tomorrowKey));
         await tester.pumpAndSettle();
 
-        // Tomorrow has House Painting (NF-88243)
-        expect(find.text('House Painting'), findsOneWidget);
-        expect(find.text('1 Job'), findsOneWidget);
+        expect(find.text('No scheduled jobs'), findsOneWidget);
+        expect(find.text('0 Jobs'), findsOneWidget);
       }
     });
 
@@ -305,10 +320,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("Today's Schedule"), findsOneWidget);
-      expect(find.text('2 Jobs'), findsOneWidget);
+      expect(find.text('0 Jobs'), findsOneWidget);
+      expect(find.text('No scheduled jobs'), findsOneWidget);
     });
 
-    testWidgets('Empty date selection displays "No jobs scheduled for this date"',
+    testWidgets('Empty date selection displays "No scheduled jobs"',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -322,13 +338,13 @@ void main() {
       await tester.tap(find.byKey(const Key('calendar_next_week_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('No jobs scheduled for this date'), findsOneWidget);
+      expect(find.text('No scheduled jobs'), findsOneWidget);
       expect(find.text('0 Jobs'), findsOneWidget);
     });
   });
 
   group('Provider Schedule Jobs Screen - Schedule Tabs Tests', () {
-    testWidgets('Switching to Upcoming tab shows confirmed future jobs (House Painting)',
+    testWidgets('Switching to Upcoming tab shows confirmed future jobs for ravi_ac_01 or empty state',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -338,16 +354,15 @@ void main() {
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
-      // Tap Upcoming tab
+      // Tap Upcoming tab -> empty initially
       await tester.tap(find.byKey(const Key('jobs_tab_upcoming')));
       await tester.pumpAndSettle();
 
-      // In initial demo data, House Painting (Tomorrow) is the confirmed future job
-      expect(find.text('House Painting'), findsOneWidget);
-      expect(find.text('1 Job'), findsOneWidget);
+      expect(find.text('No upcoming jobs'), findsOneWidget);
+      expect(find.text('0 Jobs'), findsOneWidget);
     });
 
-    testWidgets('Switching to History tab shows completed and cancelled jobs',
+    testWidgets('Switching to History tab shows completed and cancelled jobs for ravi_ac_01',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -361,12 +376,12 @@ void main() {
       await tester.tap(find.byKey(const Key('jobs_tab_history')));
       await tester.pumpAndSettle();
 
-      // Furniture Assembly (completed) and Garden Maintenance (cancelled)
-      expect(find.text('Furniture Assembly'), findsOneWidget);
-      expect(find.text('Garden Maintenance'), findsOneWidget);
-      expect(find.text('2 Jobs'), findsOneWidget);
-      expect(find.text('Completed'), findsOneWidget);
-      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('126 Jobs'), findsOneWidget);
+      expect(find.byKey(const Key('job_card_NF-88242')), findsOneWidget);
+      expect(find.byKey(const Key('job_card_NF-HIST-CANC-000')), findsOneWidget);
+      expect(find.byKey(const Key('job_card_NF-50192')), findsNothing);
+      expect(find.text('Completed'), findsNWidgets(121));
+      expect(find.text('Cancelled'), findsNWidgets(5));
     });
   });
 
@@ -381,7 +396,10 @@ void main() {
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
-      // Tap View Details for AC Service (NF-88242)
+      // Switch to History tab where NF-88242 (AC Service) lives
+      await tester.tap(find.byKey(const Key('jobs_tab_history')));
+      await tester.pumpAndSettle();
+
       final viewDetailsBtn = find.byKey(const Key('view_details_btn_NF-88242'));
       expect(viewDetailsBtn, findsOneWidget);
 
@@ -459,19 +477,14 @@ void main() {
 
       // Section Title in Tamil
       expect(find.text('இன்றைய அட்டவணை'), findsOneWidget);
-      expect(find.text('2 பணிகள்'), findsOneWidget);
+      expect(find.text('0 பணிகள்'), findsOneWidget);
 
-      // Status badges in Tamil
-      expect(find.text('உறுதிப்படுத்தப்பட்டது'), findsOneWidget);
-      expect(find.text('செயலில் உள்ளது'), findsOneWidget);
-
-      // Switch to History tab in Tamil
+      // Switch to History tab in Tamil (AC Service completed for ravi_ac_01)
       await tester.tap(find.byKey(const Key('jobs_tab_history')));
       await tester.pumpAndSettle();
 
-      expect(find.text('முடிந்தது'), findsOneWidget);
-      expect(find.text('ரத்து செய்யப்பட்டது'), findsOneWidget);
-      expect(find.text('2 பணிகள்'), findsOneWidget);
+      expect(find.text('முடிந்தது'), findsNWidgets(121));
+      expect(find.text('126 பணிகள்'), findsOneWidget);
     });
   });
 
@@ -483,30 +496,52 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      // Accept future request (AC Service tomorrow) for ravi_ac_01
+      final futureReq = NewRequestsScreen.mockRequests[2];
+      final futureBooking = BookingRepository.confirmRequestBooking(
+        futureReq,
+        isDirectCharge: true,
+      );
+
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
-      // Initially on Upcoming tab: 1 job (House Painting)
+      // On Upcoming tab: 1 job (AC Service)
       await tester.tap(find.byKey(const Key('jobs_tab_upcoming')));
       await tester.pumpAndSettle();
-      expect(find.text('House Painting'), findsOneWidget);
+      expect(find.text('AC Service'), findsOneWidget);
       expect(find.text('1 Job'), findsOneWidget);
 
-      // Simulate cancelling the future job
-      BookingRepository.cancelBooking('NF-88243', reason: 'Rescheduled');
+      // Simulate completing the future job
+      expect(
+        BookingRepository.startJob(futureBooking.id, providerId: 'ravi_ac_01'),
+        isTrue,
+      );
+      expect(
+        BookingRepository.completeJob(futureBooking.id, providerId: 'ravi_ac_01'),
+        isTrue,
+      );
+      expect(
+        BookingRepository.getBookingById(futureBooking.id)?.status,
+        BookingStatus.completed,
+      );
       await tester.pumpAndSettle();
 
       // Upcoming should now be empty and show empty state
       expect(find.text('No upcoming jobs'), findsOneWidget);
       expect(find.text('0 Jobs'), findsOneWidget);
 
-      // History tab should now have 3 jobs (Furniture Assembly, Garden Maintenance, House Painting)
+      // History retains the existing jobs and adds this exact completed booking.
       await tester.tap(find.byKey(const Key('jobs_tab_history')));
       await tester.pumpAndSettle();
-      expect(find.text('House Painting'), findsOneWidget);
-      expect(find.text('Furniture Assembly'), findsOneWidget);
-      expect(find.text('Garden Maintenance'), findsOneWidget);
-      expect(find.text('3 Jobs'), findsOneWidget);
+      expect(find.text('127 Jobs'), findsOneWidget);
+      expect(find.byKey(const Key('job_card_NF-88242')), findsOneWidget);
+      final completedCard = find.byKey(Key('job_card_${futureBooking.id}'));
+      expect(completedCard, findsOneWidget);
+      expect(
+        find.descendant(of: completedCard, matching: find.text('Completed')),
+        findsOneWidget,
+      );
     });
   });
 }

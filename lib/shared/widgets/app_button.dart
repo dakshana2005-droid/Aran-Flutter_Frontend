@@ -15,6 +15,7 @@ class AppButton extends StatelessWidget {
   final double? width;
   final double height;
   final BorderRadius? borderRadius;
+  final bool fitText;
 
   const AppButton({
     super.key,
@@ -26,6 +27,7 @@ class AppButton extends StatelessWidget {
     this.width = double.infinity,
     this.height = 52.0,
     this.borderRadius,
+    this.fitText = false,
   });
 
   const AppButton.gradient({
@@ -37,6 +39,7 @@ class AppButton extends StatelessWidget {
     this.width = double.infinity,
     this.height = 52.0,
     this.borderRadius,
+    this.fitText = false,
   }) : variant = AppButtonVariant.gradientAccent;
 
   const AppButton.outline({
@@ -48,7 +51,8 @@ class AppButton extends StatelessWidget {
     this.width = double.infinity,
     this.height = 52.0,
     this.borderRadius,
-  }) : variant = AppButtonVariant.outline;
+  }) : fitText = false,
+       variant = AppButtonVariant.outline;
 
   const AppButton.secondary({
     super.key,
@@ -59,7 +63,8 @@ class AppButton extends StatelessWidget {
     this.width = double.infinity,
     this.height = 52.0,
     this.borderRadius,
-  }) : variant = AppButtonVariant.secondary;
+  }) : fitText = false,
+       variant = AppButtonVariant.secondary;
 
   const AppButton.text({
     super.key,
@@ -70,7 +75,8 @@ class AppButton extends StatelessWidget {
     this.width,
     this.height = 40.0,
     this.borderRadius,
-  }) : variant = AppButtonVariant.text;
+  }) : fitText = false,
+       variant = AppButtonVariant.text;
 
   bool get _isDisabled => onPressed == null || isLoading;
 
@@ -88,12 +94,22 @@ class AppButton extends StatelessWidget {
       };
       childContent = AppLoadingIndicator.small(color: indicatorColor);
     } else {
+      final label = Text(
+        text,
+        style: _textStyle(context),
+        textAlign: TextAlign.center,
+      );
       childContent = Row(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null) ...[icon!, const SizedBox(width: AppSpacing.sm)],
-          Text(text, style: _textStyle(context), textAlign: TextAlign.center),
+          if (fitText)
+            Flexible(
+              child: FittedBox(fit: BoxFit.scaleDown, child: label),
+            )
+          else
+            label,
         ],
       );
     }

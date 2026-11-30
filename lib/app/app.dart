@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import 'routes/app_router.dart';
 import 'theme/app_theme.dart';
+import '../l10n/nearfix_localizations.dart';
 
 /// Root application widget for ARAN.
 ///
@@ -13,8 +14,9 @@ import 'theme/app_theme.dart';
 class AranApp extends ConsumerWidget {
   /// Optional router override (useful for testing and previews).
   final GoRouter? routerConfig;
+  final NearFixCustomerLocale? customerLocale;
 
-  const AranApp({super.key, this.routerConfig});
+  const AranApp({super.key, this.routerConfig, this.customerLocale});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -25,6 +27,10 @@ class AranApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.lightTheme,
       routerConfig: effectiveRouter,
+      builder: (context, child) => NearFixCustomerLocaleScope(
+        locale: customerLocale ?? NearFixCustomerLocale.instance,
+        child: child!,
+      ),
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

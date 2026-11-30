@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,7 @@ import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
 import '../../modules/aran/authentication/screens/phone_login_screen.dart';
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
 import '../../modules/aran/authentication/screens/role_selection_screen.dart';
+import '../../modules/aran/home/screens/aran_home_screen.dart';
 import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
 import '../../modules/aran/onboarding/screens/service_provider_profile_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
@@ -21,10 +23,13 @@ import '../../modules/nearfix/bookings/screens/booking_confirmation_screen.dart'
 import '../../modules/nearfix/bookings/screens/booking_summary_screen.dart';
 import '../../modules/nearfix/bookings/screens/cancellation_details_screen.dart';
 import '../../modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
+import '../../modules/nearfix/bookings/screens/customer_chats_screen.dart';
 import '../../modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import '../../modules/nearfix/bookings/screens/service_completion_screen.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
+import '../../modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import '../../modules/nearfix/notifications/models/customer_notification.dart';
 import '../../modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
 import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
@@ -33,6 +38,8 @@ import '../../modules/nearfix/providers/screens/service_details_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/choose_service_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/set_location_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
+import '../../modules/rescuelink/home/screens/rescuelink_home_screen.dart';
+import '../../modules/rescuelink/sos/screens/request_help_screen.dart';
 
 /// Central route paths for the application.
 class AppRoutes {
@@ -48,6 +55,11 @@ class AppRoutes {
   static const String accountSuccess = '/register/success';
   static const String providerProfileOnboarding =
       '/onboarding/provider-profile';
+  static const String nearfixHomePreview = '/debug/nearfix/home-preview';
+  static const String aranHome = '/home';
+  static const String rescueLinkHome = '/rescuelink/home';
+  static const String rescueLinkSos = '/rescuelink/sos';
+  static const String nearfixProviderDashboard = '/nearfix/provider/dashboard';
   static const String createAccount = '/create-account';
   static const String forgotPassword = '/forgot-password';
 
@@ -63,6 +75,7 @@ class AppRoutes {
   static const String bookingConfirmation = '/nearfix/bookings/confirmation';
   static const String bookingSummary = '/nearfix/bookings/summary';
   static const String bookingChat = '/nearfix/bookings/chat';
+  static const String chats = '/nearfix/chats';
   static const String onlinePayment = '/nearfix/payments/online';
   static const String serviceCompletion = '/nearfix/bookings/completion';
   static const String cashOnDeliveryBill = '/nearfix/bookings/bill';
@@ -160,10 +173,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
                   agreedToTerms: true,
                 );
           final isVerified = state.uri.queryParameters['verified'] == 'true';
-          return RoleSelectionScreen(
-            draft: draft,
-            isVerified: isVerified,
-          );
+          return RoleSelectionScreen(draft: draft, isVerified: isVerified);
         },
       ),
       GoRoute(
@@ -173,10 +183,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           final draft = state.extra is RegistrationDraft
               ? state.extra as RegistrationDraft
               : null;
-          final isGenuine = state.uri.queryParameters['genuine'] == 'true';
           return AccountSuccessScreen(
             draft: draft,
-            isGenuineCreation: isGenuine,
+            onGoHome: kDebugMode && draft?.role == RegistrationRole.customer
+                ? () => context.go(AppRoutes.nearfixHomePreview)
+                : null,
           );
         },
       ),
@@ -207,6 +218,31 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         redirect: (context, state) => AppRoutes.register,
       ),
       GoRoute(
+        path: AppRoutes.aranHome,
+        name: 'aran-home',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : null;
+          return AranHomeScreen(draft: draft);
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.rescueLinkHome,
+        name: 'rescuelink-home',
+        builder: (context, state) => const RescueLinkHomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.rescueLinkSos,
+        name: 'rescuelink-sos',
+        builder: (context, state) => const RequestHelpScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.nearfixProviderDashboard,
+        name: 'nearfix-provider-dashboard',
+        builder: (context, state) => const ProviderDashboardScreen(),
+      ),
+      GoRoute(
         path: AppRoutes.forgotPassword,
         name: 'forgot-password',
         builder: (context, state) => const PendingScreen(
@@ -219,15 +255,41 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         builder: (context, state) => const NearfixHomeScreen(),
       ),
       GoRoute(
-        path: '/nearfix/notifications',
-        builder: (context, state) => const CustomerNotificationsScreen(),
+        path: AppRoutes.nearfixHomePreview,
+        name: 'nearfix-home-preview',
+        builder: (context, state) => kDebugMode
+            ? const NearfixHomeScreen(isDebugPreview: true)
+            : const PendingScreen(
+                title: 'Preview unavailable',
+                message: 'The NearFix frontend preview is only available in debug builds.',
+              ),
+      ),
+      GoRoute(
+        path: AppRoutes.notifications,
+        builder: (context, state) => CustomerNotificationsScreen(
+          initialFilter: state.extra is NotificationFilter
+              ? state.extra as NotificationFilter
+              : NotificationFilter.all,
+        ),
       ),
       GoRoute(
         path: '/nearfix/services/choose',
         builder: (context, state) {
-          final category =
-              state.extra as String? ?? state.uri.queryParameters['category'];
-          return ChooseServiceScreen(initialCategory: category);
+          String? category;
+          String? location;
+          if (state.extra is String) {
+            category = state.extra as String;
+          } else if (state.extra is Map<String, dynamic>) {
+            final extra = state.extra as Map<String, dynamic>;
+            category = extra['category'] as String?;
+            location = extra['location'] as String?;
+          }
+          category ??= state.uri.queryParameters['category'];
+          location ??= state.uri.queryParameters['location'];
+          return ChooseServiceScreen(
+            initialCategory: category,
+            initialLocation: location,
+          );
         },
       ),
       GoRoute(
@@ -240,8 +302,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
             category = map['category'] as String? ?? category;
-            initialLocation = map['location'] as String? ??
-                map['initialLocation'] as String?;
+            initialLocation =
+                map['location'] as String? ?? map['initialLocation'] as String?;
             isPicker = map['isPicker'] as bool? ?? isPicker;
           } else if (state.extra is String) {
             category = state.extra as String;
@@ -312,11 +374,13 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
                   .map((e) => e.toString())
                   .toList();
             }
-            otherDescription = map['otherServiceDescription'] as String? ??
+            otherDescription =
+                map['otherServiceDescription'] as String? ??
                 map['other'] as String?;
           }
 
-          final queryOther = state.uri.queryParameters['other'] ??
+          final queryOther =
+              state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'];
           if (queryOther != null && queryOther.isNotEmpty) {
             otherDescription = queryOther;
@@ -372,12 +436,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             isReadOnly = map['isReadOnly'] as bool? ?? isReadOnly;
             openedFromBookingSummary =
                 map['openedFromBookingSummary'] as bool? ??
-                    openedFromBookingSummary;
+                openedFromBookingSummary;
             bookingId = map['bookingId'] as String?;
             approvedTotal = map['approvedTotal'] as num?;
             otherServiceDescription =
                 map['otherServiceDescription'] as String? ??
-                    map['other'] as String?;
+                map['other'] as String?;
           }
 
           providerId = state.uri.queryParameters['providerId'] ?? providerId;
@@ -389,14 +453,16 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
                 .where((s) => s.isNotEmpty)
                 .toList();
           } else {
-            final single = state.uri.queryParameters['service'] ??
+            final single =
+                state.uri.queryParameters['service'] ??
                 state.uri.queryParameters['serviceName'];
             if (single != null && single.isNotEmpty && serviceNames.isEmpty) {
               serviceNames = [single];
             }
           }
 
-          otherServiceDescription = state.uri.queryParameters['other'] ??
+          otherServiceDescription =
+              state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'] ??
               otherServiceDescription;
 
@@ -456,7 +522,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             location = map['location'] as String? ?? location;
             otherServiceDescription =
                 map['otherServiceDescription'] as String? ??
-                    map['other'] as String?;
+                map['other'] as String?;
             if (map['estimatedTotal'] is num) {
               estimatedTotal = map['estimatedTotal'] as num;
             }
@@ -473,7 +539,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           }
 
           location = state.uri.queryParameters['location'] ?? location;
-          otherServiceDescription = state.uri.queryParameters['other'] ??
+          otherServiceDescription =
+              state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'] ??
               otherServiceDescription;
           final queryEst = state.uri.queryParameters['estimatedTotal'];
@@ -513,20 +580,22 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
           }
 
-          return BookingSummaryScreen(
-            booking: booking,
-            bookingId: bookingId,
-          );
+          return BookingSummaryScreen(booking: booking, bookingId: bookingId);
         },
       ),
       GoRoute(
-        path: '/nearfix/bookings/chat',
+        path: AppRoutes.chats,
+        builder: (context, state) => const CustomerChatsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.bookingChat,
         builder: (context, state) {
           BookingModel? booking;
           String? bookingId;
@@ -542,7 +611,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
@@ -571,16 +641,14 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
           }
 
-          return OnlinePaymentScreen(
-            booking: booking,
-            bookingId: bookingId,
-          );
+          return OnlinePaymentScreen(booking: booking, bookingId: bookingId);
         },
       ),
       GoRoute(
@@ -600,7 +668,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
@@ -629,7 +698,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
@@ -658,7 +728,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
@@ -687,9 +758,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: Center(
-        child: Text('Route not found: ${state.uri.toString()}'),
-      ),
+      body: Center(child: Text('Route not found: ${state.uri.toString()}')),
     ),
   );
 }

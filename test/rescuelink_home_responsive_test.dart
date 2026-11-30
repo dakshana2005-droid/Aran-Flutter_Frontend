@@ -26,10 +26,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Header: verify logo, RescueLink LK branding, and profile icon
+        // 1. Header: verify logo, RescueLink LK branding, notification bell, and profile icon
         expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
         expect(find.textContaining('RescueLink'), findsWidgets);
         expect(find.byIcon(Icons.person_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+        expect(find.text('3'), findsOneWidget);
 
         // 2. Hero Banner: verify headline text
         expect(find.text('Stay Informed,\nStay Safe'), findsOneWidget);
@@ -88,23 +90,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
 
-    // Tap Profile in bottom navigation -> Snack bar
+    // Tap Profile in bottom navigation -> My Profile screen
     await tester.tap(find.byIcon(Icons.person_outline_rounded));
     await tester.pumpAndSettle();
-    expect(find.text('Profile screen is not connected yet.'), findsOneWidget);
+    expect(find.text('My Profile'), findsOneWidget);
+    expect(find.text('Your Profile'), findsOneWidget);
+    expect(find.text('Personal Details'), findsOneWidget);
+    expect(find.text('Edit Profile'), findsOneWidget);
+    expect(find.text('Log Out'), findsOneWidget);
 
-    // Tap My Requests in bottom navigation -> Snack bar
+    // Tap My Requests in bottom navigation -> My Requests screen
     await tester.tap(find.byIcon(Icons.article_outlined));
     await tester.pumpAndSettle();
-    expect(
-      find.text('My Requests screen is not connected yet.'),
-      findsOneWidget,
-    );
+    expect(find.text('My Requests'), findsNWidgets(2));
+    expect(find.text('Track your submitted help request.'), findsOneWidget);
 
-    // Tap Profile button in top header -> Snack bar
+    // Tap Home in bottom navigation -> Home screen
+    await tester.tap(find.byIcon(Icons.home_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Stay Informed,\nStay Safe'), findsOneWidget);
+
+    // Tap Profile button in top header -> My Profile screen
     await tester.tap(find.byIcon(Icons.person_rounded));
     await tester.pumpAndSettle();
-    expect(find.text('Profile screen is not connected yet.'), findsOneWidget);
+    expect(find.text('My Profile'), findsOneWidget);
+    expect(find.text('Your Profile'), findsOneWidget);
 
     expect(tester.takeException(), isNull);
   });

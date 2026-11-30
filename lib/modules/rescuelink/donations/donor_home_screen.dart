@@ -39,7 +39,6 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   static const _secondary = Color(0xFF4A5568);
 
   // Exact asset paths
-  static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
   static const _reliefHubIconAsset =
       'assets/images/rescuelink/rescuelink_icon_relief_hub.png';
   static const _foodAsset =
@@ -82,10 +81,9 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   }
 
   void _openDistrictPicker() {
-    showSriLankaDistrictPicker(
-      context,
-      selectedDistrict: _currentArea,
-    ).then((selected) {
+    showSriLankaDistrictPicker(context, selectedDistrict: _currentArea).then((
+      selected,
+    ) {
       if (selected != null && selected != _currentArea) {
         setState(() {
           _currentArea = selected;
@@ -363,68 +361,15 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
-          // Flutter logo & branding text hidden with Opacity 0 so only the background artwork logo is visible
-          Opacity(
-            opacity: 0.0,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  _logoAsset,
-                  width: 44,
-                  height: 44,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.health_and_safety_rounded,
-                    color: _teal,
-                    size: 38,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                const Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'RescueLink ',
-                          style: TextStyle(
-                            color: _navy,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                        Text(
-                          'LK',
-                          style: TextStyle(
-                            color: _teal,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Relief • Donate • Support',
-                      style: TextStyle(
-                        color: _navy,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+          // Branding is already drawn in the background artwork. Reserve only
+          // the available width, rather than laying out an invisible text Row.
+          Expanded(
+            child: Semantics(
+              container: true,
+              label: 'RescueLink LK',
+              child: const SizedBox(height: 44),
             ),
           ),
-
-          const Spacer(),
 
           // Three Individual Rounded White Icon Containers matching Image 2
           _buildHeaderSquircle(
@@ -547,8 +492,8 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           const double kIllustrationRatio = 298.0 / 477.0;
           final double illustrationHeight = width * kIllustrationRatio;
           const double headerTotalHeight = 58.0;
-          final double topClearance =
-              (illustrationHeight - headerTotalHeight).clamp(12.0, 500.0);
+          final double topClearance = (illustrationHeight - headerTotalHeight)
+              .clamp(12.0, 500.0);
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -622,19 +567,14 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         ),
                       ],
                     ),
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'Get Started →',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                      ],
+                    child: const Text(
+                      'Get Started →',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
                     ),
                   ),
                 ),
@@ -706,10 +646,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           runSpacing: 4,
           children: [
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 7,
-                vertical: 3,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
               decoration: BoxDecoration(
                 color: _paleAqua,
                 borderRadius: BorderRadius.circular(12),
@@ -863,12 +800,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
       }
     }
 
-    return [
-      ...foodPacks,
-      ...drinkingWater,
-      ...clothingSupplies,
-      ...others,
-    ];
+    return [...foodPacks, ...drinkingWater, ...clothingSupplies, ...others];
   }
 
   // ============================================================================
@@ -1152,10 +1084,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           borderRadius: BorderRadius.circular(20),
           onTap: _openOfferSupplies,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 16,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [

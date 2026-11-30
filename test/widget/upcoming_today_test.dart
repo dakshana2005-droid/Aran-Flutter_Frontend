@@ -71,11 +71,11 @@ void main() {
         await tester.pumpWidget(buildDashboard());
         await tester.pumpAndSettle();
 
-        // Initial counts: New Requests = 5, Active Jobs = 3
+        // Initial counts: New Requests = 5, Active Jobs = 0
         expect(find.text('5'), findsOneWidget);
-        expect(find.text('3'), findsOneWidget);
-        // Initially AC Service is confirmed for today
-        expect(find.text('AC Service'), findsOneWidget);
+        expect(find.text('0'), findsOneWidget);
+        // Initially no upcoming jobs today
+        expect(find.text('No upcoming jobs today'), findsOneWidget);
 
         // 1. Open New Requests
         await tester.tap(find.text('New Requests'));
@@ -103,19 +103,20 @@ void main() {
         await tester.pumpAndSettle();
 
         // 4. Tap Done -> returns to Dashboard
+        await tester.ensureVisible(find.text('Done'));
         await tester.tap(find.text('Done'));
         await tester.pump(const Duration(milliseconds: 250));
         await tester.pumpAndSettle();
 
         expect(find.byType(ProviderDashboardScreen), findsOneWidget);
 
-        // Dashboard counts updated: New Requests is 4, Active Jobs is 4
-        expect(find.text('4'), findsNWidgets(2));
+        // Dashboard counts updated: New Requests is 4, Active Jobs is 1
+        expect(find.text('4'), findsOneWidget);
+        expect(find.text('1'), findsOneWidget);
 
-        // Upcoming Today now displays both the confirmed Tap Repair and AC Service jobs
+        // Upcoming Today now displays the confirmed Tap Repair job
         expect(find.text('Upcoming Today'), findsOneWidget);
         expect(find.text('Tap Repair'), findsOneWidget);
-        expect(find.text('AC Service'), findsOneWidget);
         expect(find.text('Colombo, Sri Lanka'), findsWidgets);
         expect(find.text('Confirmed'), findsWidgets);
         expect(find.text('No upcoming jobs today'), findsNothing);
@@ -125,10 +126,9 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(UpcomingTodayScreen), findsOneWidget);
-        expect(find.text('Total Upcoming Jobs: 2'), findsOneWidget);
-        expect(find.text('2'), findsWidgets);
+        expect(find.text('Total Upcoming Jobs: 1'), findsOneWidget);
+        expect(find.text('1'), findsWidgets);
         expect(find.text('Tap Repair'), findsOneWidget);
-        expect(find.text('AC Service'), findsOneWidget);
 
         // 6. Navigate Back to Dashboard
         await tester.tap(find.bySemanticsLabel('Back'));
@@ -325,9 +325,9 @@ void main() {
         await tester.pumpWidget(buildDashboard());
         await tester.pumpAndSettle();
 
-        // Initially 1 upcoming today job (AC Service)
+        // Initially 0 upcoming today jobs (NF-88242 is completed)
         expect(find.text('Upcoming Today'), findsOneWidget);
-        expect(find.text('AC Service'), findsOneWidget);
+        expect(find.text('No upcoming jobs today'), findsOneWidget);
 
         // Open New Requests
         await tester.tap(find.text('New Requests'));
@@ -364,20 +364,18 @@ void main() {
 
         expect(find.byType(ProviderDashboardScreen), findsOneWidget);
 
-        // Both jobs now appear in Upcoming Today on Dashboard
+        // Accepted job now appears in Upcoming Today on Dashboard
         expect(find.text('Upcoming Today'), findsOneWidget);
         expect(find.text('Tap Repair'), findsOneWidget);
-        expect(find.text('AC Service'), findsOneWidget);
 
         // Open UpcomingTodayScreen
         await tester.tap(find.text('View All'));
         await tester.pumpAndSettle();
 
         expect(find.byType(UpcomingTodayScreen), findsOneWidget);
-        expect(find.text('Total Upcoming Jobs: 2'), findsOneWidget);
-        expect(find.text('2'), findsWidgets);
+        expect(find.text('Total Upcoming Jobs: 1'), findsOneWidget);
+        expect(find.text('1'), findsWidgets);
         expect(find.text('Tap Repair'), findsOneWidget);
-        expect(find.text('AC Service'), findsOneWidget);
       },
     );
 
@@ -393,20 +391,20 @@ void main() {
 
         // Verify Upcoming Today bookings directly from repository
         final upcoming = BookingRepository.getUpcomingTodayBookings();
-        expect(upcoming.length, 2);
-        expect(upcoming.map((b) => b.serviceNames.first).toSet(), containsAll(['AC Service', 'Tap Repair']));
+        expect(upcoming.length, 1);
+        expect(upcoming.map((b) => b.serviceNames.first).toSet(), contains('Tap Repair'));
 
         await tester.pumpWidget(buildDashboard());
         await tester.pumpAndSettle();
 
-        // Active jobs count: 4 (NF-88242 confirmed, NF-88243 confirmed, NF-88241 inProgress, req_tap_repair confirmed)
-        expect(find.text('4'), findsWidgets);
+        // Active jobs count for ravi_ac_01 is 1 (req_tap_repair confirmed)
+        expect(find.text('1'), findsWidgets);
 
-        // Upcoming Today section displays both
-        expect(find.text('AC Service'), findsOneWidget);
+        // Upcoming Today section displays Tap Repair
         expect(find.text('Tap Repair'), findsOneWidget);
 
-        // Excluded: InProgress (Refrigerator Repair), Completed (Furniture Assembly), Cancelled (Garden Maintenance)
+        // Excluded: InProgress (Refrigerator Repair), Completed (AC Service, Furniture Assembly), Cancelled (Garden Maintenance)
+        expect(find.text('AC Service'), findsNothing);
         expect(find.text('Refrigerator Repair'), findsNothing);
         expect(find.text('Furniture Assembly'), findsNothing);
         expect(find.text('Garden Maintenance'), findsNothing);
