@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import 'package:aran/core/constants/app_constants.dart';
+import '../../../../l10n/rescuelink_localizations.dart';
+import '../../home/models/rescue_user_profile_model.dart';
+import '../../home/repositories/rescue_profile_repository.dart';
 
 // ===========================================
 // RESCUELINK LK - REQUEST CONFIRMATION SHEET
@@ -318,15 +321,15 @@ class _RescueConfirmationSheetState extends State<_RescueConfirmationSheet>
   // STATUS MESSAGE
   // ===========================================
 
-  Widget _statusMessage() {
+  Widget _statusMessage(RescueLinkLocalizations l10n) {
     final status = widget.transmissionStatus.toLowerCase();
     final String message;
     if (status == 'received') {
-      message = 'Your request has been received by the system.';
+      message = l10n.requestReceivedMessage;
     } else if (status == 'sending') {
-      message = 'Transmitting your emergency request to the server...';
+      message = l10n.statusSending;
     } else {
-      message = 'Your request details are ready — not sent yet.';
+      message = l10n.requestSavedLocallyMessage;
     }
 
     return Text(
@@ -354,7 +357,7 @@ class _RescueConfirmationSheetState extends State<_RescueConfirmationSheet>
     Navigator.of(context).pop(true);
   }
 
-  Widget _okButton(BuildContext context) {
+  Widget _okButton(BuildContext context, RescueLinkLocalizations l10n) {
     return SizedBox(
       width: double.infinity,
       height: 55,
@@ -372,10 +375,10 @@ class _RescueConfirmationSheetState extends State<_RescueConfirmationSheet>
           child: InkWell(
             borderRadius: BorderRadius.circular(28),
             onTap: _handleOk,
-            child: const Center(
+            child: Center(
               child: Text(
-                'OK',
-                style: TextStyle(
+                l10n.ok,
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 17,
                   fontWeight: FontWeight.w800,
@@ -394,67 +397,75 @@ class _RescueConfirmationSheetState extends State<_RescueConfirmationSheet>
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: RescueLinkColors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(24, 12, 24, 25),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // DRAG INDICATOR
-                    Container(
-                      width: 46,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFD6DDE1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+    return ValueListenableBuilder<RescueUserProfileModel>(
+      valueListenable: RescueProfileRepository.instance.profileNotifier,
+      builder: (context, profile, _) {
+        final l10n =
+            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+
+        return Container(
+          width: double.infinity,
+          decoration: const BoxDecoration(
+            color: RescueLinkColors.surface,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 25),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // DRAG INDICATOR
+                        Container(
+                          width: 46,
+                          height: 5,
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFD6DDE1),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                        ),
+
+                        const SizedBox(height: 20),
+
+                        // THANK YOU TITLE
+                        Text(
+                          l10n.thankYou,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w900,
+                            color: RescueLinkColors.navy,
+                          ),
+                        ),
+
+                        const SizedBox(height: 22),
+
+                        // ANIMATED GREEN TICK & CONCENTRIC RINGS
+                        _successAnimationDesign(),
+
+                        const SizedBox(height: 24),
+
+                        // REQUEST MESSAGE
+                        _statusMessage(l10n),
+
+                        const SizedBox(height: 26),
+
+                        // OK BUTTON
+                        _okButton(context, l10n),
+                      ],
                     ),
-
-                    const SizedBox(height: 20),
-
-                    // THANK YOU TITLE
-                    const Text(
-                      'Thank you',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 25,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.navy,
-                      ),
-                    ),
-
-                    const SizedBox(height: 22),
-
-                    // ANIMATED GREEN TICK & CONCENTRIC RINGS
-                    _successAnimationDesign(),
-
-                    const SizedBox(height: 24),
-
-                    // REQUEST MESSAGE
-                    _statusMessage(),
-
-                    const SizedBox(height: 26),
-
-                    // OK BUTTON
-                    _okButton(context),
-                  ],
+                  ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

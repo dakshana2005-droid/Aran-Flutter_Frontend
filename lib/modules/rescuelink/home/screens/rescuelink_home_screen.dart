@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/rescuelink_localizations.dart';
 import '../../disaster_info/screens/disaster_updates_screen.dart';
 import '../../disaster_info/screens/safety_guide_screen.dart';
 import '../../shelters/screens/find_shelters_screen.dart';
 import '../../sos/screens/request_help_screen.dart';
+import '../models/rescue_user_profile_model.dart';
+import '../repositories/rescue_profile_repository.dart';
 import 'my_profile_screen.dart';
 import 'my_requests_screen.dart';
 
@@ -79,6 +82,14 @@ class RescueLinkHomeScreen extends StatefulWidget {
 
   const RescueLinkHomeScreen({super.key, this.initialIndex = 0});
 
+  /// Global notifier to allow child workflows to switch to Home (tab 0) upon completion.
+  static final ValueNotifier<int> tabNotifier = ValueNotifier<int>(0);
+
+  /// Helper to programmatically select a tab on the active RescueLinkHomeScreen.
+  static void selectTab(int index) {
+    tabNotifier.value = index;
+  }
+
   static const List<_FeatureInfo> _features = [
     _FeatureInfo(
       name: 'Request Help',
@@ -121,6 +132,22 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
+    RescueLinkHomeScreen.tabNotifier.value = widget.initialIndex;
+    RescueLinkHomeScreen.tabNotifier.addListener(_handleTabNotifier);
+  }
+
+  void _handleTabNotifier() {
+    if (mounted && _currentIndex != RescueLinkHomeScreen.tabNotifier.value) {
+      setState(() {
+        _currentIndex = RescueLinkHomeScreen.tabNotifier.value;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    RescueLinkHomeScreen.tabNotifier.removeListener(_handleTabNotifier);
+    super.dispose();
   }
 
   // ======================================
@@ -146,6 +173,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
     if (name == 'Request Help') {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/request-help'),
           builder: (context) => const RequestHelpScreen(),
         ),
       );
@@ -178,37 +206,44 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: RescueLinkColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: _buildCurrentTab(context),
-          ),
-        ),
-      ),
+    return ValueListenableBuilder<RescueUserProfileModel>(
+      valueListenable: RescueProfileRepository.instance.profileNotifier,
+      builder: (context, profile, _) {
+        final l10n = RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
-      // Fixed bottom navigation restricted to the 3 main destinations
-      bottomNavigationBar: _buildBottomNavigation(context),
+        return Scaffold(
+          backgroundColor: RescueLinkColors.background,
+          body: SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: _buildCurrentTab(context, l10n),
+              ),
+            ),
+          ),
+
+          // Fixed bottom navigation restricted to the 3 main destinations
+          bottomNavigationBar: _buildBottomNavigation(context, l10n),
+        );
+      },
     );
   }
 
-  Widget _buildCurrentTab(BuildContext context) {
+  Widget _buildCurrentTab(BuildContext context, RescueLinkLocalizations l10n) {
     if (_currentIndex == 1) {
       return _buildMyRequestsContent(context);
     } else if (_currentIndex == 2) {
       return _buildProfileContent(context);
     }
-    return _buildContent(context);
+    return _buildContent(context, l10n);
   }
 
   // ======================================
   // RESPONSIVE SCROLLABLE HOME CONTENT
   // ======================================
 
-  Widget _buildContent(BuildContext context) {
+  Widget _buildContent(BuildContext context, RescueLinkLocalizations l10n) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -242,7 +277,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
               const SizedBox(height: 10),
 
               // Flood banner
-              _buildFloodBanner(heroHeight, width),
+              _buildFloodBanner(heroHeight, width, l10n),
 
               const SizedBox(height: 14),
 
@@ -251,6 +286,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                 context,
                 singleColumn: singleColumn,
                 textScale: textScale,
+                l10n: l10n,
               ),
 
               const SizedBox(height: 14),
@@ -499,7 +535,11 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   // FLOOD BANNER
   // ======================================
 
-  Widget _buildFloodBanner(double height, double screenWidth) {
+  Widget _buildFloodBanner(
+    double height,
+    double screenWidth,
+    RescueLinkLocalizations l10n,
+  ) {
     final bannerFontSize = screenWidth < 360
         ? 19.0
         : (screenWidth < 400 ? 21.0 : 23.0);
@@ -543,7 +583,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                   horizontal: screenWidth < 360 ? 14 : 18,
                 ),
                 child: Text(
-                  'Stay Informed,\nStay Safe',
+                  l10n.stayInformedStaySafe,
                   style: TextStyle(
                     fontSize: bannerFontSize,
                     fontWeight: FontWeight.w800,
@@ -567,6 +607,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
     BuildContext context, {
     required bool singleColumn,
     required double textScale,
+    required RescueLinkLocalizations l10n,
   }) {
     final cardHeight = singleColumn
         ? (120.0 * textScale).clamp(120.0, 220.0)
@@ -584,16 +625,54 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
       ),
       itemCount: RescueLinkHomeScreen._features.length,
       itemBuilder: (context, index) {
-        return _buildFeatureCard(context, RescueLinkHomeScreen._features[index]);
+        return _buildFeatureCard(
+          context,
+          RescueLinkHomeScreen._features[index],
+          l10n,
+        );
       },
     );
+  }
+
+  String _getFeatureTitle(String name, RescueLinkLocalizations l10n) {
+    switch (name) {
+      case 'Request Help':
+        return l10n.requestHelpCardTitle;
+      case 'Disaster Updates':
+        return l10n.disasterUpdatesCardTitle;
+      case 'Find Shelters':
+        return l10n.findSheltersCardTitle;
+      case 'Safety Guide':
+        return l10n.safetyGuideCardTitle;
+      default:
+        return name;
+    }
+  }
+
+  String _getFeatureDescription(String name, RescueLinkLocalizations l10n) {
+    switch (name) {
+      case 'Request Help':
+        return l10n.requestHelpCardDesc;
+      case 'Disaster Updates':
+        return l10n.disasterUpdatesCardDesc;
+      case 'Find Shelters':
+        return l10n.findSheltersCardDesc;
+      case 'Safety Guide':
+        return l10n.safetyGuideCardDesc;
+      default:
+        return '';
+    }
   }
 
   // ======================================
   // FEATURE CARD
   // ======================================
 
-  Widget _buildFeatureCard(BuildContext context, _FeatureInfo feature) {
+  Widget _buildFeatureCard(
+    BuildContext context,
+    _FeatureInfo feature,
+    RescueLinkLocalizations l10n,
+  ) {
     return Material(
       color: RescueLinkColors.white,
       elevation: 1.5,
@@ -665,7 +744,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          feature.title,
+                          _getFeatureTitle(feature.name, l10n),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -678,7 +757,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          feature.description,
+                          _getFeatureDescription(feature.name, l10n),
                           softWrap: true,
                           maxLines: isVeryCompact ? 2 : 3,
                           overflow: TextOverflow.ellipsis,
@@ -743,7 +822,10 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   // FIXED BOTTOM NAVIGATION (3 DESTINATIONS ONLY)
   // ======================================
 
-  Widget _buildBottomNavigation(BuildContext context) {
+  Widget _buildBottomNavigation(
+    BuildContext context,
+    RescueLinkLocalizations l10n,
+  ) {
     final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
     final navHeight = (64.0 * textScale).clamp(64.0, 100.0).toDouble();
 
@@ -771,38 +853,26 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                 children: [
                   _navItem(
                     icon: Icons.home_outlined,
-                    label: 'Home',
+                    label: l10n.navHome,
                     selected: _currentIndex == 0,
                     onTap: () {
-                      if (_currentIndex != 0) {
-                        setState(() {
-                          _currentIndex = 0;
-                        });
-                      }
+                      RescueLinkHomeScreen.selectTab(0);
                     },
                   ),
                   _navItem(
                     icon: Icons.article_outlined,
-                    label: 'My Requests',
+                    label: l10n.navMyRequests,
                     selected: _currentIndex == 1,
                     onTap: () {
-                      if (_currentIndex != 1) {
-                        setState(() {
-                          _currentIndex = 1;
-                        });
-                      }
+                      RescueLinkHomeScreen.selectTab(1);
                     },
                   ),
                   _navItem(
                     icon: Icons.person_outline_rounded,
-                    label: 'Profile',
+                    label: l10n.navProfile,
                     selected: _currentIndex == 2,
                     onTap: () {
-                      if (_currentIndex != 2) {
-                        setState(() {
-                          _currentIndex = 2;
-                        });
-                      }
+                      RescueLinkHomeScreen.selectTab(2);
                     },
                   ),
                 ],

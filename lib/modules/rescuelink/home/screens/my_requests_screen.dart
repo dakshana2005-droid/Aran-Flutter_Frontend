@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/rescuelink_localizations.dart';
+import '../../home/models/rescue_user_profile_model.dart';
+import '../../home/repositories/rescue_profile_repository.dart';
 import '../../sos/models/rescue_request_model.dart';
 import '../../sos/repositories/rescue_request_repository.dart';
 import '../../sos/screens/request_help_screen.dart';
@@ -24,148 +27,111 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<List<RescueRequestModel>>(
-      valueListenable: RescueRequestRepository.instance.requestsNotifier,
-      builder: (context, requests, _) {
-        if (_selectedRequestIndex >= requests.length && requests.isNotEmpty) {
-          _selectedRequestIndex = 0;
-        }
+    return ValueListenableBuilder<RescueUserProfileModel>(
+      valueListenable: RescueProfileRepository.instance.profileNotifier,
+      builder: (context, profile, _) {
+        final l10n = RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
-        final selectedRequest = requests.isNotEmpty
-            ? requests[_selectedRequestIndex]
-            : null;
+        return ValueListenableBuilder<List<RescueRequestModel>>(
+          valueListenable: RescueRequestRepository.instance.requestsNotifier,
+          builder: (context, requests, _) {
+            if (_selectedRequestIndex >= requests.length && requests.isNotEmpty) {
+              _selectedRequestIndex = 0;
+            }
 
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(context),
-              const SizedBox(height: 12),
-              _buildTitle(),
-              const SizedBox(height: 16),
+            final selectedRequest = requests.isNotEmpty
+                ? requests[_selectedRequestIndex]
+                : null;
 
-              if (requests.isEmpty)
-                _buildEmptyState(context)
-              else ...[
-                if (requests.length > 1) ...[
-                  _buildRequestSelector(requests),
-                  const SizedBox(height: 14),
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: 12),
+                  _buildTitle(l10n),
+                  const SizedBox(height: 16),
+
+                  if (requests.isEmpty)
+                    _buildEmptyState(context, l10n)
+                  else ...[
+                    if (requests.length > 1) ...[
+                      _buildRequestSelector(requests),
+                      const SizedBox(height: 14),
+                    ],
+                    _buildRequestInfoCard(selectedRequest!, l10n),
+                    const SizedBox(height: 16),
+                    _buildTrackingCard(selectedRequest, l10n),
+                  ],
                 ],
-                _buildRequestInfoCard(selectedRequest!),
-                const SizedBox(height: 16),
-                _buildTrackingCard(selectedRequest),
-              ],
-            ],
-          ),
+              ),
+            );
+          },
         );
       },
     );
   }
 
   // ==========================================================================
-  // HEADER
+  // HEADER (Primary page: NO back button)
   // ==========================================================================
 
   Widget _buildHeader(BuildContext context) {
     return SizedBox(
       height: 52,
-      child: Row(
-        children: [
-          // Back button on the left
-          Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                if (widget.onBack != null) {
-                  widget.onBack!();
-                } else if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                }
-              },
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFE2E9F0)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: RescueLinkColors.navy.withValues(alpha: 0.04),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.arrow_back_rounded,
+      child: Center(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset(
+              RescueLinkAssets.logo,
+              width: 36,
+              height: 36,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(
+                  Icons.health_and_safety_rounded,
+                  size: 32,
                   color: RescueLinkColors.darkTeal,
-                  size: 22,
+                );
+              },
+            ),
+            const SizedBox(width: 8),
+            const Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'RescueLink ',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                          color: RescueLinkColors.navy,
+                        ),
+                      ),
+                      TextSpan(
+                        text: 'LK',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                          color: RescueLinkColors.brightTeal,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
                 ),
               ),
             ),
-          ),
-
-          // Centered RescueLink LK branding
-          Expanded(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  RescueLinkAssets.logo,
-                  width: 36,
-                  height: 36,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
-                      Icons.health_and_safety_rounded,
-                      size: 32,
-                      color: RescueLinkColors.darkTeal,
-                    );
-                  },
-                ),
-                const SizedBox(width: 8),
-                const Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          TextSpan(
-                            text: 'RescueLink ',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.4,
-                              color: RescueLinkColors.navy,
-                            ),
-                          ),
-                          TextSpan(
-                            text: 'LK',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: -0.4,
-                              color: RescueLinkColors.brightTeal,
-                            ),
-                          ),
-                        ],
-                      ),
-                      maxLines: 1,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Right spacer to balance back button
-          const SizedBox(width: 40),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -174,23 +140,23 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   // TITLE AND SUBTITLE
   // ==========================================================================
 
-  Widget _buildTitle() {
+  Widget _buildTitle(RescueLinkLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
-      children: const [
+      children: [
         Text(
-          'My Requests',
-          style: TextStyle(
+          l10n.myRequestsTitle,
+          style: const TextStyle(
             fontSize: 24,
             fontWeight: FontWeight.w900,
             color: RescueLinkColors.navy,
             letterSpacing: -0.4,
           ),
         ),
-        SizedBox(height: 4),
+        const SizedBox(height: 4),
         Text(
-          'Track your submitted help request.',
-          style: TextStyle(
+          l10n.myRequestsSubtitle,
+          style: const TextStyle(
             fontSize: 13,
             color: Color(0xFF334A64),
             fontWeight: FontWeight.w500,
@@ -250,7 +216,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   // REQUEST INFORMATION CARD
   // ==========================================================================
 
-  Widget _buildRequestInfoCard(RescueRequestModel request) {
+  Widget _buildRequestInfoCard(
+    RescueRequestModel request,
+    RescueLinkLocalizations l10n,
+  ) {
     IconData categoryIcon;
     switch (request.emergencyCategory.toLowerCase()) {
       case 'flood':
@@ -291,7 +260,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           // Row 1: Request ID
           _buildInfoRow(
             icon: Icons.assignment_outlined,
-            label: 'Request ID',
+            label: l10n.requestIdLabel,
             child: Text(
               request.displayRequestId,
               style: const TextStyle(
@@ -306,9 +275,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           // Row 2: Help Type
           _buildInfoRow(
             icon: categoryIcon,
-            label: 'Help Type',
+            label: l10n.helpTypeLabel,
             child: Text(
-              request.emergencyCategory,
+              l10n.emergencyCategory(request.emergencyCategory),
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
@@ -321,11 +290,11 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           // Row 3: Location
           _buildInfoRow(
             icon: Icons.location_on_outlined,
-            label: 'Location',
+            label: l10n.locationLabel,
             child: Text(
               request.location.trim().isNotEmpty
                   ? request.location.trim()
-                  : 'Not provided',
+                  : l10n.notProvided,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -340,7 +309,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           // Row 4: Submitted At
           _buildInfoRow(
             icon: Icons.calendar_month_outlined,
-            label: 'Submitted At',
+            label: l10n.submittedAtLabel,
             child: Text(
               request.formattedDate,
               style: const TextStyle(
@@ -355,9 +324,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
           // Row 5: Current Status
           _buildInfoRow(
             icon: Icons.layers_outlined,
-            label: 'Current Status',
+            label: l10n.currentStatusLabel,
             isLast: true,
-            child: _buildStatusBadge(request),
+            child: _buildStatusBadge(request, l10n),
           ),
         ],
       ),
@@ -409,7 +378,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  Widget _buildStatusBadge(RescueRequestModel request) {
+  Widget _buildStatusBadge(
+    RescueRequestModel request,
+    RescueLinkLocalizations l10n,
+  ) {
     final bool isReceived = request.isReceived;
     final String statusText;
     final Color bgColor;
@@ -418,13 +390,13 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     final IconData icon;
 
     if (isReceived) {
-      statusText = 'Request Submitted';
+      statusText = l10n.statusSubmitted;
       bgColor = const Color(0xFFD5F3EE);
       borderColor = const Color(0xFF80CBC4);
       textColor = const Color(0xFF007B82);
       icon = Icons.access_time_rounded;
     } else {
-      statusText = 'Not sent';
+      statusText = l10n.statusNotSent;
       bgColor = const Color(0xFFFFF4E5);
       borderColor = const Color(0xFFFFCC80);
       textColor = const Color(0xFFB76E00);
@@ -467,12 +439,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   // REQUEST TRACKING CARD (VERTICAL TIMELINE)
   // ==========================================================================
 
-  Widget _buildTrackingCard(RescueRequestModel request) {
-    // Stage mapping based on actual backend acknowledgment and status:
-    // Stage 0: Request Submitted
-    // Stage 1: Under Review
-    // Stage 2: In Progress
-    // Stage 3: Completed
+  Widget _buildTrackingCard(
+    RescueRequestModel request,
+    RescueLinkLocalizations l10n,
+  ) {
     final bool isSubmittedComplete = request.isReceived;
     final statusLower = request.transmissionStatus.toLowerCase();
 
@@ -509,17 +479,17 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         children: [
           // Header: Request Tracking
           Row(
-            children: const [
-              Icon(
+            children: [
+              const Icon(
                 Icons.layers_outlined,
                 size: 22,
                 color: RescueLinkColors.darkTeal,
               ),
-              SizedBox(width: 8),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Request Tracking',
-                  style: TextStyle(
+                  l10n.requestTrackingTitle,
+                  style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
                     color: RescueLinkColors.navy,
@@ -539,10 +509,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             showLine: true,
             lineCompleted: isSubmittedComplete,
             icon: Icons.home_rounded,
-            title: 'Request Submitted',
+            title: l10n.statusSubmitted,
             subtitle: isSubmittedComplete
-                ? 'Your request was received by the server.'
-                : 'Your request details are ready — not sent yet.',
+                ? l10n.timelineSubmittedDone
+                : l10n.timelineSubmittedPending,
             highlightContainer: isSubmittedComplete && !isUnderReviewComplete,
           ),
 
@@ -553,10 +523,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             showLine: true,
             lineCompleted: isUnderReviewComplete,
             icon: Icons.assignment_outlined,
-            title: 'Under Review',
+            title: l10n.statusUnderReview,
             subtitle: isUnderReviewComplete
-                ? 'Review completed.'
-                : 'Awaiting review.',
+                ? l10n.timelineReviewDone
+                : l10n.timelineReviewPending,
             highlightContainer: isUnderReviewActive,
           ),
 
@@ -567,12 +537,12 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             showLine: true,
             lineCompleted: isInProgressComplete,
             icon: Icons.local_shipping_outlined,
-            title: 'In Progress',
+            title: l10n.statusInProgress,
             subtitle: isInProgressComplete
-                ? 'Rescue operations completed.'
+                ? l10n.timelineProgressDone
                 : (isInProgressActive
-                    ? 'Rescue team dispatched.'
-                    : 'Awaiting assignment.'),
+                    ? l10n.timelineProgressActive
+                    : l10n.timelineProgressPending),
             highlightContainer: isInProgressActive,
           ),
 
@@ -583,10 +553,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             showLine: false,
             lineCompleted: false,
             icon: Icons.description_outlined,
-            title: 'Completed',
+            title: l10n.statusCompleted,
             subtitle: isCompletedComplete
-                ? 'Rescue mission successfully completed.'
-                : 'Not completed.',
+                ? l10n.timelineCompletedDone
+                : l10n.timelineCompletedPending,
             highlightContainer: isCompletedComplete,
           ),
         ],
@@ -604,10 +574,6 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     required String subtitle,
     bool highlightContainer = false,
   }) {
-    // Circle indicator:
-    // Green checkmark if completed.
-    // Teal ring if active (current stage).
-    // Grey ring if pending.
     Widget indicatorWidget;
     if (isCompleted) {
       indicatorWidget = Container(
@@ -734,7 +700,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   // EMPTY STATE
   // ==========================================================================
 
-  Widget _buildEmptyState(BuildContext context) {
+  Widget _buildEmptyState(BuildContext context, RescueLinkLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
       decoration: BoxDecoration(
@@ -765,19 +731,20 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
-            'No Active SOS Requests',
-            style: TextStyle(
+          Text(
+            l10n.noActiveRequestsTitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
               color: RescueLinkColors.navy,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'When you prepare or submit an emergency help request, track its live status and responder progress here.',
+          Text(
+            l10n.noActiveRequestsDesc,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12.5,
               color: Color(0xFF66758D),
               height: 1.4,
@@ -791,14 +758,15 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               onPressed: () {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: '/request-help'),
                     builder: (context) => const RequestHelpScreen(),
                   ),
                 );
               },
               icon: const Icon(Icons.add_rounded, size: 20),
-              label: const Text(
-                'Request Help',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+              label: Text(
+                l10n.requestHelpHeading,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: RescueLinkColors.darkTeal,
@@ -815,3 +783,4 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 }
+
