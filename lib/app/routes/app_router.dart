@@ -6,13 +6,16 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_constants.dart';
 import '../../modules/aran/authentication/models/registration_draft.dart';
 import '../../modules/aran/authentication/screens/create_account_screen.dart';
+import '../../modules/aran/authentication/screens/forgot_password_otp_screen.dart';
+import '../../modules/aran/authentication/screens/forgot_password_screen.dart';
 import '../../modules/aran/authentication/screens/login_screen.dart';
 import '../../modules/aran/authentication/screens/account_success_screen.dart';
-import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
-import '../../modules/aran/authentication/screens/phone_login_screen.dart';
+import '../../modules/aran/authentication/screens/password_reset_success_screen.dart';
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
+import '../../modules/aran/authentication/screens/reset_password_screen.dart';
 import '../../modules/aran/authentication/screens/role_selection_screen.dart';
 import '../../modules/aran/authentication/screens/verification_pending_screen.dart';
+import '../../modules/aran/authentication/services/password_recovery_service.dart';
 import '../../modules/aran/home/screens/aran_home_screen.dart';
 import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
 import '../../modules/aran/onboarding/screens/service_provider_profile_screen.dart';
@@ -64,6 +67,9 @@ class AppRoutes {
   static const String nearfixProviderDashboard = '/nearfix/provider/dashboard';
   static const String createAccount = '/create-account';
   static const String forgotPassword = '/forgot-password';
+  static const String forgotPasswordVerify = '/forgot-password/verify';
+  static const String forgotPasswordReset = '/forgot-password/reset';
+  static const String forgotPasswordSuccess = '/forgot-password/success';
 
   // NearFix module routes
   static const String nearfixHome = '/nearfix/home';
@@ -118,22 +124,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       GoRoute(
         path: AppRoutes.phoneLogin,
         name: 'phone-login',
-        builder: (context, state) {
-          final phone = state.extra is String
-              ? state.extra as String
-              : state.uri.queryParameters['phone'];
-          return PhoneLoginScreen(initialPhoneNumber: phone);
-        },
+        redirect: (context, state) => AppRoutes.login,
       ),
       GoRoute(
         path: AppRoutes.otpVerification,
         name: 'otp-verification',
-        builder: (context, state) {
-          final phone = state.extra is String
-              ? state.extra as String
-              : (state.uri.queryParameters['phone'] ?? '+94 77 123 4567');
-          return OtpVerificationScreen(phoneNumber: phone);
-        },
+        redirect: (context, state) => AppRoutes.login,
       ),
       GoRoute(
         path: AppRoutes.register,
@@ -188,7 +184,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           return AccountSuccessScreen(
             draft: draft,
             onGoHome: kDebugMode && draft?.role == RegistrationRole.customer
-                ? () => context.go(AppRoutes.nearfixHomePreview)
+                ? () => context.go('${AppRoutes.aranHome}?guest=true')
                 : null,
           );
         },
@@ -260,10 +256,58 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       GoRoute(
         path: AppRoutes.forgotPassword,
         name: 'forgot-password',
-        builder: (context, state) => const PendingScreen(
-          title: 'Forgot Password',
-          message: 'Password recovery flow is pending backend integration.',
+        builder: (context, state) => ForgotPasswordScreen(
+          initialEmail: state.extra is String ? state.extra as String : null,
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPasswordVerify,
+        name: 'forgot-password-verify',
+        redirect: (context, state) {
+          final session = state.extra;
+          if (session is! PasswordRecoverySession ||
+              session.email.trim().isEmpty) {
+            return AppRoutes.forgotPassword;
+          }
+          return null;
+        },
+        builder: (context, state) => ForgotPasswordOtpScreen(
+          session: state.extra as PasswordRecoverySession,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPasswordReset,
+        name: 'forgot-password-reset',
+        redirect: (context, state) {
+          final session = state.extra;
+          if (session is! PasswordRecoverySession ||
+              !session.canAccessResetStep) {
+            return AppRoutes.forgotPassword;
+          }
+          return null;
+        },
+        builder: (context, state) => ResetPasswordScreen(
+          session: state.extra as PasswordRecoverySession,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPasswordSuccess,
+        name: 'forgot-password-success',
+        redirect: (context, state) {
+          final session = state.extra;
+          if (session is! PasswordRecoverySession ||
+              !session.canAccessSuccessStep) {
+            return AppRoutes.forgotPassword;
+          }
+          return null;
+        },
+        builder: (context, state) {
+          final session = state.extra as PasswordRecoverySession;
+          return PasswordResetSuccessScreen(
+            session: session,
+            isGenuineReset: session.isCompleted && !session.isDebugPreview,
+          );
+        },
       ),
       GoRoute(
         path: '/nearfix/home',

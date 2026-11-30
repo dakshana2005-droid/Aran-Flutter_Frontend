@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aran/app/routes/app_router.dart';
-import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/aran/authentication/screens/create_account_screen.dart';
+import 'package:aran/modules/aran/authentication/screens/forgot_password_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
+import 'package:aran/modules/aran/authentication/screens/otp_verification_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/phone_login_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
@@ -13,20 +14,18 @@ import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 void main() {
   Widget buildTestableLoginScreen({
     VoidCallback? onBackPressed,
-    VoidCallback? onPhoneOtpPressed,
-    VoidCallback? onForgotPasswordPressed,
-    VoidCallback? onRegisterPressed,
     VoidCallback? onGuestPressed,
+    VoidCallback? onRegisterPressed,
+    VoidCallback? onForgotPasswordPressed,
     void Function(String identifier, String password, bool rememberMe)?
         onLoginSubmit,
   }) {
     return MaterialApp(
       home: LoginScreen(
         onBackPressed: onBackPressed,
-        onPhoneOtpPressed: onPhoneOtpPressed,
-        onForgotPasswordPressed: onForgotPasswordPressed,
-        onRegisterPressed: onRegisterPressed,
         onGuestPressed: onGuestPressed,
+        onRegisterPressed: onRegisterPressed,
+        onForgotPasswordPressed: onForgotPasswordPressed,
         onLoginSubmit: onLoginSubmit,
       ),
     );
@@ -38,137 +37,176 @@ void main() {
   }
 
   group('LoginScreen Widget Tests', () {
-    testWidgets('renders Login Screen layout, logo, wordmark, and controls', (
-      tester,
-    ) async {
-      await tester.pumpWidget(buildTestableLoginScreen());
+    testWidgets(
+      'renders email-only Login Screen layout in exact vertical order without phone/OTP or removed links',
+      (tester) async {
+        await tester.pumpWidget(buildTestableLoginScreen());
+        await tester.pumpAndSettle();
 
-      // 1. Logo and Tamil wordmark rendering
-      expect(find.byType(AranLogo), findsOneWidget);
-      expect(find.bySemanticsLabel('அரண்'), findsOneWidget);
+        // 1. Logo and Tamil wordmark rendering
+        expect(find.byTooltip('Back'), findsOneWidget);
+        expect(find.byType(AranLogo), findsOneWidget);
+        expect(find.bySemanticsLabel('அரண்'), findsOneWidget);
+        expect(find.text('ARAN'), findsNothing);
 
-      // Verify no English "ARAN" text
-      expect(find.text('ARAN'), findsNothing);
+        // 2. Heading and Subtitle
+        expect(find.text('Welcome Back!'), findsOneWidget);
+        expect(find.text('Login with your email address'), findsOneWidget);
 
-      // 2. Heading and Subtitle
-      expect(find.text('Welcome Back!'), findsOneWidget);
-      expect(find.text('Log in to continue'), findsOneWidget);
+        // 3. Removed Phone / Tab / Link elements must NOT be displayed
+        expect(find.text('Email / Phone'), findsNothing);
+        expect(find.text('Phone OTP'), findsNothing);
+        expect(find.text('Email'), findsNothing);
+        expect(find.text('Email Address / Phone Number'), findsNothing);
+        expect(find.text('Send OTP'), findsNothing);
+        expect(find.text('+94'), findsNothing);
+        expect(find.text('Remember me'), findsNothing);
 
-      // 3. Segmented control
-      expect(find.text('Email / Phone'), findsOneWidget);
-      expect(find.text('Phone OTP'), findsOneWidget);
+        // 4. Email & Password inputs & Forgot Password link
+        expect(find.text('Enter Email Address'), findsOneWidget);
+        expect(find.text('Enter Password'), findsOneWidget);
+        expect(find.text('Forgot Password?'), findsOneWidget);
 
-      // 4. Input fields
-      expect(find.text('Email Address / Phone Number'), findsOneWidget);
-      expect(find.text('Password'), findsOneWidget);
+        // 5. Primary Action Button
+        expect(find.text('Log In'), findsOneWidget);
+        expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
 
-      // 5. Remember me and Forgot Password
-      expect(find.text('Remember me'), findsOneWidget);
-      expect(find.text('Forgot Password?'), findsOneWidget);
+        // 6. Social Providers & Continue as Guest
+        expect(find.text('or continue with'), findsOneWidget);
+        expect(find.text('Google'), findsOneWidget);
+        expect(find.text('Apple'), findsOneWidget);
+        expect(find.text('Continue as Guest'), findsOneWidget);
+        expect(find.text("Don't have an account? "), findsOneWidget);
+        expect(find.text('Register'), findsOneWidget);
 
-      // 6. Primary Action Button
-      expect(find.text('Log In'), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
+        // 7. Verify strict vertical order
+        final backTop = tester.getTopLeft(find.byTooltip('Back')).dy;
+        final logoTop = tester.getTopLeft(find.byType(AranLogo)).dy;
+        final headingTop = tester.getTopLeft(find.text('Welcome Back!')).dy;
+        final subtitleTop =
+            tester.getTopLeft(find.text('Login with your email address')).dy;
+        final emailTop =
+            tester.getTopLeft(find.byKey(const Key('login_email_field'))).dy;
+        final passwordTop = tester
+            .getTopLeft(find.byKey(const Key('login_password_field')))
+            .dy;
+        final forgotTop = tester
+            .getTopLeft(find.byKey(const Key('login_forgot_password_link')))
+            .dy;
+        final passwordRight = tester
+            .getTopRight(find.byKey(const Key('login_password_field')))
+            .dx;
+        final forgotRight = tester
+            .getTopRight(find.byKey(const Key('login_forgot_password_link')))
+            .dx;
+        final loginBtnTop = tester.getTopLeft(find.text('Log In')).dy;
+        final dividerTop =
+            tester.getTopLeft(find.text('or continue with')).dy;
+        final googleTop = tester.getTopLeft(find.text('Google')).dy;
+        final guestTop = tester
+            .getTopLeft(find.byKey(const Key('login_continue_as_guest_button')))
+            .dy;
+        final registerTop = tester
+            .getTopLeft(find.byKey(const Key('login_register_link')))
+            .dy;
 
-      // 7. Social Providers
-      expect(find.text('or continue with'), findsOneWidget);
-      expect(find.text('Google'), findsOneWidget);
-      expect(find.text('Apple'), findsOneWidget);
+        expect(logoTop, greaterThan(backTop));
+        expect(headingTop, greaterThan(logoTop));
+        expect(subtitleTop, greaterThan(headingTop));
+        expect(emailTop, greaterThan(subtitleTop));
+        expect(passwordTop, greaterThan(emailTop));
+        expect(forgotTop, greaterThan(passwordTop));
+        expect(loginBtnTop, greaterThan(forgotTop));
+        expect(forgotRight, closeTo(passwordRight, 4.0));
+        expect(dividerTop, greaterThan(loginBtnTop));
+        expect(googleTop, greaterThan(dividerTop));
+        expect(guestTop, greaterThan(googleTop));
+        expect(registerTop, greaterThan(guestTop));
+      },
+    );
 
-      // 8. Registration Footer
-      expect(find.text("Don't have an account? "), findsOneWidget);
-      expect(find.text('Register'), findsOneWidget);
-    });
+    testWidgets(
+      'validates mandatory email (rejecting phone numbers & invalid emails) and trims whitespace',
+      (tester) async {
+        String? submittedEmail;
+        await tester.pumpWidget(
+          buildTestableLoginScreen(
+            onLoginSubmit: (email, _, _) => submittedEmail = email,
+          ),
+        );
 
-    testWidgets('Email / Phone tab is selected by default', (tester) async {
-      await tester.pumpWidget(buildTestableLoginScreen());
+        // 1. Tap Log In with empty fields
+        await tester.tap(find.text('Log In'));
+        await tester.pumpAndSettle();
 
-      final emailPhoneText = tester.widget<Text>(find.text('Email / Phone'));
-      expect(emailPhoneText.style?.color, equals(Colors.white));
+        expect(find.text('Please enter your email address'), findsOneWidget);
+        expect(find.text('Please enter your password'), findsOneWidget);
+        expect(submittedEmail, isNull);
 
-      final phoneOtpText = tester.widget<Text>(find.text('Phone OTP'));
-      expect(phoneOtpText.style?.color, equals(AppColors.darkNavy));
-    });
+        // 2. Reject phone number as login identifier
+        await tester.enterText(
+          find.byKey(const Key('login_email_field')),
+          '0771234567',
+        );
+        await tester.enterText(
+          find.byKey(const Key('login_password_field')),
+          '123',
+        );
+        await tester.tap(find.text('Log In'));
+        await tester.pumpAndSettle();
 
-    testWidgets('validates required and format-checked inputs on Log In', (
-      tester,
-    ) async {
-      await tester.pumpWidget(buildTestableLoginScreen());
+        expect(find.text('Please enter a valid email address'), findsOneWidget);
+        expect(
+          find.text('Password must be at least 6 characters'),
+          findsOneWidget,
+        );
+        expect(submittedEmail, isNull);
 
-      // Tap Log In with empty fields
-      await tester.tap(find.text('Log In'));
-      await tester.pumpAndSettle();
+        // 3. Reject invalid email format
+        await tester.enterText(
+          find.byKey(const Key('login_email_field')),
+          'invalid-input',
+        );
+        await tester.tap(find.text('Log In'));
+        await tester.pumpAndSettle();
+        expect(find.text('Please enter a valid email address'), findsOneWidget);
+        expect(submittedEmail, isNull);
 
-      expect(
-        find.text('Please enter your email or phone number'),
-        findsOneWidget,
-      );
-      expect(find.text('Please enter your password'), findsOneWidget);
+        // 4. Valid email with whitespace and valid password
+        await tester.enterText(
+          find.byKey(const Key('login_email_field')),
+          '  test@example.com  ',
+        );
+        await tester.enterText(
+          find.byKey(const Key('login_password_field')),
+          'password123',
+        );
+        await tester.tap(find.text('Log In'));
+        await tester.pumpAndSettle();
 
-      // Enter invalid email / phone
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email Address / Phone Number'),
-        'invalid-input',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Password'),
-        '123',
-      );
-      await tester.tap(find.text('Log In'));
-      await tester.pumpAndSettle();
+        expect(find.text('Please enter your email address'), findsNothing);
+        expect(find.text('Please enter a valid email address'), findsNothing);
+        expect(find.text('Please enter your password'), findsNothing);
+        expect(
+          find.text('Password must be at least 6 characters'),
+          findsNothing,
+        );
+        expect(submittedEmail, equals('test@example.com'));
 
-      expect(
-        find.text('Please enter a valid email address or phone number'),
-        findsOneWidget,
-      );
-      expect(
-        find.text('Password must be at least 6 characters'),
-        findsOneWidget,
-      );
-
-      // Enter valid email and password
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Email Address / Phone Number'),
-        'test@example.com',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Password'),
-        'password123',
-      );
-      await tester.tap(find.text('Log In'));
-      await tester.pumpAndSettle();
-
-      // No validation errors
-      expect(
-        find.text('Please enter your email or phone number'),
-        findsNothing,
-      );
-      expect(
-        find.text('Please enter a valid email address or phone number'),
-        findsNothing,
-      );
-      expect(find.text('Please enter your password'), findsNothing);
-      expect(
-        find.text('Password must be at least 6 characters'),
-        findsNothing,
-      );
-
-      // Clearly indicates backend authentication service is pending
-      expect(
-        find.text(
-          'Authentication service is not connected yet. Backend integration is pending.',
-        ),
-        findsOneWidget,
-      );
-    });
+        // Clearly indicates backend authentication service is pending
+        expect(
+          find.text(
+            'Authentication service is not connected yet. Backend integration is pending.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('toggles password visibility with eye icon', (tester) async {
       await tester.pumpWidget(buildTestableLoginScreen());
 
-      final passwordFieldFinder = find.widgetWithText(
-        TextFormField,
-        'Password',
-      );
+      final passwordFieldFinder = find.byKey(const Key('login_password_field'));
       final editableFinder = find.descendant(
         of: passwordFieldFinder,
         matching: find.byType(TextField),
@@ -191,22 +229,6 @@ void main() {
       expect(textField.obscureText, isTrue);
     });
 
-    testWidgets('toggles Remember Me checkbox', (tester) async {
-      await tester.pumpWidget(buildTestableLoginScreen());
-
-      final checkboxFinder = find.byType(Checkbox);
-      expect(checkboxFinder, findsOneWidget);
-
-      var checkbox = tester.widget<Checkbox>(checkboxFinder);
-      expect(checkbox.value, isFalse);
-
-      await tester.tap(find.text('Remember me'));
-      await tester.pump();
-
-      checkbox = tester.widget<Checkbox>(checkboxFinder);
-      expect(checkbox.value, isTrue);
-    });
-
     testWidgets('triggers back navigation on circular back button tap', (
       tester,
     ) async {
@@ -221,129 +243,147 @@ void main() {
       expect(backTapped, isTrue);
     });
 
-    testWidgets('triggers Phone OTP navigation when tab is tapped', (
-      tester,
-    ) async {
-      bool phoneOtpTapped = false;
-      await tester.pumpWidget(
-        buildTestableLoginScreen(onPhoneOtpPressed: () => phoneOtpTapped = true),
-      );
+    testWidgets(
+      'obsolete phone login routes redirect to email-only LoginScreen and back returns to WelcomeScreen',
+      (tester) async {
+        // Direct navigation to /phone-login redirects to LoginScreen
+        await tester.pumpWidget(
+          buildRoutedApp(initialLocation: AppRoutes.phoneLogin),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
+        expect(find.byType(PhoneLoginScreen), findsNothing);
 
-      await tester.tap(find.text('Phone OTP'));
-      await tester.pump();
+        // Direct navigation to /otp-verification redirects to LoginScreen
+        await tester.pumpWidget(
+          buildRoutedApp(initialLocation: AppRoutes.otpVerification),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
+        expect(find.byType(OtpVerificationScreen), findsNothing);
 
-      expect(phoneOtpTapped, isTrue);
-    });
+        // Back navigation from LoginScreen goes to WelcomeScreen
+        await tester.ensureVisible(find.byTooltip('Back'));
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(WelcomeScreen), findsOneWidget);
+      },
+    );
 
-    testWidgets('triggers Register navigation when Register link is tapped', (
-      tester,
-    ) async {
-      bool registerTapped = false;
-      await tester.pumpWidget(
-        buildTestableLoginScreen(onRegisterPressed: () => registerTapped = true),
-      );
+    testWidgets(
+      'tapping Register invokes onRegisterPressed callback when provided',
+      (tester) async {
+        var registerTapped = false;
+        await tester.pumpWidget(
+          buildTestableLoginScreen(
+            onRegisterPressed: () => registerTapped = true,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Register'));
-      await tester.tap(find.text('Register'));
-      await tester.pump();
+        final registerFinder = find.byKey(const Key('login_register_link'));
+        await tester.ensureVisible(registerFinder);
+        await tester.tap(registerFinder);
+        await tester.pumpAndSettle();
 
-      expect(registerTapped, isTrue);
-    });
+        expect(registerTapped, isTrue);
+      },
+    );
 
-    testWidgets('navigates through GoRouter routes cleanly', (tester) async {
-      await tester.pumpWidget(buildRoutedApp());
-      await tester.pumpAndSettle();
+    testWidgets(
+      'tapping Register navigates to CreateAccountScreen via GoRouter',
+      (tester) async {
+        await tester.pumpWidget(
+          buildRoutedApp(initialLocation: AppRoutes.login),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(LoginScreen), findsOneWidget);
+        expect(find.byType(LoginScreen), findsOneWidget);
 
-      // Test Phone OTP navigation
-      await tester.tap(find.text('Phone OTP'));
-      await tester.pumpAndSettle();
+        final registerFinder = find.byKey(const Key('login_register_link'));
+        await tester.ensureVisible(registerFinder);
+        await tester.tap(registerFinder);
+        await tester.pumpAndSettle();
 
-      expect(find.byType(PhoneLoginScreen), findsOneWidget);
-      expect(find.text('Login with your phone number'), findsOneWidget);
+        expect(find.byType(CreateAccountScreen), findsOneWidget);
+      },
+    );
 
-      // Go back to login
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
+    testWidgets(
+      'tapping Forgot Password? invokes onForgotPasswordPressed callback when provided',
+      (tester) async {
+        var forgotTapped = false;
+        await tester.pumpWidget(
+          buildTestableLoginScreen(
+            onForgotPasswordPressed: () => forgotTapped = true,
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.byType(LoginScreen), findsOneWidget);
+        final forgotFinder =
+            find.byKey(const Key('login_forgot_password_link'));
+        await tester.ensureVisible(forgotFinder);
+        await tester.tap(forgotFinder);
+        await tester.pumpAndSettle();
 
-      // Test Register navigation
-      await tester.ensureVisible(find.text('Register'));
-      await tester.tap(find.text('Register'));
-      await tester.pumpAndSettle();
+        expect(forgotTapped, isTrue);
+      },
+    );
 
-      expect(find.byType(CreateAccountScreen), findsOneWidget);
+    testWidgets(
+      'tapping Forgot Password? navigates to ForgotPasswordScreen via GoRouter',
+      (tester) async {
+        await tester.pumpWidget(
+          buildRoutedApp(initialLocation: AppRoutes.login),
+        );
+        await tester.pumpAndSettle();
 
-      // Go back to login
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
 
-      expect(find.byType(LoginScreen), findsOneWidget);
+        final forgotFinder =
+            find.byKey(const Key('login_forgot_password_link'));
+        await tester.ensureVisible(forgotFinder);
+        await tester.tap(forgotFinder);
+        await tester.pumpAndSettle();
 
-      // Test Back navigation to Welcome
-      await tester.ensureVisible(find.byTooltip('Back'));
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(WelcomeScreen), findsOneWidget);
-    });
+        expect(find.byType(ForgotPasswordScreen), findsOneWidget);
+      },
+    );
 
     group('Responsive and Layout Tests', () {
-      testWidgets('renders cleanly on target 412 x 915 logical pixels without overflow', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(412, 915);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
+      final viewports = [
+        const Size(320, 568),
+        const Size(360, 800),
+        const Size(390, 844),
+        const Size(412, 915),
+        const Size(430, 932),
+        const Size(1280, 800),
+      ];
 
-        await tester.pumpWidget(buildTestableLoginScreen());
-        await tester.pumpAndSettle();
+      for (final size in viewports) {
+        testWidgets(
+          'renders cleanly on ${size.width.toInt()} x ${size.height.toInt()} without overflow',
+          (tester) async {
+            tester.view.physicalSize = size;
+            tester.view.devicePixelRatio = 1.0;
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
 
-        expect(tester.takeException(), isNull);
-        expect(find.text('Welcome Back!'), findsOneWidget);
-        expect(find.text('Log In'), findsOneWidget);
-      });
+            await tester.pumpWidget(buildTestableLoginScreen());
+            await tester.pumpAndSettle();
 
-      testWidgets('renders cleanly on compact screen 320 x 568 without overflow', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(320, 568);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(buildTestableLoginScreen());
-        await tester.pumpAndSettle();
-
-        expect(tester.takeException(), isNull);
-        expect(find.text('Welcome Back!'), findsOneWidget);
-        expect(find.text('Log In'), findsOneWidget);
-      });
-
-      testWidgets('renders centered mobile layout on desktop Chrome 1280 x 800', (
-        tester,
-      ) async {
-        tester.view.physicalSize = const Size(1280, 800);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-
-        await tester.pumpWidget(buildTestableLoginScreen());
-        await tester.pumpAndSettle();
-
-        expect(tester.takeException(), isNull);
-        expect(find.byType(ConstrainedBox), findsWidgets);
-        expect(find.text('Welcome Back!'), findsOneWidget);
-        expect(find.text('Log In'), findsOneWidget);
-      });
+            expect(tester.takeException(), isNull);
+            expect(find.text('Welcome Back!'), findsOneWidget);
+            expect(find.text('Log In'), findsOneWidget);
+            expect(find.text('Continue as Guest'), findsOneWidget);
+          },
+        );
+      }
     });
 
     group('Continue as Guest Tests', () {
       testWidgets(
-        'renders Continue as Guest button below Google/Apple and above Register',
+        'renders Continue as Guest button below Google/Apple',
         (tester) async {
           await tester.pumpWidget(buildTestableLoginScreen());
           await tester.pumpAndSettle();
@@ -357,11 +397,9 @@ void main() {
           final googleRect = tester.getRect(find.text('Google'));
           final appleRect = tester.getRect(find.text('Apple'));
           final guestRect = tester.getRect(guestFinder);
-          final registerRect = tester.getRect(find.text('Register'));
 
           expect(guestRect.top, greaterThan(googleRect.bottom));
           expect(guestRect.top, greaterThan(appleRect.bottom));
-          expect(registerRect.top, greaterThan(guestRect.bottom));
         },
       );
 

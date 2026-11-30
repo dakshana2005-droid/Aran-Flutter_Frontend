@@ -8,6 +8,7 @@ import 'package:aran/modules/aran/authentication/models/registration_draft.dart'
 import 'package:aran/modules/aran/authentication/screens/create_account_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
+import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 
 void main() {
   Widget buildTestableCreateAccountScreen({
@@ -180,7 +181,7 @@ void main() {
       );
     });
 
-    testWidgets('requires email for customer and allows optional email for provider', (
+    testWidgets('requires mandatory valid email for both customer and service provider', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestableCreateAccountScreen());
@@ -215,14 +216,51 @@ void main() {
 
       expect(find.text('Please enter your email address'), findsOneWidget);
 
-      // Switch to Service Provider (email is optional)
+      // Switch to Service Provider (email is also mandatory)
       await tester.ensureVisible(
         find.byKey(const Key('role_card_service_provider')),
       );
       await tester.tap(find.byKey(const Key('role_card_service_provider')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Email Address (Optional)'), findsOneWidget);
+      expect(find.text('Email Address *'), findsOneWidget);
+      expect(find.text('Email Address (Optional)'), findsNothing);
+
+      // Tapping Next with empty email on Service Provider shows required error
+      await tester.ensureVisible(
+        find.byKey(const Key('create_account_next_button')),
+      );
+      await tester.tap(find.byKey(const Key('create_account_next_button')));
+      await tester.pump();
+      expect(find.text('Please enter your email address'), findsOneWidget);
+
+      // Invalid email on Service Provider shows format error
+      await tester.ensureVisible(
+        find.byKey(const Key('create_account_email_field')),
+      );
+      await tester.enterText(
+        find.byKey(const Key('create_account_email_field')),
+        'not-an-email',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('create_account_next_button')),
+      );
+      await tester.tap(find.byKey(const Key('create_account_next_button')));
+      await tester.pump();
+      expect(find.text('Please enter a valid email address'), findsOneWidget);
+
+      // Email persists across role switches
+      await tester.ensureVisible(
+        find.byKey(const Key('create_account_email_field')),
+      );
+      await tester.enterText(
+        find.byKey(const Key('create_account_email_field')),
+        '  user@example.com  ',
+      );
+      await tester.ensureVisible(find.byKey(const Key('role_card_customer')));
+      await tester.tap(find.byKey(const Key('role_card_customer')));
+      await tester.pumpAndSettle();
+      expect(find.text('  user@example.com  '), findsOneWidget);
     });
 
     testWidgets('enforces password policy (min 8 chars, letter and number)', (
@@ -440,18 +478,11 @@ void main() {
 
       expect(find.byType(LoginScreen), findsOneWidget);
 
-      // Tap Register to return to CreateAccountScreen
-      await tester.ensureVisible(find.text('Register'));
-      await tester.tap(find.text('Register'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(CreateAccountScreen), findsOneWidget);
-
-      // Tap Back to return to LoginScreen
+      // Tap Back from LoginScreen to return to WelcomeScreen (where registration is available)
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
 
-      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsOneWidget);
     });
 
     group('Role Switching, No Transport Fee, and NIC Verification Tests', () {
@@ -669,6 +700,7 @@ void main() {
           final validDraft = RegistrationDraft(
             fullName: 'Nimal Jay',
             phoneNumber: '+94771234567',
+            email: '  nimal@example.com  ',
             password: 'Password123!',
             agreedToTerms: true,
             selectedRole: 'service_provider',
@@ -706,6 +738,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(captured, isNotNull);
+          expect(captured?.email, equals('nimal@example.com'));
           expect(captured?.selectedRole, equals('service_provider'));
           expect(captured?.selectedServices, contains('electrical'));
           expect(captured?.experienceYears, equals('3–4 years'));
@@ -822,6 +855,32 @@ void main() {
             find.text('You can select only one service category.'),
             findsOneWidget,
           );
+
+          // Verify all 9 requested categories are displayed in exact order
+          const expectedCategories = [
+            'Electrical',
+            'Plumbing',
+            'Vehicle Service',
+            'AC Repair',
+            'Painting',
+            'Appliance Repair',
+            'Cleaning Service',
+            'Pest Control',
+            'Locksmith',
+          ];
+          double previousTop = -1;
+          for (final category in expectedCategories) {
+            final finder = find.text(category);
+            expect(finder, findsOneWidget);
+            final top = tester.getTopLeft(finder).dy;
+            expect(top, greaterThan(previousTop));
+            previousTop = top;
+          }
+
+          // Verify old categories are removed
+          expect(find.text('Home Repairs'), findsNothing);
+          expect(find.text('Carpentry'), findsNothing);
+          expect(find.text('Cleaning'), findsNothing);
 
           // Select Electrical
           await tester.ensureVisible(

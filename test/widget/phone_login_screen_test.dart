@@ -229,29 +229,12 @@ void main() {
       expect(emailPhoneTapped, isTrue);
     });
 
-    testWidgets('navigates through GoRouter routes cleanly', (tester) async {
+    testWidgets('obsolete AppRoutes.phoneLogin redirects to LoginScreen', (tester) async {
       await tester.pumpWidget(buildRoutedApp());
       await tester.pumpAndSettle();
 
-      expect(find.byType(PhoneLoginScreen), findsOneWidget);
-
-      // Tap Email / Phone tab to return to Login Screen
-      await tester.tap(find.text('Email / Phone'));
-      await tester.pumpAndSettle();
-
       expect(find.byType(LoginScreen), findsOneWidget);
-
-      // Navigate back to Phone OTP from Login Screen
-      await tester.tap(find.text('Phone OTP'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(PhoneLoginScreen), findsOneWidget);
-
-      // Tap Back button to return to Login Screen
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(PhoneLoginScreen), findsNothing);
     });
 
     testWidgets('handles social login button taps with pending feedback', (

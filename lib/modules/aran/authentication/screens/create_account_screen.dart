@@ -273,16 +273,20 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
         return Icons.bolt_rounded;
       case 'plumbing':
         return Icons.plumbing_rounded;
-      case 'appliance_repair':
-        return Icons.local_laundry_service_outlined;
-      case 'home_repairs':
-        return Icons.home_repair_service_outlined;
-      case 'cleaning':
-        return Icons.cleaning_services_rounded;
-      case 'carpentry':
-        return Icons.handyman_rounded;
+      case 'vehicle_service':
+        return Icons.directions_car_outlined;
+      case 'ac_repair':
+        return Icons.ac_unit_rounded;
       case 'painting':
         return Icons.format_paint_rounded;
+      case 'appliance_repair':
+        return Icons.local_laundry_service_outlined;
+      case 'cleaning_service':
+        return Icons.cleaning_services_rounded;
+      case 'pest_control':
+        return Icons.pest_control_outlined;
+      case 'locksmith':
+        return Icons.lock_outline_rounded;
       default:
         return Icons.build_rounded;
     }
@@ -574,12 +578,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     setState(() {
       _hasNameError = AppValidators.name(_nameController.text) != null;
       _hasPhoneError = AppValidators.phone(_phoneController.text) != null;
-      if (_selectedRole == RegistrationRole.customer) {
-        _hasEmailError = AppValidators.email(_emailController.text) != null;
-      } else {
-        _hasEmailError = _emailController.text.trim().isNotEmpty &&
-            AppValidators.email(_emailController.text) != null;
-      }
+      _hasEmailError = AppValidators.email(_emailController.text) != null;
       _hasPasswordError =
           AppValidators.password(_passwordController.text) != null;
       _hasConfirmPasswordError = AppValidators.confirmPassword(
@@ -1228,7 +1227,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              for (int i = 0; i < ProviderServiceCatalog.options.length; i++) ...[
+              for (int i = 0;
+                  i < ProviderServiceCatalog.specializationOptions.length;
+                  i++) ...[
                 if (i > 0)
                   const Divider(
                     height: 1,
@@ -1236,7 +1237,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                     color: Color(0xFFE2EAF2),
                   ),
                 _buildServiceSpecializationRow(
-                  ProviderServiceCatalog.options[i],
+                  ProviderServiceCatalog.specializationOptions[i],
                 ),
               ],
             ],
@@ -2214,13 +2215,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     );
   }
 
-  /// Email field with envelope icon and separator.
-  /// Mandatory for Customer ('Email Address *'), Optional for Provider ('Email Address (Optional)').
+  /// Mandatory Email field ('Email Address *') with envelope icon and separator.
   Widget _buildEmailField() {
-    final isCustomer = _selectedRole == RegistrationRole.customer;
-    final hintText =
-        isCustomer ? 'Email Address *' : 'Email Address (Optional)';
-
     return _buildFieldContainer(
       isFocused: _emailFocus.hasFocus,
       hasError: _hasEmailError,
@@ -2251,9 +2247,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 fontSize: 15.0,
                 fontWeight: FontWeight.w500,
               ),
-              decoration: InputDecoration(
-                hintText: hintText,
-                hintStyle: const TextStyle(
+              decoration: const InputDecoration(
+                hintText: 'Email Address *',
+                hintStyle: TextStyle(
                   color: AppColors.disabledText,
                   fontSize: 14.5,
                 ),
@@ -2266,25 +2262,13 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 filled: false,
                 fillColor: Colors.transparent,
                 isDense: true,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14.0),
+                contentPadding: EdgeInsets.symmetric(vertical: 14.0),
               ),
-              validator: (val) {
-                if (isCustomer) {
-                  return AppValidators.email(val);
-                } else {
-                  if (val == null || val.trim().isEmpty) return null;
-                  return AppValidators.email(val);
-                }
-              },
+              validator: AppValidators.email,
               onChanged: (val) {
                 if (_hasEmailError) {
                   setState(() {
-                    if (isCustomer) {
-                      _hasEmailError = AppValidators.email(val) != null;
-                    } else {
-                      _hasEmailError = val.trim().isNotEmpty &&
-                          AppValidators.email(val) != null;
-                    }
+                    _hasEmailError = AppValidators.email(val) != null;
                   });
                 }
               },

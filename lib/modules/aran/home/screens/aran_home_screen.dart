@@ -236,58 +236,51 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
                   ),
                 ),
 
-                // 2. Interactive Scroll-Free Hub Content with Viewport-Aware Responsive Spacing
+                // 2. Hub Content with Viewport-Aware Responsive Spacing & Pinned SOS
                 SafeArea(
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final availableHeight = constraints.maxHeight;
-                      final bottomSpace = (20.0 + (availableHeight - 700) * 0.13)
-                          .clamp(20.0, 42.0).toDouble();
-                      final sosGap = (12.0 + (availableHeight - 720) * 36 / 195)
-                          .clamp(12.0, 48.0).toDouble();
+                      final bottomSpace = (12.0 + (availableHeight - 700) * 0.04)
+                          .clamp(12.0, 20.0)
+                          .toDouble();
+                      final sosGap = (8.0 + (availableHeight - 720) * 0.03)
+                          .clamp(8.0, 14.0)
+                          .toDouble();
 
-                      // Reserve space for SOS first. Only the upper content may
-                      // scroll on small screens or with larger accessibility text.
-                      // At the normal target viewport it fits without scrolling.
+                      // Reserve space for SOS at the bottom. Only the upper
+                      // content scrolls on narrow/short screens or large text scale.
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
-                            child: LayoutBuilder(
-                              builder: (context, upperConstraints) {
-                                const topPadding = 12.0;
-                                return SingleChildScrollView(
-                                  key: const Key('aran_home_upper_scroll'),
-                                  padding: const EdgeInsets.fromLTRB(
-                                    20, topPadding, 20, 0,
-                                  ),
-                                  child: ConstrainedBox(
-                                    constraints: BoxConstraints(
-                                      minHeight: (upperConstraints.maxHeight - topPadding)
-                                          .clamp(0.0, double.infinity).toDouble(),
-                                    ),
-                                    // Give surplus height to the two cards rather
-                                    // than creating a large empty gap. IntrinsicHeight
-                                    // permits the upper area to scroll when needed.
-                                    child: IntrinsicHeight(
-                                      child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                                        children: [
-                                          _buildBrandingAndWelcome(),
-                                          const SizedBox(height: 16),
-                                          Expanded(flex: 10, child: _buildRescueLinkCard()),
-                                          const SizedBox(height: 16),
-                                          Expanded(flex: 11, child: _buildNearfixCard()),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              },
+                            child: SingleChildScrollView(
+                              key: const Key('aran_home_upper_scroll'),
+                              padding: const EdgeInsets.fromLTRB(
+                                18,
+                                6,
+                                18,
+                                2,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  _buildBrandingAndWelcome(),
+                                  const SizedBox(height: 10),
+                                  _buildRescueLinkCard(),
+                                  const SizedBox(height: 16),
+                                  _buildNearfixCard(),
+                                ],
+                              ),
                             ),
                           ),
                           Padding(
-                            padding: EdgeInsets.fromLTRB(20, sosGap, 20, bottomSpace),
+                            padding: EdgeInsets.fromLTRB(
+                              18,
+                              sosGap,
+                              18,
+                              bottomSpace,
+                            ),
                             child: SosSwipeControl(
                               key: _sosKey,
                               onSosTriggered: _handleSos,
@@ -323,37 +316,38 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
         Center(
           child: Image.asset(
             AppAssets.logo,
-            height: 64,
+            height: 58,
             fit: BoxFit.contain,
             semanticLabel: 'ARAN Emblem',
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 3),
 
         // Custom Tamil அரண் Wordmark (strictly no English ARAN underneath)
         Center(
           child: Image.asset(
             AppAssets.aranTamilWordmark,
-            width: 128,
-            height: 44,
+            width: 120,
+            height: 38,
             fit: BoxFit.contain,
             semanticLabel: 'அரண் Wordmark',
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
 
         // Welcome Heading
         const Text(
           'Welcome to ARAN!',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 26,
-            fontWeight: FontWeight.bold,
+            fontSize: 27,
+            fontWeight: FontWeight.w800,
             color: AppColors.darkNavy,
-            letterSpacing: -0.3,
+            letterSpacing: -0.4,
+            height: 1.18,
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
 
         // Supporting Description
         const Text(
@@ -362,19 +356,20 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
           style: TextStyle(
             fontSize: 13.5,
             color: AppColors.secondaryText,
-            height: 1.35,
+            height: 1.38,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
 
-        // Orange-to-Gold Centered Decorative Divider
+        // Orange-to-Gold Centered Decorative Accent Line (72 x 5)
         Center(
           child: Container(
-            width: 46,
-            height: 3.5,
+            key: const Key('aran_home_accent_line'),
+            width: 72,
+            height: 5,
             decoration: BoxDecoration(
               gradient: AppColors.orangeGoldGradient,
-              borderRadius: BorderRadius.circular(2),
+              borderRadius: BorderRadius.circular(2.5),
             ),
           ),
         ),
@@ -392,12 +387,30 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
       buttonLabel: 'RescueLink LK',
       buttonKey: const Key('rescuelink_card_button'),
       onButtonPressed: _handleRescueLink,
-      borderColor: const Color(0xFF8CBCE8),
-      borderWidth: 3.0,
-      buttonGradient: AppColors.primaryGradient,
+      borderColor: const Color(0xFF7CB4E6),
+      borderWidth: 2.5,
+      backgroundGradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color(0xFFFFFFFF),
+          Color(0xFFF0F7FE),
+        ],
+      ),
+      shadowColor: const Color(0x1C28669E),
+      logoBackgroundColor: const Color(0xFFEEF6FD),
+      dividerColor: const Color(0xFFD6E6F5),
+      buttonGradient: const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          Color(0xFF4289CB),
+          Color(0xFF235D96),
+        ],
+      ),
       waveColors: const [
-        Color(0xFFBAE6FD),
-        Color(0xFFE0F4FD),
+        Color(0xFFC2E5FC),
+        Color(0xFFE6F4FE),
       ],
     );
   }
@@ -412,13 +425,30 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
       buttonLabel: 'NearFix',
       buttonKey: const Key('nearfix_card_button'),
       onButtonPressed: _handleNearFix,
-      borderColor: const Color(0xFFFFB36B),
-      borderWidth: 3.0,
-      buttonGradient: AppColors.orangeGoldGradient,
-      buttonTextColor: Colors.white,
+      borderColor: const Color(0xFFFFB25E),
+      borderWidth: 2.5,
+      backgroundGradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color(0xFFFFFFFF),
+          Color(0xFFFFF7EB),
+        ],
+      ),
+      shadowColor: const Color(0x1CE07A00),
+      logoBackgroundColor: const Color(0xFFFFFAF2),
+      dividerColor: const Color(0xFFF7E2C6),
+      buttonGradient: const LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          Color(0xFFFF9702),
+          Color(0xFFFF7800),
+        ],
+      ),
       waveColors: const [
-        Color(0xFFFFE0B2),
-        Color(0xFFFFF3DC),
+        Color(0xFFFFDFB0),
+        Color(0xFFFFF2DC),
       ],
     );
   }
