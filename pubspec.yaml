@@ -59,6 +59,7 @@ flutter:
 
   # Asset declarations
   assets:
+    - pubspec.yaml
     - assets/fonts/nearfix/OFL.txt
     - assets/images/
     - assets/images/aran_login/

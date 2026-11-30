@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
-import '../../bookings/models/booking_model.dart';
-import '../../bookings/repositories/booking_repository.dart';
+import '../../bookings/repositories/customer_chat_repository.dart';
 import '../../bookings/screens/booking_summary_screen.dart';
 import '../../bookings/screens/customer_booking_chat_screen.dart';
 import '../models/customer_notification.dart';
@@ -23,7 +22,12 @@ import '../repositories/customer_notification_repository.dart';
 /// - Navigation to booking summary or services on notification tap
 /// - Fully responsive for mobile and web viewports
 class CustomerNotificationsScreen extends StatefulWidget {
-  const CustomerNotificationsScreen({super.key});
+  const CustomerNotificationsScreen({
+    super.key,
+    this.initialFilter = NotificationFilter.all,
+  });
+
+  final NotificationFilter initialFilter;
 
   @override
   State<CustomerNotificationsScreen> createState() =>
@@ -32,18 +36,28 @@ class CustomerNotificationsScreen extends StatefulWidget {
 
 class _CustomerNotificationsScreenState
     extends State<CustomerNotificationsScreen> {
-  NotificationFilter _selectedFilter = NotificationFilter.all;
+  late NotificationFilter _selectedFilter = widget.initialFilter;
+  final _initialFilterChip = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialFilter == NotificationFilter.all) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final chipContext = _initialFilterChip.currentContext;
+      if (mounted && chipContext != null) {
+        Scrollable.ensureVisible(chipContext);
+      }
+    });
+  }
 
   void _onNotificationTap(CustomerNotification notification) {
     // 1. Provider Chat Message Notification
     if (notification.primaryCategory == NotificationFilter.messages ||
         notification.targetRoute == '/nearfix/bookings/chat') {
       final bookingId = notification.bookingId ?? notification.conversationId;
-      final booking =
-          bookingId == null ? null : BookingRepository.getBookingById(bookingId);
-      if (booking == null ||
-          !booking.isContactAuthorized ||
-          (notification.isDemoMessage && !booking.isSimulated)) {
+      final chat = CustomerChatRepository.instance.conversationForBooking(bookingId);
+      if (chat == null) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: NearFixCustomerText(
@@ -54,7 +68,7 @@ class _CustomerNotificationsScreenState
         );
         return;
       }
-      _navigateToChat(booking);
+      CustomerBookingChatScreen.open(context, chat.booking.id);
       return;
     }
 
@@ -65,24 +79,6 @@ class _CustomerNotificationsScreenState
     } else if (notification.targetRoute != null) {
       _navigateToRoute(notification.targetRoute!,
           category: notification.serviceCategory);
-    }
-  }
-
-  void _navigateToChat(BookingModel booking) {
-    try {
-      context.push(
-        '/nearfix/bookings/chat?bookingId=${Uri.encodeQueryComponent(booking.id)}',
-        extra: booking,
-      );
-    } catch (_) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => CustomerBookingChatScreen(
-            bookingId: booking.id,
-            booking: booking,
-          ),
-        ),
-      );
     }
   }
 
@@ -275,7 +271,7 @@ class _CustomerNotificationsScreenState
   Widget _buildFilterChip(String label, NotificationFilter filter) {
     final isSelected = _selectedFilter == filter;
 
-    return GestureDetector(
+    final chip = GestureDetector(
       key: ValueKey('filter_${filter.name}'),
       onTap: () {
         setState(() {
@@ -321,6 +317,9 @@ class _CustomerNotificationsScreenState
         ),
       ),
     );
+    return filter == widget.initialFilter
+        ? KeyedSubtree(key: _initialFilterChip, child: chip)
+        : chip;
   }
 
   Widget _buildDateHeader({required String title, required int unreadCount}) {
