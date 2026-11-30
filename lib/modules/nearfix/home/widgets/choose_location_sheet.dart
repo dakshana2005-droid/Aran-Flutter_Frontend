@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -256,7 +257,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                   child: Row(
                     children: [
                       const Expanded(
-                        child: Text(
+                        child: NearFixCustomerText(
                           'Choose Location',
                           style: TextStyle(
                             color: AppTheme.darkNavy,
@@ -267,7 +268,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                       ),
                       IconButton(
                         key: const ValueKey('close_location_sheet'),
-                        tooltip: 'Close',
+                        tooltip: context.customerLabel('Close'),
                         onPressed: () => Navigator.of(context).pop(),
                         icon: const Icon(Icons.close_rounded),
                         color: AppTheme.darkNavy,
@@ -279,7 +280,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                   padding: EdgeInsets.fromLTRB(20, 0, 20, 14),
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(
+                    child: NearFixCustomerText(
                       'Select your location to find nearby service providers.',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -300,7 +301,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                         controller: _searchController,
                         textInputAction: TextInputAction.search,
                         decoration: InputDecoration(
-                          hintText: 'Search city, area or address',
+                          hintText: context.customerLabel('Search city, area or address'),
                           prefixIcon: const Icon(Icons.search_rounded),
                           filled: true,
                           fillColor: Colors.white,
@@ -360,7 +361,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                             color: const Color(0xFFFFF1F0),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Text(
+                          child: NearFixCustomerText(
                             _errorMessage!,
                             style: const TextStyle(
                               color: Color(0xFF9F2D20),
@@ -384,7 +385,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                       if (visibleLocations.isEmpty)
                         const Padding(
                           padding: EdgeInsets.symmetric(vertical: 18),
-                          child: Text(
+                          child: NearFixCustomerText(
                             'No demo locations match your search.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -400,7 +401,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                         key: const ValueKey('add_new_location'),
                         onPressed: _openLocationPicker,
                         icon: const Icon(Icons.add_location_alt_outlined),
-                        label: const Text('Add New Address'),
+                        label: const NearFixCustomerText('Add New Address'),
                         style: TextButton.styleFrom(
                           foregroundColor: AppTheme.primaryOrange,
                           alignment: Alignment.centerLeft,
@@ -453,7 +454,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                               : _confirmLocation,
                           borderRadius: BorderRadius.circular(16),
                           child: const Center(
-                            child: Text(
+                            child: NearFixCustomerText(
                               'Confirm Location',
                               style: TextStyle(
                                 color: Colors.white,
@@ -515,7 +516,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      NearFixCustomerText(
                         option.label,
                         style: const TextStyle(
                           color: AppTheme.darkNavy,
@@ -534,7 +535,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                       if (option.isSimulated)
                         const Padding(
                           padding: EdgeInsets.only(top: 3),
-                          child: Text(
+                          child: NearFixCustomerText(
                             'Demo address',
                             style: TextStyle(
                               color: Color(0xFF8A6A32),
@@ -609,7 +610,7 @@ class _ActionTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    NearFixCustomerText(
                       title,
                       style: const TextStyle(
                         color: AppTheme.darkNavy,
@@ -618,7 +619,7 @@ class _ActionTile extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
+                    NearFixCustomerText(
                       subtitle,
                       style: const TextStyle(
                         color: Color(0xFF64748B),

@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -394,7 +395,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              const NearFixCustomerText(
                 'Top Professionals Near You',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -406,7 +407,11 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'We found $count verified professionals for ${widget.selectedCategory} near $shortLocation.',
+                NearFixLocalizations.customerOf(context).customerProviderResults(
+                  count,
+                  widget.selectedCategory,
+                  shortLocation,
+                ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Color(0xFF64748B),
@@ -470,7 +475,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
                     ),
                   ],
                 ),
-                child: Text(
+                child: NearFixCustomerText(
                   f.$2,
                   style: TextStyle(
                     color: isSelected ? Colors.white : AppTheme.darkNavy,
@@ -539,7 +544,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
                         ),
                       ],
                     ),
-                    child: const Text(
+                    child: const NearFixCustomerText(
                       'Demo map',
                       style: TextStyle(
                         color: Color(0xFF94A3B8),
@@ -586,7 +591,8 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
                           ),
                           const SizedBox(width: 7),
                           Text(
-                            '$count ${count == 1 ? "provider" : "providers"} nearby',
+                            NearFixLocalizations.customerOf(context)
+                                .customerNearbyProviders(count),
                             style: const TextStyle(
                               color: AppTheme.darkNavy,
                               fontSize: 12,
@@ -863,7 +869,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
 
   Widget _buildAreaLabel(String text) {
     return IgnorePointer(
-      child: Text(
+      child: NearFixCustomerText(
         text,
         style: const TextStyle(
           color: Color(0xFF334155),
@@ -881,7 +887,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
 
   Widget _buildStreetLabel(String text) {
     return IgnorePointer(
-      child: Text(
+      child: NearFixCustomerText(
         text,
         style: const TextStyle(
           color: Color(0xFF64748B),
@@ -899,7 +905,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
 
   Widget _buildWaterLabel(String text) {
     return IgnorePointer(
-      child: Text(
+      child: NearFixCustomerText(
         text,
         style: const TextStyle(
           color: Color(0xFF0284C7),
@@ -917,7 +923,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
 
   Widget _buildParkLabel(String text) {
     return IgnorePointer(
-      child: Text(
+      child: NearFixCustomerText(
         text,
         style: const TextStyle(
           color: Color(0xFF16A34A),
@@ -1009,7 +1015,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
                           ),
                         ),
                         const SizedBox(width: 5),
-                        Text(
+                        NearFixCustomerText(
                           provider.isAvailable ? 'Available Now' : 'Offline',
                           style: TextStyle(
                             color: provider.isAvailable
@@ -1049,7 +1055,8 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            '(${provider.reviewCount} reviews)',
+                            NearFixLocalizations.customerOf(context)
+                                .customerReviewsCount(provider.reviewCount),
                             style: const TextStyle(
                               color: Color(0xFF64748B),
                               fontSize: 11.5,
@@ -1126,7 +1133,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
             color: Color(0xFF94A3B8),
           ),
           SizedBox(height: 12),
-          Text(
+          NearFixCustomerText(
             'No professionals match this filter',
             style: TextStyle(
               color: AppTheme.darkNavy,
@@ -1135,7 +1142,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
             ),
           ),
           SizedBox(height: 4),
-          Text(
+          NearFixCustomerText(
             'Try selecting "All" to view all available providers in your area.',
             textAlign: TextAlign.center,
             style: TextStyle(

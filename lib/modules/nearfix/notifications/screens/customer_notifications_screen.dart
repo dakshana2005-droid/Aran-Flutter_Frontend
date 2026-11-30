@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -45,7 +46,7 @@ class _CustomerNotificationsScreenState
           (notification.isDemoMessage && !booking.isSimulated)) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text(
+            content: NearFixCustomerText(
               'You are not authorized to access this conversation.',
             ),
             behavior: SnackBarBehavior.floating,
@@ -209,7 +210,7 @@ class _CustomerNotificationsScreenState
           color: AppTheme.darkNavy,
           size: 20,
         ),
-        tooltip: 'Back',
+        tooltip: context.customerLabel('Back'),
         onPressed: () {
           if (Navigator.of(context).canPop()) {
             Navigator.of(context).pop();
@@ -221,7 +222,7 @@ class _CustomerNotificationsScreenState
         },
       ),
       centerTitle: true,
-      title: const Text(
+      title: const NearFixCustomerText(
         'Notifications',
         style: TextStyle(
           color: AppTheme.darkNavy,
@@ -235,7 +236,7 @@ class _CustomerNotificationsScreenState
           onPressed: () {
             CustomerNotificationRepository.instance.markAllAsRead();
           },
-          child: const Text(
+          child: const NearFixCustomerText(
             'Mark All Read',
             style: TextStyle(
               color: Color(0xFFFE5800), // NearFix Orange
@@ -308,7 +309,7 @@ class _CustomerNotificationsScreenState
               : null,
         ),
         child: Center(
-          child: Text(
+          child: NearFixCustomerText(
             label,
             style: TextStyle(
               color: isSelected ? Colors.white : const Color(0xFF475569),
@@ -327,7 +328,7 @@ class _CustomerNotificationsScreenState
       padding: const EdgeInsets.only(left: 4, bottom: 4, top: 4),
       child: Row(
         children: [
-          Text(
+          NearFixCustomerText(
             title,
             style: const TextStyle(
               color: Color(0xFF64748B),
@@ -418,7 +419,9 @@ class _CustomerNotificationsScreenState
                         children: [
                           Expanded(
                             child: Text(
-                              notification.title,
+                              notification.primaryCategory == NotificationFilter.messages
+                                  ? notification.title
+                                  : context.customerLabel(notification.title),
                               style: TextStyle(
                                 color: AppTheme.darkNavy,
                                 fontSize: 14.5,
@@ -454,7 +457,9 @@ class _CustomerNotificationsScreenState
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        notification.description,
+                        notification.primaryCategory == NotificationFilter.messages
+                            ? notification.description
+                            : context.customerLabel(notification.description),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -471,7 +476,7 @@ class _CustomerNotificationsScreenState
                       if (notification.isDemoMessage)
                         const Padding(
                           padding: EdgeInsets.only(top: 4),
-                          child: Text(
+                          child: NearFixCustomerText(
                             'Demo message',
                             style: TextStyle(
                               color: Color(0xFF9A3412),
@@ -519,7 +524,7 @@ class _CustomerNotificationsScreenState
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                NearFixCustomerText(
                   'All caught up!',
                   style: TextStyle(
                     color: Color(0xFF14532D),
@@ -528,7 +533,7 @@ class _CustomerNotificationsScreenState
                   ),
                 ),
                 SizedBox(height: 1),
-                Text(
+                NearFixCustomerText(
                   'No unread notifications at this time.',
                   style: TextStyle(
                     color: Color(0xFF15803D),
@@ -564,7 +569,7 @@ class _CustomerNotificationsScreenState
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            const NearFixCustomerText(
               'No Notifications',
               style: TextStyle(
                 color: AppTheme.darkNavy,
@@ -573,7 +578,7 @@ class _CustomerNotificationsScreenState
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            const NearFixCustomerText(
               'You have no notifications matching this filter right now.',
               textAlign: TextAlign.center,
               style: TextStyle(

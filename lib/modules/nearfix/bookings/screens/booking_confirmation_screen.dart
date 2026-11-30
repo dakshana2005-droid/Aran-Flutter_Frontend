@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -213,7 +214,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     const SizedBox(height: 16),
 
                     // Sheet Title
-                    const Text(
+                    const NearFixCustomerText(
                       'Edit Services',
                       key: ValueKey('edit_services_sheet_title'),
                       style: TextStyle(
@@ -329,7 +330,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            child: const Text(
+                            child: const NearFixCustomerText(
                               'Cancel',
                               style: TextStyle(
                                 color: Color(0xFF475569),
@@ -364,7 +365,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                               ),
                               elevation: 0,
                             ),
-                            child: const Text(
+                            child: const NearFixCustomerText(
                               'Save',
                               style: TextStyle(
                                 color: Colors.white,
@@ -419,7 +420,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
-            title: const Text(
+            title: const NearFixCustomerText(
               'Review Service Selection',
               style: TextStyle(
                 color: AppTheme.darkNavy,
@@ -439,7 +440,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               TextButton(
                 key: const ValueKey('dialog_cancel_provider_change'),
                 onPressed: () => Navigator.of(dialogCtx).pop(false),
-                child: const Text(
+                child: const NearFixCustomerText(
                   'Cancel',
                   style: TextStyle(
                     color: Color(0xFF64748B),
@@ -456,7 +457,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Text(
+                child: const NearFixCustomerText(
                   'Review Selection',
                   style: TextStyle(
                     color: Colors.white,
@@ -538,7 +539,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(18),
             ),
-            title: const Text(
+            title: const NearFixCustomerText(
               'Location Coverage Notice',
               style: TextStyle(
                 color: AppTheme.darkNavy,
@@ -560,7 +561,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   Navigator.of(dialogCtx).pop();
                   _onChangeLocationTapped();
                 },
-                child: const Text('Edit Location'),
+                child: const NearFixCustomerText('Edit Location'),
               ),
               ElevatedButton(
                 onPressed: () {
@@ -573,7 +574,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                child: const Text(
+                child: const NearFixCustomerText(
                   'Change Provider',
                   style: TextStyle(color: Colors.white),
                 ),
@@ -640,7 +641,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Text(
+                  const NearFixCustomerText(
                     'Select Preferred Date & Time',
                     key: ValueKey('date_time_picker_title'),
                     style: TextStyle(
@@ -651,7 +652,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  const Text(
+                  const NearFixCustomerText(
                     'Choose your preferred window. The provider will review and confirm.',
                     style: TextStyle(
                       color: Color(0xFF64748B),
@@ -662,7 +663,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   const SizedBox(height: 18),
 
                   // Horizontal Date Strip
-                  const Text(
+                  const NearFixCustomerText(
                     'Preferred Date',
                     style: TextStyle(
                       color: AppTheme.darkNavy,
@@ -752,7 +753,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   const SizedBox(height: 18),
 
                   // Time Slots List
-                  const Text(
+                  const NearFixCustomerText(
                     'Preferred Time Slot',
                     style: TextStyle(
                       color: AppTheme.darkNavy,
@@ -837,7 +838,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                               borderRadius: BorderRadius.circular(14),
                             ),
                           ),
-                          child: const Text(
+                          child: const NearFixCustomerText(
                             'Cancel',
                             style: TextStyle(
                               color: Color(0xFF475569),
@@ -867,7 +868,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                             ),
                             elevation: 0,
                           ),
-                          child: const Text(
+                          child: const NearFixCustomerText(
                             'Apply',
                             style: TextStyle(
                               color: Colors.white,
@@ -909,7 +910,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     if (!hasServices && !hasOther) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select at least one service before booking.'),
+          content: NearFixCustomerText('Please select at least one service before booking.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -925,7 +926,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     if (!isFuture) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select a future date and time for your booking.'),
+          content: NearFixCustomerText('Please select a future date and time for your booking.'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -1013,7 +1014,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               ),
               const SizedBox(height: 16),
 
-              const Text(
+              const NearFixCustomerText(
                 'Booking Request Sent!',
                 style: TextStyle(
                   color: AppTheme.darkNavy,
@@ -1067,7 +1068,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: const Color(0xFFFED7AA)),
                 ),
-                child: const Text(
+                child: const NearFixCustomerText(
                   'Demo Mode: Booking request simulated',
                   style: TextStyle(
                     color: Color(0xFFC2410C),
@@ -1095,7 +1096,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                     ),
                     elevation: 0,
                   ),
-                  child: const Text(
+                  child: const NearFixCustomerText(
                     'Done',
                     style: TextStyle(
                       color: Colors.white,
@@ -1231,7 +1232,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
           ),
 
           // Centred Navy Title
-          const Text(
+          const NearFixCustomerText(
             'Booking Confirmation',
             style: TextStyle(
               color: AppTheme.darkNavy,
@@ -1249,7 +1250,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: const [
-        Text(
+        NearFixCustomerText(
           'Please confirm your booking',
           style: TextStyle(
             color: AppTheme.darkNavy,
@@ -1259,7 +1260,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
           ),
         ),
         SizedBox(height: 6),
-        Text(
+        NearFixCustomerText(
           'Review the details below before sending your booking request.',
           style: TextStyle(
             color: Color(0xFF64748B),
@@ -1394,7 +1395,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
-                child: Text(
+                child: NearFixCustomerText(
                   'Service Provider',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1407,7 +1408,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               InkWell(
                 key: const ValueKey('change_provider_button'),
                 onTap: _onChangeProviderTapped,
-                child: const Text(
+                child: const NearFixCustomerText(
                   'Change Provider',
                   style: TextStyle(
                     color: AppTheme.primaryOrange,
@@ -1529,7 +1530,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
-                child: Text(
+                child: NearFixCustomerText(
                   'Service Location',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1542,7 +1543,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               InkWell(
                 key: const ValueKey('change_location_button'),
                 onTap: _onChangeLocationTapped,
-                child: const Text(
+                child: const NearFixCustomerText(
                   'Change',
                   style: TextStyle(
                     color: AppTheme.primaryOrange,
@@ -1708,7 +1709,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
+                  const NearFixCustomerText(
                     'Scheduled Date & Time',
                     style: TextStyle(
                       color: AppTheme.darkNavy,
@@ -1804,7 +1805,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       strokeWidth: 2.5,
                     ),
                   )
-                : const Text(
+                : const NearFixCustomerText(
                     'Confirm Booking',
                     style: TextStyle(
                       color: Colors.white,

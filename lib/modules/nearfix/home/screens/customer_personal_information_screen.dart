@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -96,18 +97,18 @@ class _CustomerPersonalInformationScreenState
     final discard = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Discard unsaved changes?'),
-        content: const Text(
+        title: const NearFixCustomerText('Discard unsaved changes?'),
+        content: const NearFixCustomerText(
           'Your changes to this preview profile will be lost.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep editing'),
+            child: const NearFixCustomerText('Keep editing'),
           ),
           TextButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Discard changes'),
+            child: const NearFixCustomerText('Discard changes'),
           ),
         ],
       ),
@@ -135,7 +136,7 @@ class _CustomerPersonalInformationScreenState
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
+              const NearFixCustomerText(
                 'Change Profile Photo',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -168,7 +169,7 @@ class _CustomerPersonalInformationScreenState
               ),
               TextButton(
                 onPressed: () => Navigator.pop(sheetContext),
-                child: const Text('Cancel'),
+                child: const NearFixCustomerText('Cancel'),
               ),
             ],
           ),
@@ -216,14 +217,14 @@ class _CustomerPersonalInformationScreenState
           foregroundColor: iconColor,
           child: Icon(icon),
         ),
-        title: Text(
+        title: NearFixCustomerText(
           title,
           style: TextStyle(
             color: destructive ? iconColor : AppTheme.darkNavy,
             fontWeight: FontWeight.w700,
           ),
         ),
-        subtitle: Text(subtitle),
+        subtitle: NearFixCustomerText(subtitle),
       ),
     );
   }
@@ -232,21 +233,21 @@ class _CustomerPersonalInformationScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove Profile Photo?'),
-        content: const Text(
+        title: const NearFixCustomerText('Remove Profile Photo?'),
+        content: const NearFixCustomerText(
           'Are you sure you want to remove your profile photo?',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: const NearFixCustomerText('Cancel'),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFFB42318),
             ),
-            child: const Text('Remove'),
+            child: const NearFixCustomerText('Remove'),
           ),
         ],
       ),
@@ -331,7 +332,7 @@ class _CustomerPersonalInformationScreenState
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: NearFixCustomerText(message)));
   }
 
   @override
@@ -358,7 +359,7 @@ class _CustomerPersonalInformationScreenState
                           padding: EdgeInsets.symmetric(horizontal: 52),
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(
+                            child: NearFixCustomerText(
                               'Personal Information',
                               style: TextStyle(
                                 color: AppTheme.darkNavy,
@@ -371,7 +372,7 @@ class _CustomerPersonalInformationScreenState
                         Align(
                           alignment: Alignment.centerLeft,
                           child: IconButton(
-                            tooltip: 'Back',
+                            tooltip: context.customerLabel('Back'),
                             onPressed: _goBack,
                             icon: const Icon(Icons.arrow_back_rounded),
                             color: AppTheme.darkNavy,
@@ -418,7 +419,8 @@ class _CustomerPersonalInformationScreenState
                           const SizedBox(height: 24),
                           AppButton.gradient(
                             key: const ValueKey('customer_edit_save'),
-                            text: 'Save Changes',
+                            text: context.customerLabel('Save Changes'),
+                            fitText: true,
                             onPressed: _canSave ? _save : null,
                             borderRadius: BorderRadius.circular(14),
                           ),
@@ -428,7 +430,7 @@ class _CustomerPersonalInformationScreenState
                             style: TextButton.styleFrom(
                               foregroundColor: AppTheme.darkNavy,
                             ),
-                            child: const Text('Cancel'),
+                            child: const NearFixCustomerText('Cancel'),
                           ),
                         ],
                       ),
@@ -496,7 +498,7 @@ class _CustomerPersonalInformationScreenState
                   right: 0,
                   bottom: 0,
                   child: IconButton.filled(
-                    tooltip: 'Choose profile photo',
+                    tooltip: context.customerLabel('Choose profile photo'),
                     onPressed: _pickingPhoto ? null : _changePhoto,
                     style: IconButton.styleFrom(
                       backgroundColor: AppTheme.primaryOrange,
@@ -511,7 +513,7 @@ class _CustomerPersonalInformationScreenState
             const SizedBox(height: 8),
             TextButton(
               onPressed: _pickingPhoto ? null : _changePhoto,
-              child: const Text('Change Photo'),
+              child: const NearFixCustomerText('Change Photo'),
             ),
           ],
         ),
@@ -535,11 +537,11 @@ class _CustomerPersonalInformationScreenState
       onChanged: (_) => setState(() {}),
       style: const TextStyle(color: AppTheme.darkNavy),
       decoration: InputDecoration(
-        labelText: label,
+        labelText: context.customerLabel(label),
         prefixIcon: Icon(icon, color: AppTheme.darkNavy),
         filled: true,
         fillColor: Colors.white,
-        errorText: error,
+        errorText: error == null ? null : context.customerLabel(error),
         errorMaxLines: 2,
         border: OutlineInputBorder(borderRadius: radius),
         enabledBorder: OutlineInputBorder(

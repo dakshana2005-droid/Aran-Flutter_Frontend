@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -197,7 +198,7 @@ class CustomerNavigationDrawer extends StatelessWidget {
                   if (isDebugPreview)
                     const Padding(
                       padding: EdgeInsets.only(top: 8),
-                      child: Text(
+                      child: NearFixCustomerText(
                         'Frontend preview only · No account session',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -246,7 +247,7 @@ class CustomerNavigationDrawer extends StatelessWidget {
               const Spacer(),
               IconButton(
                 key: const ValueKey('customer_drawer_close'),
-                tooltip: 'Close navigation menu',
+                tooltip: context.customerLabel('Close navigation menu'),
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close_rounded),
                 color: AppTheme.darkNavy,
@@ -283,7 +284,7 @@ class CustomerNavigationDrawer extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
-                    const Text(
+                    const NearFixCustomerText(
                       'NearFix Customer Account',
                       style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
                     ),
@@ -310,7 +311,7 @@ class CustomerNavigationDrawer extends StatelessWidget {
               onPressed: () =>
                   _select(context, CustomerDrawerAction.viewProfile),
               icon: const Icon(Icons.account_circle_outlined, size: 18),
-              label: const Text('View Profile'),
+              label: const NearFixCustomerText('View Profile'),
               style: TextButton.styleFrom(
                 foregroundColor: AppTheme.primaryOrange,
                 visualDensity: VisualDensity.compact,
@@ -351,7 +352,7 @@ class CustomerNavigationDrawer extends StatelessWidget {
   Widget _sectionLabel(String label) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-      child: Text(
+      child: NearFixCustomerText(
         label,
         style: const TextStyle(
           color: Color(0xFF8490A0),
@@ -390,7 +391,7 @@ class CustomerNavigationDrawer extends StatelessWidget {
                 Icon(icon, size: 20, color: foregroundColor),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
+                  child: NearFixCustomerText(
                     label,
                     style: TextStyle(
                       color: foregroundColor,
