@@ -7,6 +7,7 @@ import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
 import 'package:aran/modules/aran/authentication/screens/create_account_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
+import 'package:aran/modules/aran/authentication/screens/terms_privacy_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 
@@ -352,7 +353,7 @@ void main() {
       expect(find.byTooltip('Hide Confirm Password'), findsOneWidget);
     });
 
-    testWidgets('toggles terms checkbox and displays pending legal notice on link tap', (
+    testWidgets('toggles terms checkbox and opens TermsPrivacyScreen on link tap', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestableCreateAccountScreen());
@@ -371,12 +372,10 @@ void main() {
 
       // Tap Terms & Privacy Policy link
       await tester.tap(find.text('Terms & Privacy Policy.'));
-      await tester.pump();
+      await tester.pumpAndSettle();
 
-      expect(
-        find.text('Terms & Privacy Policy content is pending official approval.'),
-        findsOneWidget,
-      );
+      expect(find.byType(TermsPrivacyScreen), findsOneWidget);
+      expect(find.text('Draft — Pending Approval'), findsOneWidget);
     });
 
     testWidgets(

@@ -15,6 +15,7 @@ import '../../modules/aran/authentication/screens/provider_approval_success_scre
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
 import '../../modules/aran/authentication/screens/reset_password_screen.dart';
 import '../../modules/aran/authentication/screens/role_selection_screen.dart';
+import '../../modules/aran/authentication/screens/terms_privacy_screen.dart';
 import '../../modules/aran/authentication/screens/verification_pending_screen.dart';
 import '../../modules/aran/authentication/services/password_recovery_service.dart';
 import '../../modules/aran/home/screens/aran_home_screen.dart';
@@ -65,6 +66,7 @@ class AppRoutes {
   static const String verificationPending = '/register/verification-pending';
   static const String providerApprovalSuccess =
       '/register/verification-approved';
+  static const String termsPrivacy = '/register/terms-privacy';
   static const String providerProfileOnboarding =
       '/onboarding/provider-profile';
   static const String nearfixHomePreview = '/debug/nearfix/home-preview';
@@ -222,6 +224,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         builder: (context, state) => ProviderApprovalSuccessScreen(
           session: state.extra as ProviderApprovalSession,
         ),
+      ),
+      GoRoute(
+        path: AppRoutes.termsPrivacy,
+        name: 'terms-privacy',
+        builder: (context, state) => const TermsPrivacyScreen(),
       ),
       GoRoute(
         path: AppRoutes.providerProfileOnboarding,

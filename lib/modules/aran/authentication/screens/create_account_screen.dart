@@ -11,6 +11,7 @@ import '../../../../core/utils/validators.dart';
 import '../../onboarding/models/provider_profile_draft.dart';
 import '../models/registration_draft.dart';
 import '../widgets/aran_logo.dart';
+import 'terms_privacy_screen.dart';
 
 enum _NicSide { front, back }
 
@@ -240,15 +241,16 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   }
 
   void _handleTermsLink() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Terms & Privacy Policy content is pending official approval.',
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(AppRoutes.termsPrivacy);
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => const TermsPrivacyScreen(),
         ),
-        duration: Duration(seconds: 2),
-      ),
-    );
+      );
+    }
   }
 
   void _handleRoleSelect(RegistrationRole role) {
