@@ -723,6 +723,10 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
             ? (_demoCustomerProfile?.name ?? 'Stefani')
             : 'Guest Customer · Demo',
         profileImageBytes: kDebugMode ? _demoCustomerProfile?.photoBytes : null,
+        profilePhotoRemoved:
+            kDebugMode && (_demoCustomerProfile?.photoRemoved ?? false),
+        previewEmail: kDebugMode ? _demoCustomerProfile?.email : null,
+        previewPhone: kDebugMode ? _demoCustomerProfile?.phoneNumber : null,
         onActionSelected: _handleCustomerDrawerAction,
       ),
       backgroundColor: const Color(

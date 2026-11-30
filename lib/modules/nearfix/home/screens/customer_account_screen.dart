@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../models/customer_demo_profile.dart';
-import '../widgets/web_photo_picker.dart';
+import 'customer_personal_information_screen.dart';
 import 'language_settings_screen.dart';
 
 class CustomerAccountScreen extends StatefulWidget {
@@ -45,31 +45,14 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   }
 
   Future<void> _editProfile() async {
-    final updated = await showModalBottomSheet<CustomerDemoProfile>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => _EditCustomerProfileSheet(profile: _profile),
+    final updated = await Navigator.of(context).push<CustomerDemoProfile>(
+      MaterialPageRoute<CustomerDemoProfile>(
+        builder: (_) => CustomerPersonalInformationScreen(profile: _profile),
+      ),
     );
-    if (updated != null && mounted) _updateProfile(updated);
-  }
-
-  Future<void> _chooseProfilePhoto() async {
-    if (!kIsWeb) {
-      _showNotice(
-        'Photo selection is unavailable on this device in the current preview.',
-      );
-      return;
-    }
-    try {
-      final bytes = await WebPhotoPicker.pickImage();
-      if (bytes == null || bytes.isEmpty || !mounted) return;
-      _updateProfile(_profile.copyWith(photoBytes: bytes));
-      _showNotice('Profile photo updated locally for this preview.');
-    } catch (_) {
-      _showNotice('Unable to open a local image in this browser.');
-    }
+    if (updated == null || !mounted) return;
+    _updateProfile(updated);
+    _showNotice('Changes saved locally for this preview.');
   }
 
   Future<void> _openSavedAddresses() async {
@@ -201,34 +184,27 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                  child: Row(
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      IconButton(
-                        key: const ValueKey('customer_account_back'),
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).maybePop(),
-                        icon: const Icon(Icons.arrow_back_rounded),
-                        color: AppTheme.darkNavy,
-                      ),
-                      const Expanded(
-                        child: Text(
-                          'My Account',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppTheme.darkNavy,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                          ),
+                      const Text(
+                        'My Account',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: AppTheme.darkNavy,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      IconButton(
-                        key: const ValueKey('customer_account_help'),
-                        tooltip: 'Help & Support',
-                        onPressed: () => _showNotice(
-                          'Help & Support is not available in this preview.',
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: IconButton(
+                          key: const ValueKey('customer_account_back'),
+                          tooltip: 'Back',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(Icons.arrow_back_rounded),
+                          color: AppTheme.darkNavy,
                         ),
-                        icon: const Icon(Icons.help_outline_rounded),
-                        color: AppTheme.darkNavy,
                       ),
                     ],
                   ),
@@ -380,7 +356,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                   child: IconButton(
                     key: const ValueKey('customer_account_change_photo'),
                     tooltip: 'Choose profile picture',
-                    onPressed: _chooseProfilePhoto,
+                    onPressed: _editProfile,
                     constraints: const BoxConstraints.tightFor(
                       width: 30,
                       height: 30,
@@ -467,6 +443,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   }
 
   Widget _buildProfileImage() {
+    if (_profile.photoRemoved) return _buildAvatarFallback();
     final bytes = _profile.photoBytes;
     if (bytes != null) {
       return Image.memory(
@@ -544,159 +521,6 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _EditCustomerProfileSheet extends StatefulWidget {
-  const _EditCustomerProfileSheet({required this.profile});
-
-  final CustomerDemoProfile profile;
-
-  @override
-  State<_EditCustomerProfileSheet> createState() =>
-      _EditCustomerProfileSheetState();
-}
-
-class _EditCustomerProfileSheetState extends State<_EditCustomerProfileSheet> {
-  late final TextEditingController _nameController;
-  late final TextEditingController _emailController;
-  late final TextEditingController _phoneController;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.profile.name);
-    _emailController = TextEditingController(text: widget.profile.email);
-    _phoneController = TextEditingController(text: widget.profile.phoneNumber);
-  }
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _emailController.dispose();
-    _phoneController.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final name = _nameController.text.trim();
-    final email = _emailController.text.trim();
-    final phone = _phoneController.text.trim();
-    if (name.isEmpty || !email.contains('@') || phone.isEmpty) {
-      setState(() => _error = 'Enter a name, valid email and phone number.');
-      return;
-    }
-    Navigator.of(context).pop(
-      widget.profile.copyWith(name: name, email: email, phoneNumber: phone),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
-        decoration: const BoxDecoration(
-          color: Color(0xFFFAF8F5),
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Edit Profile',
-                      style: TextStyle(
-                        color: AppTheme.darkNavy,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Close',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                  ),
-                ],
-              ),
-              _editField(
-                controller: _nameController,
-                label: 'Name',
-                key: const ValueKey('customer_edit_name'),
-              ),
-              const SizedBox(height: 10),
-              _editField(
-                controller: _emailController,
-                label: 'Email',
-                key: const ValueKey('customer_edit_email'),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 10),
-              _editField(
-                controller: _phoneController,
-                label: 'Phone Number',
-                key: const ValueKey('customer_edit_phone'),
-                keyboardType: TextInputType.phone,
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _error!,
-                  style: const TextStyle(
-                    color: Color(0xFFB42318),
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  key: const ValueKey('customer_edit_save'),
-                  onPressed: _save,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primaryOrange,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                  ),
-                  child: const Text('Save Changes'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _editField({
-    required Key key,
-    required TextEditingController controller,
-    required String label,
-    TextInputType? keyboardType,
-  }) {
-    return TextField(
-      key: key,
-      controller: controller,
-      keyboardType: keyboardType,
-      decoration: InputDecoration(
-        labelText: label,
-        filled: true,
-        fillColor: Colors.white,
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }

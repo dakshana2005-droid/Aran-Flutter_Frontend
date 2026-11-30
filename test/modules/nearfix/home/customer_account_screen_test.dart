@@ -1,10 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/nearfix/home/models/customer_demo_profile.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_account_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/customer_personal_information_screen.dart';
+import 'package:aran/shared/widgets/app_button.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/customer_navigation_drawer.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
@@ -158,16 +164,152 @@ void main() {
         find.byKey(const ValueKey('customer_account_edit_profile')),
       );
       await tester.pumpAndSettle();
+      expect(find.byType(CustomerPersonalInformationScreen), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('customer_edit_name')),
         'Stefani Demo',
       );
-      await tester.tap(find.byKey(const ValueKey('customer_edit_save')));
+      final save = find.byKey(const ValueKey('customer_edit_save'));
+      await tester.ensureVisible(save);
+      await tester.tap(save);
       await tester.pumpAndSettle();
 
       expect(find.text('Stefani Demo'), findsOneWidget);
       expect(updatedProfile?.name, 'Stefani Demo');
       expect(updatedProfile?.email, 'stefanimariya@gmail.com');
+
+      final personalInfo = find.byKey(
+        const ValueKey('customer_account_personal_info'),
+      );
+      await tester.ensureVisible(personalInfo);
+      await tester.tap(personalInfo);
+      await tester.pumpAndSettle();
+      final editor = tester.widget<CustomerPersonalInformationScreen>(
+        find.byType(CustomerPersonalInformationScreen),
+      );
+      expect(editor.profile, same(updatedProfile));
+    });
+
+    testWidgets('Personal Information shows the existing details and photo', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildAccountScreen());
+      final personalInfo = find.byKey(
+        const ValueKey('customer_account_personal_info'),
+      );
+      await tester.ensureVisible(personalInfo);
+      await tester.tap(personalInfo);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CustomerPersonalInformationScreen), findsOneWidget);
+      expect(find.text('Personal Information'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('customer_edit_name')))
+            .controller
+            ?.text,
+        'Stefani',
+      );
+      expect(find.text('+94 77 123 4567'), findsOneWidget);
+      expect(find.text('stefanimariya@gmail.com'), findsOneWidget);
+      final photo = tester.widget<Image>(
+        find.byKey(const ValueKey('customer_edit_photo')),
+      );
+      expect(photo.image, const AssetImage(CustomerDemoProfile.photoAssetPath));
+      expect(find.text('Change Photo'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+    });
+
+    testWidgets(
+      'validates edits and Cancel discards the draft on a small phone',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        var saves = 0;
+        await tester.pumpWidget(
+          buildAccountScreen(onProfileChanged: (_) => saves++),
+        );
+        await tester.tap(
+          find.byKey(const ValueKey('customer_account_edit_profile')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(CustomerPersonalInformationScreen), findsOneWidget);
+        expect(
+          tester.getCenter(find.text('Personal Information')).dx,
+          closeTo(160, 1),
+        );
+
+        final name = find.byKey(const ValueKey('customer_edit_name'));
+        final phone = find.byKey(const ValueKey('customer_edit_phone'));
+        final email = find.byKey(const ValueKey('customer_edit_email'));
+        final save = find.byKey(const ValueKey('customer_edit_save'));
+        await tester.enterText(name, ' ');
+        await tester.ensureVisible(phone);
+        await tester.enterText(phone, '+1 555 0100');
+        await tester.ensureVisible(email);
+        await tester.enterText(email, 'stefani@');
+        await tester.pumpAndSettle();
+
+        expect(find.text('Enter your full name.'), findsOneWidget);
+        expect(
+          find.text('Enter a valid Sri Lankan mobile number.'),
+          findsOneWidget,
+        );
+        expect(find.text('Enter a valid email address.'), findsOneWidget);
+        expect(tester.widget<AppButton>(save).onPressed, isNull);
+        expect(tester.takeException(), isNull);
+
+        await tester.ensureVisible(name);
+        await tester.enterText(name, 'Stefani Draft');
+        await tester.ensureVisible(phone);
+        await tester.enterText(phone, '077 765 4321');
+        await tester.ensureVisible(email);
+        await tester.enterText(email, 'stefani.demo@example.lk');
+        await tester.pumpAndSettle();
+        expect(tester.widget<AppButton>(save).onPressed, isNotNull);
+
+        final cancel = find.text('Cancel');
+        await tester.ensureVisible(cancel);
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+        expect(find.byType(CustomerAccountScreen), findsOneWidget);
+        expect(find.text('Stefani'), findsOneWidget);
+        expect(saves, 0);
+      },
+    );
+
+    testWidgets('system Back confirms before discarding unsaved changes', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildAccountScreen());
+      await tester.tap(
+        find.byKey(const ValueKey('customer_account_edit_profile')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('customer_edit_name')),
+        'Draft',
+      );
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard unsaved changes?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('Draft'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard changes'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+      expect(find.text('Stefani'), findsOneWidget);
     });
 
     testWidgets('Saved Addresses reuses the supplied address selector', (
@@ -250,6 +392,16 @@ void main() {
     testWidgets('profile changes synchronize to the navigation drawer', (
       tester,
     ) async {
+      const picker = MethodChannel('plugins.flutter.io/image_picker');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      final imageFile = File(CustomerDemoProfile.photoAssetPath).absolute;
+      final sources = <int>[];
+      messenger.setMockMethodCallHandler(picker, (call) async {
+        expect(call.method, 'pickImage');
+        sources.add(call.arguments['source'] as int);
+        return sources.length == 1 ? null : imageFile.path;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(picker, null));
       await tester.pumpWidget(buildHomePreview());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Profile'));
@@ -258,20 +410,176 @@ void main() {
         find.byKey(const ValueKey('customer_account_edit_profile')),
       );
       await tester.pumpAndSettle();
+      final editorPhoto = find.byKey(const ValueKey('customer_edit_photo'));
+      await tester.tap(find.text('Change Photo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change Profile Photo'), findsOneWidget);
+      await tester.tap(find.text('Choose from Gallery'));
+      await tester.pumpAndSettle();
+      expect(sources, [ImageSource.gallery.index]);
+      expect(
+        tester.widget<Image>(editorPhoto).image,
+        const AssetImage(CustomerDemoProfile.photoAssetPath),
+      );
+      await tester.tap(find.byTooltip('Choose profile photo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Change Profile Photo'), findsOneWidget);
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Take Photo'));
+        for (var attempt = 0; attempt < 100; attempt++) {
+          await tester.pump();
+          if (tester.widget<Image>(editorPhoto).image is MemoryImage) return;
+          await Future<void>.delayed(const Duration(milliseconds: 10));
+        }
+      });
+      expect(sources, [ImageSource.gallery.index, ImageSource.camera.index]);
+      final selectedPhoto = tester.widget<Image>(editorPhoto).image;
+      expect(selectedPhoto, isA<MemoryImage>());
       await tester.enterText(
         find.byKey(const ValueKey('customer_edit_name')),
         'Stefani Updated',
       );
-      await tester.tap(find.byKey(const ValueKey('customer_edit_save')));
+      await tester.enterText(
+        find.byKey(const ValueKey('customer_edit_phone')),
+        '076 123 4567',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('customer_edit_email')),
+        'stefani.updated@example.lk',
+      );
+      final save = find.byKey(const ValueKey('customer_edit_save'));
+      await tester.ensureVisible(save);
+      await tester.tap(save);
       await tester.pumpAndSettle();
+      expect(
+        find.text('Changes saved locally for this preview.'),
+        findsOneWidget,
+      );
+      expect(find.text('076 123 4567 (demo number)'), findsOneWidget);
+      expect(find.text('stefani.updated@example.lk'), findsOneWidget);
+      final accountPhoto = tester.widget<Image>(
+        find.byKey(const ValueKey('customer_account_profile_image')),
+      );
+      expect(accountPhoto.image, selectedPhoto);
       await tester.tap(find.byKey(const ValueKey('customer_account_back')));
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
       expect(find.text('Stefani Updated'), findsOneWidget);
+      expect(find.text('076 123 4567'), findsOneWidget);
+      expect(find.text('stefani.updated@example.lk'), findsOneWidget);
       expect(find.byType(CustomerNavigationDrawer), findsOneWidget);
+      final drawerPhoto = tester.widget<Image>(
+        find.byKey(const ValueKey('customer_drawer_profile_image')),
+      );
+      expect(drawerPhoto.image, selectedPhoto);
     });
+
+    testWidgets(
+      'photo removal stays in the draft until saved on a small phone',
+      (tester) async {
+        tester.view.physicalSize = const Size(320, 568);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final edit = find.byKey(
+          const ValueKey('customer_account_edit_profile'),
+        );
+        final editorPhoto = find.byKey(const ValueKey('customer_edit_photo'));
+        final editorAvatar = find.byKey(
+          const ValueKey('customer_edit_photo_fallback'),
+        );
+        final accountPhoto = find.byKey(
+          const ValueKey('customer_account_profile_image'),
+        );
+        final accountAvatar = find.byKey(
+          const ValueKey('customer_account_profile_fallback'),
+        );
+
+        await tester.pumpWidget(buildHomePreview());
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(edit);
+        await tester.tap(edit);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Choose profile photo'));
+        await tester.pumpAndSettle();
+        final sheet = find.byType(BottomSheet);
+        expect(find.text('Change Profile Photo'), findsOneWidget);
+        expect(find.text('Take Photo'), findsOneWidget);
+        expect(find.text('Choose from Gallery'), findsOneWidget);
+        expect(find.text('Remove Photo'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(
+          find.descendant(of: sheet, matching: find.text('Cancel')),
+        );
+        await tester.pumpAndSettle();
+        expect(editorPhoto, findsOneWidget);
+
+        Future<void> openRemoveDialog() async {
+          await tester.tap(find.text('Change Photo'));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Remove Photo'));
+          await tester.pumpAndSettle();
+          expect(find.text('Remove Profile Photo?'), findsOneWidget);
+          expect(
+            find.text('Are you sure you want to remove your profile photo?'),
+            findsOneWidget,
+          );
+        }
+
+        await openRemoveDialog();
+        await tester.tap(
+          find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.text('Cancel'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(editorPhoto, findsOneWidget);
+
+        await openRemoveDialog();
+        await tester.tap(find.text('Remove'));
+        await tester.pumpAndSettle();
+        expect(editorAvatar, findsOneWidget);
+        final cancel = find.text('Cancel');
+        await tester.ensureVisible(cancel);
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+        expect(accountPhoto, findsOneWidget);
+
+        await tester.ensureVisible(edit);
+        await tester.tap(edit);
+        await tester.pumpAndSettle();
+        await openRemoveDialog();
+        await tester.tap(find.text('Remove'));
+        await tester.pumpAndSettle();
+        final save = find.byKey(const ValueKey('customer_edit_save'));
+        await tester.ensureVisible(save);
+        await tester.tap(save);
+        await tester.pumpAndSettle();
+        expect(accountAvatar, findsOneWidget);
+        expect(find.text('Stefani'), findsOneWidget);
+
+        await tester.ensureVisible(edit);
+        await tester.tap(edit);
+        await tester.pumpAndSettle();
+        expect(editorAvatar, findsOneWidget);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('customer_account_back')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('home_menu_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('customer_drawer_profile_fallback')),
+          findsOneWidget,
+        );
+      },
+    );
 
     testWidgets('My Account remains scrollable on a small phone', (
       tester,
@@ -283,7 +591,12 @@ void main() {
 
       await tester.pumpWidget(buildAccountScreen());
       await tester.pumpAndSettle();
-      expect(find.text('My Account'), findsOneWidget);
+      final title = find.text('My Account');
+      final back = find.byIcon(Icons.arrow_back_rounded);
+      expect(tester.getCenter(title).dx, closeTo(160, 0.1));
+      expect(tester.getRect(back).right, lessThan(tester.getRect(title).left));
+      expect(find.byTooltip('Help & Support'), findsNothing);
+      expect(find.byIcon(Icons.help_outline_rounded), findsNothing);
       expect(
         find.byKey(const ValueKey('customer_account_logout')),
         findsOneWidget,

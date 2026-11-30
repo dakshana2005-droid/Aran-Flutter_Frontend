@@ -13,6 +13,7 @@ import 'package:aran/modules/nearfix/notifications/screens/customer_notification
 
 void main() {
   setUp(() {
+    BookingRepository.resetDemoState();
     CustomerNotificationRepository.instance.resetDemoState();
   });
 
@@ -128,6 +129,7 @@ void main() {
     testWidgets('Filtering: Bookings, Updates, and Reminders filter correctly',
         (WidgetTester tester) async {
       configureViewport(tester);
+      configureViewport(tester);
 
       await tester.pumpWidget(
         buildTestableApp(home: const CustomerNotificationsScreen()),
@@ -185,7 +187,7 @@ void main() {
         find.byKey(const ValueKey('unread_dot_notif_booking_confirmed')),
         findsOneWidget,
       );
-      expect(CustomerNotificationRepository.instance.unreadCount, equals(5));
+      expect(CustomerNotificationRepository.instance.unreadCount, equals(8));
 
       // Tap card
       await tester.tap(find.text('Booking Confirmed'));
@@ -196,7 +198,7 @@ void main() {
         find.byKey(const ValueKey('unread_dot_notif_booking_confirmed')),
         findsNothing,
       );
-      expect(CustomerNotificationRepository.instance.unreadCount, equals(4));
+      expect(CustomerNotificationRepository.instance.unreadCount, equals(7));
     });
 
     testWidgets(
@@ -207,7 +209,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(CustomerNotificationRepository.instance.unreadCount, equals(5));
+      expect(CustomerNotificationRepository.instance.unreadCount, equals(8));
       expect(find.text('All caught up!'), findsNothing);
 
       // Tap Mark All Read
@@ -288,12 +290,12 @@ void main() {
       await tester.pumpWidget(buildTestableApp());
       await tester.pumpAndSettle();
 
-      // Initial unread count is 5, badge displays '5'
+      // Five existing alerts plus three demo message notifications.
       expect(
         find.byKey(const ValueKey('home_notification_badge')),
         findsOneWidget,
       );
-      expect(find.text('5'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
 
       // Open Notifications Screen
       await tester.tap(find.byTooltip('Notifications'));
@@ -312,6 +314,95 @@ void main() {
         find.byKey(const ValueKey('home_notification_badge')),
         findsNothing,
       );
+    });
+
+    testWidgets('Demo messages appear in All and open their matching chats', (
+      tester,
+    ) async {
+      configureViewport(tester);
+      final repository = CustomerNotificationRepository.instance;
+      final messages = repository.getNotificationsForFilter(
+        NotificationFilter.messages,
+      );
+      expect(
+        messages.map((message) => (message.title, message.description, message.time)),
+        [
+          ('Ravi AC Service', 'Hi! I will arrive at your location by 10:30 AM.', '9:45 AM'),
+          ('Priyantha Painters', 'I have sent the updated quotation. Please check it.', '9:20 AM'),
+          ('Kandy Cool Tech', 'Can you confirm your service address?', '8:30 AM'),
+        ],
+      );
+
+      await tester.pumpWidget(buildTestableApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pumpAndSettle();
+      expect(find.text('Demo message'), findsNWidgets(3));
+
+      await tester.tap(find.byKey(const ValueKey('filter_messages')));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.chat_bubble_outline_rounded), findsNWidgets(3));
+      expect(find.text('Booking Confirmed'), findsNothing);
+
+      for (final message in messages) {
+        final unreadDot = find.byKey(ValueKey('unread_dot_${message.id}'));
+        expect(unreadDot, findsOneWidget);
+        expect(find.text(message.time), findsOneWidget);
+        await tester.tap(find.text(message.title));
+        await tester.pumpAndSettle();
+        final chat = tester.widget<CustomerBookingChatScreen>(
+          find.byType(CustomerBookingChatScreen),
+        );
+        expect(chat.booking?.id ?? chat.bookingId, message.bookingId);
+        expect(find.text(message.description), findsOneWidget);
+        expect(find.text('Demo message · ${message.time}'), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('chat_back_button')));
+        await tester.pumpAndSettle();
+        expect(unreadDot, findsNothing);
+      }
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('home_notification_badge')),
+          matching: find.text('5'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pumpAndSettle();
+      expect(find.text('Demo message'), findsNWidgets(3));
+      expect(repository.unreadCount, 5);
+    });
+
+    testWidgets('Messages fits a compact viewport and has a true empty state', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = CustomerNotificationRepository.instance;
+      await tester.pumpWidget(
+        buildTestableApp(home: const CustomerNotificationsScreen()),
+      );
+      await tester.pumpAndSettle();
+      final messagesFilter = find.byKey(const ValueKey('filter_messages'));
+      await tester.ensureVisible(messagesFilter);
+      await tester.tap(messagesFilter);
+      await tester.pumpAndSettle();
+      expect(find.text('Ravi AC Service'), findsOneWidget);
+      expect(find.text('Booking Confirmed'), findsNothing);
+      expect(tester.takeException(), isNull);
+
+      repository.setNotifications(
+        repository.notifications.where((notification) =>
+            !notification.matchesFilter(NotificationFilter.messages)).toList(),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('No Notifications'), findsOneWidget);
+      expect(repository.notifications, isNotEmpty);
     });
 
     testWidgets(
@@ -428,6 +519,15 @@ void main() {
         providerName: 'Unauthorized Provider',
       );
       expect(result, isNull);
+      expect(
+        CustomerNotificationRepository.instance.notifyProviderMessage(
+          bookingId: 'missing-booking',
+          messageId: 'msg_missing_booking',
+          messageText: 'This message has no valid conversation.',
+          time: '11:15 AM',
+        ),
+        isNull,
+      );
 
       // If a message notification directly exists for an unauthorized booking,
       // tapping it shows an authorization warning SnackBar and does not open chat.
@@ -485,7 +585,7 @@ void main() {
       expect(notif, isNotNull);
       expect(
         CustomerNotificationRepository.instance.unreadCount,
-        equals(6), // 5 initial + 1 new message
+        equals(9), // 8 initial + 1 new message
       );
 
       await tester.pumpWidget(
@@ -503,7 +603,7 @@ void main() {
       // Unread count decremented and notification marked as read
       expect(
         CustomerNotificationRepository.instance.unreadCount,
-        equals(5),
+        equals(7),
       );
     });
 
@@ -521,7 +621,7 @@ void main() {
       );
       expect(
         CustomerNotificationRepository.instance.unreadCount,
-        equals(6),
+        equals(9),
       );
 
       // Open CustomerBookingChatScreen directly
@@ -535,7 +635,7 @@ void main() {
       // Message notifications for NF-88242 are automatically synchronized to read
       expect(
         CustomerNotificationRepository.instance.unreadCount,
-        equals(5),
+        equals(7),
       );
     });
   });

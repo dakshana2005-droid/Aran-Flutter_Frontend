@@ -6,6 +6,7 @@ class CustomerDemoProfile {
     required this.email,
     required this.phoneNumber,
     this.photoBytes,
+    this.photoRemoved = false,
   });
 
   static const String photoAssetPath =
@@ -21,18 +22,22 @@ class CustomerDemoProfile {
   final String email;
   final String phoneNumber;
   final Uint8List? photoBytes;
+  final bool photoRemoved;
 
   CustomerDemoProfile copyWith({
     String? name,
     String? email,
     String? phoneNumber,
     Uint8List? photoBytes,
+    bool? photoRemoved,
   }) {
+    final removed = photoRemoved ?? (photoBytes == null && this.photoRemoved);
     return CustomerDemoProfile(
       name: name ?? this.name,
       email: email ?? this.email,
       phoneNumber: phoneNumber ?? this.phoneNumber,
-      photoBytes: photoBytes ?? this.photoBytes,
+      photoBytes: removed ? null : (photoBytes ?? this.photoBytes),
+      photoRemoved: removed,
     );
   }
 }

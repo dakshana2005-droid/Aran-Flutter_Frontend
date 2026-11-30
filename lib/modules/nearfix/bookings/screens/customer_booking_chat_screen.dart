@@ -13,12 +13,14 @@ class ChatMessageItem {
     required this.text,
     required this.isCustomer,
     required this.timeString,
+    this.isDemo = false,
   });
 
   final String id;
   final String text;
   final bool isCustomer;
   final String timeString;
+  final bool isDemo;
 }
 
 /// Customer-side Booking Chat Screen (Image 1 reference).
@@ -111,6 +113,15 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
         : _booking.category;
 
     _messages = [
+      for (final notification in CustomerNotificationRepository.instance
+          .demoMessagesForBooking(_booking))
+        ChatMessageItem(
+          id: notification.id,
+          text: notification.description,
+          isCustomer: false,
+          timeString: notification.time,
+          isDemo: true,
+        ),
       ChatMessageItem(
         id: 'msg_01',
         text:
@@ -592,7 +603,9 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  message.timeString,
+                  message.isDemo
+                      ? 'Demo message · ${message.timeString}'
+                      : message.timeString,
                   style: TextStyle(
                     color: isCustomer
                         ? const Color(0xFFC2410C).withAlpha(180)
