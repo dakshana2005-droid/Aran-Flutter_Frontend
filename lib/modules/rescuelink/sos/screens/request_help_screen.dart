@@ -3,6 +3,9 @@ import 'package:flutter/services.dart';
 
 import 'package:aran/core/constants/app_constants.dart';
 
+import '../../../../l10n/rescuelink_localizations.dart';
+import '../../home/models/rescue_user_profile_model.dart';
+import '../../home/repositories/rescue_profile_repository.dart';
 import '../../home/screens/rescuelink_home_screen.dart'
     show RescueLinkHomeScreen;
 import '../models/rescue_request_model.dart';
@@ -32,6 +35,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   Uint8List? _photoBytes;
   bool _cameraOpening = false;
   bool _isSubmitting = false;
+  bool _isSubmitted = false;
 
   @visibleForTesting
   set photoBytesForTesting(Uint8List? bytes) {
@@ -104,6 +108,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   }
 
   bool get _hasUnsavedData {
+    if (_isSubmitted) return false;
     return _locationController.text.trim().isNotEmpty ||
         _descriptionController.text.trim().isNotEmpty ||
         _phoneController.text.trim().isNotEmpty ||
@@ -180,7 +185,8 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     } else {
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          builder: (context) => const RescueLinkHomeScreen(),
+          settings: const RouteSettings(name: '/rescuelink-home'),
+          builder: (context) => const RescueLinkHomeScreen(initialIndex: 0),
         ),
       );
     }
@@ -203,6 +209,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _phoneError = null;
     });
 
+    final l10n = RescueLinkLocalizations.of(context);
     final locationText = _locationController.text.trim();
     final phoneText = _phoneController.text.trim();
 
@@ -210,17 +217,17 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
     // 1. Required field validation: Location
     if (locationText.isEmpty) {
-      _locationError = 'Location is required. Please enter your location or landmark.';
+      _locationError = l10n.pleaseEnterLocation;
       hasError = true;
     }
 
     // 2. Required field validation: Contact Number (+94 9 digits)
-    final phoneValidationError = _validateContactNumber(phoneText);
+    final phoneValidationError = _validateContactNumber(phoneText, l10n);
     if (phoneValidationError != null) {
       _phoneError = phoneValidationError;
       hasError = true;
     } else if (phoneText.isEmpty) {
-      _phoneError = 'Contact number is required so rescue teams can reach you.';
+      _phoneError = l10n.pleaseEnterValidPhone;
       hasError = true;
     }
 
@@ -249,11 +256,38 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     RescueRequestRepository.instance.addRequest(request);
 
     // 4. Navigate to Request Details Screen (full-page screen, NOT Thank You sheet)
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
+    final completed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        settings: const RouteSettings(name: '/request-details'),
         builder: (context) => RequestDetailsScreen(request: request),
       ),
     );
+
+    if (!mounted) return;
+
+    if (completed == true) {
+      _isSubmitted = true;
+      _locationController.clear();
+      _descriptionController.clear();
+      _phoneController.clear();
+      _photoBytes = null;
+      _locationError = null;
+      _phoneError = null;
+
+      RescueLinkHomeScreen.selectTab(0);
+
+      if (Navigator.of(context).canPop()) {
+        Navigator.of(context).pop();
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/rescuelink-home'),
+            builder: (context) => const RescueLinkHomeScreen(initialIndex: 0),
+          ),
+        );
+      }
+      return;
+    }
 
     if (mounted) {
       setState(() {
@@ -268,101 +302,130 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: RescueLinkColors.background,
-      resizeToAvoidBottomInset: true,
-      // Strictly NO bottom navigation bar on Request Help screen
-      bottomNavigationBar: null,
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(
-              children: [
-                _header(),
+    return ValueListenableBuilder<RescueUserProfileModel>(
+      valueListenable: RescueProfileRepository.instance.profileNotifier,
+      builder: (context, profile, _) {
+        final l10n =
+            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const ClampingScrollPhysics(),
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _heroBanner(),
+        return PopScope(
+          canPop: !_hasUnsavedData,
+          onPopInvokedWithResult: (didPop, result) async {
+            if (didPop) return;
+            final shouldLeave = await _confirmLeaveWithoutSending();
+            if (shouldLeave && context.mounted) {
+              _isSubmitted = true;
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: '/rescuelink-home'),
+                    builder: (context) =>
+                        const RescueLinkHomeScreen(initialIndex: 0),
+                  ),
+                );
+              }
+            }
+          },
+          child: Scaffold(
+            backgroundColor: RescueLinkColors.background,
+            resizeToAvoidBottomInset: true,
+            // Strictly NO bottom navigation bar on Request Help screen
+            bottomNavigationBar: null,
+            body: SafeArea(
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Column(
+                    children: [
+                      _header(),
 
-                        const SizedBox(height: 16),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: const ClampingScrollPhysics(),
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _heroBanner(l10n),
 
-                        _sectionTitle(
-                          'Emergency Type',
-                          Icons.emergency_rounded,
-                          subtitle: 'Select the type of assistance you need.',
+                              const SizedBox(height: 16),
+
+                              _sectionTitle(
+                                l10n.emergencyTypeLabel,
+                                Icons.emergency_rounded,
+                                subtitle: l10n.selectEmergencyTypeHelper,
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              _emergencyGrid(l10n),
+
+                              const SizedBox(height: 16),
+
+                              _sectionTitle(
+                                l10n.yourLocationLabel,
+                                Icons.location_on_rounded,
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              _locationField(l10n),
+
+                              const SizedBox(height: 16),
+
+                              _sectionTitle(
+                                l10n.describeNeedLabel,
+                                Icons.description_outlined,
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              _descriptionWithVoice(l10n),
+
+                              const SizedBox(height: 16),
+
+                              _sectionTitle(
+                                l10n.contactNumberLabel,
+                                Icons.call_rounded,
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              _contactField(l10n),
+
+                              const SizedBox(height: 16),
+
+                              _sectionTitle(
+                                l10n.addPhotoOptional,
+                                Icons.image_outlined,
+                              ),
+
+                              const SizedBox(height: 8),
+
+                              _photoButton(l10n),
+
+                              const SizedBox(height: 18),
+
+                              _submitButton(l10n),
+
+                              const SizedBox(height: 16),
+                            ],
+                          ),
                         ),
-
-                        const SizedBox(height: 8),
-
-                        _emergencyGrid(),
-
-                        const SizedBox(height: 16),
-
-                        _sectionTitle(
-                          'Your Location',
-                          Icons.location_on_rounded,
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        _locationField(),
-
-                        const SizedBox(height: 16),
-
-                        _sectionTitle(
-                          'Describe Your Need',
-                          Icons.description_outlined,
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        _descriptionWithVoice(),
-
-                        const SizedBox(height: 16),
-
-                        _sectionTitle(
-                          'Contact Number',
-                          Icons.call_rounded,
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        _contactField(),
-
-                        const SizedBox(height: 16),
-
-                        _sectionTitle(
-                          'Add Photo (Optional)',
-                          Icons.image_outlined,
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        _photoButton(),
-
-                        const SizedBox(height: 18),
-
-                        _submitButton(),
-
-                        const SizedBox(height: 16),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -446,15 +509,15 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // REQUEST HELP BANNER
   // ========================================
 
-  Widget _heroBanner() {
+  Widget _heroBanner(RescueLinkLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 3),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Text(
-            'Request Help',
-            style: TextStyle(
+            l10n.requestHelpHeading,
+            style: const TextStyle(
               fontSize: 27,
               fontWeight: FontWeight.w900,
               height: 1.15,
@@ -465,12 +528,11 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
         const SizedBox(height: 5),
 
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 3),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3),
           child: Text(
-            'Provide the details of your\n'
-            'emergency request.',
-            style: TextStyle(
+            l10n.requestHelpSubheading,
+            style: const TextStyle(
               fontSize: 13,
               height: 1.4,
               color: RescueLinkColors.navy,
@@ -557,8 +619,13 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // EMERGENCY CARD
   // ========================================
 
-  Widget _emergencyCard(String title, IconData icon, {required double height}) {
-    final selected = _selectedEmergency == title;
+  Widget _emergencyCard(
+    String categoryKey,
+    String displayTitle,
+    IconData icon, {
+    required double height,
+  }) {
+    final selected = _selectedEmergency == categoryKey;
 
     return Material(
       color: selected ? RescueLinkColors.lightMint : RescueLinkColors.surface,
@@ -567,7 +634,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         borderRadius: BorderRadius.circular(12),
         onTap: () {
           setState(() {
-            _selectedEmergency = title;
+            _selectedEmergency = categoryKey;
           });
         },
         child: Container(
@@ -589,14 +656,17 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                   children: [
                     Icon(icon, size: 24, color: RescueLinkColors.teal),
                     const SizedBox(height: 3),
-                    Text(
-                      title,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: RescueLinkColors.navy,
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        displayTitle,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: RescueLinkColors.navy,
+                        ),
                       ),
                     ),
                   ],
@@ -624,18 +694,24 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // EMERGENCY GRID
   // ========================================
 
-  Widget _emergencyGrid() {
+  Widget _emergencyGrid(RescueLinkLocalizations l10n) {
     return Column(
       children: [
         Row(
           children: [
             Expanded(
-              child: _emergencyCard('Flood', Icons.waves_rounded, height: 82),
+              child: _emergencyCard(
+                'Flood',
+                l10n.emergencyCategory('Flood'),
+                Icons.waves_rounded,
+                height: 82,
+              ),
             ),
             const SizedBox(width: 7),
             Expanded(
               child: _emergencyCard(
                 'Landslide',
+                l10n.emergencyCategory('Landslide'),
                 Icons.terrain_rounded,
                 height: 82,
               ),
@@ -644,6 +720,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             Expanded(
               child: _emergencyCard(
                 'Fire',
+                l10n.emergencyCategory('Fire'),
                 Icons.local_fire_department_rounded,
                 height: 82,
               ),
@@ -652,6 +729,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             Expanded(
               child: _emergencyCard(
                 'Medical',
+                l10n.emergencyCategory('Medical'),
                 Icons.medical_services_rounded,
                 height: 82,
               ),
@@ -666,6 +744,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             Expanded(
               child: _emergencyCard(
                 'Food & Water',
+                l10n.emergencyCategory('Food & Water'),
                 Icons.restaurant_rounded,
                 height: 64,
               ),
@@ -674,6 +753,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             Expanded(
               child: _emergencyCard(
                 'Other',
+                l10n.emergencyCategory('Other'),
                 Icons.more_horiz_rounded,
                 height: 64,
               ),
@@ -712,7 +792,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // LOCATION FIELD (WITH VALIDATION)
   // ========================================
 
-  Widget _locationField() {
+  Widget _locationField(RescueLinkLocalizations l10n) {
     final hasError = _locationError != null;
 
     return Column(
@@ -729,7 +809,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             }
           },
           style: const TextStyle(fontSize: 13, color: RescueLinkColors.navy),
-          decoration: _fieldStyle('Enter location, village or landmark').copyWith(
+          decoration: _fieldStyle(l10n.yourLocationHint).copyWith(
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
@@ -750,7 +830,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
               color: Color(0xFF66758D),
             ),
             suffixIcon: IconButton(
-              tooltip: 'GPS location',
+              tooltip: l10n.useGpsLocation,
               onPressed: () {
                 _message(
                   'GPS is not connected yet. '
@@ -799,7 +879,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // DESCRIPTION + VOICE RECORDING
   // ========================================
 
-  Widget _descriptionWithVoice() {
+  Widget _descriptionWithVoice(RescueLinkLocalizations l10n) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -821,9 +901,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
               setState(() {});
             },
             style: const TextStyle(fontSize: 13, color: RescueLinkColors.navy),
-            decoration: const InputDecoration(
-              hintText: 'Type your situation and the help you need...',
-              hintStyle: TextStyle(color: Color(0xFF66758D), fontSize: 12.5),
+            decoration: InputDecoration(
+              hintText: l10n.describeNeedHint,
+              hintStyle: const TextStyle(color: Color(0xFF66758D), fontSize: 12.5),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -845,23 +925,26 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // CONTACT NUMBER
   // ========================================
 
-  String? _validateContactNumber(String text) {
+  String? _validateContactNumber(
+    String text,
+    RescueLinkLocalizations l10n,
+  ) {
     final cleaned = text.trim();
     if (cleaned.isEmpty) {
       return null;
     }
     if (!cleaned.startsWith('7')) {
-      return 'Mobile number must start with 7 (e.g. 7XXXXXXXX)';
+      return l10n.pleaseEnterValidPhone;
     }
     if (cleaned.length < 9) {
-      final remaining = 9 - cleaned.length;
-      return 'Enter 9 digits total ($remaining more needed)';
+      return l10n.pleaseEnterValidPhone;
     }
     return null;
   }
 
-  Widget _contactField() {
-    final errorText = _phoneError ?? _validateContactNumber(_phoneController.text);
+  Widget _contactField(RescueLinkLocalizations l10n) {
+    final errorText =
+        _phoneError ?? _validateContactNumber(_phoneController.text, l10n);
     final hasError = errorText != null;
 
     return Column(
@@ -921,15 +1004,15 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                     fontSize: 13,
                     color: RescueLinkColors.navy,
                   ),
-                  decoration: const InputDecoration(
-                    hintText: 'Enter your mobile number',
-                    hintStyle: TextStyle(
+                  decoration: InputDecoration(
+                    hintText: l10n.contactNumberHint,
+                    hintStyle: const TextStyle(
                       fontSize: 12,
                       color: Color(0xFF66758D),
                     ),
                     border: InputBorder.none,
                     isDense: true,
-                    contentPadding: EdgeInsets.symmetric(
+                    contentPadding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 14,
                     ),
@@ -973,7 +1056,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // CAMERA + PHOTO PREVIEW
   // ========================================
 
-  Widget _photoButton() {
+  Widget _photoButton(RescueLinkLocalizations l10n) {
     if (_photoBytes != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1000,9 +1083,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                     Icons.camera_alt_outlined,
                     color: RescueLinkColors.teal,
                   ),
-                  label: const Text(
-                    'Retake',
-                    style: TextStyle(color: RescueLinkColors.navy),
+                  label: Text(
+                    l10n.retakePhoto,
+                    style: const TextStyle(color: RescueLinkColors.navy),
                   ),
                 ),
               ),
@@ -1020,9 +1103,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                           });
                         },
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
-                  label: const Text(
-                    'Remove',
-                    style: TextStyle(color: Colors.red),
+                  label: Text(
+                    l10n.removePhoto,
+                    style: const TextStyle(color: Colors.red),
                   ),
                 ),
               ),
@@ -1047,18 +1130,18 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         ),
         child: _cameraOpening
             ? const CircularProgressIndicator(color: RescueLinkColors.teal)
-            : const Column(
+            : Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.add_a_photo_outlined,
                     size: 29,
                     color: RescueLinkColors.teal,
                   ),
-                  SizedBox(height: 3),
+                  const SizedBox(height: 3),
                   Text(
-                    'Take a Photo',
-                    style: TextStyle(
+                    l10n.takePhoto,
+                    style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w900,
                       color: RescueLinkColors.navy,
@@ -1074,7 +1157,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // SUBMIT REQUEST BUTTON
   // ========================================
 
-  Widget _submitButton() {
+  Widget _submitButton(RescueLinkLocalizations l10n) {
     return SizedBox(
       width: double.infinity,
       height: 54,
@@ -1098,7 +1181,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
               )
             : const Icon(Icons.send_rounded, size: 24),
         label: Text(
-          _isSubmitting ? 'Processing...' : 'Submit Request',
+          _isSubmitting ? l10n.submittingButton : l10n.submitRequestButton,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
         ),
       ),

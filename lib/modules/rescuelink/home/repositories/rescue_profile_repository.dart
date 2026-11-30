@@ -25,6 +25,11 @@ class RescueProfileRepository {
     profileNotifier.value = updated;
   }
 
+  /// Sets preferred language and notifies listeners.
+  void setLanguage(String lang) {
+    updateProfile(_profile.copyWith(preferredLanguage: lang));
+  }
+
   /// Resets profile to defaults (e.g. on test teardown or logout).
   void reset() {
     _profile = const RescueUserProfileModel();
