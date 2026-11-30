@@ -201,7 +201,9 @@ void main() {
 
       await tester.tap(find.text('Profile'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('customer_account_logout')));
+      final logout = find.byKey(const ValueKey('customer_account_logout'));
+      await tester.ensureVisible(logout);
+      await tester.tap(logout);
       await tester.pumpAndSettle();
       expect(find.text('Exit Customer Preview?'), findsOneWidget);
       expect(
@@ -215,7 +217,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(CustomerAccountScreen), findsOneWidget);
 
-      await tester.tap(find.byKey(const ValueKey('customer_account_logout')));
+      await tester.ensureVisible(logout);
+      await tester.tap(logout);
       await tester.pumpAndSettle();
       await tester.tap(
         find.byKey(const ValueKey('customer_drawer_logout_confirm')),
@@ -303,14 +306,17 @@ void main() {
           findsOneWidget,
         );
         await tester.pump(const Duration(seconds: 3));
+        await tester.pumpAndSettle();
 
-        await tester.tap(
-          find.byKey(const ValueKey('customer_account_notifications')),
+        final notifications = find.byKey(
+          const ValueKey('customer_account_notifications'),
         );
+        await tester.ensureVisible(notifications);
+        await tester.tap(notifications);
         await tester.pumpAndSettle();
         expect(
-          find.textContaining(
-            'Customer notification preferences are not available',
+          find.text(
+            'Customer notification preferences are not available in this preview.',
           ),
           findsOneWidget,
         );

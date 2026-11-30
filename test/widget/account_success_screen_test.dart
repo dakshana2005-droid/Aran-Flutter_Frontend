@@ -6,7 +6,9 @@ import 'package:aran/modules/aran/authentication/models/registration_draft.dart'
 import 'package:aran/modules/aran/authentication/screens/account_success_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/role_selection_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
+import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import 'package:aran/modules/nearfix/service_discovery/screens/choose_service_screen.dart';
 import 'package:aran/modules/nearfix/service_discovery/screens/set_location_screen.dart';
 import 'package:aran/modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
@@ -115,6 +117,12 @@ void main() {
       // Preview banner is NOT displayed on genuine creation
       expect(find.text('UI Preview — Account not created'), findsNothing);
       expect(find.text('Account Created\nSuccessfully!'), findsOneWidget);
+      expect(
+        find.text(
+          'Your ARAN account has been created.\nYou can now explore the app.',
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('triggers onGoHome callback when button is tapped', (
@@ -135,7 +143,7 @@ void main() {
     });
 
     testWidgets(
-      'displays truthful Customer pending destination message when onGoHome is omitted',
+      'customer preview without a preview destination stays on confirmation',
       (tester) async {
         await tester.pumpWidget(
           buildTestableAccountSuccessScreen(draft: sampleCustomerDraft),
@@ -144,12 +152,13 @@ void main() {
         final button = find.byKey(const Key('account_success_home_button'));
         await tester.ensureVisible(button);
         await tester.tap(button);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
         expect(
-          find.text('ARAN Home is pending implementation in upcoming phase.'),
+          find.text('ARAN Home is unavailable from registration preview.'),
           findsOneWidget,
         );
+        expect(find.byType(AranHomeScreen), findsNothing);
       },
     );
 
@@ -164,7 +173,9 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('UI Preview — Account not created'), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('account_success_home_button')));
+        final button = find.byKey(const Key('account_success_home_button'));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
         await tester.pumpAndSettle();
 
         expect(find.byType(NearfixHomeScreen), findsOneWidget);
@@ -190,7 +201,7 @@ void main() {
       },
     );
 
-    testWidgets('provider success action does not navigate to Customer Home', (
+    testWidgets('provider preview cannot open either NearFix destination', (
       tester,
     ) async {
       final router = createRouter(initialLocation: AppRoutes.roleSelection);
@@ -200,13 +211,17 @@ void main() {
       router.push(AppRoutes.accountSuccess, extra: sampleProviderDraft);
       await tester.pumpAndSettle();
       expect(find.text('Go to Provider Dashboard'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('account_success_home_button')));
+      final button = find.byKey(const Key('account_success_home_button'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
       await tester.pump();
 
       expect(find.byType(NearfixHomeScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsNothing);
+      expect(find.byType(AranHomeScreen), findsNothing);
       expect(
         find.text(
-          'Provider Dashboard is pending implementation in upcoming phase.',
+          'Provider Dashboard is unavailable from registration preview.',
         ),
         findsOneWidget,
       );
@@ -232,7 +247,7 @@ void main() {
     );
 
     testWidgets(
-      'displays truthful Service Provider pending destination message when onGoHome is omitted',
+      'provider preview without a preview destination stays on confirmation',
       (tester) async {
         await tester.pumpWidget(
           buildTestableAccountSuccessScreen(draft: sampleProviderDraft),
@@ -241,16 +256,40 @@ void main() {
         final button = find.byKey(const Key('account_success_home_button'));
         await tester.ensureVisible(button);
         await tester.tap(button);
-        await tester.pump();
+        await tester.pumpAndSettle();
 
+        expect(find.byType(AranHomeScreen), findsNothing);
         expect(
-          find.text(
-            'Provider Dashboard is pending implementation in upcoming phase.',
-          ),
+          find.text('Provider Dashboard is unavailable from registration preview.'),
           findsOneWidget,
         );
       },
     );
+
+    for (final draft in [sampleCustomerDraft, sampleProviderDraft]) {
+      testWidgets(
+        'genuine ${draft.selectedRole} confirmation opens ARAN Home',
+        (tester) async {
+          await tester.pumpWidget(
+            buildTestableAccountSuccessScreen(
+              draft: draft,
+              isGenuineCreation: true,
+            ),
+          );
+
+          final button = find.byKey(const Key('account_success_home_button'));
+          expect(find.text('Go to ARAN Home'), findsOneWidget);
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AccountSuccessScreen), findsNothing);
+          final home = tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
+          expect(home.draft?.role, draft.role);
+          expect(home.draft?.password, isEmpty);
+        },
+      );
+    }
 
     testWidgets('back navigation behaves safely in preview mode', (
       tester,

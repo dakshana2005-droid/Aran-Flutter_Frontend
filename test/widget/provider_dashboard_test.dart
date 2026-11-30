@@ -110,7 +110,7 @@ void main() {
       expect(find.text('NEW'), findsOneWidget);
 
       expect(find.text('Active Jobs'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
       expect(find.text('ACTIVE'), findsOneWidget);
 
       expect(find.text('Ratings & Reviews'), findsOneWidget);
@@ -132,7 +132,7 @@ void main() {
 
       // 5. Verify Upcoming Today Section
       expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('No upcoming jobs today'), findsOneWidget);
 
       // 6. Verify Bottom Navigation Bar
       expect(find.text('Home'), findsOneWidget);
@@ -237,7 +237,7 @@ void main() {
 
       // Upcoming Today should remain visible and accessible
       expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('AC Service'), findsOneWidget);
+      expect(find.text('No upcoming jobs today'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -1530,6 +1530,11 @@ void main() {
       expect(find.text('Light Installation'), findsOneWidget);
       expect(find.text('AC Service'), findsOneWidget);
 
+      // Complete Tap Repair so the provider can accept Light Installation under one-active-booking rule
+      BookingRepository.startJob('req_tap_repair', providerId: 'ravi_ac_01');
+      BookingRepository.completeJob('req_tap_repair', providerId: 'ravi_ac_01');
+      await tester.pumpAndSettle();
+
       // 2. Accept Light Installation -> State: Quote not sent -> Back returns directly to New Requests
       await tester.tap(find.text('View Details').first);
       await tester.pump(const Duration(milliseconds: 250));
@@ -1562,6 +1567,11 @@ void main() {
       expect(find.text('Tap Repair'), findsNothing);
       expect(find.text('Light Installation'), findsNothing);
       expect(find.text('AC Service'), findsOneWidget);
+
+      // Complete Light Installation so the provider can accept AC Service
+      BookingRepository.startJob('req_light_installation', providerId: 'ravi_ac_01');
+      BookingRepository.completeJob('req_light_installation', providerId: 'ravi_ac_01');
+      await tester.pumpAndSettle();
 
       // 3. Accept AC Service -> tap "Done" navigates directly to Provider Home Dashboard
       await tester.tap(find.text('View Details').first);
@@ -4539,12 +4549,14 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap Done on Job Details -> returns to Dashboard
+      await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-      // Both New Requests and Active Jobs display 4
-      expect(find.text('4'), findsNWidgets(2));
+      // New Requests displays 4, Active Jobs displays 1
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
 
       // 4. Open New Requests again -> 4 remain, Washing Machine Repair is gone
       await tester.tap(find.text('New Requests'));
@@ -4575,9 +4587,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-      // New Requests is 3, Active Jobs is 4 (since Washing Machine Repair was accepted)
+      // New Requests is 3, Active Jobs is 1 (since Washing Machine Repair was accepted)
       expect(find.text('3'), findsOneWidget);
-      expect(find.text('4'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
       expect(NewRequestsScreen.pendingRequestCount, 3);
     },
   );
@@ -5209,8 +5221,8 @@ void main() {
         await tester.tap(find.bySemanticsLabel('Back'));
         await tester.pumpAndSettle();
 
-        // Count decreased to 3 (both New Requests and Active Jobs display 3)
-        expect(find.text('3'), findsNWidgets(2));
+        // Count decreased to 3 (New Requests displays 3, Active Jobs displays 0)
+        expect(find.text('3'), findsOneWidget);
         expect(NewRequestsScreen.pendingRequestCount, 3);
       },
     );

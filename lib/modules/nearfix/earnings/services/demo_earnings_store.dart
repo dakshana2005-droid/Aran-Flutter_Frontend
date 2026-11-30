@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../bookings/models/booking_model.dart';
 import '../../home/widgets/nearfix_assets.dart';
 import '../models/earnings_models.dart';
 import 'olympus_commission_calculator.dart';
@@ -380,6 +381,48 @@ class DemoEarningsStore {
         }
       }
     }
+  }
+
+  /// Records a newly completed service as payment-pending in the earnings store.
+  /// Called when the provider marks a job complete via the Job Details screen.
+  /// Does NOT mark customer payment as received — that is a separate step.
+  /// Guards against duplicate entries by booking ID.
+  static void recordCompletedService(BookingModel booking) {
+    final existingIdx = _records.indexWhere(
+      (r) => r.id == booking.id || r.jobReference.contains(booking.id),
+    );
+    if (existingIdx != -1) return; // Prevent duplicate records
+
+    final serviceName = booking.serviceNames.isNotEmpty
+        ? booking.serviceNames.first
+        : booking.category;
+    final double laborAmount;
+    if (booking.serviceCharge != null) {
+      laborAmount = booking.serviceCharge!.toDouble();
+    } else {
+      final total =
+          (booking.approvedQuoteAmount ?? booking.estimatedTotal).toDouble();
+      final transport = (booking.transportFee ?? 0).toDouble();
+      laborAmount = (total - transport) > 0 ? (total - transport) : 0.0;
+    }
+
+    final record = DemoJobEarningsRecord(
+      id: booking.id,
+      jobReference:
+          'JOB-${DateTime.now().year}-${booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase().substring(0, booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').length.clamp(0, 6))}',
+      serviceName: serviceName,
+      serviceCategory: booking.category,
+      completionDate: DateTime.now(),
+      laborAmount: laborAmount,
+      materialsAmount: (booking.transportFee ?? 0).toDouble(),
+      paymentStatus: CustomerPaymentStatus.pending,
+      commissionCollected: 0.0,
+      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      customerNameOverride: booking.customerName,
+      customerPhoneOverride: booking.customerPhone,
+    );
+    _records.insert(0, record);
+    notifier.value++;
   }
 
   /// Resets the store back to initial pristine demo state (for tests and teardown).

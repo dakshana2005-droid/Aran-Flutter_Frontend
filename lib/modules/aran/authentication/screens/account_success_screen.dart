@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../home/screens/aran_home_screen.dart';
 import '../models/registration_draft.dart';
 import '../widgets/aran_logo.dart';
 
@@ -85,20 +86,34 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
       return;
     }
 
-    final isProvider = widget.draft?.role == RegistrationRole.serviceProvider;
-
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        content: Text(
-          isProvider
-              ? 'Provider Dashboard is pending implementation in upcoming phase.'
-              : 'ARAN Home is pending implementation in upcoming phase.',
+    if (!widget.isGenuineCreation) {
+      final isProvider = widget.draft?.role == RegistrationRole.serviceProvider;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            isProvider
+                ? 'Provider Dashboard is unavailable from registration preview.'
+                : 'ARAN Home is unavailable from registration preview.',
+          ),
+          duration: const Duration(seconds: 3),
         ),
-        duration: const Duration(seconds: 3),
-      ),
-    );
+      );
+      return;
+    }
+
+    final draft = widget.draft?.sanitized();
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.go(AppRoutes.aranHome, extra: draft);
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => AranHomeScreen(draft: draft),
+        ),
+      );
+    }
   }
 
   @override
@@ -597,7 +612,8 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    widget.draft?.role == RegistrationRole.serviceProvider
+                    !widget.isGenuineCreation &&
+                            widget.draft?.role == RegistrationRole.serviceProvider
                         ? 'Go to Provider Dashboard'
                         : 'Go to ARAN Home',
                     style: TextStyle(

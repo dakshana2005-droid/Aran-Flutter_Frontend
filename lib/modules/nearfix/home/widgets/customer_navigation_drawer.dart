@@ -387,7 +387,7 @@ class CustomerNavigationDrawer extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (trailing != null) trailing,
+                ?trailing,
               ],
             ),
           ),

@@ -40,6 +40,24 @@ void main() {
     );
   }
 
+  Future<void> revealInList(
+    WidgetTester tester,
+    Finder item,
+    Finder panel,
+  ) async {
+    final scrollable = find.descendant(
+      of: panel,
+      matching: find.byWidgetPredicate(
+        (widget) => widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.scrollUntilVisible(item, 100, scrollable: scrollable);
+    await tester.pumpAndSettle();
+  }
+
+  final locationSheet = find.byType(ChooseLocationSheet);
+  final drawer = find.byKey(const ValueKey('customer_navigation_drawer'));
+
   group('NearFix Home (Screen 1) UI & Layout Tests', () {
     testWidgets('Renders all Screen 1 elements in standard Android viewport', (
       WidgetTester tester,
@@ -274,17 +292,33 @@ void main() {
         router.pop();
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Colombo 07, Sri Lanka'));
+        final homeLocation = find.byKey(const ValueKey('home_location_text'));
+        await tester.ensureVisible(homeLocation);
+        await tester.tap(homeLocation);
+        await tester.pumpAndSettle();
+        expect(locationSheet, findsOneWidget);
+
+        final mapAction = find.byKey(const ValueKey('select_location_on_map'));
+        await revealInList(tester, mapAction, locationSheet);
+        await tester.tap(mapAction);
         await tester.pumpAndSettle();
         expect(find.byType(SetLocationScreen), findsOneWidget);
-        await tester.enterText(find.byType(TextField), 'Jaffna');
+        await tester.enterText(
+          find.byKey(const ValueKey('set_location_search_field')),
+          'Jaffna',
+        );
         await tester.tap(
           find.byKey(const ValueKey('set_location_next_button')),
         );
         await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('confirm_location_button')));
+        await tester.pumpAndSettle();
         expect(find.text('Jaffna, Colombo'), findsOneWidget);
 
-        await tester.tap(find.text('Search for a service...'));
+        final search = find.byKey(const ValueKey('home_service_search_field'));
+        await tester.enterText(search, 'Electrical');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('home_search_service_electrical')));
         await tester.pumpAndSettle();
         expect(find.byType(ChooseServiceScreen), findsOneWidget);
         router.pop();
@@ -362,7 +396,15 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('home_location_text')));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const ValueKey('location_option_work')));
+        final work = find.byKey(const ValueKey('location_option_work'));
+        await revealInList(tester, work, locationSheet);
+        await tester.tap(work);
+        await tester.pumpAndSettle();
+        await revealInList(
+          tester,
+          find.byKey(const ValueKey('location_option_work')),
+          locationSheet,
+        );
         expect(
           find.byKey(const ValueKey('location_selected_work')),
           findsOneWidget,
@@ -373,6 +415,11 @@ void main() {
         expect(find.text('Colombo 03, Sri Lanka'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('home_location_arrow')));
         await tester.pumpAndSettle();
+        await revealInList(
+          tester,
+          find.byKey(const ValueKey('location_option_work')),
+          locationSheet,
+        );
         expect(
           find.byKey(const ValueKey('location_selected_work')),
           findsOneWidget,
@@ -400,13 +447,21 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('home_location_text')));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const ValueKey('location_option_work')));
+        final work = find.byKey(const ValueKey('location_option_work'));
+        await revealInList(tester, work, locationSheet);
+        await tester.tap(work);
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('close_location_sheet')));
         await tester.pumpAndSettle();
 
         expect(find.text('Colombo 07, Sri Lanka'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('home_location_text')));
         await tester.pumpAndSettle();
+        await revealInList(
+          tester,
+          find.byKey(const ValueKey('location_option_home')),
+          locationSheet,
+        );
         expect(
           find.byKey(const ValueKey('location_selected_home')),
           findsOneWidget,
@@ -439,6 +494,11 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('home_location_arrow')));
       await tester.pumpAndSettle();
+      await revealInList(
+        tester,
+        find.byKey(const ValueKey('location_option_confirmed-location')),
+        locationSheet,
+      );
       expect(
         find.byKey(const ValueKey('location_selected_confirmed-location')),
         findsOneWidget,
@@ -480,6 +540,11 @@ void main() {
       expect(
         find.textContaining('Location permission was denied'),
         findsOneWidget,
+      );
+      await revealInList(
+        tester,
+        find.byKey(const ValueKey('location_option_home')),
+        locationSheet,
       );
       expect(
         find.byKey(const ValueKey('location_selected_home')),
@@ -628,7 +693,10 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('home_location_text')));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('location_option_work')));
+      final work = find.byKey(const ValueKey('location_option_work'));
+      await revealInList(tester, work, locationSheet);
+      await tester.tap(work);
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('confirm_location_button')));
       await tester.pumpAndSettle();
 
@@ -675,7 +743,7 @@ void main() {
         find.byKey(const ValueKey('customer_navigation_drawer')),
         findsOneWidget,
       );
-      expect(find.text('Guest Customer · Demo'), findsOneWidget);
+      expect(find.text('Stefani'), findsOneWidget);
       expect(find.text('NearFix Customer Account'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('customer_drawer_item_home')),
@@ -804,6 +872,11 @@ void main() {
 
         await tester.tap(find.byKey(const ValueKey('home_menu_button')));
         await tester.pumpAndSettle();
+        await revealInList(
+          tester,
+          find.byKey(const ValueKey('customer_drawer_item_language')),
+          drawer,
+        );
         await tester.tap(
           find.byKey(const ValueKey('customer_drawer_item_language')),
         );
@@ -850,6 +923,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
+      await revealInList(
+        tester,
+        find.byKey(const ValueKey('customer_drawer_item_logout')),
+        drawer,
+      );
       await tester.tap(
         find.byKey(const ValueKey('customer_drawer_item_logout')),
       );
@@ -863,6 +941,11 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
+      await revealInList(
+        tester,
+        find.byKey(const ValueKey('customer_drawer_item_logout')),
+        drawer,
+      );
       await tester.tap(
         find.byKey(const ValueKey('customer_drawer_item_logout')),
       );
@@ -893,6 +976,11 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('home_menu_button')));
       await tester.pumpAndSettle();
+      await revealInList(
+        tester,
+        find.byKey(const ValueKey('customer_drawer_item_backToAranHome')),
+        drawer,
+      );
       await tester.tap(
         find.byKey(const ValueKey('customer_drawer_item_backToAranHome')),
       );
