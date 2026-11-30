@@ -23,19 +23,7 @@ class ServiceCategoryItem {
 /// - Single card selection with orange border, cream tint, and checkmark badge
 /// - Pinned orange-to-gold "Next" button above safe area
 class ChooseServiceScreen extends StatefulWidget {
-  const ChooseServiceScreen({super.key, this.initialCategory});
-
-  final String? initialCategory;
-
-  @override
-  State<ChooseServiceScreen> createState() => _ChooseServiceScreenState();
-}
-
-class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
-  late String _selectedCategory;
-
-  // The 9 service categories in visual screenshot order
-  static const List<ServiceCategoryItem> _categories = [
+  static const List<ServiceCategoryItem> serviceCategories = [
     // Row 1
     ServiceCategoryItem(
       id: 'Electrical',
@@ -86,17 +74,33 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
     ),
   ];
 
+  const ChooseServiceScreen({
+    super.key,
+    this.initialCategory,
+    this.initialLocation,
+  });
+
+  final String? initialCategory;
+  final String? initialLocation;
+
+  @override
+  State<ChooseServiceScreen> createState() => _ChooseServiceScreenState();
+}
+
+class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
+  late String _selectedCategory;
+
   @override
   void initState() {
     super.initState();
     // Default selection is 'Electrical', or the preselected initialCategory
     _selectedCategory =
         widget.initialCategory != null &&
-            _categories.any(
+            ChooseServiceScreen.serviceCategories.any(
               (c) =>
                   c.id.toLowerCase() == widget.initialCategory!.toLowerCase(),
             )
-        ? _categories
+        ? ChooseServiceScreen.serviceCategories
               .firstWhere(
                 (c) =>
                     c.id.toLowerCase() == widget.initialCategory!.toLowerCase(),
@@ -114,7 +118,9 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
   void _onNextTapped() {
     context.push(
       '/nearfix/location/set',
-      extra: _selectedCategory,
+      extra: widget.initialLocation == null
+          ? _selectedCategory
+          : {'category': _selectedCategory, 'location': widget.initialLocation},
     );
   }
 
@@ -198,7 +204,7 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
                       child: GridView.builder(
                         shrinkWrap: true,
                         physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _categories.length,
+                        itemCount: ChooseServiceScreen.serviceCategories.length,
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: 3,
@@ -207,7 +213,8 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
                               childAspectRatio: 0.86,
                             ),
                         itemBuilder: (context, index) {
-                          final item = _categories[index];
+                          final item =
+                              ChooseServiceScreen.serviceCategories[index];
                           final isSelected = _selectedCategory == item.id;
 
                           return _buildCategoryCard(item, isSelected);

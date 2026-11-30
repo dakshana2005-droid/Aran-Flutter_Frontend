@@ -25,7 +25,7 @@ void main() {
 
   setUp(() {
     NewRequestsScreen.resetDemoState();
-    BookingRepository.resetDemoState();
+    BookingRepository.resetDemoState(includeGeneratedHistory: false);
     DemoQuoteStore.clear();
   });
 
