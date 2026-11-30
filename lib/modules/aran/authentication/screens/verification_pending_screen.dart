@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -5,6 +6,7 @@ import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../models/registration_draft.dart';
 import '../widgets/aran_logo.dart';
+import 'provider_approval_success_screen.dart';
 
 /// Verification lifecycle states for an ARAN Service Provider application.
 enum ProviderVerificationStatus {
@@ -49,6 +51,7 @@ class VerificationPendingScreen extends StatefulWidget {
   final VoidCallback? onBackToLogin;
   final VoidCallback? onResubmit;
   final VoidCallback? onActivateAccount;
+  final VoidCallback? onPreviewApproved;
   final ProviderVerificationStatus initialStatus;
   final String? rejectionReason;
   final bool isGenuineVerification;
@@ -62,6 +65,7 @@ class VerificationPendingScreen extends StatefulWidget {
     this.onBackToLogin,
     this.onResubmit,
     this.onActivateAccount,
+    this.onPreviewApproved,
     this.initialStatus = ProviderVerificationStatus.pending,
     this.rejectionReason,
     this.isGenuineVerification = false,
@@ -96,6 +100,25 @@ class _VerificationPendingScreenState extends State<VerificationPendingScreen> {
       }
     } else if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
+    }
+  }
+
+  void _handlePreviewApproved() {
+    if (!kDebugMode || widget.isGenuineVerification) return;
+    if (widget.onPreviewApproved != null) {
+      widget.onPreviewApproved!();
+      return;
+    }
+    final session = ProviderApprovalSession.debugPreview(draft: widget.draft);
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(AppRoutes.providerApprovalSuccess, extra: session);
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => ProviderApprovalSuccessScreen(session: session),
+        ),
+      );
     }
   }
 
@@ -241,17 +264,21 @@ class _VerificationPendingScreenState extends State<VerificationPendingScreen> {
                       // Application Status Card (Final main UI card on screen)
                       _buildApplicationStatusCard(),
 
-                      // Minimal, non-intrusive debug preview label when backend integration is unavailable
-                      if (!widget.isGenuineVerification) ...[
-                        const SizedBox(height: AppSpacing.md),
+                      // Debug-only preview button and truthful notice when backend integration is unavailable
+                      if (kDebugMode && !widget.isGenuineVerification) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        _buildDebugPreviewApprovedButton(),
+                        const SizedBox(height: AppSpacing.sm),
                         const Text(
-                          'Debug Preview • Backend verification pending integration',
+                          'Debug Preview • Backend verification pending integration — no real admin approval has occurred.',
+                          key: Key('verification_pending_debug_notice'),
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: AppColors.secondaryText,
                             fontSize: 11.5,
                             fontWeight: FontWeight.w500,
                             letterSpacing: 0.1,
+                            height: 1.35,
                           ),
                         ),
                       ],
@@ -262,6 +289,67 @@ class _VerificationPendingScreenState extends State<VerificationPendingScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDebugPreviewApprovedButton() {
+    return Semantics(
+      button: true,
+      label: 'Preview Approved Screen (Debug)',
+      child: Container(
+        width: double.infinity,
+        height: 50.0,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14.0),
+          gradient: const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [Color(0xFF397DBD), Color(0xFF28669E)],
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x2828669E),
+              blurRadius: 12.0,
+              offset: Offset(0, 5),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            key: const Key('verification_pending_preview_approved_button'),
+            onTap: _handlePreviewApproved,
+            borderRadius: BorderRadius.circular(14.0),
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.0),
+              child: Center(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        'Preview Approved Screen (Debug)',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 15.0,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    SizedBox(width: 8.0),
+                    Icon(
+                      Icons.arrow_forward_rounded,
+                      color: Colors.white,
+                      size: 19.0,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),

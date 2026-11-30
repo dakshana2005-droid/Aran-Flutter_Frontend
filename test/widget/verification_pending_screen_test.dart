@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
+import 'package:aran/modules/aran/authentication/screens/provider_approval_success_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/verification_pending_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 
@@ -155,11 +157,13 @@ void main() {
           findsOneWidget,
         );
 
-        // Displays minimal non-intrusive debug preview label
+        // Displays minimal non-intrusive debug preview label and button
         expect(
-          find.text(
-            'Debug Preview • Backend verification pending integration',
-          ),
+          find.textContaining('Debug Preview • Backend verification pending integration'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Preview Approved Screen (Debug)'),
           findsOneWidget,
         );
 
@@ -171,11 +175,13 @@ void main() {
           ),
         );
         expect(find.text('Email verification pending.'), findsOneWidget);
-        // Debug preview label is hidden when genuine verification is true
+        // Debug preview label and button are hidden when genuine verification is true
         expect(
-          find.text(
-            'Debug Preview • Backend verification pending integration',
-          ),
+          find.textContaining('Debug Preview • Backend verification pending integration'),
+          findsNothing,
+        );
+        expect(
+          find.text('Preview Approved Screen (Debug)'),
           findsNothing,
         );
       },
@@ -249,6 +255,35 @@ void main() {
         expect(find.text('Resubmit Application'), findsNothing);
         expect(find.text('Check Application Status'), findsNothing);
         expect(find.text('Back to Login'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Preview Approved Screen (Debug) navigates to ProviderApprovalSuccessScreen via GoRouter',
+      (tester) async {
+        final router = createRouter(
+          initialLocation: AppRoutes.verificationPending,
+        );
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VerificationPendingScreen), findsOneWidget);
+
+        final previewBtn = find.byKey(
+          const Key('verification_pending_preview_approved_button'),
+        );
+        await tester.ensureVisible(previewBtn);
+        await tester.tap(previewBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProviderApprovalSuccessScreen), findsOneWidget);
+        expect(find.text('Account Approved!'), findsOneWidget);
+        expect(
+          find.text(
+            'Debug Preview — No real account has been approved or activated.',
+          ),
+          findsOneWidget,
+        );
       },
     );
 

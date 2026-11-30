@@ -6,10 +6,10 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../nearfix/home/screens/nearfix_home_screen.dart';
 import '../../../nearfix/home/screens/provider_dashboard_screen.dart';
 import '../../../rescuelink/home/screens/rescuelink_home_screen.dart';
-import '../../../rescuelink/sos/screens/request_help_screen.dart';
 import '../../authentication/models/registration_draft.dart';
 import '../widgets/aran_service_card.dart';
 import '../widgets/sos_swipe_control.dart';
+import 'aran_sos_emergency_screen.dart';
 
 /// Screen 10: ARAN Home Screen
 ///
@@ -200,11 +200,11 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
 
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      await router.push(AppRoutes.rescueLinkSos);
+      await router.push(AppRoutes.aranSos);
     } else {
       await Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (context) => const RequestHelpScreen(),
+          builder: (context) => const AranSosEmergencyScreen(),
         ),
       );
     }

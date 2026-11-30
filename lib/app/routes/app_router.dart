@@ -11,12 +11,14 @@ import '../../modules/aran/authentication/screens/forgot_password_screen.dart';
 import '../../modules/aran/authentication/screens/login_screen.dart';
 import '../../modules/aran/authentication/screens/account_success_screen.dart';
 import '../../modules/aran/authentication/screens/password_reset_success_screen.dart';
+import '../../modules/aran/authentication/screens/provider_approval_success_screen.dart';
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
 import '../../modules/aran/authentication/screens/reset_password_screen.dart';
 import '../../modules/aran/authentication/screens/role_selection_screen.dart';
 import '../../modules/aran/authentication/screens/verification_pending_screen.dart';
 import '../../modules/aran/authentication/services/password_recovery_service.dart';
 import '../../modules/aran/home/screens/aran_home_screen.dart';
+import '../../modules/aran/home/screens/aran_sos_emergency_screen.dart';
 import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
 import '../../modules/aran/onboarding/screens/service_provider_profile_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
@@ -61,10 +63,13 @@ class AppRoutes {
   static const String roleSelection = '/register/role-selection';
   static const String accountSuccess = '/register/success';
   static const String verificationPending = '/register/verification-pending';
+  static const String providerApprovalSuccess =
+      '/register/verification-approved';
   static const String providerProfileOnboarding =
       '/onboarding/provider-profile';
   static const String nearfixHomePreview = '/debug/nearfix/home-preview';
   static const String aranHome = '/home';
+  static const String aranSos = '/aran/sos';
   static const String rescueLinkHome = '/rescuelink/home';
   static const String rescueLinkSos = '/rescuelink/sos';
   static const String nearfixProviderDashboard = '/nearfix/provider/dashboard';
@@ -205,6 +210,20 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
       ),
       GoRoute(
+        path: AppRoutes.providerApprovalSuccess,
+        name: 'provider-approval-success',
+        redirect: (context, state) {
+          final session = state.extra;
+          if (session is! ProviderApprovalSession || !session.canAccess) {
+            return AppRoutes.verificationPending;
+          }
+          return null;
+        },
+        builder: (context, state) => ProviderApprovalSuccessScreen(
+          session: state.extra as ProviderApprovalSession,
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.providerProfileOnboarding,
         name: 'provider-profile-onboarding',
         builder: (context, state) {
@@ -240,6 +259,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
               : null;
           return AranHomeScreen(draft: draft, isGuest: isGuest);
         },
+      ),
+      GoRoute(
+        path: AppRoutes.aranSos,
+        name: 'aran-sos',
+        builder: (context, state) => const AranSosEmergencyScreen(),
       ),
       GoRoute(
         path: AppRoutes.rescueLinkHome,

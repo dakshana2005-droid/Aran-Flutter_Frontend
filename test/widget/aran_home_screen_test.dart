@@ -5,11 +5,11 @@ import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
+import 'package:aran/modules/aran/home/screens/aran_sos_emergency_screen.dart';
 import 'package:aran/modules/aran/home/widgets/sos_swipe_control.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
-import 'package:aran/modules/rescuelink/sos/screens/request_help_screen.dart';
 
 void main() {
   final sampleCustomerDraft = RegistrationDraft(
@@ -188,7 +188,7 @@ void main() {
       },
     );
 
-    testWidgets('completing SOS swipe opens RequestHelpScreen', (
+    testWidgets('completing SOS swipe opens AranSosEmergencyScreen', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestableAranHomeScreen());
@@ -204,7 +204,23 @@ void main() {
       await tester.dragFrom(start, Offset(track.right - start.dx - 2, 0));
       await tester.pumpAndSettle();
 
-      expect(find.byType(RequestHelpScreen), findsOneWidget);
+      expect(find.byType(AranSosEmergencyScreen), findsOneWidget);
+    });
+
+    testWidgets('cancelled SOS swipe does not navigate to AranSosEmergencyScreen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestableAranHomeScreen());
+
+      final handle = find.byKey(const Key('sos_swipe_handle'));
+      await tester.ensureVisible(handle);
+      await tester.pumpAndSettle();
+
+      await tester.drag(handle, const Offset(80, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AranSosEmergencyScreen), findsNothing);
+      expect(find.byType(AranHomeScreen), findsOneWidget);
     });
 
     testWidgets('back button triggers safe navigation callback', (
