@@ -69,3 +69,199 @@ class RescueLinkBackground extends StatelessWidget {
     );
   }
 }
+
+/// Clean gradient background for secondary RescueLink LK Donor screens.
+/// Features very light cyan / sky-blue edges and a soft off-white centre
+/// without scenic illustrations or decorative waves.
+class RescueLinkSecondaryBackground extends StatelessWidget {
+  const RescueLinkSecondaryBackground({
+    super.key,
+    required this.child,
+  });
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      height: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFFD6F0FC),
+            Color(0xFFEAF8FE),
+            Color(0xFFD9F2FC),
+          ],
+          stops: [0.0, 0.5, 1.0],
+        ),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0.0, 0.05),
+            radius: 0.95,
+            colors: [
+              const Color(0xFFFAFDFF).withValues(alpha: 0.95),
+              const Color(0xFFF3FBFF).withValues(alpha: 0.65),
+              const Color(0xFFD6F0FC).withValues(alpha: 0.0),
+            ],
+            stops: const [0.0, 0.55, 1.0],
+          ),
+        ),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Compact RescueLink LK logo and tagline positioned neatly at the top-left
+/// of secondary Donor screens.
+class RescueLinkHeaderLogo extends StatelessWidget {
+  const RescueLinkHeaderLogo({super.key});
+
+  static const String logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
+  static const Color _navy = Color(0xFF081344);
+  static const Color _teal = Color(0xFF007C80);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset(
+          logoAsset,
+          width: 38,
+          height: 38,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => const Icon(
+            Icons.health_and_safety_rounded,
+            color: _teal,
+            size: 34,
+          ),
+        ),
+        const SizedBox(width: 8),
+        const Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'RescueLink ',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                  Text(
+                    'LK',
+                    style: TextStyle(
+                      color: _teal,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.4,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                'Relief • Donate • Support',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _navy,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Clean top header for secondary RescueLink LK Donor screens:
+/// circular back/close button + RescueLink LK logo on the top row,
+/// optional trailing action, and a neatly aligned screen title below.
+class RescueLinkSecondaryHeader extends StatelessWidget {
+  const RescueLinkSecondaryHeader({
+    super.key,
+    required this.title,
+    required this.onBack,
+    this.backIcon = Icons.arrow_back_rounded,
+    this.backTooltip = 'Back',
+    this.trailing,
+  });
+
+  final String title;
+  final VoidCallback onBack;
+  final IconData backIcon;
+  final String backTooltip;
+  final Widget? trailing;
+
+  static const Color _navy = Color(0xFF081344);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 6, 0, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Tooltip(
+                message: backTooltip,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: onBack,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: _navy.withValues(alpha: 0.1),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Icon(backIcon, color: _navy, size: 22),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(child: RescueLinkHeaderLogo()),
+              if (trailing != null) trailing!,
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            title,
+            style: const TextStyle(
+              color: _navy,
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              letterSpacing: -0.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
