@@ -1,27 +1,27 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../notifications/screens/customer_notifications_screen.dart';
 import '../models/customer_demo_profile.dart';
+import 'customer_change_password_screen.dart';
 import 'customer_personal_information_screen.dart';
-import 'language_settings_screen.dart';
+import 'customer_language_settings_screen.dart';
+import 'customer_saved_addresses_screen.dart';
 
 class CustomerAccountScreen extends StatefulWidget {
   const CustomerAccountScreen({
     super.key,
     required this.initialProfile,
-    required this.initialAddress,
     required this.isDebugPreview,
     required this.onProfileChanged,
-    required this.onSelectAddress,
     required this.onLogoutRequested,
   });
 
   final CustomerDemoProfile initialProfile;
-  final String initialAddress;
   final bool isDebugPreview;
   final ValueChanged<CustomerDemoProfile> onProfileChanged;
-  final Future<String?> Function(String initialAddress) onSelectAddress;
   final VoidCallback onLogoutRequested;
 
   @override
@@ -30,13 +30,11 @@ class CustomerAccountScreen extends StatefulWidget {
 
 class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   late CustomerDemoProfile _profile;
-  late String _address;
 
   @override
   void initState() {
     super.initState();
     _profile = widget.initialProfile;
-    _address = widget.initialAddress;
   }
 
   void _updateProfile(CustomerDemoProfile profile) {
@@ -56,14 +54,16 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   }
 
   Future<void> _openSavedAddresses() async {
-    final selectedAddress = await widget.onSelectAddress(_address);
-    if (!mounted || selectedAddress == null) return;
-    setState(() => _address = selectedAddress);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const CustomerSavedAddressesScreen(),
+      ),
+    );
   }
 
   Future<void> _openLanguageSettings() async {
     await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(builder: (_) => const LanguageSettingsScreen()),
+      MaterialPageRoute<void>(builder: (_) => const CustomerLanguageSettingsScreen()),
     );
   }
 
@@ -72,7 +72,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(message),
+          content: NearFixCustomerText(message),
           duration: const Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
@@ -113,7 +113,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    NearFixCustomerText(
                       title,
                       style: const TextStyle(
                         color: AppTheme.darkNavy,
@@ -155,16 +155,16 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
         backgroundColor: AppTheme.scaffoldBg,
         appBar: AppBar(
           leading: IconButton(
-            tooltip: 'Back',
+            tooltip: context.customerLabel('Back'),
             onPressed: () => Navigator.of(context).maybePop(),
             icon: const Icon(Icons.arrow_back_rounded),
           ),
-          title: const Text('My Account'),
+          title: const NearFixCustomerText('My Account'),
         ),
         body: const Center(
           child: Padding(
             padding: EdgeInsets.all(24),
-            child: Text(
+            child: NearFixCustomerText(
               'Customer account details are unavailable outside the local debug preview.',
               textAlign: TextAlign.center,
             ),
@@ -187,7 +187,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      const Text(
+                      const NearFixCustomerText(
                         'My Account',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -200,7 +200,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         alignment: Alignment.centerLeft,
                         child: IconButton(
                           key: const ValueKey('customer_account_back'),
-                          tooltip: 'Back',
+                          tooltip: context.customerLabel('Back'),
                           onPressed: () => Navigator.of(context).maybePop(),
                           icon: const Icon(Icons.arrow_back_rounded),
                           color: AppTheme.darkNavy,
@@ -221,7 +221,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         const SizedBox(height: 24),
                         const Padding(
                           padding: EdgeInsets.only(left: 4, bottom: 10),
-                          child: Text(
+                          child: NearFixCustomerText(
                             'ACCOUNT SETTINGS',
                             style: TextStyle(
                               color: Color(0xFF64748B),
@@ -246,9 +246,11 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           ),
                           icon: Icons.lock_outline_rounded,
                           title: 'Change Password',
-                          subtitle: 'Password updates require connected authentication.',
-                          onTap: () => _showNotice(
-                            'Password changes are unavailable until authentication is connected.',
+                          subtitle: context.customerLabel('Password updates require connected authentication.'),
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CustomerChangePasswordScreen(),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -256,7 +258,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           key: const ValueKey('customer_account_language'),
                           icon: Icons.translate_rounded,
                           title: 'Language',
-                          subtitle: 'English, Tamil and Sinhala',
+                          subtitle: NearFixLocalizations.customerOf(context).customerLanguageName,
                           onTap: _openLanguageSettings,
                         ),
                         const SizedBox(height: 8),
@@ -266,7 +268,9 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           ),
                           icon: Icons.location_on_outlined,
                           title: 'Saved Addresses',
-                          subtitle: _address,
+                          subtitle: context.customerLabel(
+                            'Manage your locally saved addresses.',
+                          ),
                           onTap: _openSavedAddresses,
                         ),
                         const SizedBox(height: 8),
@@ -274,9 +278,11 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           key: const ValueKey('customer_account_notifications'),
                           icon: Icons.notifications_none_rounded,
                           title: 'Notifications',
-                          subtitle: 'Customer notification preferences are not available yet.',
-                          onTap: () => _showNotice(
-                            'Customer notification preferences are not available in this preview.',
+                          subtitle: context.customerLabel('Updates'),
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CustomerNotificationsScreen(),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 14),
@@ -289,7 +295,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                             color: const Color(0xFFFFF7ED),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: const Text(
+                          child: const NearFixCustomerText(
                             'Local demo profile · changes stay in this preview',
                             textAlign: TextAlign.center,
                             style: TextStyle(
@@ -355,7 +361,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                   shape: const CircleBorder(),
                   child: IconButton(
                     key: const ValueKey('customer_account_change_photo'),
-                    tooltip: 'Choose profile picture',
+                    tooltip: context.customerLabel('Choose profile picture'),
                     onPressed: _editProfile,
                     constraints: const BoxConstraints.tightFor(
                       width: 30,
@@ -418,7 +424,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                     key: const ValueKey('customer_account_edit_profile'),
                     onPressed: _editProfile,
                     icon: const Icon(Icons.edit_outlined, size: 14),
-                    label: const Text('Edit Profile'),
+                    label: const NearFixCustomerText('Edit Profile'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppTheme.primaryOrange,
                       side: const BorderSide(color: Color(0xFFFFC58A)),
@@ -508,7 +514,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                 children: [
                   Icon(Icons.logout_rounded, color: Colors.white, size: 19),
                   SizedBox(width: 8),
-                  Text(
+                  NearFixCustomerText(
                     'Log Out',
                     style: TextStyle(
                       color: Colors.white,

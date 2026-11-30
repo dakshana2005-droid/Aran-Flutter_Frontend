@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 
@@ -59,7 +60,7 @@ class ServiceGridCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               // Clean medium-to-semi-bold label (not extra bold, not too light)
-              Text(
+              NearFixCustomerText(
                 label,
                 textAlign: TextAlign.center,
                 maxLines: 2,

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../core/storage/local_booking_storage.dart';
 import '../models/booking_draft.dart';
 import '../models/booking_model.dart';
+import '../models/customer_chat.dart';
 import '../screens/new_requests_screen.dart';
 import '../utils/booking_schedule_utils.dart';
 import '../../providers/models/transport_fee_model.dart';
@@ -472,6 +473,7 @@ class BookingRepository {
       requestStatus: BookingRequestStatus.pendingAcceptance,
       createdAt: now,
       requestExpiryTimestamp: expiryDeadline,
+      customerId: CustomerChatSession.id,
       estimatedTotal: estimatedTotal,
       isQuoteApproved: false, // Quotation requires separate provider prep & approval
       isWorkFinished: false,

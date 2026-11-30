@@ -1,19 +1,31 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/customer_chat_repository.dart';
 import '../../providers/models/provider_model.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../../notifications/repositories/customer_notification_repository.dart';
+import '../../notifications/models/customer_notification.dart';
 import '../../notifications/screens/customer_notifications_screen.dart';
 import '../../service_discovery/screens/choose_service_screen.dart';
 import 'customer_account_screen.dart';
-import 'language_settings_screen.dart';
+import 'customer_about_privacy_screens.dart';
+import 'customer_help_support_screen.dart';
+import 'customer_language_settings_screen.dart';
+import 'customer_personal_information_screen.dart';
+import 'customer_saved_addresses_screen.dart';
+import 'customer_settings_screen.dart';
 import '../models/customer_demo_profile.dart';
+import '../repositories/customer_saved_address_repository.dart';
+import '../repositories/customer_notification_preferences.dart';
 import '../widgets/choose_location_sheet.dart';
 import '../widgets/customer_navigation_drawer.dart';
+import '../widgets/customer_information_page.dart';
 import '../widgets/hero_service_banner.dart';
 import '../widgets/home_header.dart';
 import '../widgets/location_and_search_bar.dart';
@@ -93,6 +105,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
         .where(
           (service) => _matchesSearch([
             service.id,
+            context.customerLabel(service.id),
             service.displayLabel.replaceAll('\n', ' '),
           ], query),
         )
@@ -120,6 +133,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       return _matchesSearch([
         provider.name,
         provider.category,
+        context.customerLabel(provider.category),
         ...provider.services.map((service) => service.name),
       ], query);
     }).toList();
@@ -166,13 +180,16 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     _searchFocusNode.requestFocus();
   }
 
-  void _navigateToNotifications() {
-    try {
-      context.push('/nearfix/notifications');
-    } catch (_) {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const CustomerNotificationsScreen(),
+  void _navigateToNotifications({
+    NotificationFilter initialFilter = NotificationFilter.all,
+  }) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push<void>(AppRoutes.notifications, extra: initialFilter);
+    } else {
+      Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => CustomerNotificationsScreen(initialFilter: initialFilter),
         ),
       );
     }
@@ -229,10 +246,6 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     return selectedLocation;
   }
 
-  Future<String?> _chooseLocationForAccount(String initialLocation) {
-    return _chooseLocation(initialLocation: initialLocation);
-  }
-
   void _openCustomerAccount() {
     if (!kDebugMode) {
       _showDrawerComingSoon('Customer account details');
@@ -244,18 +257,46 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       MaterialPageRoute<void>(
         builder: (_) => CustomerAccountScreen(
           initialProfile: profile,
-          initialAddress: _selectedLocation,
           isDebugPreview: kDebugMode,
           onProfileChanged: (updatedProfile) {
             if (mounted && kDebugMode) {
               setState(() => _demoCustomerProfile = updatedProfile);
             }
           },
-          onSelectAddress: _chooseLocationForAccount,
           onLogoutRequested: _confirmPreviewLogout,
         ),
       ),
     );
+  }
+
+  Future<void> _editProfileFromSettings(BuildContext settingsContext) async {
+    if (!kDebugMode) {
+      _showDrawerComingSoon('Customer account details');
+      return;
+    }
+    final updated = await openCustomerPage<CustomerDemoProfile>(
+      settingsContext,
+      CustomerPersonalInformationScreen(
+        profile: _demoCustomerProfile ?? CustomerDemoProfile.localPreview,
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() => _demoCustomerProfile = updated);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: NearFixCustomerText('Changes saved locally for this preview.'),
+      ),
+    );
+  }
+
+  Future<bool> _selectManualServiceLocation() async {
+    final address = await context.push<String>(
+      '/nearfix/location/set?isPicker=true',
+      extra: {'location': _selectedLocation},
+    );
+    if (!mounted || address == null) return false;
+    setState(() => _selectedLocation = address);
+    return true;
   }
 
   void _openBottomNavRoute(int index, String route) {
@@ -311,27 +352,47 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       case CustomerDrawerAction.myBookings:
         context.push('/nearfix/bookings');
       case CustomerDrawerAction.messages:
-        context.push('/nearfix/bookings/chat');
+        _navigateToNotifications(initialFilter: NotificationFilter.messages);
       case CustomerDrawerAction.notifications:
         _navigateToNotifications();
       case CustomerDrawerAction.savedAddresses:
-        _openChooseLocationSheet();
+        if (kDebugMode) {
+          Navigator.of(context).push<void>(
+            MaterialPageRoute<void>(
+              builder: (_) => const CustomerSavedAddressesScreen(),
+            ),
+          );
+        } else {
+          _openChooseLocationSheet();
+        }
       case CustomerDrawerAction.language:
         Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
-            builder: (_) => const LanguageSettingsScreen(),
+            builder: (_) => const CustomerLanguageSettingsScreen(),
           ),
         );
       case CustomerDrawerAction.paymentHistory:
         _showDrawerComingSoon('Payment History');
       case CustomerDrawerAction.settings:
-        _showDrawerComingSoon('Customer Settings');
+        openCustomerPage<void>(
+          context,
+          CustomerSettingsScreen(
+            onEditProfile: _editProfileFromSettings,
+            onSelectLocation: _selectManualServiceLocation,
+          ),
+        );
       case CustomerDrawerAction.helpSupport:
-        _showDrawerComingSoon('Help & Support');
+        openCustomerPage<void>(
+          context,
+          CustomerHelpSupportScreen(profile: _supportPreviewProfile),
+        );
       case CustomerDrawerAction.about:
-        _showDrawerComingSoon('About NearFix');
+        openCustomerPage<void>(context, const CustomerAboutNearFixScreen());
       case CustomerDrawerAction.privacyPolicy:
-        _showDrawerComingSoon('Privacy Policy');
+        openCustomerPage<void>(
+          context,
+          CustomerPrivacyPolicyScreen(profile: _supportPreviewProfile),
+        );
       case CustomerDrawerAction.viewProfile:
         _openCustomerAccount();
       case CustomerDrawerAction.backToAranHome:
@@ -340,6 +401,9 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
         _confirmPreviewLogout();
     }
   }
+
+  CustomerDemoProfile? get _supportPreviewProfile =>
+      kDebugMode ? (_demoCustomerProfile ?? CustomerDemoProfile.localPreview) : null;
 
   void _showDrawerComingSoon(String feature) {
     ScaffoldMessenger.of(context)
@@ -363,8 +427,8 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         key: const ValueKey('customer_drawer_logout_dialog'),
-        title: Text(isLocalPreview ? 'Exit Customer Preview?' : 'Log out?'),
-        content: Text(
+        title: NearFixCustomerText(isLocalPreview ? 'Exit Customer Preview?' : 'Log out?'),
+        content: NearFixCustomerText(
           isLocalPreview
               ? 'This will leave the local frontend preview. No account session will be changed.'
               : 'Authentication is not connected. Continuing will not change any account session.',
@@ -373,7 +437,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
           TextButton(
             key: const ValueKey('customer_drawer_logout_cancel'),
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+            child: const NearFixCustomerText('Cancel'),
           ),
           TextButton(
             key: const ValueKey('customer_drawer_logout_confirm'),
@@ -381,7 +445,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFFDC2626),
             ),
-            child: Text(isLocalPreview ? 'Exit Preview' : 'Continue'),
+            child: NearFixCustomerText(isLocalPreview ? 'Exit Preview' : 'Continue'),
           ),
         ],
       ),
@@ -389,7 +453,22 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
 
     if (!mounted || confirm != true) return;
     if (isLocalPreview) {
-      context.go('/');
+      try {
+        await const CustomerSavedAddressRepository().clearPreview();
+        await const CustomerNotificationPreferences().clearPreview();
+        CustomerChatRepository.instance.endSession();
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: NearFixCustomerText(
+              'Could not clear local preview data. Try exiting again.',
+            ),
+          ),
+        );
+        return;
+      }
+      if (mounted) context.go('/');
     } else {
       _showDrawerComingSoon(
         'Logout is unavailable until authentication is connected',
@@ -419,7 +498,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
               Row(
                 children: [
                   const Expanded(
-                    child: Text(
+                    child: NearFixCustomerText(
                       'Recent Searches',
                       style: TextStyle(
                         color: AppTheme.darkNavy,
@@ -431,7 +510,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                   TextButton(
                     key: const ValueKey('clear_recent_searches'),
                     onPressed: () => setState(_recentSearches.clear),
-                    child: const Text('Clear'),
+                    child: const NearFixCustomerText('Clear'),
                   ),
                 ],
               ),
@@ -453,7 +532,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
               ),
               const SizedBox(height: 18),
             ],
-            const Text(
+            const NearFixCustomerText(
               'Popular Services',
               style: TextStyle(
                 color: AppTheme.darkNavy,
@@ -504,7 +583,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                 size: 36,
               ),
               SizedBox(height: 8),
-              Text(
+              NearFixCustomerText(
                 'No matching services found',
                 key: ValueKey('home_search_empty_state'),
                 textAlign: TextAlign.center,
@@ -526,7 +605,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (services.isNotEmpty) ...[
-            const Text(
+            const NearFixCustomerText(
               'Services',
               style: TextStyle(
                 color: AppTheme.darkNavy,
@@ -540,7 +619,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
           if (providers.isNotEmpty) ...[
             const Padding(
               padding: EdgeInsets.only(top: 14, bottom: 8),
-              child: Text(
+              child: NearFixCustomerText(
                 'Providers',
                 style: TextStyle(
                   color: AppTheme.darkNavy,
@@ -604,7 +683,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      NearFixCustomerText(
                         service.id,
                         style: const TextStyle(
                           color: AppTheme.darkNavy,
@@ -613,7 +692,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      const Text(
+                      const NearFixCustomerText(
                         'Service category',
                         style: TextStyle(
                           color: Color(0xFF64748B),
@@ -681,7 +760,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 3),
-                      Text(
+                      NearFixCustomerText(
                         provider.category,
                         style: const TextStyle(
                           color: Color(0xFF64748B),
@@ -759,7 +838,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                         vertical: 8,
                       ),
                       color: const Color(0xFFFFF1D6),
-                      child: const Text(
+                      child: const NearFixCustomerText(
                         'DEBUG PREVIEW · LOCAL DEMO DATA · NO REAL PAYMENTS',
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -986,8 +1065,8 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                         _openBottomNavRoute(index, '/nearfix/services/choose');
                       } else if (index == 2) {
                         _openBottomNavRoute(index, '/nearfix/bookings');
-                      } else if (widget.isDebugPreview && index == 3) {
-                        _openBottomNavRoute(index, '/nearfix/bookings/chat');
+                      } else if (index == 3) {
+                        _openBottomNavRoute(index, AppRoutes.chats);
                       } else if (index == 4) {
                         _openCustomerAccount();
                       } else {
@@ -1028,7 +1107,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       child: Row(
         children: [
           Expanded(
-            child: Text(
+            child: NearFixCustomerText(
               title,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -1046,7 +1125,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
               behavior: HitTestBehavior.opaque,
               child: Padding(
                 padding: const EdgeInsets.only(left: 8.0),
-                child: Text(
+                child: NearFixCustomerText(
                   actionTitle,
                   style: const TextStyle(
                     color: AppTheme.primaryOrange,

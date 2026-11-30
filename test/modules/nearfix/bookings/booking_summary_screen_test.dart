@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:aran/app/theme/app_theme.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
+import 'package:aran/modules/nearfix/bookings/models/customer_chat.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/booking_summary_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
@@ -358,7 +359,7 @@ void main() {
     });
 
     testWidgets(
-        'Chat with Provider button opens customer chat screen, sends messages and quick replies, and Back returns to Screen 8',
+        'Chat with Provider adds an unsent local message and Back returns to Screen 8',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -367,6 +368,7 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      BookingRepository.addBooking(testBooking.copyWith(customerId: CustomerChatSession.id));
       await tester.pumpWidget(buildTestBookingSummaryApp());
       await tester.pumpAndSettle();
 
@@ -378,40 +380,23 @@ void main() {
       // Chat screen is open
       expect(find.byKey(const ValueKey('chat_back_button')), findsOneWidget);
       expect(find.text('Ravi AC Service'), findsOneWidget);
-      expect(find.text('Online • Verified Pro'), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat_call_button')), findsOneWidget);
-
-      // ETA and context banner
-      expect(find.byKey(const ValueKey('chat_eta_banner')), findsOneWidget);
-      expect(find.text('AC Repair'), findsWidgets);
-      expect(find.text('PROVIDER EN ROUTE'), findsOneWidget);
-      expect(find.text('Estimated arrival in 12 mins'), findsOneWidget);
-      expect(find.text('#NF-88241'), findsOneWidget);
-
-      // Date divider & Initial messages
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.textContaining('gathering the necessary equipment'),
-          findsOneWidget);
-
-      // Quick reply chip tap
-      expect(find.byKey(const ValueKey('quick_reply_Ring the second bell')),
-          findsOneWidget);
-      await tester.tap(
-          find.byKey(const ValueKey('quick_reply_Ring the second bell')));
-      await tester.pumpAndSettle();
-      expect(find.text('Ring the second bell'), findsWidgets);
+      expect(find.byKey(const ValueKey('chat_booking_card')), findsOneWidget);
+      expect(find.text('Booking ID: NF-88241'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_call_button')), findsNothing);
+      expect(find.text('No messages yet.'), findsOneWidget);
+      final send = find.byKey(const ValueKey('chat_send_button'));
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
 
       // Text input send
       await tester.enterText(
           find.byKey(const ValueKey('chat_input_field')), 'Main gate is open');
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('chat_send_button')));
       await tester.pumpAndSettle();
       expect(find.text('Main gate is open'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(const ValueKey('chat_input_field'))).controller?.text, isEmpty);
 
-      // Call button tap
-      await tester.tap(find.byKey(const ValueKey('chat_call_button')));
-      await tester.pump();
-      expect(find.textContaining('Calling Ravi AC Service'), findsOneWidget);
+      expect(find.textContaining('Not Sent'), findsOneWidget);
 
       // Back navigation returns to Screen 8
       await tester.tap(find.byKey(const ValueKey('chat_back_button')));

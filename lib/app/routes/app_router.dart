@@ -24,11 +24,13 @@ import '../../modules/nearfix/bookings/screens/booking_confirmation_screen.dart'
 import '../../modules/nearfix/bookings/screens/booking_summary_screen.dart';
 import '../../modules/nearfix/bookings/screens/cancellation_details_screen.dart';
 import '../../modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
+import '../../modules/nearfix/bookings/screens/customer_chats_screen.dart';
 import '../../modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import '../../modules/nearfix/bookings/screens/service_completion_screen.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
 import '../../modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import '../../modules/nearfix/notifications/models/customer_notification.dart';
 import '../../modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
 import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
@@ -75,6 +77,7 @@ class AppRoutes {
   static const String bookingConfirmation = '/nearfix/bookings/confirmation';
   static const String bookingSummary = '/nearfix/bookings/summary';
   static const String bookingChat = '/nearfix/bookings/chat';
+  static const String chats = '/nearfix/chats';
   static const String onlinePayment = '/nearfix/payments/online';
   static const String serviceCompletion = '/nearfix/bookings/completion';
   static const String cashOnDeliveryBill = '/nearfix/bookings/bill';
@@ -277,8 +280,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
               ),
       ),
       GoRoute(
-        path: '/nearfix/notifications',
-        builder: (context, state) => const CustomerNotificationsScreen(),
+        path: AppRoutes.notifications,
+        builder: (context, state) => CustomerNotificationsScreen(
+          initialFilter: state.extra is NotificationFilter
+              ? state.extra as NotificationFilter
+              : NotificationFilter.all,
+        ),
       ),
       GoRoute(
         path: '/nearfix/services/choose',
@@ -599,7 +606,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
       ),
       GoRoute(
-        path: '/nearfix/bookings/chat',
+        path: AppRoutes.chats,
+        builder: (context, state) => const CustomerChatsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.bookingChat,
         builder: (context, state) {
           BookingModel? booking;
           String? bookingId;

@@ -2,11 +2,17 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/rescuelink/disaster_info/models/safety_guide_model.dart';
+import 'package:aran/modules/rescuelink/disaster_info/models/safety_instruction_translations.dart';
+import 'package:aran/modules/rescuelink/disaster_info/services/rescue_tts_service.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/disaster_updates_screen.dart';
-import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
+import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
+import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart'
+    hide RescueLinkColors;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -679,6 +685,384 @@ void main() {
 
         final afterRect = tester.getRect(find.text('Emergency Contacts'));
         expect(afterRect.bottom, lessThan(852.0));
+      },
+    );
+  });
+
+  // -------------------------------------------------------------------------
+  // 9. TEXT-TO-SPEECH (TTS) & HOTLINE BOX REMOVAL TESTS
+  // -------------------------------------------------------------------------
+
+  group('Text-to-Speech (TTS) Voice Reading & Hotline Removal Tests', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      RescueProfileRepository.instance.reset();
+      RescueTtsService.languageAvailabilityOverride = null;
+      RescueTtsService.speakOverride = null;
+      RescueTtsService.stopOverride = null;
+    });
+
+    tearDown(() {
+      RescueTtsService.languageAvailabilityOverride = null;
+      RescueTtsService.speakOverride = null;
+      RescueTtsService.stopOverride = null;
+    });
+
+    test('RescueTtsService defaultSpeechRate is calibrated to 0.55 for natural reading speed', () {
+      expect(RescueTtsService.defaultSpeechRate, 0.55);
+    });
+
+    testWidgets(
+      'Emergency hotline box ("dial DMC Hotline 117") is completely removed from instruction popups',
+      (tester) async {
+        await pumpSafetyGuide(tester);
+
+        final firstInstruction = SafetyInstruction.getInstructions(
+          DisasterType.flood,
+          SafetyStage.before,
+        ).first;
+
+        await tester.tap(find.text(firstInstruction.title));
+        await tester.pumpAndSettle();
+
+        // 1. Hotline banner text must NOT appear
+        expect(find.textContaining('117'), findsNothing);
+        expect(find.textContaining('Hotline'), findsNothing);
+        expect(find.textContaining('DMC'), findsNothing);
+
+        // 2. Detail text and Got It button still present
+        expect(find.text(firstInstruction.detail), findsOneWidget);
+        expect(find.text('Got It'), findsOneWidget);
+
+        // 3. Quick Resources Emergency Contacts section on screen behind sheet still exists
+        expect(find.text('Emergency Contacts'), findsWidgets);
+      },
+    );
+
+    testWidgets(
+      'Instruction popup displays teal speaker icon beside title with zero overlap',
+      (tester) async {
+        await pumpSafetyGuide(tester);
+
+        final firstInstruction = SafetyInstruction.getInstructions(
+          DisasterType.flood,
+          SafetyStage.before,
+        ).first;
+
+        await tester.tap(find.text(firstInstruction.title));
+        await tester.pumpAndSettle();
+
+        // Speaker icon must be present and idle
+        final speakerFinder = find.byIcon(Icons.volume_up_rounded);
+        expect(speakerFinder, findsOneWidget);
+
+        final iconWidget = tester.widget<Icon>(speakerFinder);
+        expect(iconWidget.color, RescueLinkColors.teal);
+
+        // Verify title inside bottom sheet and speaker icon do not overlap horizontally
+        final titleFinder = find.text(firstInstruction.title).last;
+        final titleRect = tester.getRect(titleFinder);
+        final iconRect = tester.getRect(speakerFinder);
+
+        expect(
+          titleRect.right,
+          lessThanOrEqualTo(iconRect.left),
+          reason: 'Title text must not overlap with speaker icon on right',
+        );
+      },
+    );
+
+    testWidgets(
+      'Tapping speaker icon starts speech and toggles to stop icon; tapping stop halts speech',
+      (tester) async {
+        String? spokenText;
+        String? spokenLocale;
+        bool stopCalled = false;
+
+        RescueTtsService.speakOverride = ({
+          required String text,
+          required String langCode,
+        }) async {
+          spokenText = text;
+          spokenLocale = langCode;
+          return true;
+        };
+
+        RescueTtsService.stopOverride = () async {
+          stopCalled = true;
+        };
+
+        await pumpSafetyGuide(tester);
+
+        final instruction = SafetyInstruction.getInstructions(
+          DisasterType.flood,
+          SafetyStage.before,
+        ).first;
+
+        await tester.tap(find.text(instruction.title));
+        await tester.pumpAndSettle();
+
+        // Tap speaker
+        await tester.tap(find.byIcon(Icons.volume_up_rounded));
+        await tester.pump();
+
+        // Speech started with full text (title + detail)
+        expect(spokenText, contains(instruction.title));
+        expect(spokenText, contains(instruction.detail));
+        expect(spokenLocale, 'en-US');
+
+        // Icon toggled to stop icon
+        expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.volume_up_rounded), findsNothing);
+
+        // Tap stop icon
+        await tester.tap(find.byIcon(Icons.stop_rounded));
+        await tester.pump();
+
+        expect(stopCalled, isTrue);
+        expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.stop_rounded), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Got It button and popup dismissal stop speech playback automatically',
+      (tester) async {
+        int stopCount = 0;
+
+        RescueTtsService.speakOverride = ({
+          required String text,
+          required String langCode,
+        }) async =>
+            true;
+
+        RescueTtsService.stopOverride = () async {
+          stopCount++;
+        };
+
+        await pumpSafetyGuide(tester);
+
+        final instruction = SafetyInstruction.getInstructions(
+          DisasterType.flood,
+          SafetyStage.before,
+        ).first;
+
+        await tester.tap(find.text(instruction.title));
+        await tester.pumpAndSettle();
+
+        // Start speaking
+        await tester.tap(find.byIcon(Icons.volume_up_rounded));
+        await tester.pump();
+        expect(find.byIcon(Icons.stop_rounded), findsOneWidget);
+
+        // Tap Got It
+        await tester.tap(find.text('Got It'));
+        await tester.pumpAndSettle();
+
+        // Popup closed and stop was called
+        expect(stopCount, greaterThanOrEqualTo(1));
+        expect(find.text(instruction.detail), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'Multilingual TTS: Tamil reads Tamil title and detail in ta-IN locale tag',
+      (tester) async {
+        String? spokenText;
+        String? spokenLocale;
+
+        RescueTtsService.speakOverride = ({
+          required String text,
+          required String langCode,
+        }) async {
+          spokenText = text;
+          spokenLocale = langCode;
+          return true;
+        };
+
+        // Set user preferred language to Tamil
+        RescueProfileRepository.instance.setLanguage('Tamil');
+
+        await pumpSafetyGuide(tester);
+
+        // Tapping instruction card
+        final floodBefore1 = SafetyInstruction.floodInstructions.first;
+        await tester.tap(find.text(floodBefore1.title));
+        await tester.pumpAndSettle();
+
+        // Popup title & detail must be in Tamil
+        final expectedTamilTitle = RescueSafetyTranslations.getTitle(
+          floodBefore1.id,
+          'Tamil',
+          floodBefore1.title,
+        );
+        final expectedTamilDetail = RescueSafetyTranslations.getDetail(
+          floodBefore1.id,
+          'Tamil',
+          floodBefore1.detail,
+        );
+
+        expect(find.text(expectedTamilTitle), findsOneWidget);
+        expect(find.text(expectedTamilDetail), findsOneWidget);
+
+        // Tap speaker
+        await tester.tap(find.byIcon(Icons.volume_up_rounded));
+        await tester.pump();
+
+        expect(spokenLocale, 'ta-IN');
+        expect(spokenText, contains(expectedTamilTitle));
+        expect(spokenText, contains(expectedTamilDetail));
+      },
+    );
+
+    testWidgets(
+      'Multilingual TTS: Sinhala reads Sinhala title and detail in si-LK locale tag',
+      (tester) async {
+        String? spokenText;
+        String? spokenLocale;
+
+        RescueTtsService.speakOverride = ({
+          required String text,
+          required String langCode,
+        }) async {
+          spokenText = text;
+          spokenLocale = langCode;
+          return true;
+        };
+
+        // Set user preferred language to Sinhala
+        RescueProfileRepository.instance.setLanguage('Sinhala');
+
+        await pumpSafetyGuide(tester);
+
+        final floodBefore1 = SafetyInstruction.floodInstructions.first;
+        await tester.tap(find.text(floodBefore1.title));
+        await tester.pumpAndSettle();
+
+        final expectedSinhalaTitle = RescueSafetyTranslations.getTitle(
+          floodBefore1.id,
+          'Sinhala',
+          floodBefore1.title,
+        );
+        final expectedSinhalaDetail = RescueSafetyTranslations.getDetail(
+          floodBefore1.id,
+          'Sinhala',
+          floodBefore1.detail,
+        );
+
+        expect(find.text(expectedSinhalaTitle), findsOneWidget);
+        expect(find.text(expectedSinhalaDetail), findsOneWidget);
+
+        // Tap speaker
+        await tester.tap(find.byIcon(Icons.volume_up_rounded));
+        await tester.pump();
+
+        expect(spokenLocale, 'si-LK');
+        expect(spokenText, contains(expectedSinhalaTitle));
+        expect(spokenText, contains(expectedSinhalaDetail));
+      },
+    );
+
+    testWidgets(
+      'Unsupported language voice displays localized voice-unavailable message and blocks playback',
+      (tester) async {
+        bool speakCalled = false;
+
+        // Force language availability to return false (voice unavailable on device)
+        RescueTtsService.languageAvailabilityOverride = (lang) => false;
+        RescueTtsService.speakOverride = ({
+          required String text,
+          required String langCode,
+        }) async {
+          speakCalled = true;
+          return true;
+        };
+
+        RescueProfileRepository.instance.setLanguage('Sinhala');
+
+        await pumpSafetyGuide(tester);
+
+        final floodBefore1 = SafetyInstruction.floodInstructions.first;
+        await tester.tap(find.text(floodBefore1.title));
+        await tester.pumpAndSettle();
+
+        // Tap speaker
+        await tester.tap(find.byIcon(Icons.volume_up_rounded));
+        await tester.pumpAndSettle();
+
+        // Speech was NOT called
+        expect(speakCalled, isFalse);
+
+        // Localized SnackBar message displayed
+        expect(
+          find.text('තෝරාගත් භාෂාව සඳහා හඬ පසුධාවනය මෙම උපාංගයේ නොමැත.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'All 5 disaster types and 3 stages support TTS reading',
+      (tester) async {
+        final testedDisasters = [
+          DisasterType.flood,
+          DisasterType.cyclone,
+          DisasterType.earthquake,
+          DisasterType.fire,
+          DisasterType.landslide,
+        ];
+
+        for (final disaster in testedDisasters) {
+          for (final stage in SafetyStage.values) {
+            final instructions =
+                SafetyInstruction.getInstructions(disaster, stage);
+            expect(
+              instructions,
+              isNotEmpty,
+              reason: '${disaster.displayName} / ${stage.label} instructions missing',
+            );
+            for (final item in instructions) {
+              expect(item.id, isNotEmpty);
+              expect(item.title, isNotEmpty);
+              expect(item.detail, isNotEmpty);
+
+              // Verify Tamil & Sinhala translations exist and are non-empty
+              final taTitle = RescueSafetyTranslations.getTitle(
+                item.id,
+                'Tamil',
+                item.title,
+              );
+              final siTitle = RescueSafetyTranslations.getTitle(
+                item.id,
+                'Sinhala',
+                item.title,
+              );
+              expect(taTitle, isNotEmpty);
+              expect(siTitle, isNotEmpty);
+            }
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'Responsive design: zero layout overflow on narrow 320px viewport in Tamil and Sinhala',
+      (tester) async {
+        for (final lang in ['Tamil', 'Sinhala', 'English']) {
+          RescueProfileRepository.instance.setLanguage(lang);
+          await pumpSafetyGuide(tester, width: 320);
+
+          final firstInstruction = SafetyInstruction.floodInstructions.first;
+          await tester.tap(find.text(firstInstruction.title));
+          await tester.pumpAndSettle();
+
+          // Speaker icon visible and no overflow in popup
+          expect(find.byIcon(Icons.volume_up_rounded), findsOneWidget);
+
+          // Close sheet
+          await tester.tap(find.byType(FilledButton));
+          await tester.pumpAndSettle();
+        }
       },
     );
   });

@@ -4,18 +4,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/nearfix/home/models/customer_demo_profile.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_account_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/customer_saved_addresses_screen.dart';
+import 'package:aran/modules/nearfix/home/models/customer_saved_address.dart';
+import 'package:aran/modules/nearfix/home/repositories/customer_saved_address_repository.dart';
+import 'package:aran/modules/nearfix/home/screens/customer_change_password_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_personal_information_screen.dart';
 import 'package:aran/shared/widgets/app_button.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/customer_navigation_drawer.dart';
+import 'package:aran/modules/nearfix/notifications/repositories/customer_notification_repository.dart';
+import 'package:aran/modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   Widget buildHomePreview() {
     return ProviderScope(
       child: AranApp(
@@ -29,17 +38,14 @@ void main() {
   Widget buildAccountScreen({
     CustomerDemoProfile? profile,
     ValueChanged<CustomerDemoProfile>? onProfileChanged,
-    Future<String?> Function(String initialAddress)? onSelectAddress,
     VoidCallback? onLogoutRequested,
     bool isDebugPreview = true,
   }) {
     return MaterialApp(
       home: CustomerAccountScreen(
         initialProfile: profile ?? CustomerDemoProfile.localPreview,
-        initialAddress: 'Colombo 07, Sri Lanka',
         isDebugPreview: isDebugPreview,
         onProfileChanged: onProfileChanged ?? (_) {},
-        onSelectAddress: onSelectAddress ?? (_) async => null,
         onLogoutRequested: onLogoutRequested ?? () {},
       ),
     );
@@ -312,32 +318,39 @@ void main() {
       expect(find.text('Stefani'), findsOneWidget);
     });
 
-    testWidgets('Saved Addresses reuses the supplied address selector', (
-      tester,
-    ) async {
-      String? requestedInitialAddress;
-      await tester.pumpWidget(
-        buildAccountScreen(
-          onSelectAddress: (initialAddress) async {
-            requestedInitialAddress = initialAddress;
-            return 'Colombo 03, Sri Lanka';
-          },
-        ),
-      );
-      await tester.pumpAndSettle();
+    testWidgets(
+      'Saved Addresses opens its own screen and Back returns to My Account',
+      (tester) async {
+        await tester.pumpWidget(buildAccountScreen());
+        final savedAddresses = find.byKey(
+          const ValueKey('customer_account_saved_addresses'),
+        );
+        await tester.ensureVisible(savedAddresses);
+        await tester.tap(savedAddresses);
+        await tester.pumpAndSettle();
 
-      await tester.tap(
-        find.byKey(const ValueKey('customer_account_saved_addresses')),
-      );
-      await tester.pumpAndSettle();
-
-      expect(requestedInitialAddress, 'Colombo 07, Sri Lanka');
-      expect(find.text('Colombo 03, Sri Lanka'), findsOneWidget);
-    });
+        expect(find.byType(CustomerSavedAddressesScreen), findsOneWidget);
+        expect(find.text('No. 42, Galle Road, Colombo 03.'), findsOneWidget);
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(find.byType(CustomerAccountScreen), findsOneWidget);
+      },
+    );
 
     testWidgets('preview logout confirms and exits without an auth session', (
       tester,
     ) async {
+      const addressRepository = CustomerSavedAddressRepository();
+      await addressRepository.save([
+        const CustomerSavedAddress(
+          id: 'private',
+          label: 'Private address',
+          street: 'Private street',
+          city: 'Colombo',
+          postalCode: '00300',
+          isDefault: true,
+        ),
+      ]);
       await tester.pumpWidget(buildHomePreview());
       await tester.pumpAndSettle();
 
@@ -367,6 +380,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byType(WelcomeScreen), findsOneWidget);
+      expect((await addressRepository.load()).map((address) => address.id), [
+        'sample-home',
+        'sample-work',
+      ]);
       expect(find.byType(CustomerAccountScreen), findsNothing);
     });
 
@@ -604,36 +621,229 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-      'unavailable password and notification preferences are explicit',
-      (tester) async {
-        await tester.pumpWidget(buildAccountScreen());
-        await tester.pumpAndSettle();
+    testWidgets('Change Password opens from My Account and Cancel returns', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildAccountScreen());
+      final change = find.byKey(
+        const ValueKey('customer_account_change_password'),
+      );
+      await tester.ensureVisible(change);
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerChangePasswordScreen), findsOneWidget);
+      expect(find.text('Local demo preview'), findsOneWidget);
 
-        await tester.tap(
-          find.byKey(const ValueKey('customer_account_change_password')),
-        );
+      await tester.enterText(find.byType(TextField).first, 'example-input');
+      final cancel = find.text('Cancel');
+      await tester.ensureVisible(cancel);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+
+      await tester.ensureVisible(change);
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+      for (final field in tester.widgetList<TextField>(
+        find.byType(TextField),
+      )) {
+        expect(field.controller?.text, isEmpty);
+        expect(field.obscureText, isTrue);
+      }
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+    });
+
+    testWidgets('validates passwords live and reports backend unavailability', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: CustomerChangePasswordScreen()),
+      );
+      final fields = find.byType(TextField);
+      final current = fields.at(0);
+      final newPassword = fields.at(1);
+      final confirmation = fields.at(2);
+      final update = find.byKey(const ValueKey('customer_update_password'));
+      bool canUpdate() => tester.widget<AppButton>(update).onPressed != null;
+
+      expect(fields, findsNWidgets(3));
+      expect(find.text('All three fields are required'), findsOneWidget);
+      expect(canUpdate(), isFalse);
+      await tester.showKeyboard(current);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pump();
+      expect(tester.widget<TextField>(newPassword).focusNode?.hasFocus, isTrue);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(confirmation).focusNode?.hasFocus,
+        isTrue,
+      );
+      await tester.enterText(current, 'x');
+      await tester.enterText(current, '');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your current password.'), findsOneWidget);
+      await tester.enterText(current, 'example1');
+      await tester.enterText(newPassword, 'short1');
+      await tester.pumpAndSettle();
+      expect(find.text('Use at least 8 characters.'), findsOneWidget);
+      expect(canUpdate(), isFalse);
+
+      await tester.enterText(newPassword, 'lettersOnly');
+      await tester.pumpAndSettle();
+      expect(find.text('Include a number or special symbol.'), findsOneWidget);
+      expect(canUpdate(), isFalse);
+
+      await tester.enterText(newPassword, 'example1');
+      await tester.pumpAndSettle();
+      expect(find.text('Use a different password.'), findsOneWidget);
+      expect(canUpdate(), isFalse);
+
+      for (final candidate in ['another1', 'another!']) {
+        await tester.enterText(newPassword, candidate);
+        await tester.enterText(confirmation, 'different!');
+        await tester.pumpAndSettle();
+        expect(find.text('Passwords do not match.'), findsOneWidget);
+        expect(canUpdate(), isFalse);
+        await tester.enterText(confirmation, candidate);
+        await tester.pumpAndSettle();
+        expect(canUpdate(), isTrue);
+        expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(5));
+      }
+
+      await tester.ensureVisible(update);
+      await tester.tap(update);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Password update requires backend authentication. No password has been changed.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('each eye toggles independently on a compact phone', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        const MaterialApp(home: CustomerChangePasswordScreen()),
+      );
+      final title = find.text('Change Password');
+      expect(tester.getCenter(title).dx, closeTo(160, 1));
+      final fields = find.byType(TextField);
+      final labels = [
+        'current password',
+        'new password',
+        'confirm new password',
+      ];
+      for (var index = 0; index < labels.length; index++) {
+        final label = labels[index];
+        await tester.tap(find.byTooltip('Show $label'));
         await tester.pumpAndSettle();
         expect(
-          find.textContaining('Password changes are unavailable'),
-          findsOneWidget,
+          tester
+              .widgetList<TextField>(fields)
+              .map((field) => field.obscureText),
+          List.generate(3, (other) => other != index),
         );
-        await tester.pump(const Duration(seconds: 3));
+        await tester.tap(find.byTooltip('Hide $label'));
         await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
 
-        final notifications = find.byKey(
-          const ValueKey('customer_account_notifications'),
-        );
-        await tester.ensureVisible(notifications);
-        await tester.tap(notifications);
-        await tester.pumpAndSettle();
-        expect(
-          find.text(
-            'Customer notification preferences are not available in this preview.',
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+    testWidgets('Back protects entered passwords until discard is confirmed', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildAccountScreen());
+      final change = find.byKey(
+        const ValueKey('customer_account_change_password'),
+      );
+      await tester.ensureVisible(change);
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'example-input');
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard entered passwords?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+        'example-input',
+      );
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+    });
+
+    testWidgets('Account and Home open the same notifications with shared read state', (
+      tester,
+    ) async {
+      final repository = CustomerNotificationRepository.instance;
+      repository.resetDemoState();
+      addTearDown(repository.resetDemoState);
+      final unreadDot = find.byKey(
+        const ValueKey('unread_dot_notif_booking_confirmed'),
+      );
+      final badge = find.byKey(const ValueKey('home_notification_badge'));
+      final bell = find.byTooltip('Notifications');
+      final back = find.byTooltip('Back');
+      await tester.pumpWidget(buildHomePreview());
+      await tester.pumpAndSettle();
+      expect(badge, findsOneWidget);
+
+      await tester.tap(bell);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
+      expect(unreadDot, findsOneWidget);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
+
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+      final notifications = find.byKey(
+        const ValueKey('customer_account_notifications'),
+      );
+      await tester.ensureVisible(notifications);
+      await tester.tap(notifications);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
+      expect(unreadDot, findsOneWidget);
+      await tester.tap(find.text('Mark All Read'));
+      await tester.pumpAndSettle();
+      expect(unreadDot, findsNothing);
+      expect(repository.unreadCount, 0);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
+      expect(badge, findsNothing);
+      await tester.tap(bell);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerNotificationsScreen), findsOneWidget);
+      expect(unreadDot, findsNothing);
+      expect(find.text('All caught up!'), findsOneWidget);
+      await tester.tap(back);
+      await tester.pumpAndSettle();
+      expect(find.byType(NearfixHomeScreen), findsOneWidget);
+    });
   });
 }

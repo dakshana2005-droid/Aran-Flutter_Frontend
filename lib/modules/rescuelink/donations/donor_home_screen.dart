@@ -232,20 +232,6 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
     );
   }
 
-  BoxDecoration _cardDecoration({Color bgColor = Colors.white}) {
-    return BoxDecoration(
-      color: bgColor,
-      borderRadius: BorderRadius.circular(20),
-      border: Border.all(color: const Color(0xFFE5FBFC), width: 1.5),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x0C081344),
-          blurRadius: 12,
-          offset: Offset(0, 4),
-        ),
-      ],
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -836,82 +822,116 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
     return Semantics(
       label: title,
       checked: selected,
-      child: Container(
-        decoration: _cardDecoration(bgColor: cardBg),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFE6F7F8) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected
+                ? const Color(0xFF007C80)
+                : const Color(0xFFB2E8E8),
+            width: selected ? 1.5 : 1.0,
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x12081344),
+              blurRadius: 8,
+              offset: Offset(0, 3),
+            ),
+          ],
+        ),
         child: Material(
           color: Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(14),
           child: InkWell(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
             onTap: () => _toggle(title),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: LayoutBuilder(
                 builder: (context, cardConstraints) {
                   final textScaler = MediaQuery.textScalerOf(context);
                   final scale = textScaler.scale(1.0);
-                  // Wrap to stacked badge row only on extremely cramped screens (width < 310 or large text scale)
                   final bool isTight =
                       cardConstraints.maxWidth < 310 ||
                       (scale > 1.2 && cardConstraints.maxWidth < 370);
 
+                  // ── Photo thumbnail ──────────────────────────────────────
                   final photoWidget = ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(10),
                     child: Container(
-                      width: 64,
-                      height: 48,
-                      color: const Color(0xFFF7FDFC),
+                      width: 60,
+                      height: 60,
+                      color: const Color(0xFFF0FAFA),
                       child: Image.asset(
                         asset,
                         fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) =>
-                            Icon(fallbackIcon, size: 26, color: _teal),
+                        errorBuilder: (context, error, stackTrace) => Center(
+                          child: Icon(fallbackIcon, size: 28, color: _teal),
+                        ),
                       ),
                     ),
                   );
 
+                  // ── Selection circle ─────────────────────────────────────
                   final checkmarkWidget = AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
-                    width: 24,
-                    height: 24,
+                    width: 28,
+                    height: 28,
                     decoration: BoxDecoration(
-                      color: selected ? _teal : Colors.transparent,
+                      color: selected
+                          ? _teal
+                          : Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: selected ? _teal : const Color(0xFF99D6DC),
-                        width: 1.5,
+                        color: selected
+                            ? _teal
+                            : const Color(0xFF99D6DC),
+                        width: 1.8,
                       ),
+                      boxShadow: selected
+                          ? [
+                              BoxShadow(
+                                color: _teal.withValues(alpha: 0.25),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
                     ),
                     child: selected
-                        ? const Icon(Icons.check, color: Colors.white, size: 15)
+                        ? const Icon(Icons.check,
+                            color: Colors.white, size: 16)
                         : null,
                   );
 
+                  // ── Quantity badge ───────────────────────────────────────
                   final badgeWidget = Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 3,
-                    ),
+                        horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: badgeBg,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       badgeText,
                       style: TextStyle(
                         color: badgeFg,
-                        fontSize: 12.5,
+                        fontSize: 12,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: 0.1,
                       ),
                     ),
                   );
 
+                  // ── Tight layout (very narrow / large text) ──────────────
                   if (isTight) {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         photoWidget,
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -921,28 +941,27 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                                 title,
                                 style: const TextStyle(
                                   color: _navy,
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: -0.2,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.1,
                                 ),
                               ),
                               const SizedBox(height: 3),
                               Row(
                                 children: [
-                                  const Icon(
-                                    Icons.home_work_outlined,
-                                    size: 14,
-                                    color: _teal,
-                                  ),
+                                  const Icon(Icons.home_rounded,
+                                      size: 13, color: _teal),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
                                       locationText,
                                       style: const TextStyle(
-                                        color: _secondary,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF5A6B82),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
                                       ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
                                 ],
@@ -970,12 +989,14 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                     );
                   }
 
+                  // ── Normal layout ────────────────────────────────────────
                   return Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       photoWidget,
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 12),
 
-                      // Title & Location
+                      // Title & relief centre
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -985,29 +1006,26 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                               title,
                               style: const TextStyle(
                                 color: _navy,
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.2,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -0.1,
                               ),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 4),
                             Row(
                               children: [
-                                const Icon(
-                                  Icons.home_work_outlined,
-                                  size: 13,
-                                  color: _teal,
-                                ),
-                                const SizedBox(width: 3),
+                                const Icon(Icons.home_rounded,
+                                    size: 13, color: _teal),
+                                const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
                                     locationText,
                                     style: const TextStyle(
-                                      color: _secondary,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF5A6B82),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1018,27 +1036,18 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                           ],
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 10),
 
-                      // Divider
-                      Container(
-                        width: 1,
-                        height: 24,
-                        color: const Color(0xFF007C80).withValues(alpha: 0.3),
-                      ),
-                      const SizedBox(width: 4),
-
-                      // Quantity badge with fixed maximum width so it never starves Expanded
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 108),
+                      // Quantity badge
+                      Flexible(
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: badgeWidget,
                         ),
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: 10),
 
-                      // Checkbox
+                      // Selection circle
                       checkmarkWidget,
                     ],
                   );
@@ -1231,3 +1240,4 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
     );
   }
 }
+

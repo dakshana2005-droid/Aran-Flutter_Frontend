@@ -20,6 +20,26 @@ class RescueRequestRepository {
   /// Read-only snapshot of submitted requests (most recent first).
   List<RescueRequestModel> get requests => List.unmodifiable(_requests);
 
+  /// Generates a standardized, unique, offline-compatible Request ID (RL-YYYYMMDD-XXXX).
+  ///
+  /// Example: RL-20261130-0001
+  static String generateLocalReferenceId([DateTime? timestamp]) {
+    final now = timestamp ?? DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    int count = RescueRequestRepository.instance.requests.length + 1;
+    String candidate = 'RL-$y$m$d-${count.toString().padLeft(4, '0')}';
+    final existingIds = RescueRequestRepository.instance.requests
+        .map((r) => r.localReferenceId)
+        .toSet();
+    while (existingIds.contains(candidate)) {
+      count++;
+      candidate = 'RL-$y$m$d-${count.toString().padLeft(4, '0')}';
+    }
+    return candidate;
+  }
+
   /// Returns true if at least one request has been recorded.
   bool get hasRequests => _requests.isNotEmpty;
 
