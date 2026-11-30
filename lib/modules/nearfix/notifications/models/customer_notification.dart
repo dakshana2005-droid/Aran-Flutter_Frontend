@@ -26,6 +26,7 @@ class CustomerNotification {
   final NotificationFilter primaryCategory;
   final Set<NotificationFilter> applicableCategories;
   final bool isRead;
+  final bool isDemoMessage;
   final IconData icon;
   final Color iconColor;
   final Color iconBackgroundColor;
@@ -45,6 +46,7 @@ class CustomerNotification {
     required this.primaryCategory,
     required this.applicableCategories,
     this.isRead = false,
+    this.isDemoMessage = false,
     required this.icon,
     required this.iconColor,
     required this.iconBackgroundColor,
@@ -85,6 +87,7 @@ class CustomerNotification {
       applicableCategories:
           applicableCategories ?? this.applicableCategories,
       isRead: isRead ?? this.isRead,
+      isDemoMessage: isDemoMessage,
       icon: icon ?? this.icon,
       iconColor: iconColor ?? this.iconColor,
       iconBackgroundColor: iconBackgroundColor ?? this.iconBackgroundColor,

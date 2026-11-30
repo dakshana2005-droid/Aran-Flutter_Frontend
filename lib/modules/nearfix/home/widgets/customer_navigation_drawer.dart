@@ -33,12 +33,18 @@ class CustomerNavigationDrawer extends StatelessWidget {
     this.selectedItem = 'home',
     this.customerName = 'Guest Customer · Demo',
     this.profileImageBytes,
+    this.profilePhotoRemoved = false,
+    this.previewEmail,
+    this.previewPhone,
   });
 
   final bool isDebugPreview;
   final String selectedItem;
   final String customerName;
   final Uint8List? profileImageBytes;
+  final bool profilePhotoRemoved;
+  final String? previewEmail;
+  final String? previewPhone;
   final ValueChanged<CustomerDrawerAction> onActionSelected;
 
   @override
@@ -258,33 +264,7 @@ class CustomerNavigationDrawer extends StatelessWidget {
                   shape: BoxShape.circle,
                 ),
                 child: ClipOval(
-                  child: profileImageBytes == null
-                      ? Image.asset(
-                          CustomerDemoProfile.photoAssetPath,
-                          key: const ValueKey('customer_drawer_profile_image'),
-                          width: 48,
-                          height: 48,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                                Icons.person_rounded,
-                                color: AppTheme.primaryOrange,
-                                size: 27,
-                              ),
-                        )
-                      : Image.memory(
-                          profileImageBytes!,
-                          key: const ValueKey('customer_drawer_profile_image'),
-                          width: 48,
-                          height: 48,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const Icon(
-                                Icons.person_rounded,
-                                color: AppTheme.primaryOrange,
-                                size: 27,
-                              ),
-                        ),
+                  child: _buildProfileImage(),
                 ),
               ),
               const SizedBox(width: 12),
@@ -307,6 +287,17 @@ class CustomerNavigationDrawer extends StatelessWidget {
                       'NearFix Customer Account',
                       style: TextStyle(color: Color(0xFF64748B), fontSize: 12),
                     ),
+                    for (final detail in [previewEmail, previewPhone])
+                      if (detail != null)
+                        Text(
+                          detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF64748B),
+                            fontSize: 11,
+                          ),
+                        ),
                   ],
                 ),
               ),
@@ -333,6 +324,27 @@ class CustomerNavigationDrawer extends StatelessWidget {
           const Divider(height: 1, color: Color(0xFFE9EDF2)),
         ],
       ),
+    );
+  }
+
+  Widget _buildProfileImage() {
+    const fallback = Icon(
+      Icons.person_rounded,
+      key: ValueKey('customer_drawer_profile_fallback'),
+      color: AppTheme.primaryOrange,
+      size: 27,
+    );
+    if (profilePhotoRemoved) return fallback;
+    final bytes = profileImageBytes;
+    return Image(
+      key: const ValueKey('customer_drawer_profile_image'),
+      image: bytes == null
+          ? const AssetImage(CustomerDemoProfile.photoAssetPath)
+          : MemoryImage(bytes),
+      width: 48,
+      height: 48,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => fallback,
     );
   }
 
