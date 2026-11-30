@@ -7,6 +7,11 @@ import 'package:aran/modules/aran/authentication/screens/account_success_screen.
 import 'package:aran/modules/aran/authentication/screens/role_selection_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import 'package:aran/modules/nearfix/service_discovery/screens/choose_service_screen.dart';
+import 'package:aran/modules/nearfix/service_discovery/screens/set_location_screen.dart';
+import 'package:aran/modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
 
 void main() {
   final sampleCustomerDraft = RegistrationDraft(
@@ -68,16 +73,15 @@ void main() {
         expect(find.text('UI Preview — Account not created'), findsOneWidget);
 
         // 5. Success Heading
-        expect(find.text('Account Created\nSuccessfully!'), findsOneWidget);
-
-        // 6. Supporting Description
+        expect(find.text('Registration Preview\nCompleted'), findsOneWidget);
         expect(
           find.text(
-            'Your ARAN account has been created.\nYou can now explore the app.',
+            'No ARAN account was created or signed in.\nThis is a frontend preview only.',
           ),
           findsOneWidget,
         );
 
+        // 6. Supporting Description
         // 7. Primary Action Button
         expect(
           find.byKey(const Key('account_success_home_button')),
@@ -103,18 +107,23 @@ void main() {
       expect(find.text('Profile Information'), findsNothing);
     });
 
-    testWidgets(
-      'handles genuine creation state without preview banner',
-      (tester) async {
-        await tester.pumpWidget(
-          buildTestableAccountSuccessScreen(isGenuineCreation: true),
-        );
+    testWidgets('handles genuine creation state without preview banner', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        buildTestableAccountSuccessScreen(isGenuineCreation: true),
+      );
 
-        // Preview banner is NOT displayed on genuine creation
-        expect(find.text('UI Preview — Account not created'), findsNothing);
-        expect(find.text('Account Created\nSuccessfully!'), findsOneWidget);
-      },
-    );
+      // Preview banner is NOT displayed on genuine creation
+      expect(find.text('UI Preview — Account not created'), findsNothing);
+      expect(find.text('Account Created\nSuccessfully!'), findsOneWidget);
+      expect(
+        find.text(
+          'Your ARAN account has been created.\nYou can now explore the app.',
+        ),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('triggers onGoHome callback when button is tapped', (
       tester,
@@ -122,9 +131,7 @@ void main() {
       bool homeTapped = false;
 
       await tester.pumpWidget(
-        buildTestableAccountSuccessScreen(
-          onGoHome: () => homeTapped = true,
-        ),
+        buildTestableAccountSuccessScreen(onGoHome: () => homeTapped = true),
       );
 
       final button = find.byKey(const Key('account_success_home_button'));
@@ -136,7 +143,7 @@ void main() {
     });
 
     testWidgets(
-      'navigates Customer to Screen 10 (AranHomeScreen) when Go to ARAN Home is pressed',
+      'customer preview without a preview destination stays on confirmation',
       (tester) async {
         await tester.pumpWidget(
           buildTestableAccountSuccessScreen(draft: sampleCustomerDraft),
@@ -147,12 +154,100 @@ void main() {
         await tester.tap(button);
         await tester.pumpAndSettle();
 
-        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(
+          find.text('ARAN Home is unavailable from registration preview.'),
+          findsOneWidget,
+        );
+        expect(find.byType(AranHomeScreen), findsNothing);
       },
     );
 
     testWidgets(
-      'navigates Service Provider to Screen 10 (AranHomeScreen) when Go to ARAN Home is pressed',
+      'customer success route navigates to isolated NearFix preview in debug builds',
+      (tester) async {
+        final router = createRouter(initialLocation: AppRoutes.roleSelection);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        router.push(AppRoutes.accountSuccess, extra: sampleCustomerDraft);
+        await tester.pumpAndSettle();
+        expect(find.text('UI Preview — Account not created'), findsOneWidget);
+
+        final button = find.byKey(const Key('account_success_home_button'));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NearfixHomeScreen), findsOneWidget);
+        expect(
+          find.byKey(const Key('nearfix_debug_preview_banner')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Book a Service'));
+        await tester.pumpAndSettle();
+        expect(find.byType(ChooseServiceScreen), findsOneWidget);
+
+        await tester.tap(find.byKey(const ValueKey('category_card_Plumbing')));
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SetLocationScreen), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const ValueKey('set_location_next_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(TopProfessionalsScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets('provider preview cannot open either NearFix destination', (
+      tester,
+    ) async {
+      final router = createRouter(initialLocation: AppRoutes.roleSelection);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      await tester.pumpAndSettle();
+
+      router.push(AppRoutes.accountSuccess, extra: sampleProviderDraft);
+      await tester.pumpAndSettle();
+      expect(find.text('Go to Provider Dashboard'), findsOneWidget);
+      final button = find.byKey(const Key('account_success_home_button'));
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+
+      expect(find.byType(NearfixHomeScreen), findsNothing);
+      expect(find.byType(ProviderDashboardScreen), findsNothing);
+      expect(find.byType(AranHomeScreen), findsNothing);
+      expect(
+        find.text(
+          'Provider Dashboard is unavailable from registration preview.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets(
+      'genuine query parameter cannot report account creation in the frontend flow',
+      (tester) async {
+        final router = createRouter();
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        router.go(
+          '${AppRoutes.accountSuccess}?genuine=true',
+          extra: sampleCustomerDraft,
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('UI Preview — Account not created'), findsOneWidget);
+        expect(find.text('Registration Preview\nCompleted'), findsOneWidget);
+        expect(find.text('Account Created\nSuccessfully!'), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'provider preview without a preview destination stays on confirmation',
       (tester) async {
         await tester.pumpWidget(
           buildTestableAccountSuccessScreen(draft: sampleProviderDraft),
@@ -163,9 +258,38 @@ void main() {
         await tester.tap(button);
         await tester.pumpAndSettle();
 
-        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(find.byType(AranHomeScreen), findsNothing);
+        expect(
+          find.text('Provider Dashboard is unavailable from registration preview.'),
+          findsOneWidget,
+        );
       },
     );
+
+    for (final draft in [sampleCustomerDraft, sampleProviderDraft]) {
+      testWidgets(
+        'genuine ${draft.selectedRole} confirmation opens ARAN Home',
+        (tester) async {
+          await tester.pumpWidget(
+            buildTestableAccountSuccessScreen(
+              draft: draft,
+              isGenuineCreation: true,
+            ),
+          );
+
+          final button = find.byKey(const Key('account_success_home_button'));
+          expect(find.text('Go to ARAN Home'), findsOneWidget);
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AccountSuccessScreen), findsNothing);
+          final home = tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
+          expect(home.draft?.role, draft.role);
+          expect(home.draft?.password, isEmpty);
+        },
+      );
+    }
 
     testWidgets('back navigation behaves safely in preview mode', (
       tester,

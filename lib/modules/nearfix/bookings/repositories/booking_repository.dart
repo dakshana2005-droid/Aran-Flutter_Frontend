@@ -77,13 +77,15 @@ class BookingRepository {
       } else {
         // Initial demo seed bookings representing the 4 status categories
         _bookings.clear();
-        _bookings.addAll(_initialDemoBookings);
+        _bookings.addAll(_initialDemoBookings());
         _saveToStorage();
       }
     }
   }
 
-  static List<BookingModel> get _initialDemoBookings {
+  static List<BookingModel> _initialDemoBookings({
+    bool includeGeneratedHistory = true,
+  }) {
     final slNow = getSriLankaNow();
     final today = DateTime(slNow.year, slNow.month, slNow.day, 10, 0);
     final yesterday = today.subtract(const Duration(days: 1));
@@ -220,7 +222,41 @@ class BookingRepository {
         isContactAuthorized: true,
         isLocationAuthorized: true,
       ),
+      BookingModel(
+        id: 'NF-50192',
+        providerId: 'galle_green_01',
+        providerName: 'Galle Green Gardens',
+        providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+        serviceNames: const ['Garden Maintenance'],
+        category: 'Gardening',
+        location: 'Galle, Sri Lanka',
+        locationLabel: 'Home',
+        scheduledDate: yesterday,
+        timeSlot: 'Yesterday; 03:00 PM',
+        status: BookingStatus.cancelled,
+        requestStatus: BookingRequestStatus.cancelled,
+        createdAt: yesterday.subtract(const Duration(days: 2)),
+        cancellationDateTime: yesterday,
+        cancelledBy: 'Customer',
+        cancellationReason: 'Customer requested reschedule due to conflict',
+        estimatedTotal: 3500,
+        isQuoteApproved: false,
+        isWorkFinished: false,
+        paymentStatus: 'Pending',
+        hasSavedBill: false,
+        isSimulated: true,
+        hasShownResponsePopup: true,
+        fullAddress: 'No. 54, Rampart Street, Galle Fort, Sri Lanka',
+        landmark: 'Near Galle Lighthouse',
+        latitude: 6.0270,
+        longitude: 80.2170,
+        customerName: 'Anura De Silva',
+        customerPhone: '+94 72 333 2211',
+        isContactAuthorized: false,
+        isLocationAuthorized: false,
+      ),
     ];
+    if (!includeGeneratedHistory) return seed;
 
     // Generate 120 completed demo bookings for the demo provider (ravi_ac_01)
     const int completedCount = 120;
@@ -1238,9 +1274,11 @@ class BookingRepository {
   }
 
   /// Resets demo state (useful for tests).
-  static void resetDemoState() {
+  static void resetDemoState({bool includeGeneratedHistory = true}) {
     _bookings.clear();
-    _bookings.addAll(_initialDemoBookings);
+    _bookings.addAll(
+      _initialDemoBookings(includeGeneratedHistory: includeGeneratedHistory),
+    );
     _hasLoadedFromStorage = true;
     _saveToStorage();
     _notify();

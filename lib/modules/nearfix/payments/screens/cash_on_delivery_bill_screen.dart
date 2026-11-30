@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -231,7 +232,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
             ),
             SizedBox(width: 8),
             Expanded(
-              child: Text(
+              child: NearFixCustomerText(
                 'Download is simulated; no file was created',
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
@@ -377,7 +378,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
               ),
             ),
           ),
-          const Text(
+          const NearFixCustomerText(
             'Booking Bill',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -425,7 +426,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  NearFixCustomerText(
                     'Demo payment successful',
                     style: TextStyle(
                       color: Color(0xFF166534),
@@ -434,7 +435,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                     ),
                   ),
                   SizedBox(height: 2),
-                  Text(
+                  NearFixCustomerText(
                     'No real money was charged. This simulated bill confirms your demo transaction.',
                     style: TextStyle(
                       color: Color(0xFF15803D),
@@ -603,7 +604,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                         size: 13,
                       ),
                       const SizedBox(width: 4),
-                      Text(
+                      NearFixCustomerText(
                         _displayPaymentStatus,
                         style: TextStyle(
                           color: _isOnlinePaid
@@ -655,7 +656,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          const NearFixCustomerText(
                             'Selected Service(s)',
                             style: TextStyle(
                               color: Color(0xFF64748B),
@@ -684,7 +685,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                 ),
 
                 // Itemized Breakdown Title
-                const Text(
+                const NearFixCustomerText(
                   'Amount Breakdown',
                   style: TextStyle(
                     color: AppTheme.darkNavy,
@@ -738,7 +739,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const NearFixCustomerText(
                               'Total Amount',
                               style: TextStyle(
                                 color: Color(0xFF475569),
@@ -823,7 +824,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      Text(
+                      NearFixCustomerText(
                         _displayPaymentStatus,
                         style: TextStyle(
                           color: _isOnlinePaid
@@ -929,7 +930,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              NearFixCustomerText(
                 title,
                 style: const TextStyle(
                   color: AppTheme.darkNavy,
@@ -939,7 +940,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
               ),
               if (subtitle != null) ...[
                 const SizedBox(height: 1.5),
-                Text(
+                NearFixCustomerText(
                   subtitle,
                   style: const TextStyle(
                     color: Color(0xFF94A3B8),
@@ -999,7 +1000,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                           size: 20,
                         ),
                         SizedBox(width: 8),
-                        Text(
+                        NearFixCustomerText(
                           'Service completed',
                           key: ValueKey('service_completed_text'),
                           style: TextStyle(
@@ -1052,7 +1053,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Flexible(
-                                  child: Text(
+                                  child: NearFixCustomerText(
                                     'Proceed to Service Completion',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1079,7 +1080,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Flexible(
-                                child: Text(
+                                child: NearFixCustomerText(
                                   'Proceed to Service Completion',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1105,7 +1106,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
         // Explanation text when completion is disabled
         if (!_isCompleted && !_isCompletionEligible) ...[
           const SizedBox(height: 8),
-          const Text(
+          const NearFixCustomerText(
             'Waiting for provider to mark work finished before completion can be confirmed.',
             key: ValueKey('completion_disabled_explanation'),
             textAlign: TextAlign.center,
@@ -1162,7 +1163,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                                 size: 18,
                               ),
                               SizedBox(width: 6),
-                              Text(
+                              NearFixCustomerText(
                                 'Download Bill (Demo)',
                                 maxLines: 1,
                                 style: TextStyle(
@@ -1211,7 +1212,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                           size: 19,
                         ),
                         SizedBox(width: 6),
-                        Text(
+                        NearFixCustomerText(
                           'Home',
                           maxLines: 1,
                           style: TextStyle(

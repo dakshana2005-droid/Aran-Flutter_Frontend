@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 
@@ -100,7 +101,7 @@ class NearFixBottomNavBar extends StatelessWidget {
                   size: 24,
                 ),
                 const SizedBox(height: 3),
-                Text(
+                NearFixCustomerText(
                   label,
                   style: TextStyle(
                     color: color,

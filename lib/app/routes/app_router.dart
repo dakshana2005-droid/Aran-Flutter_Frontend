@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -52,6 +53,7 @@ class AppRoutes {
   static const String accountSuccess = '/register/success';
   static const String providerProfileOnboarding =
       '/onboarding/provider-profile';
+  static const String nearfixHomePreview = '/debug/nearfix/home-preview';
   static const String aranHome = '/home';
   static const String rescueLinkHome = '/rescuelink/home';
   static const String rescueLinkSos = '/rescuelink/sos';
@@ -168,10 +170,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
                   agreedToTerms: true,
                 );
           final isVerified = state.uri.queryParameters['verified'] == 'true';
-          return RoleSelectionScreen(
-            draft: draft,
-            isVerified: isVerified,
-          );
+          return RoleSelectionScreen(draft: draft, isVerified: isVerified);
         },
       ),
       GoRoute(
@@ -181,10 +180,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           final draft = state.extra is RegistrationDraft
               ? state.extra as RegistrationDraft
               : null;
-          final isGenuine = state.uri.queryParameters['genuine'] == 'true';
           return AccountSuccessScreen(
             draft: draft,
-            isGenuineCreation: isGenuine,
+            onGoHome: kDebugMode && draft?.role == RegistrationRole.customer
+                ? () => context.go(AppRoutes.nearfixHomePreview)
+                : null,
           );
         },
       ),
@@ -252,15 +252,37 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         builder: (context, state) => const NearfixHomeScreen(),
       ),
       GoRoute(
+        path: AppRoutes.nearfixHomePreview,
+        name: 'nearfix-home-preview',
+        builder: (context, state) => kDebugMode
+            ? const NearfixHomeScreen(isDebugPreview: true)
+            : const PendingScreen(
+                title: 'Preview unavailable',
+                message: 'The NearFix frontend preview is only available in debug builds.',
+              ),
+      ),
+      GoRoute(
         path: '/nearfix/notifications',
         builder: (context, state) => const CustomerNotificationsScreen(),
       ),
       GoRoute(
         path: '/nearfix/services/choose',
         builder: (context, state) {
-          final category =
-              state.extra as String? ?? state.uri.queryParameters['category'];
-          return ChooseServiceScreen(initialCategory: category);
+          String? category;
+          String? location;
+          if (state.extra is String) {
+            category = state.extra as String;
+          } else if (state.extra is Map<String, dynamic>) {
+            final extra = state.extra as Map<String, dynamic>;
+            category = extra['category'] as String?;
+            location = extra['location'] as String?;
+          }
+          category ??= state.uri.queryParameters['category'];
+          location ??= state.uri.queryParameters['location'];
+          return ChooseServiceScreen(
+            initialCategory: category,
+            initialLocation: location,
+          );
         },
       ),
       GoRoute(
@@ -273,8 +295,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
             category = map['category'] as String? ?? category;
-            initialLocation = map['location'] as String? ??
-                map['initialLocation'] as String?;
+            initialLocation =
+                map['location'] as String? ?? map['initialLocation'] as String?;
             isPicker = map['isPicker'] as bool? ?? isPicker;
           } else if (state.extra is String) {
             category = state.extra as String;
@@ -345,11 +367,13 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
                   .map((e) => e.toString())
                   .toList();
             }
-            otherDescription = map['otherServiceDescription'] as String? ??
+            otherDescription =
+                map['otherServiceDescription'] as String? ??
                 map['other'] as String?;
           }
 
-          final queryOther = state.uri.queryParameters['other'] ??
+          final queryOther =
+              state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'];
           if (queryOther != null && queryOther.isNotEmpty) {
             otherDescription = queryOther;
@@ -405,12 +429,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             isReadOnly = map['isReadOnly'] as bool? ?? isReadOnly;
             openedFromBookingSummary =
                 map['openedFromBookingSummary'] as bool? ??
-                    openedFromBookingSummary;
+                openedFromBookingSummary;
             bookingId = map['bookingId'] as String?;
             approvedTotal = map['approvedTotal'] as num?;
             otherServiceDescription =
                 map['otherServiceDescription'] as String? ??
-                    map['other'] as String?;
+                map['other'] as String?;
           }
 
           providerId = state.uri.queryParameters['providerId'] ?? providerId;
@@ -422,14 +446,16 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
                 .where((s) => s.isNotEmpty)
                 .toList();
           } else {
-            final single = state.uri.queryParameters['service'] ??
+            final single =
+                state.uri.queryParameters['service'] ??
                 state.uri.queryParameters['serviceName'];
             if (single != null && single.isNotEmpty && serviceNames.isEmpty) {
               serviceNames = [single];
             }
           }
 
-          otherServiceDescription = state.uri.queryParameters['other'] ??
+          otherServiceDescription =
+              state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'] ??
               otherServiceDescription;
 
@@ -489,7 +515,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             location = map['location'] as String? ?? location;
             otherServiceDescription =
                 map['otherServiceDescription'] as String? ??
-                    map['other'] as String?;
+                map['other'] as String?;
             if (map['estimatedTotal'] is num) {
               estimatedTotal = map['estimatedTotal'] as num;
             }
@@ -506,7 +532,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           }
 
           location = state.uri.queryParameters['location'] ?? location;
-          otherServiceDescription = state.uri.queryParameters['other'] ??
+          otherServiceDescription =
+              state.uri.queryParameters['other'] ??
               state.uri.queryParameters['otherServiceDescription'] ??
               otherServiceDescription;
           final queryEst = state.uri.queryParameters['estimatedTotal'];
@@ -546,16 +573,14 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
           }
 
-          return BookingSummaryScreen(
-            booking: booking,
-            bookingId: bookingId,
-          );
+          return BookingSummaryScreen(booking: booking, bookingId: bookingId);
         },
       ),
       GoRoute(
@@ -575,7 +600,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
@@ -604,16 +630,14 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
           }
 
-          return OnlinePaymentScreen(
-            booking: booking,
-            bookingId: bookingId,
-          );
+          return OnlinePaymentScreen(booking: booking, bookingId: bookingId);
         },
       ),
       GoRoute(
@@ -633,7 +657,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
@@ -662,7 +687,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
@@ -691,7 +717,8 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             }
           }
 
-          bookingId ??= state.uri.queryParameters['id'] ??
+          bookingId ??=
+              state.uri.queryParameters['id'] ??
               state.uri.queryParameters['bookingId'];
           if (booking == null && bookingId != null) {
             booking = BookingRepository.getBookingById(bookingId);
@@ -720,9 +747,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       ),
     ],
     errorBuilder: (context, state) => Scaffold(
-      body: Center(
-        child: Text('Route not found: ${state.uri.toString()}'),
-      ),
+      body: Center(child: Text('Route not found: ${state.uri.toString()}')),
     ),
   );
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/job_details_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
@@ -375,10 +376,12 @@ void main() {
       await tester.tap(find.byKey(const Key('jobs_tab_history')));
       await tester.pumpAndSettle();
 
-      // AC Service (completed for ravi_ac_01)
-      expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('1 Job'), findsOneWidget);
-      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('126 Jobs'), findsOneWidget);
+      expect(find.byKey(const Key('job_card_NF-88242')), findsOneWidget);
+      expect(find.byKey(const Key('job_card_NF-HIST-CANC-000')), findsOneWidget);
+      expect(find.byKey(const Key('job_card_NF-50192')), findsNothing);
+      expect(find.text('Completed'), findsNWidgets(121));
+      expect(find.text('Cancelled'), findsNWidgets(5));
     });
   });
 
@@ -480,8 +483,8 @@ void main() {
       await tester.tap(find.byKey(const Key('jobs_tab_history')));
       await tester.pumpAndSettle();
 
-      expect(find.text('முடிந்தது'), findsOneWidget);
-      expect(find.text('1 பணி'), findsOneWidget);
+      expect(find.text('முடிந்தது'), findsNWidgets(121));
+      expect(find.text('126 பணிகள்'), findsOneWidget);
     });
   });
 
@@ -510,19 +513,35 @@ void main() {
       expect(find.text('1 Job'), findsOneWidget);
 
       // Simulate completing the future job
-      BookingRepository.startJob(futureBooking.id, providerId: 'ravi_ac_01');
-      BookingRepository.completeJob(futureBooking.id, providerId: 'ravi_ac_01');
+      expect(
+        BookingRepository.startJob(futureBooking.id, providerId: 'ravi_ac_01'),
+        isTrue,
+      );
+      expect(
+        BookingRepository.completeJob(futureBooking.id, providerId: 'ravi_ac_01'),
+        isTrue,
+      );
+      expect(
+        BookingRepository.getBookingById(futureBooking.id)?.status,
+        BookingStatus.completed,
+      );
       await tester.pumpAndSettle();
 
       // Upcoming should now be empty and show empty state
       expect(find.text('No upcoming jobs'), findsOneWidget);
       expect(find.text('0 Jobs'), findsOneWidget);
 
-      // History tab should now have 2 jobs (NF-88242 AC Service, req_ac_service AC Service)
+      // History retains the existing jobs and adds this exact completed booking.
       await tester.tap(find.byKey(const Key('jobs_tab_history')));
       await tester.pumpAndSettle();
-      expect(find.text('AC Service'), findsNWidgets(2));
-      expect(find.text('2 Jobs'), findsOneWidget);
+      expect(find.text('127 Jobs'), findsOneWidget);
+      expect(find.byKey(const Key('job_card_NF-88242')), findsOneWidget);
+      final completedCard = find.byKey(Key('job_card_${futureBooking.id}'));
+      expect(completedCard, findsOneWidget);
+      expect(
+        find.descendant(of: completedCard, matching: find.text('Completed')),
+        findsOneWidget,
+      );
     });
   });
 }

@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -13,12 +14,14 @@ class ChatMessageItem {
     required this.text,
     required this.isCustomer,
     required this.timeString,
+    this.isDemo = false,
   });
 
   final String id;
   final String text;
   final bool isCustomer;
   final String timeString;
+  final bool isDemo;
 }
 
 /// Customer-side Booking Chat Screen (Image 1 reference).
@@ -111,6 +114,15 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
         : _booking.category;
 
     _messages = [
+      for (final notification in CustomerNotificationRepository.instance
+          .demoMessagesForBooking(_booking))
+        ChatMessageItem(
+          id: notification.id,
+          text: notification.description,
+          isCustomer: false,
+          timeString: notification.time,
+          isDemo: true,
+        ),
       ChatMessageItem(
         id: 'msg_01',
         text:
@@ -366,7 +378,7 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
                         ),
                       ),
                       const SizedBox(width: 5),
-                      const Text(
+                      const NearFixCustomerText(
                         'Online • Verified Pro',
                         style: TextStyle(
                           color: Color(0xFF16A34A),
@@ -452,23 +464,28 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8,
-                  vertical: 3,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF7ED),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFFED7AA)),
-                ),
-                child: const Text(
-                  'PROVIDER EN ROUTE',
-                  style: TextStyle(
-                    color: Color(0xFFC2410C),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFFFED7AA)),
+                  ),
+                  child: const NearFixCustomerText(
+                    'PROVIDER EN ROUTE',
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Color(0xFFC2410C),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
                   ),
                 ),
               ),
@@ -494,7 +511,7 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
                 ),
                 const SizedBox(width: 8),
                 const Expanded(
-                  child: Text(
+                  child: NearFixCustomerText(
                     'Estimated arrival in 12 mins',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -531,7 +548,7 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
         Expanded(child: Divider(color: Color(0xFFE2E8F0), height: 1)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 12),
-          child: Text(
+          child: NearFixCustomerText(
             'Today',
             style: TextStyle(
               color: Color(0xFF94A3B8),
@@ -592,7 +609,9 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  message.timeString,
+                  message.isDemo
+                      ? 'Demo message · ${message.timeString}'
+                      : message.timeString,
                   style: TextStyle(
                     color: isCustomer
                         ? const Color(0xFFC2410C).withAlpha(180)
@@ -676,7 +695,7 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
               ScaffoldMessenger.of(context).hideCurrentSnackBar();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Photo attachment simulated (Demo)'),
+                  content: NearFixCustomerText('Photo attachment simulated (Demo)'),
                   behavior: SnackBarBehavior.floating,
                   duration: Duration(seconds: 1),
                 ),
@@ -718,15 +737,15 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
                   color: AppTheme.darkNavy,
                   fontSize: 14,
                 ),
-                decoration: const InputDecoration(
-                  hintText: 'Type your message...',
-                  hintStyle: TextStyle(
+                decoration: InputDecoration(
+                  hintText: context.customerLabel('Type your message...'),
+                  hintStyle: const TextStyle(
                     color: Color(0xFF94A3B8),
                     fontSize: 13.5,
                   ),
                   border: InputBorder.none,
                   isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
                 ),
               ),
             ),
