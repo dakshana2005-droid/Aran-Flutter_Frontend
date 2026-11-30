@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -113,7 +114,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                     const SizedBox(height: 16),
 
                     // Centred navy "Share provider" heading
-                    const Text(
+                    const NearFixCustomerText(
                       'Share provider',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -192,7 +193,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                           ScaffoldMessenger.of(context).hideCurrentSnackBar();
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Provider details copied'),
+                              content: NearFixCustomerText('Provider details copied'),
                               duration: Duration(seconds: 2),
                               behavior: SnackBarBehavior.floating,
                             ),
@@ -220,7 +221,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                 size: 18,
                               ),
                               SizedBox(width: 8),
-                              Text(
+                              NearFixCustomerText(
                                 'Copy provider details',
                                 style: TextStyle(
                                   color: Colors.white,
@@ -255,7 +256,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                             ),
                           ),
                           child: const Center(
-                            child: Text(
+                            child: NearFixCustomerText(
                               'Cancel',
                               style: TextStyle(
                                 color: AppTheme.primaryOrange,
@@ -349,7 +350,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select at least one service.'),
+          content: NearFixCustomerText('Please select at least one service.'),
           duration: Duration(seconds: 2),
           behavior: SnackBarBehavior.floating,
         ),
@@ -426,7 +427,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                     const SizedBox(height: 16),
 
                     // Centred navy "Service Areas" heading
-                    const Text(
+                    const NearFixCustomerText(
                       'Service Areas',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -474,7 +475,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                 color: Color(0xFF94A3B8),
                               ),
                               SizedBox(height: 8),
-                              Text(
+                              NearFixCustomerText(
                                 'Service areas not available.',
                                 style: TextStyle(
                                   color: Color(0xFF64748B),
@@ -572,7 +573,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                             ],
                           ),
                           child: const Center(
-                            child: Text(
+                            child: NearFixCustomerText(
                               'Done',
                               style: TextStyle(
                                 color: Colors.white,
@@ -725,7 +726,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         ),
 
         // Centred Title: Provider Profile
-        const Text(
+        const NearFixCustomerText(
           'Provider Profile',
           textAlign: TextAlign.center,
           style: TextStyle(
@@ -893,7 +894,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                               size: 13,
                             ),
                             SizedBox(width: 4),
-                            Text(
+                            NearFixCustomerText(
                               'Verified Pro',
                               style: TextStyle(
                                 color: Color(0xFF15803D),
@@ -1150,7 +1151,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
               const SizedBox(width: 8),
               // Service Name
               Expanded(
-                child: Text(
+                child: NearFixCustomerText(
                   'Others',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1186,7 +1187,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const NearFixCustomerText(
             'Describe the service you need',
             key: ValueKey('describe_service_label'),
             style: TextStyle(
@@ -1231,13 +1232,13 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                 fontSize: 13.5,
                 fontWeight: FontWeight.w500,
               ),
-              decoration: const InputDecoration(
-                hintText: 'Tell us what work you need.',
-                hintStyle: TextStyle(
+              decoration: InputDecoration(
+                hintText: context.customerLabel('Tell us what work you need.'),
+                hintStyle: const TextStyle(
                   color: Color(0xFF94A3B8),
                   fontSize: 13,
                 ),
-                contentPadding: EdgeInsets.all(12),
+                contentPadding: const EdgeInsets.all(12),
                 border: InputBorder.none,
               ),
             ),
@@ -1423,7 +1424,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
+            const NearFixCustomerText(
               'Customer Reviews',
               style: TextStyle(
                 color: AppTheme.darkNavy,
@@ -1438,7 +1439,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
               borderRadius: BorderRadius.circular(12),
               child: const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Text(
+                child: NearFixCustomerText(
                   'See All',
                   style: TextStyle(
                     color: Color(0xFF2563EB), // Blue action
@@ -1464,7 +1465,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
               border: Border.all(color: const Color(0xFFF1F5F9)),
             ),
             child: const Center(
-              child: Text(
+              child: NearFixCustomerText(
                 'No reviews yet.',
                 style: TextStyle(
                   color: Color(0xFF64748B),
@@ -1633,7 +1634,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                           size: 19,
                         ),
                         SizedBox(width: 8),
-                        Text(
+                        NearFixCustomerText(
                           'Call',
                           style: TextStyle(
                             color: AppTheme.primaryOrange,
@@ -1677,7 +1678,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text(
+                        NearFixCustomerText(
                           'Request Service',
                           style: TextStyle(
                             color: Colors.white,

@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 
@@ -97,7 +98,7 @@ class HeroServiceBanner extends StatelessWidget {
                               const FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
-                                child: Text(
+                                child: NearFixCustomerText(
                                   'Find Trusted Service\nProviders Near You',
                                   style: TextStyle(
                                     color: AppTheme.darkNavy,
@@ -133,7 +134,7 @@ class HeroServiceBanner extends StatelessWidget {
                                     child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: const [
-                                        Text(
+                                        NearFixCustomerText(
                                           'Book a Service',
                                           style: TextStyle(
                                             color: AppTheme.primaryOrange,

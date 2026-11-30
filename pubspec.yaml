@@ -25,6 +25,7 @@ dependencies:
   geolocator: ^14.0.1
   permission_handler: ^13.0.2
   flutter_secure_storage: ^11.2.0
+  shared_preferences: ^2.5.6
   connectivity_plus: ^7.3.2
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
@@ -51,9 +52,14 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: NearFixNotoTamil
+      fonts:
+        - asset: assets/fonts/nearfix/NotoSansTamil.ttf
 
   # Asset declarations
   assets:
+    - assets/fonts/nearfix/OFL.txt
     - assets/images/
     - assets/images/aran_logo.png
     - assets/images/aran_tamil_wordmark.png

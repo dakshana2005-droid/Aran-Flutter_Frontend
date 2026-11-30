@@ -9,6 +9,7 @@ import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/nearfix/home/models/customer_demo_profile.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_account_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/customer_change_password_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_personal_information_screen.dart';
 import 'package:aran/shared/widgets/app_button.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
@@ -604,36 +605,190 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-      'unavailable password and notification preferences are explicit',
-      (tester) async {
-        await tester.pumpWidget(buildAccountScreen());
-        await tester.pumpAndSettle();
+    testWidgets('Change Password opens from My Account and Cancel returns', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildAccountScreen());
+      final change = find.byKey(
+        const ValueKey('customer_account_change_password'),
+      );
+      await tester.ensureVisible(change);
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerChangePasswordScreen), findsOneWidget);
+      expect(find.text('Local demo preview'), findsOneWidget);
 
-        await tester.tap(
-          find.byKey(const ValueKey('customer_account_change_password')),
-        );
+      await tester.enterText(find.byType(TextField).first, 'example-input');
+      final cancel = find.text('Cancel');
+      await tester.ensureVisible(cancel);
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+
+      await tester.ensureVisible(change);
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+      for (final field in tester.widgetList<TextField>(
+        find.byType(TextField),
+      )) {
+        expect(field.controller?.text, isEmpty);
+        expect(field.obscureText, isTrue);
+      }
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+    });
+
+    testWidgets('validates passwords live and reports backend unavailability', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: CustomerChangePasswordScreen()),
+      );
+      final fields = find.byType(TextField);
+      final current = fields.at(0);
+      final newPassword = fields.at(1);
+      final confirmation = fields.at(2);
+      final update = find.byKey(const ValueKey('customer_update_password'));
+      bool canUpdate() => tester.widget<AppButton>(update).onPressed != null;
+
+      expect(fields, findsNWidgets(3));
+      expect(find.text('All three fields are required'), findsOneWidget);
+      expect(canUpdate(), isFalse);
+      await tester.showKeyboard(current);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pump();
+      expect(tester.widget<TextField>(newPassword).focusNode?.hasFocus, isTrue);
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pump();
+      expect(tester.widget<TextField>(confirmation).focusNode?.hasFocus, isTrue);
+      await tester.enterText(current, 'x');
+      await tester.enterText(current, '');
+      await tester.pumpAndSettle();
+      expect(find.text('Enter your current password.'), findsOneWidget);
+      await tester.enterText(current, 'example1');
+      await tester.enterText(newPassword, 'short1');
+      await tester.pumpAndSettle();
+      expect(find.text('Use at least 8 characters.'), findsOneWidget);
+      expect(canUpdate(), isFalse);
+
+      await tester.enterText(newPassword, 'lettersOnly');
+      await tester.pumpAndSettle();
+      expect(find.text('Include a number or special symbol.'), findsOneWidget);
+      expect(canUpdate(), isFalse);
+
+      await tester.enterText(newPassword, 'example1');
+      await tester.pumpAndSettle();
+      expect(find.text('Use a different password.'), findsOneWidget);
+      expect(canUpdate(), isFalse);
+
+      for (final candidate in ['another1', 'another!']) {
+        await tester.enterText(newPassword, candidate);
+        await tester.enterText(confirmation, 'different!');
+        await tester.pumpAndSettle();
+        expect(find.text('Passwords do not match.'), findsOneWidget);
+        expect(canUpdate(), isFalse);
+        await tester.enterText(confirmation, candidate);
+        await tester.pumpAndSettle();
+        expect(canUpdate(), isTrue);
+        expect(find.byIcon(Icons.check_circle_rounded), findsNWidgets(5));
+      }
+
+      await tester.ensureVisible(update);
+      await tester.tap(update);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Password update requires backend authentication. No password has been changed.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('each eye toggles independently on a compact phone', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        const MaterialApp(home: CustomerChangePasswordScreen()),
+      );
+      final title = find.text('Change Password');
+      expect(tester.getCenter(title).dx, closeTo(160, 1));
+      final fields = find.byType(TextField);
+      final labels = [
+        'current password',
+        'new password',
+        'confirm new password',
+      ];
+      for (var index = 0; index < labels.length; index++) {
+        final label = labels[index];
+        await tester.tap(find.byTooltip('Show $label'));
         await tester.pumpAndSettle();
         expect(
-          find.textContaining('Password changes are unavailable'),
-          findsOneWidget,
+          tester
+              .widgetList<TextField>(fields)
+              .map((field) => field.obscureText),
+          List.generate(3, (other) => other != index),
         );
-        await tester.pump(const Duration(seconds: 3));
+        await tester.tap(find.byTooltip('Hide $label'));
         await tester.pumpAndSettle();
+      }
+      await tester.ensureVisible(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
 
-        final notifications = find.byKey(
-          const ValueKey('customer_account_notifications'),
-        );
-        await tester.ensureVisible(notifications);
-        await tester.tap(notifications);
-        await tester.pumpAndSettle();
-        expect(
-          find.text(
-            'Customer notification preferences are not available in this preview.',
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+    testWidgets('Back protects entered passwords until discard is confirmed', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildAccountScreen());
+      final change = find.byKey(
+        const ValueKey('customer_account_change_password'),
+      );
+      await tester.ensureVisible(change);
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'example-input');
+      await tester.pumpAndSettle();
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Discard entered passwords?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller?.text,
+        'example-input',
+      );
+
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CustomerAccountScreen), findsOneWidget);
+    });
+
+    testWidgets('unavailable notification preferences are explicit', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildAccountScreen());
+      await tester.pumpAndSettle();
+
+      final notifications = find.byKey(
+        const ValueKey('customer_account_notifications'),
+      );
+      await tester.ensureVisible(notifications);
+      await tester.tap(notifications);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Customer notification preferences are not available in this preview.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }

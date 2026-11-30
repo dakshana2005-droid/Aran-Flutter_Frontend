@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
@@ -38,7 +39,7 @@ class HomeHeader extends StatelessWidget {
             splashRadius: 22,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            tooltip: 'Menu',
+            tooltip: context.customerLabel('Menu'),
           ),
 
           // Centered NearFix logo: crossed tools + "Near" (navy) + "Fix" (orange)
@@ -143,7 +144,7 @@ class HomeHeader extends StatelessWidget {
             splashRadius: 22,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            tooltip: 'Notifications',
+            tooltip: context.customerLabel('Notifications'),
           ),
         ],
       ),

@@ -7,7 +7,7 @@ import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
-import 'package:aran/modules/nearfix/home/screens/language_settings_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/customer_language_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/widgets/hero_service_banner.dart';
 import 'package:aran/modules/nearfix/home/widgets/home_header.dart';
 import 'package:aran/modules/nearfix/home/widgets/choose_location_sheet.dart';
@@ -881,7 +881,7 @@ void main() {
           find.byKey(const ValueKey('customer_drawer_item_language')),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(LanguageSettingsScreen), findsOneWidget);
+        expect(find.byType(CustomerLanguageSettingsScreen), findsOneWidget);
       },
     );
 

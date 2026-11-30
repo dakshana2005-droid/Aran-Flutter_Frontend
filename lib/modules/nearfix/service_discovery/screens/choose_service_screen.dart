@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -159,7 +160,7 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
                           size: 24,
                         ),
                         onPressed: () => Navigator.of(context).maybePop(),
-                        tooltip: 'Back to Home',
+                        tooltip: context.customerLabel('Back to Home'),
                       ),
                     ),
                   ),
@@ -169,7 +170,7 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
                     padding: const EdgeInsets.symmetric(horizontal: 24),
                     child: Column(
                       children: const [
-                        Text(
+                        NearFixCustomerText(
                           'What service do you need?',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -180,7 +181,7 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
                           ),
                         ),
                         SizedBox(height: 8),
-                        Text(
+                        NearFixCustomerText(
                           'Select a category and tell us the exact problem so we can find the right professionals.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -251,7 +252,7 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
                             onTap: _onNextTapped,
                             borderRadius: BorderRadius.circular(28),
                             child: const Center(
-                              child: Text(
+                              child: NearFixCustomerText(
                                 'Next',
                                 style: TextStyle(
                                   color: Colors.white,
@@ -341,7 +342,7 @@ class _ChooseServiceScreenState extends State<ChooseServiceScreen> {
                     ),
                     const SizedBox(height: 8),
                     // Dark navy compact label (max 2 lines)
-                    Text(
+                    NearFixCustomerText(
                       item.displayLabel,
                       textAlign: TextAlign.center,
                       maxLines: 2,

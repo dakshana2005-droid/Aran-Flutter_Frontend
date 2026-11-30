@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -156,7 +157,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
+          content: NearFixCustomerText(
             'Service completion is locked until the quote is approved and work is marked finished.',
           ),
           backgroundColor: Color(0xFFDC2626),
@@ -225,7 +226,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                const NearFixCustomerText(
                   'Service Completion Confirmed',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -288,7 +289,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text(
+                const NearFixCustomerText(
                   'Screen 13 (Rating & Feedback) is pending implementation. Returning to Booking Summary.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
@@ -313,7 +314,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                       ),
                       elevation: 0,
                     ),
-                    child: const Text(
+                    child: const NearFixCustomerText(
                       'Return to Booking Summary',
                       style: TextStyle(
                         color: Colors.white,
@@ -469,7 +470,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
               ),
             ),
           ),
-          const Text(
+          const NearFixCustomerText(
             'Service Completion',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -516,7 +517,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const NearFixCustomerText(
                   'Completion Locked',
                   style: TextStyle(
                     color: Color(0xFF991B1B),
@@ -588,7 +589,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                   borderRadius: BorderRadius.circular(6),
                   border: Border.all(color: const Color(0xFFBFDBFE)),
                 ),
-                child: const Text(
+                child: const NearFixCustomerText(
                   'Ready to Complete',
                   style: TextStyle(
                     color: Color(0xFF1D4ED8),
@@ -683,7 +684,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Booked Service(s)',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -742,7 +743,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Scheduled Date & Time',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -805,7 +806,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Text(
+                            child: NearFixCustomerText(
                               'Payment Method',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -881,7 +882,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Expanded(
-                child: Text(
+                child: NearFixCustomerText(
                   'Total Approved Amount',
                   style: TextStyle(
                     color: Color(0xFF475569),
@@ -929,7 +930,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const NearFixCustomerText(
             'Completion Notes (Optional)',
             style: TextStyle(
               color: AppTheme.darkNavy,
@@ -938,7 +939,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
             ),
           ),
           const SizedBox(height: 2),
-          const Text(
+          const NearFixCustomerText(
             'Add any notes, inspection remarks, or comments regarding the service completed.',
             style: TextStyle(
               color: Color(0xFF64748B),
@@ -961,10 +962,11 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                 color: AppTheme.darkNavy,
                 fontSize: 13,
               ),
-              decoration: const InputDecoration(
-                hintText:
-                    'e.g. Work inspected and tested, all items verified in good order...',
-                hintStyle: TextStyle(
+              decoration: InputDecoration(
+                hintText: context.customerLabel(
+                  'e.g. Work inspected and tested, all items verified in good order...',
+                ),
+                hintStyle: const TextStyle(
                   color: Color(0xFF94A3B8),
                   fontSize: 12.5,
                 ),
@@ -1047,7 +1049,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                               ),
                               SizedBox(width: 10),
                               Flexible(
-                                child: Text(
+                                child: NearFixCustomerText(
                                   'Confirming Completion...',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1070,7 +1072,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                               ),
                               SizedBox(width: 8),
                               Flexible(
-                                child: Text(
+                                child: NearFixCustomerText(
                                   'Confirm Completion',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1108,7 +1110,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                     ),
                     SizedBox(width: 8),
                     Flexible(
-                      child: Text(
+                      child: NearFixCustomerText(
                         'Completion Locked (Work / Quote Pending)',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

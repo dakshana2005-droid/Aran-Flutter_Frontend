@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -211,7 +212,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     if (!_effectiveBooking.isQuoteApproved) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
+          content: NearFixCustomerText(
             'Payment is unavailable until the quotation is approved.',
           ),
           behavior: SnackBarBehavior.floating,
@@ -275,7 +276,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            NearFixCustomerText(
                               'Choose Payment Method',
                               style: TextStyle(
                                 color: AppTheme.darkNavy,
@@ -284,7 +285,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                               ),
                             ),
                             SizedBox(height: 4),
-                            Text(
+                            NearFixCustomerText(
                               'Choose how you would like to pay for this service.',
                               style: TextStyle(
                                 color: Color(0xFF64748B),
@@ -363,7 +364,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
+                                    NearFixCustomerText(
                                       title,
                                       style: TextStyle(
                                         color: isSelected
@@ -373,7 +374,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
-                                    Text(
+                                    NearFixCustomerText(
                                       subtitle,
                                       style: const TextStyle(
                                         color: Color(0xFF64748B),
@@ -437,7 +438,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           ],
                         ),
                         child: const Center(
-                          child: Text(
+                          child: NearFixCustomerText(
                             'Apply Payment Method',
                             style: TextStyle(
                               color: Colors.white,
@@ -600,7 +601,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                     color: const Color(0xFFFED7AA),
                                   ),
                                 ),
-                                child: const Text(
+                                child: const NearFixCustomerText(
                                   'Demo Mode: Booking request simulated',
                                   style: TextStyle(
                                     color: Color(0xFFC2410C),
@@ -678,7 +679,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           ),
 
           // Centered Title
-          const Text(
+          const NearFixCustomerText(
             'Booking Summary',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -753,7 +754,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             children: [
               for (int i = 0; i < steps.length; i++)
                 Expanded(
-                  child: Text(
+                  child: NearFixCustomerText(
                     steps[i],
                     key: ValueKey('tracker_step_$i'),
                     textAlign: TextAlign.center,
@@ -867,7 +868,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Flexible(
-                child: Text(
+                child: NearFixCustomerText(
                   'Booking Information',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -936,7 +937,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                     const SizedBox(height: 2),
                     Row(
                       children: [
-                        Text(
+                        NearFixCustomerText(
                           booking.category,
                           style: const TextStyle(
                             color: Color(0xFF64748B),
@@ -960,7 +961,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           size: 13,
                         ),
                         const SizedBox(width: 3),
-                        const Text(
+                        const NearFixCustomerText(
                           'Verified',
                           style: TextStyle(
                             color: Color(0xFF0284C7),
@@ -1003,7 +1004,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Service & Items',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -1079,7 +1080,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Scheduled Date & Time',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -1133,7 +1134,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Service Location',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -1184,7 +1185,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Payment Method',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -1196,7 +1197,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
+                          child: NearFixCustomerText(
                             _currentPaymentMethod,
                             key: const ValueKey(
                               'booking_summary_payment_method',
@@ -1220,7 +1221,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                               borderRadius: BorderRadius.circular(4),
                               border: Border.all(color: const Color(0xFFFED7AA)),
                             ),
-                            child: const Text(
+                            child: const NearFixCustomerText(
                               'Demo',
                               style: TextStyle(
                                 color: Color(0xFFC2410C),
@@ -1235,7 +1236,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        const Text(
+                        const NearFixCustomerText(
                           'Payment Status: ',
                           style: TextStyle(
                             color: Color(0xFF64748B),
@@ -1315,7 +1316,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                   : const Color(0xFFFEF3C7),
                               borderRadius: BorderRadius.circular(4),
                             ),
-                            child: Text(
+                            child: NearFixCustomerText(
                               booking.isQuoteApproved
                                   ? 'Approved'
                                   : 'Awaiting Quote Approval',
@@ -1349,7 +1350,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                       ),
                       if (!booking.isQuoteApproved) ...[
                         const SizedBox(height: 2),
-                        const Text(
+                        const NearFixCustomerText(
                           'Subject to final quotation',
                           style: TextStyle(
                             color: Color(0xFF78716C),
@@ -1403,7 +1404,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         onTap: () {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text(
+              content: NearFixCustomerText(
                 'Payment is unavailable for cancelled requests.',
               ),
               behavior: SnackBarBehavior.floating,
@@ -1431,7 +1432,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                   ),
                   SizedBox(width: 8),
                   Flexible(
-                    child: Text(
+                    child: NearFixCustomerText(
                       'Payment Locked (Request Cancelled)',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -1443,7 +1444,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                 ],
               ),
               SizedBox(height: 3),
-              Text(
+              NearFixCustomerText(
                 'This booking request has been cancelled.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -1535,7 +1536,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                 ),
                 SizedBox(width: 6),
                 Flexible(
-                  child: Text(
+                  child: NearFixCustomerText(
                     'Chat with Provider',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1577,7 +1578,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                 ),
                 SizedBox(width: 6),
                 Flexible(
-                  child: Text(
+                  child: NearFixCustomerText(
                     'Service Details',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,

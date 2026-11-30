@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../feedback/models/customer_review.dart';
@@ -146,7 +147,7 @@ class _CustomerReviewsScreenState extends State<CustomerReviewsScreen> {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              const NearFixCustomerText(
                 'Customer Reviews',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -301,7 +302,7 @@ class _CustomerReviewsScreenState extends State<CustomerReviewsScreen> {
             borderRadius: BorderRadius.circular(10),
             border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          child: const Text(
+          child: const NearFixCustomerText(
             'Demo reviews',
             style: TextStyle(
               color: Color(0xFF64748B),
@@ -456,7 +457,7 @@ class _CustomerReviewsScreenState extends State<CustomerReviewsScreen> {
               color: Color(0xFF94A3B8),
             ),
             SizedBox(height: 12),
-            Text(
+            NearFixCustomerText(
               'No reviews yet.',
               style: TextStyle(
                 color: AppTheme.darkNavy,
@@ -465,7 +466,7 @@ class _CustomerReviewsScreenState extends State<CustomerReviewsScreen> {
               ),
             ),
             SizedBox(height: 4),
-            Text(
+            NearFixCustomerText(
               'This provider has not received any customer reviews yet.',
               textAlign: TextAlign.center,
               style: TextStyle(

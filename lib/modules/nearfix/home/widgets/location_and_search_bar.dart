@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
@@ -112,7 +113,7 @@ class LocationAndSearchBar extends StatelessWidget {
                 fontWeight: FontWeight.w500,
               ),
               decoration: InputDecoration(
-                hintText: 'Search for a service...',
+                hintText: context.customerLabel('Search for a service...'),
                 hintStyle: const TextStyle(
                   color: AppTheme.lightGrey,
                   fontSize: 14.5,
@@ -134,13 +135,13 @@ class LocationAndSearchBar extends StatelessWidget {
                 suffixIcon: searchQuery.isNotEmpty
                     ? IconButton(
                         key: const ValueKey('home_search_clear_button'),
-                        tooltip: 'Clear search',
+                        tooltip: context.customerLabel('Clear search'),
                         onPressed: onClearSearch,
                         icon: const Icon(Icons.close_rounded),
                         color: AppTheme.darkNavy,
                       )
                     : IconButton(
-                        tooltip: 'Filter services',
+                        tooltip: context.customerLabel('Filter services'),
                         onPressed: onFilterTap,
                         icon: const Icon(Icons.tune_rounded),
                         color: AppTheme.darkNavy,
