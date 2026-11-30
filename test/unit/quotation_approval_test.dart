@@ -835,14 +835,24 @@ void main() {
       final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
       BookingRepository.startJob(booking.id, providerId: 'ravi_ac_01');
       BookingRepository.completeJob(booking.id, providerId: 'ravi_ac_01');
-      DemoEarningsStore.recordCompletedService(booking);
+      final completed = BookingRepository.getBookingById(booking.id)!;
+      DemoEarningsStore.recordCompletedService(completed);
       // Duplicate call ignored
-      DemoEarningsStore.recordCompletedService(booking);
+      DemoEarningsStore.recordCompletedService(completed);
 
       final matches = DemoEarningsStore.records.where((r) => r.id == booking.id).toList();
       expect(matches.length, 1);
       final record = matches.first;
       expect(record.paymentStatus, CustomerPaymentStatus.pending);
+      expect(record.totalCommissionAssessed, 0);
+      expect(completed.hasActualPayment, isFalse);
+      expect(completed.amountLabel, 'Final Amount');
+      DemoEarningsStore.recordCustomerPayment(completed.id);
+      final paid = BookingRepository.getBookingById(completed.id)!;
+      expect(paid.displayPaymentStatus, 'Paid (Demo)');
+      expect(paid.amountLabel, 'Paid Amount');
+      expect(DemoEarningsStore.findById(completed.id)!.totalCommissionAssessed,
+          350.0);
       expect(record.laborAmount, 3500.0);
       expect(record.materialsAmount, closeTo(388.0, 0.01));
       // Commission is calculated only on laborAmount (10% of 3500 = 350), not transport

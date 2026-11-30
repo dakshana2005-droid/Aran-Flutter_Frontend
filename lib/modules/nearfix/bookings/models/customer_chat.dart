@@ -10,6 +10,8 @@ class CustomerChatSession {
   static String _id = _newId();
   static String get id => _id;
 
+  static void restore(String id) => _id = id;
+
   static void renew() => _id = _newId();
 
   static String _newId() {

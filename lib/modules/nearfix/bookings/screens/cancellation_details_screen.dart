@@ -715,8 +715,8 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
                               : const Color(0xFFF1F5F9)),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Text(
-                      booking.paymentStatus,
+                    child: NearFixCustomerText(
+                      booking.displayPaymentStatus,
                       style: TextStyle(
                         color: isPaid
                             ? const Color(0xFF166534)

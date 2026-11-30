@@ -343,7 +343,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Expired badge displayed
-      expect(find.text('Expired'), findsWidgets);
+      expect(find.text('Expired – No Response'), findsWidgets);
 
       // No payment badge and no amount
       expect(find.text('Payment Pending'), findsNothing);

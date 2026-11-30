@@ -1,3 +1,4 @@
+import '../../../../core/storage/local_booking_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../notifications/models/customer_notification.dart';
@@ -110,6 +111,7 @@ class CustomerChatRepository {
   void endSession() {
     _localMessages.clear();
     CustomerChatSession.renew();
+    LocalBookingStorage.saveCustomerSession();
     _notifications.clearCustomerMessageSession();
     _changed.value++;
   }
