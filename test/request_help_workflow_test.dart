@@ -4,9 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aran/modules/rescuelink/disaster_info/screens/disaster_updates_screen.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
+import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
+import 'package:aran/modules/rescuelink/home/screens/edit_rescue_profile_screen.dart';
+import 'package:aran/modules/rescuelink/home/screens/my_profile_screen.dart';
+import 'package:aran/modules/rescuelink/home/screens/my_requests_screen.dart';
 import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 import 'package:aran/modules/rescuelink/shelters/screens/find_shelters_screen.dart';
 import 'package:aran/modules/rescuelink/sos/models/rescue_request_model.dart';
+import 'package:aran/modules/rescuelink/sos/repositories/rescue_request_repository.dart';
 import 'package:aran/modules/rescuelink/sos/screens/request_details_screen.dart';
 import 'package:aran/modules/rescuelink/sos/screens/request_help_screen.dart';
 
@@ -22,6 +27,7 @@ void main() {
     String description = 'Water rising rapidly near bridge, need boat evacuation',
     String phone = '771234567',
     Uint8List? photoBytes,
+    String? demoCode = '4829',
   }) {
     return RescueRequestModel(
       localReferenceId: 'RL-DEMO-4829',
@@ -34,7 +40,7 @@ void main() {
       photoBytes: photoBytes,
       createdAt: DateTime(2026, 10, 12, 10, 24),
       transmissionStatus: 'Not sent',
-      demoBackupReferenceCode: '4829',
+      demoBackupReferenceCode: demoCode,
     );
   }
 
@@ -50,19 +56,21 @@ void main() {
       expect(request.formattedDate, contains('10:24 AM'));
     });
 
-    test('toQrPayload generates valid non-sensitive JSON payload with DEMO_MODE flag', () {
+    test('toQrPayload returns null if backend payload is not set', () {
       final request = createSampleRequest();
-      final qrString = request.toQrPayload();
-      expect(qrString, contains('"DEMO_MODE":true'));
-      expect(qrString, contains('"ref":"RL-DEMO-4829"'));
-      expect(qrString, contains('"category":"Flood"'));
-      expect(qrString, contains('"status":"NOT_SENT"'));
-      expect(qrString, contains('"backupCode":"4829"'));
+      expect(request.toQrPayload(), isNull);
+    });
+
+    test('toQrPayload returns backend-issued qrPayload when present', () {
+      final request = createSampleRequest().copyWith(
+        qrPayload: 'https://rescuelink.lk/verify?id=RL-4829',
+      );
+      expect(request.toQrPayload(), 'https://rescuelink.lk/verify?id=RL-4829');
     });
   });
 
   group('Requirement 1: Bottom Navigation Bar Restriction', () {
-    testWidgets('1. Bottom nav is displayed on RescueLink Home screen', (tester) async {
+    testWidgets('1. Bottom nav is displayed on RescueLink Home screen, and header shows notification bell with badge 3', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(home: RescueLinkHomeScreen(initialIndex: 0)),
       );
@@ -72,6 +80,11 @@ void main() {
       expect(find.text('My Requests'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
       expect(find.byIcon(Icons.home_outlined), findsOneWidget);
+
+      // Notification bell icon with badge "3" and profile button
+      expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.byIcon(Icons.person_rounded), findsOneWidget);
     });
 
     testWidgets('2. Bottom nav is displayed on My Requests view', (tester) async {
@@ -82,7 +95,7 @@ void main() {
 
       // Top title and content for My Requests
       expect(find.text('My Requests'), findsNWidgets(2)); // Heading and bottom nav item
-      expect(find.text('Track and review your emergency help requests.'), findsOneWidget);
+      expect(find.text('Track your submitted help request.'), findsOneWidget);
 
       // Bottom nav is visible and functional
       expect(find.text('Home'), findsOneWidget);
@@ -96,14 +109,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Top title and content for Profile
-      expect(find.text('Profile'), findsNWidgets(2)); // Heading and bottom nav item
-      expect(find.text('RescueLink User'), findsOneWidget);
+      // Top title and content for Profile matching reference image 1
+      expect(find.text('My Profile'), findsOneWidget);
+      expect(find.text('Your Profile'), findsOneWidget);
+      expect(find.text('Personal Details'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.text('Log Out'), findsOneWidget);
 
       // Bottom nav is visible and functional
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('My Requests'), findsOneWidget);
-      expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+      expect(find.text('Profile'), findsOneWidget);
+      expect(find.byIcon(Icons.person_outline_rounded), findsWidgets);
     });
 
     testWidgets('4. Bottom nav is NOT displayed on Request Help screen', (tester) async {
@@ -287,14 +304,14 @@ void main() {
       expect(find.text('Medical'), findsOneWidget);
       expect(find.text('Malabe Town Center'), findsOneWidget);
       expect(find.text('Elderly patient needs oxygen support'), findsOneWidget);
-      expect(find.text('+94 7X XXX XX43'), findsOneWidget); // Masked contact
+      expect(find.text('779876543'), findsOneWidget); // Full unmasked contact number
       expect(find.text('Urgency'), findsNothing);
       expect(find.text('Affected People'), findsNothing);
     });
   });
 
-  group('Requirements 3, 9, 10, 11, 15: Request Details Screen UI and Elements', () {
-    testWidgets('9 & 10. Displays unique reference, QR section, 4-digit code and demo labels', (tester) async {
+  group('Requirements 2, 3, 4, 5, 7: Request QR Code, Manual Verification Code, and Details UI', () {
+    testWidgets('Displays visible QR code, editable manual verification code field, and unmasked contact', (tester) async {
       tester.view.physicalSize = const Size(393 * 2, 852 * 2);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -302,7 +319,7 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final request = createSampleRequest();
+      final request = createSampleRequest(phone: '771234567', demoCode: '4829');
       await tester.pumpWidget(MaterialApp(home: RequestDetailsScreen(request: request)));
       await tester.pumpAndSettle();
 
@@ -310,30 +327,61 @@ void main() {
       expect(find.text('Request Details'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
 
-      // Section B: Unique Reference
+      // Section B: Unique Reference and compact "Not sent" badge
       expect(find.text('RL-DEMO-4829'), findsOneWidget);
+      expect(find.text('Not sent'), findsOneWidget);
+      expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
 
-      // 15. "Not sent" clearly communicated
-      expect(find.text('Not sent'), findsWidgets);
-      expect(find.text('Status: Not sent'), findsOneWidget);
-      expect(find.text('Your request details are ready — not sent yet.'), findsOneWidget);
+      // Section C: Unmasked Contact Number
+      expect(find.text('771234567'), findsOneWidget);
 
-      // Section D: Demonstration QR Code
-      expect(find.text('Demonstration QR Code'), findsOneWidget);
-      expect(
-        find.text('Show this code to first responders or shelter volunteers for quick offline verification.'),
-        findsOneWidget,
-      );
-      expect(find.text('Demo Backup Reference Code'), findsOneWidget);
+      // Section D: Visible QR Code
+      expect(find.text('Request QR Code'), findsOneWidget);
+      expect(find.text('Show this QR code to emergency responders to verify your request.'), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
 
-      // 4-digit boxes: 4, 8, 2, 9
-      expect(find.text('4'), findsOneWidget);
-      expect(find.text('8'), findsOneWidget);
-      expect(find.text('2'), findsWidgets);
-      expect(find.text('9'), findsOneWidget);
+      // Section D: Manual Verification Code Input Field
+      expect(find.text('Enter Verification Code'), findsOneWidget);
+      expect(find.text('Responder can enter or verify this 4-digit code manually.'), findsOneWidget);
+      final codeFieldFinder = find.widgetWithText(TextField, '4829');
+      expect(codeFieldFinder, findsOneWidget);
 
-      // 11. No bottom nav bar
+      // User can manually edit/type into the verification code TextField
+      await tester.enterText(codeFieldFinder, '9999');
+      await tester.pumpAndSettle();
+      expect(find.text('9999'), findsOneWidget);
+
+      // Scanner elements are removed
+      expect(find.text('Scan QR Code'), findsNothing);
+      expect(find.text('Scan QR'), findsNothing);
+      expect(find.text('Tap to scan a QR code'), findsNothing);
+      expect(find.byIcon(Icons.qr_code_scanner_rounded), findsNothing);
+      expect(find.text('QR Code Unavailable'), findsNothing);
+
+      // Strictly NO bottom navigation bar
       expect(tester.widget<Scaffold>(find.byType(Scaffold)).bottomNavigationBar, isNull);
+    });
+
+    testWidgets('Dynamic status displays compact Received badge when server acknowledges', (tester) async {
+      final request = createSampleRequest().copyWith(
+        serverRequestId: 'SRV-REQ-9901',
+        transmissionStatus: 'Received',
+        acknowledgedAt: DateTime(2026, 10, 12, 10, 25),
+      );
+      await tester.pumpWidget(MaterialApp(home: RequestDetailsScreen(request: request)));
+      await tester.pumpAndSettle();
+
+      // Compact "Not sent" is removed
+      expect(find.text('Not sent'), findsNothing);
+
+      // Compact Received badge is displayed alongside Request ID
+      expect(find.text('Request ID'), findsOneWidget);
+      expect(find.text('SRV-REQ-9901'), findsOneWidget);
+      expect(find.text('Received'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+
+      // Large card remains absent
+      expect(find.text('Request Status: Received'), findsNothing);
     });
   });
 
@@ -385,7 +433,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Thank you'), findsOneWidget);
-      expect(find.text('Your request details are ready — not sent yet.'), findsNWidgets(2));
+      expect(find.text('Your request details are ready — not sent yet.'), findsOneWidget);
       expect(find.text('OK'), findsOneWidget);
 
       // 4. Tapping "OK" closes bottom sheet and pops back to RescueLink Home screen
@@ -397,6 +445,208 @@ void main() {
       expect(find.text('Home'), findsOneWidget);
       expect(find.text('My Requests'), findsOneWidget);
       expect(find.text('Profile'), findsOneWidget);
+    });
+  });
+
+  group('My Requests Screen & Tracking Timeline Tests (Reference Image 2)', () {
+    setUp(() {
+      RescueRequestRepository.instance.clear();
+    });
+
+    testWidgets('Empty state displays when no requests exist', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('My Requests'), findsOneWidget);
+      expect(find.text('Track your submitted help request.'), findsOneWidget);
+      expect(find.text('No Active SOS Requests'), findsOneWidget);
+      expect(find.text('Request Help'), findsOneWidget);
+    });
+
+    testWidgets('Displays request info card and 4-stage tracking timeline for unsent request', (tester) async {
+      final request = createSampleRequest(
+        category: 'Rescue / Evacuation',
+        location: 'Kinniya, Trincomalee, Sri Lanka',
+        phone: '771234567',
+      );
+      RescueRequestRepository.instance.addRequest(request);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      // Info card fields matching reference image 2
+      expect(find.text('Request ID'), findsOneWidget);
+      expect(find.text('RL-DEMO-4829'), findsOneWidget);
+      expect(find.text('Help Type'), findsOneWidget);
+      expect(find.text('Rescue / Evacuation'), findsOneWidget);
+      expect(find.text('Location'), findsOneWidget);
+      expect(find.text('Kinniya, Trincomalee, Sri Lanka'), findsOneWidget);
+      expect(find.text('Submitted At'), findsOneWidget);
+      expect(find.text('Current Status'), findsOneWidget);
+      expect(find.text('Not sent'), findsOneWidget);
+
+      // Request Tracking 4 stages
+      expect(find.text('Request Tracking'), findsOneWidget);
+      expect(find.text('Request Submitted'), findsOneWidget);
+      expect(find.text('Your request details are ready — not sent yet.'), findsOneWidget);
+      expect(find.text('Under Review'), findsOneWidget);
+      expect(find.text('Awaiting review.'), findsOneWidget);
+      expect(find.text('In Progress'), findsOneWidget);
+      expect(find.text('Awaiting assignment.'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('Not completed.'), findsOneWidget);
+
+      // Unsent request does NOT have a green checkmark
+      expect(find.byIcon(Icons.check_rounded), findsNothing);
+    });
+
+    testWidgets('Server acknowledged request marks Request Submitted with green checkmark', (tester) async {
+      final request = createSampleRequest(
+        category: 'Flood',
+        location: 'Kelaniya River Road',
+      ).copyWith(
+        serverRequestId: 'RLK-20261114-0047',
+        transmissionStatus: 'Received',
+        acknowledgedAt: DateTime(2026, 11, 14, 10, 24),
+      );
+      RescueRequestRepository.instance.addRequest(request);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('RLK-20261114-0047'), findsOneWidget);
+      expect(find.text('Request Submitted'), findsNWidgets(2)); // Badge and Stage 1 title
+      expect(find.text('Your request was received by the server.'), findsOneWidget);
+
+      // Green checkmark is displayed for completed Request Submitted stage
+      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    });
+
+    testWidgets('Multi-request selection lets user switch active request', (tester) async {
+      final req1 = createSampleRequest().copyWith(
+        localReferenceId: 'REF-001',
+        serverRequestId: 'REQ-ALPHA',
+      );
+      final req2 = createSampleRequest().copyWith(
+        localReferenceId: 'REF-002',
+        serverRequestId: 'REQ-BETA',
+      );
+      RescueRequestRepository.instance.addRequest(req1);
+      RescueRequestRepository.instance.addRequest(req2);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      // Selector chips visible
+      expect(find.text('REQ-BETA'), findsWidgets);
+      expect(find.text('REQ-ALPHA'), findsWidgets);
+
+      // Tap on REQ-ALPHA
+      await tester.tap(find.widgetWithText(ChoiceChip, 'REQ-ALPHA'));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('My Profile Screen & Red Log Out Tests (Reference Image 1)', () {
+    setUp(() {
+      RescueProfileRepository.instance.reset();
+    });
+
+    testWidgets('Displays profile layout with fallback Not added and red Log Out button', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyProfileScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      // Header and title
+      expect(find.text('My Profile'), findsOneWidget);
+      expect(find.text('Manage your details and preferences.'), findsOneWidget);
+      expect(find.text('Your Profile'), findsOneWidget);
+
+      // Personal Details card with 'Not added'
+      expect(find.text('Personal Details'), findsOneWidget);
+      expect(find.text('Name'), findsOneWidget);
+      expect(find.text('Contact Number'), findsOneWidget);
+      expect(find.text('Preferred Language'), findsOneWidget);
+      expect(find.text('Not added'), findsNWidgets(2)); // Name & contact number
+      expect(find.text('English'), findsOneWidget);
+
+      // Edit Profile button
+      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+
+      // Red Log Out button matching #DC2626
+      expect(find.text('Log Out'), findsOneWidget);
+      expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+
+      final logoutButton = tester.widget<OutlinedButton>(
+        find.widgetWithText(OutlinedButton, 'Log Out'),
+      );
+      final side = logoutButton.style?.side?.resolve({})?.color;
+      expect(side, const Color(0xFFDC2626));
+    });
+
+    testWidgets('Tapping Preferred Language opens language selector bottom sheet', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyProfileScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      // Tap Preferred Language row
+      await tester.tap(find.text('Preferred Language'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Select Preferred Language'), findsOneWidget);
+      expect(find.text('English'), findsWidgets);
+      expect(find.text('Tamil'), findsOneWidget);
+      expect(find.text('Sinhala'), findsOneWidget);
+
+      // Select Tamil
+      await tester.tap(find.text('Tamil'));
+      await tester.pumpAndSettle();
+
+      // Profile updated to Tamil
+      expect(RescueProfileRepository.instance.currentProfile.preferredLanguage, 'Tamil');
+    });
+
+    testWidgets('EditProfileScreen allows updating details and has strictly NO bottom nav', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(home: EditRescueProfileScreen()),
+      );
+      await tester.pumpAndSettle();
+
+      // Zero bottom nav
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).bottomNavigationBar, isNull);
+
+      // Enter name and phone
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Enter your name'),
+        'Kamal Perera',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'e.g. 0771234567'),
+        '0771234567',
+      );
+      // Select Sinhala
+      await tester.tap(find.text('Sinhala'));
+      await tester.pumpAndSettle();
+
+      // Save
+      await tester.tap(find.text('Save Changes'));
+      await tester.pumpAndSettle();
+
+      final profile = RescueProfileRepository.instance.currentProfile;
+      expect(profile.name, 'Kamal Perera');
+      expect(profile.contactNumber, '0771234567');
+      expect(profile.preferredLanguage, 'Sinhala');
     });
   });
 
@@ -464,6 +714,68 @@ void main() {
             await tester.pumpAndSettle();
 
             expect(find.byType(RequestHelpScreen), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
+
+        testWidgets(
+          'MyRequestsScreen zero overflow at ${width}px with textScale $textScale',
+          (tester) async {
+            tester.view.physicalSize = Size(width * 2, 852 * 2);
+            tester.view.devicePixelRatio = 2.0;
+            addTearDown(() {
+              tester.view.resetPhysicalSize();
+              tester.view.resetDevicePixelRatio();
+            });
+
+            final sample = createSampleRequest(
+              category: 'Rescue / Evacuation',
+              location: 'Kinniya, Trincomalee, Sri Lanka',
+            );
+            RescueRequestRepository.instance.addRequest(sample);
+
+            await tester.pumpWidget(
+              MaterialApp(
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: Size(width, 852),
+                    textScaler: TextScaler.linear(textScale),
+                  ),
+                  child: const Scaffold(body: MyRequestsScreen()),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.byType(MyRequestsScreen), findsOneWidget);
+            expect(tester.takeException(), isNull);
+          },
+        );
+
+        testWidgets(
+          'MyProfileScreen zero overflow at ${width}px with textScale $textScale',
+          (tester) async {
+            tester.view.physicalSize = Size(width * 2, 852 * 2);
+            tester.view.devicePixelRatio = 2.0;
+            addTearDown(() {
+              tester.view.resetPhysicalSize();
+              tester.view.resetDevicePixelRatio();
+            });
+
+            await tester.pumpWidget(
+              MaterialApp(
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: Size(width, 852),
+                    textScaler: TextScaler.linear(textScale),
+                  ),
+                  child: const Scaffold(body: MyProfileScreen()),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            expect(find.byType(MyProfileScreen), findsOneWidget);
             expect(tester.takeException(), isNull);
           },
         );

@@ -10,7 +10,10 @@ import 'package:aran/core/constants/app_constants.dart';
 // SHOW BOTTOM SHEET
 // ===========================================
 
-Future<bool?> showRescueConfirmationSheet(BuildContext context) {
+Future<bool?> showRescueConfirmationSheet(
+  BuildContext context, {
+  String transmissionStatus = 'Not sent',
+}) {
   return showModalBottomSheet<bool>(
     context: context,
     isScrollControlled: true,
@@ -19,7 +22,7 @@ Future<bool?> showRescueConfirmationSheet(BuildContext context) {
     barrierColor: Colors.black54,
     showDragHandle: false,
     builder: (sheetContext) {
-      return const _RescueConfirmationSheet();
+      return _RescueConfirmationSheet(transmissionStatus: transmissionStatus);
     },
   );
 }
@@ -76,7 +79,11 @@ class _CheckmarkPainter extends CustomPainter {
 // ===========================================
 
 class _RescueConfirmationSheet extends StatefulWidget {
-  const _RescueConfirmationSheet();
+  final String transmissionStatus;
+
+  const _RescueConfirmationSheet({
+    this.transmissionStatus = 'Not sent',
+  });
 
   @override
   State<_RescueConfirmationSheet> createState() =>
@@ -312,10 +319,20 @@ class _RescueConfirmationSheetState extends State<_RescueConfirmationSheet>
   // ===========================================
 
   Widget _statusMessage() {
-    return const Text(
-      'Your request details are ready — not sent yet.',
+    final status = widget.transmissionStatus.toLowerCase();
+    final String message;
+    if (status == 'received') {
+      message = 'Your request has been received by the system.';
+    } else if (status == 'sending') {
+      message = 'Transmitting your emergency request to the server...';
+    } else {
+      message = 'Your request details are ready — not sent yet.';
+    }
+
+    return Text(
+      message,
       textAlign: TextAlign.center,
-      style: TextStyle(
+      style: const TextStyle(
         fontSize: 15.5,
         height: 1.4,
         color: RescueLinkColors.navy,

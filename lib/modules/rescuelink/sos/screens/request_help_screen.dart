@@ -6,6 +6,7 @@ import 'package:aran/core/constants/app_constants.dart';
 import '../../home/screens/rescuelink_home_screen.dart'
     show RescueLinkHomeScreen;
 import '../models/rescue_request_model.dart';
+import '../repositories/rescue_request_repository.dart';
 import '../widgets/voice_record_card.dart';
 import 'rescue_camera_screen.dart';
 import 'request_details_screen.dart';
@@ -230,11 +231,11 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       return;
     }
 
-    // 3. Construct strongly typed RescueRequestModel with demo reference & code
+    // 3. Construct strongly typed RescueRequestModel with local reference ID
     final randomSuffix = (1000 + (DateTime.now().millisecondsSinceEpoch % 9000)).toString();
 
     final request = RescueRequestModel(
-      localReferenceId: 'RL-DEMO-$randomSuffix',
+      localReferenceId: 'RL-REQ-$randomSuffix',
       emergencyCategory: _selectedEmergency,
       location: locationText,
       description: _descriptionController.text.trim(),
@@ -242,8 +243,10 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       photoBytes: _photoBytes,
       createdAt: DateTime.now(),
       transmissionStatus: 'Not sent',
-      demoBackupReferenceCode: randomSuffix,
     );
+
+    // Save into repository for tracking in My Requests
+    RescueRequestRepository.instance.addRequest(request);
 
     // 4. Navigate to Request Details Screen (full-page screen, NOT Thank You sheet)
     await Navigator.of(context).push(
