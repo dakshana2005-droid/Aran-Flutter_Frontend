@@ -8,6 +8,12 @@ import '../widgets/nearfix_tap_spotlight.dart';
 /// Keeps working days, hours, vacation mode, vacation dates, and emergency pause
 /// local to the current session, persisting changes across screen transitions.
 class DemoAvailabilityStore {
+  /// Notifier triggered whenever availability settings are updated or reset.
+  static final ValueNotifier<int> notifier = ValueNotifier<int>(0);
+
+  /// Returns true if the provider has manually disabled availability.
+  static bool get isUnavailable => vacationMode || emergencyPause;
+
   // Days: 1 = Monday, 2 = Tuesday, 3 = Wednesday, 4 = Thursday,
   // 5 = Friday, 6 = Saturday, 7 = Sunday
   static Set<int> selectedDays = {1, 2, 3, 4, 5, 6};
@@ -38,6 +44,7 @@ class DemoAvailabilityStore {
     vacationStartDate = newVacationStartDate;
     vacationEndDate = newVacationEndDate;
     emergencyPause = newEmergencyPause;
+    notifier.value++;
   }
 
   /// Reset the availability state to initial preview defaults.
@@ -49,6 +56,7 @@ class DemoAvailabilityStore {
     vacationStartDate = null;
     vacationEndDate = null;
     emergencyPause = false;
+    notifier.value++;
   }
 }
 

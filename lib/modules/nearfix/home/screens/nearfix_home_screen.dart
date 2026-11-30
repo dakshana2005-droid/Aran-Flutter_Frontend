@@ -1,8 +1,19 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../app/theme/app_theme.dart';
+import '../../providers/models/provider_model.dart';
+import '../../providers/repositories/provider_repository.dart';
+import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../../notifications/repositories/customer_notification_repository.dart';
 import '../../notifications/screens/customer_notifications_screen.dart';
+import '../../service_discovery/screens/choose_service_screen.dart';
+import 'customer_account_screen.dart';
+import 'language_settings_screen.dart';
+import '../models/customer_demo_profile.dart';
+import '../widgets/choose_location_sheet.dart';
+import '../widgets/customer_navigation_drawer.dart';
 import '../widgets/hero_service_banner.dart';
 import '../widgets/home_header.dart';
 import '../widgets/location_and_search_bar.dart';
@@ -13,15 +24,147 @@ import '../widgets/service_grid_card.dart';
 /// Recreated as an interactive mobile-first layout matching Image A.
 /// Uses a centered mobile container constraint (maxWidth: 430) on web preview.
 class NearfixHomeScreen extends StatefulWidget {
-  const NearfixHomeScreen({super.key});
+  final bool isDebugPreview;
+
+  const NearfixHomeScreen({super.key, this.isDebugPreview = false});
 
   @override
   State<NearfixHomeScreen> createState() => _NearfixHomeScreenState();
 }
 
 class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   int _currentNavIndex = 0;
   bool _isNavigating = false;
+  String _selectedLocation = 'Colombo 07, Sri Lanka';
+  final TextEditingController _searchController = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
+  final List<String> _recentSearches = [];
+  CustomerDemoProfile? _demoCustomerProfile;
+  String _searchQuery = '';
+
+  bool get _isSearchActive =>
+      _searchFocusNode.hasFocus || _searchQuery.trim().isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kDebugMode) {
+      _demoCustomerProfile = CustomerDemoProfile.localPreview;
+    }
+    _searchFocusNode.addListener(_onSearchFocusChanged);
+  }
+
+  @override
+  void dispose() {
+    _searchFocusNode
+      ..removeListener(_onSearchFocusChanged)
+      ..dispose();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _onSearchFocusChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _searchQuery = value.trim());
+  }
+
+  void _clearSearch() {
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+    _searchFocusNode.requestFocus();
+  }
+
+  bool _matchesSearch(Iterable<String> fields, String query) {
+    final normalizedQuery = query.trim().toLowerCase();
+    if (normalizedQuery.isEmpty) return false;
+    final searchableText = fields.join(' ').toLowerCase();
+    final terms = normalizedQuery
+        .split(RegExp(r'\s+'))
+        .where((term) => term.isNotEmpty);
+    return terms.every(searchableText.contains);
+  }
+
+  List<ServiceCategoryItem> _matchingServices(String query) {
+    return ChooseServiceScreen.serviceCategories
+        .where(
+          (service) => _matchesSearch([
+            service.id,
+            service.displayLabel.replaceAll('\n', ' '),
+          ], query),
+        )
+        .toList();
+  }
+
+  bool _providerMatchesLocation(NearFixProvider provider) {
+    if (provider.serviceAreas.isEmpty ||
+        _selectedLocation.toLowerCase().startsWith('gps location')) {
+      return true;
+    }
+    final selectedArea = _selectedLocation
+        .split(',')
+        .first
+        .trim()
+        .toLowerCase();
+    return provider.serviceAreas.any(
+      (area) => area.trim().toLowerCase() == selectedArea,
+    );
+  }
+
+  List<NearFixProvider> _matchingProviders(String query) {
+    return ProviderRepository.allProviders.where((provider) {
+      if (!_providerMatchesLocation(provider)) return false;
+      return _matchesSearch([
+        provider.name,
+        provider.category,
+        ...provider.services.map((service) => service.name),
+      ], query);
+    }).toList();
+  }
+
+  void _rememberSearch() {
+    final query = _searchController.text.trim();
+    if (query.isEmpty) return;
+    _recentSearches.removeWhere(
+      (recent) => recent.toLowerCase() == query.toLowerCase(),
+    );
+    _recentSearches.insert(0, query);
+    if (_recentSearches.length > 5) _recentSearches.removeLast();
+  }
+
+  void _selectSearchService(ServiceCategoryItem service) {
+    _rememberSearch();
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+    _searchFocusNode.unfocus();
+    _navigateToChooseService(category: service.id);
+  }
+
+  void _selectSearchProvider(NearFixProvider provider) {
+    _rememberSearch();
+    _searchController.clear();
+    setState(() => _searchQuery = '');
+    _searchFocusNode.unfocus();
+    context.push(
+      '/nearfix/providers/${provider.id}',
+      extra: {
+        'providerId': provider.id,
+        'location': _selectedLocation,
+        'category': provider.category,
+      },
+    );
+  }
+
+  void _useRecentSearch(String query) {
+    _searchController
+      ..text = query
+      ..selection = TextSelection.collapsed(offset: query.length);
+    setState(() => _searchQuery = query);
+    _searchFocusNode.requestFocus();
+  }
 
   void _navigateToNotifications() {
     try {
@@ -38,7 +181,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   void _navigateToChooseService({String? category}) {
     context.push(
       '/nearfix/services/choose',
-      extra: category,
+      extra: {'category': category, 'location': _selectedLocation},
     );
   }
 
@@ -46,12 +189,80 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     if (_isNavigating) return;
     _isNavigating = true;
 
-    context.push(
-      '/nearfix/location/set?category=${Uri.encodeComponent(categoryId)}',
-      extra: {'category': categoryId},
-    ).then((_) {
+    context
+        .push(
+          '/nearfix/location/set?category=${Uri.encodeComponent(categoryId)}',
+          extra: {'category': categoryId, 'location': _selectedLocation},
+        )
+        .then((_) {
+          if (mounted) {
+            _isNavigating = false;
+          }
+        });
+  }
+
+  Future<void> _openChooseLocationSheet() async {
+    await _chooseLocation(initialLocation: _selectedLocation);
+  }
+
+  Future<String?> _chooseLocation({required String initialLocation}) async {
+    final selectedLocation = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      constraints: const BoxConstraints(maxWidth: 560),
+      builder: (sheetContext) => ChooseLocationSheet(
+        initialLocation: initialLocation,
+        onOpenLocationPicker: (pickerInitialLocation) => context.push<String>(
+          '/nearfix/location/set?isPicker=true',
+          extra: {
+            'category': 'Electrical',
+            'location': pickerInitialLocation,
+            'isPicker': true,
+          },
+        ),
+      ),
+    );
+    if (!mounted || selectedLocation == null) return null;
+    setState(() => _selectedLocation = selectedLocation);
+    return selectedLocation;
+  }
+
+  Future<String?> _chooseLocationForAccount(String initialLocation) {
+    return _chooseLocation(initialLocation: initialLocation);
+  }
+
+  void _openCustomerAccount() {
+    if (!kDebugMode) {
+      _showDrawerComingSoon('Customer account details');
+      return;
+    }
+
+    final profile = _demoCustomerProfile ?? CustomerDemoProfile.localPreview;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CustomerAccountScreen(
+          initialProfile: profile,
+          initialAddress: _selectedLocation,
+          isDebugPreview: kDebugMode,
+          onProfileChanged: (updatedProfile) {
+            if (mounted && kDebugMode) {
+              setState(() => _demoCustomerProfile = updatedProfile);
+            }
+          },
+          onSelectAddress: _chooseLocationForAccount,
+          onLogoutRequested: _confirmPreviewLogout,
+        ),
+      ),
+    );
+  }
+
+  void _openBottomNavRoute(int index, String route) {
+    setState(() => _currentNavIndex = index);
+    context.push<void>(route).then((_) {
       if (mounted) {
-        _isNavigating = false;
+        setState(() => _currentNavIndex = 0);
       }
     });
   }
@@ -78,10 +289,449 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     }
   }
 
+  void _openCustomerDrawer() {
+    _searchFocusNode.unfocus();
+    _scaffoldKey.currentState?.openDrawer();
+  }
+
+  void _handleCustomerDrawerAction(CustomerDrawerAction action) {
+    if (!mounted) return;
+    switch (action) {
+      case CustomerDrawerAction.home:
+        context.go(
+          widget.isDebugPreview
+              ? '/debug/nearfix/home-preview'
+              : '/nearfix/home',
+        );
+      case CustomerDrawerAction.browseServices:
+        context.push(
+          '/nearfix/services/choose',
+          extra: {'location': _selectedLocation},
+        );
+      case CustomerDrawerAction.myBookings:
+        context.push('/nearfix/bookings');
+      case CustomerDrawerAction.messages:
+        context.push('/nearfix/bookings/chat');
+      case CustomerDrawerAction.notifications:
+        _navigateToNotifications();
+      case CustomerDrawerAction.savedAddresses:
+        _openChooseLocationSheet();
+      case CustomerDrawerAction.language:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const LanguageSettingsScreen(),
+          ),
+        );
+      case CustomerDrawerAction.paymentHistory:
+        _showDrawerComingSoon('Payment History');
+      case CustomerDrawerAction.settings:
+        _showDrawerComingSoon('Customer Settings');
+      case CustomerDrawerAction.helpSupport:
+        _showDrawerComingSoon('Help & Support');
+      case CustomerDrawerAction.about:
+        _showDrawerComingSoon('About NearFix');
+      case CustomerDrawerAction.privacyPolicy:
+        _showDrawerComingSoon('Privacy Policy');
+      case CustomerDrawerAction.viewProfile:
+        _openCustomerAccount();
+      case CustomerDrawerAction.backToAranHome:
+        context.go('/');
+      case CustomerDrawerAction.logout:
+        _confirmPreviewLogout();
+    }
+  }
+
+  void _showDrawerComingSoon(String feature) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isDebugPreview
+                ? '$feature is not available in this preview yet.'
+                : '$feature is coming soon.',
+          ),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  Future<void> _confirmPreviewLogout() async {
+    final isLocalPreview = kDebugMode;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        key: const ValueKey('customer_drawer_logout_dialog'),
+        title: Text(isLocalPreview ? 'Exit Customer Preview?' : 'Log out?'),
+        content: Text(
+          isLocalPreview
+              ? 'This will leave the local frontend preview. No account session will be changed.'
+              : 'Authentication is not connected. Continuing will not change any account session.',
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('customer_drawer_logout_cancel'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const ValueKey('customer_drawer_logout_confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFDC2626),
+            ),
+            child: Text(isLocalPreview ? 'Exit Preview' : 'Continue'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirm != true) return;
+    if (isLocalPreview) {
+      context.go('/');
+    } else {
+      _showDrawerComingSoon(
+        'Logout is unavailable until authentication is connected',
+      );
+    }
+  }
+
+  Widget _buildSearchContent() {
+    final query = _searchQuery.trim();
+    if (query.isEmpty) {
+      final popularServices = ChooseServiceScreen.serviceCategories
+          .where(
+            (service) => const {
+              'Electrical',
+              'Plumbing',
+              'AC Repair',
+              'Painting',
+            }.contains(service.id),
+          )
+          .toList();
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_recentSearches.isNotEmpty) ...[
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Recent Searches',
+                      style: TextStyle(
+                        color: AppTheme.darkNavy,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    key: const ValueKey('clear_recent_searches'),
+                    onPressed: () => setState(_recentSearches.clear),
+                    child: const Text('Clear'),
+                  ),
+                ],
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: _recentSearches
+                    .map(
+                      (recent) => ActionChip(
+                        key: ValueKey('recent_search_${recent.toLowerCase()}'),
+                        avatar: const Icon(Icons.history_rounded, size: 16),
+                        label: Text(recent),
+                        onPressed: () => _useRecentSearch(recent),
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0xFFE2E8F0)),
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 18),
+            ],
+            const Text(
+              'Popular Services',
+              style: TextStyle(
+                color: AppTheme.darkNavy,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (var index = 0; index < popularServices.length; index += 2)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    ServiceGridCard(
+                      type: _serviceTypeFor(popularServices[index].id),
+                      label: popularServices[index].displayLabel,
+                      onTap: () => _selectSearchService(popularServices[index]),
+                    ),
+                    const SizedBox(width: 10),
+                    if (index + 1 < popularServices.length)
+                      ServiceGridCard(
+                        type: _serviceTypeFor(popularServices[index + 1].id),
+                        label: popularServices[index + 1].displayLabel,
+                        onTap: () =>
+                            _selectSearchService(popularServices[index + 1]),
+                      )
+                    else
+                      const Expanded(child: SizedBox()),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final services = _matchingServices(query);
+    final providers = _matchingProviders(query);
+    if (services.isEmpty && providers.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.fromLTRB(16, 28, 16, 32),
+        child: Center(
+          child: Column(
+            children: [
+              Icon(
+                Icons.search_off_rounded,
+                color: Color(0xFF94A3B8),
+                size: 36,
+              ),
+              SizedBox(height: 8),
+              Text(
+                'No matching services found',
+                key: ValueKey('home_search_empty_state'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.darkNavy,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (services.isNotEmpty) ...[
+            const Text(
+              'Services',
+              style: TextStyle(
+                color: AppTheme.darkNavy,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ...services.map(_buildServiceSearchResult),
+          ],
+          if (providers.isNotEmpty) ...[
+            const Padding(
+              padding: EdgeInsets.only(top: 14, bottom: 8),
+              child: Text(
+                'Providers',
+                style: TextStyle(
+                  color: AppTheme.darkNavy,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            ...providers.map(_buildProviderSearchResult),
+          ],
+        ],
+      ),
+    );
+  }
+
+  ServiceType _serviceTypeFor(String category) {
+    switch (category.toLowerCase()) {
+      case 'plumbing':
+        return ServiceType.plumbing;
+      case 'ac repair':
+        return ServiceType.acRepair;
+      case 'painting':
+        return ServiceType.painting;
+      default:
+        return ServiceType.electrical;
+    }
+  }
+
+  Widget _buildServiceSearchResult(ServiceCategoryItem service) {
+    final key = service.id.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: ValueKey('home_search_service_$key'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _selectSearchService(service),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE8E5E0)),
+            ),
+            child: Row(
+              children: [
+                Image.asset(
+                  service.assetPath,
+                  width: 38,
+                  height: 38,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => const Icon(
+                    Icons.home_repair_service_rounded,
+                    color: AppTheme.primaryOrange,
+                    size: 30,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        service.id,
+                        style: const TextStyle(
+                          color: AppTheme.darkNavy,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      const Text(
+                        'Service category',
+                        style: TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppTheme.darkNavy,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProviderSearchResult(NearFixProvider provider) {
+    final hasAreaData = provider.serviceAreas.isNotEmpty;
+    final areaLabel = _selectedLocation.toLowerCase().startsWith('gps location')
+        ? 'GPS area matching unavailable in demo'
+        : hasAreaData
+        ? 'Serves ${_selectedLocation.split(',').first.trim()}'
+        : 'Service area not listed';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          key: ValueKey('home_search_provider_${provider.id}'),
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => _selectSearchProvider(provider),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFE8E5E0)),
+            ),
+            child: Row(
+              children: [
+                NearFixProviderAvatar(
+                  providerId: provider.id,
+                  providerName: provider.name,
+                  avatarAsset: provider.avatarAsset,
+                  size: 46,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        provider.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppTheme.darkNavy,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        provider.category,
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        areaLabel,
+                        style: const TextStyle(
+                          color: Color(0xFF8A6A32),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppTheme.darkNavy,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9), // Slate neutral background for web preview frame
+      key: _scaffoldKey,
+      drawer: CustomerNavigationDrawer(
+        isDebugPreview: kDebugMode,
+        selectedItem: 'home',
+        customerName: kDebugMode
+            ? (_demoCustomerProfile?.name ?? 'Stefani')
+            : 'Guest Customer · Demo',
+        profileImageBytes: kDebugMode ? _demoCustomerProfile?.photoBytes : null,
+        profilePhotoRemoved:
+            kDebugMode && (_demoCustomerProfile?.photoRemoved ?? false),
+        previewEmail: kDebugMode ? _demoCustomerProfile?.email : null,
+        previewPhone: kDebugMode ? _demoCustomerProfile?.phoneNumber : null,
+        onActionSelected: _handleCustomerDrawerAction,
+      ),
+      backgroundColor: const Color(
+        0xFFF1F5F9,
+      ), // Slate neutral background for web preview frame
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
@@ -100,6 +750,25 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
               bottom: false,
               child: Column(
                 children: [
+                  if (widget.isDebugPreview)
+                    Container(
+                      key: const Key('nearfix_debug_preview_banner'),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      color: const Color(0xFFFFF1D6),
+                      child: const Text(
+                        'DEBUG PREVIEW · LOCAL DEMO DATA · NO REAL PAYMENTS',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFF704B00),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
                   // Scrollable Main Content
                   Expanded(
                     child: SingleChildScrollView(
@@ -111,19 +780,12 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                           // Header (Menu, Crossed Tools + "NearFix", Bell with Unread Badge)
                           ValueListenableBuilder<int>(
                             valueListenable: CustomerNotificationRepository
-                                .instance.unreadCountNotifier,
+                                .instance
+                                .unreadCountNotifier,
                             builder: (context, unreadCount, _) {
                               return HomeHeader(
                                 unreadCount: unreadCount,
-                                onMenuTap: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('Menu tapped'),
-                                      duration: Duration(milliseconds: 800),
-                                      behavior: SnackBarBehavior.floating,
-                                    ),
-                                  );
-                                },
+                                onMenuTap: _openCustomerDrawer,
                                 onNotificationTap: _navigateToNotifications,
                               );
                             },
@@ -133,176 +795,182 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
 
                           // Location & Search Bar ("Colombo 07, Sri Lanka" & rounded search input)
                           LocationAndSearchBar(
-                            onLocationTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Location selector tapped'),
-                                  duration: Duration(milliseconds: 800),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            onSearchTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Search tapped'),
-                                  duration: Duration(milliseconds: 800),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
-                            onFilterTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Filter tapped'),
-                                  duration: Duration(milliseconds: 800),
-                                  behavior: SnackBarBehavior.floating,
-                                ),
-                              );
-                            },
+                            locationLabel: _selectedLocation,
+                            onLocationTap: _openChooseLocationSheet,
+                            searchController: _searchController,
+                            searchFocusNode: _searchFocusNode,
+                            searchQuery: _searchQuery,
+                            onSearchChanged: _onSearchChanged,
+                            onClearSearch: _clearSearch,
+                            onSearchTap: _searchFocusNode.requestFocus,
+                            onFilterTap: _searchFocusNode.requestFocus,
                           ),
 
-                          const SizedBox(height: 20),
+                          if (_isSearchActive)
+                            _buildSearchContent()
+                          else ...[
+                            const SizedBox(height: 20),
 
-                          // Hero Service Banner (Gold/orange gradient with diagonal wave, text + pill, and technician image)
-                          HeroServiceBanner(
-                            onBookService: () => _navigateToChooseService(),
-                          ),
-
-                          const SizedBox(height: 24),
-
-                          // Browse Services Section
-                          _buildSectionHeader(
-                            title: 'Browse Services',
-                            actionTitle: 'See All',
-                            onActionTap: () => _navigateToChooseService(),
-                          ),
-                          const SizedBox(height: 14),
-
-                          // Browse Services: 2 Rows x 3 Columns
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Column(
-                              children: [
-                                // Row 1: Electrical, Plumbing, Vehicle Service
-                                Row(
-                                  children: [
-                                    ServiceGridCard(
-                                      key: const ValueKey('browse_service_electrical'),
-                                      type: ServiceType.electrical,
-                                      label: 'Electrical',
-                                      onTap: () => _onCategoryTapped(
-                                        ServiceType.electrical,
-                                        'Electrical',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    ServiceGridCard(
-                                      key: const ValueKey('browse_service_plumbing'),
-                                      type: ServiceType.plumbing,
-                                      label: 'Plumbing',
-                                      onTap: () => _onCategoryTapped(
-                                        ServiceType.plumbing,
-                                        'Plumbing',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    ServiceGridCard(
-                                      key: const ValueKey('browse_service_vehicle_service'),
-                                      type: ServiceType.vehicleService,
-                                      label: 'Vehicle\nService',
-                                      onTap: () => _onCategoryTapped(
-                                        ServiceType.vehicleService,
-                                        'Vehicle Service',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-
-                                // Row 2: AC Repair, Painting, Appliance Repair
-                                Row(
-                                  children: [
-                                    ServiceGridCard(
-                                      key: const ValueKey('browse_service_ac_repair'),
-                                      type: ServiceType.acRepair,
-                                      label: 'AC Repair',
-                                      onTap: () => _onCategoryTapped(
-                                        ServiceType.acRepair,
-                                        'AC Repair',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    ServiceGridCard(
-                                      key: const ValueKey('browse_service_painting'),
-                                      type: ServiceType.painting,
-                                      label: 'Painting',
-                                      onTap: () => _onCategoryTapped(
-                                        ServiceType.painting,
-                                        'Painting',
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    ServiceGridCard(
-                                      key: const ValueKey('browse_service_appliance_repair'),
-                                      type: ServiceType.applianceRepair,
-                                      label: 'Appliance\nRepair',
-                                      onTap: () => _onCategoryTapped(
-                                        ServiceType.applianceRepair,
-                                        'Appliance Repair',
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                            // Hero Service Banner (Gold/orange gradient with diagonal wave, text + pill, and technician image)
+                            HeroServiceBanner(
+                              onBookService: () => _navigateToChooseService(),
                             ),
-                          ),
 
-                          const SizedBox(height: 28),
+                            const SizedBox(height: 24),
 
-                          // Popular Services Section
-                          _buildSectionHeader(
-                            title: 'Popular Services',
-                          ),
-                          const SizedBox(height: 14),
-
-                          // Popular Services: 1 Row x 3 Columns (Vehicle Service, Plumbing, Electrical)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            child: Row(
-                              children: [
-                                ServiceGridCard(
-                                  key: const ValueKey('popular_service_vehicle_service'),
-                                  type: ServiceType.vehicleService,
-                                  label: 'Vehicle\nService',
-                                  onTap: () => _onCategoryTapped(
-                                    ServiceType.vehicleService,
-                                    'Vehicle Service',
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                ServiceGridCard(
-                                  key: const ValueKey('popular_service_plumbing'),
-                                  type: ServiceType.plumbing,
-                                  label: 'Plumbing',
-                                  onTap: () => _onCategoryTapped(
-                                    ServiceType.plumbing,
-                                    'Plumbing',
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                ServiceGridCard(
-                                  key: const ValueKey('popular_service_electrical'),
-                                  type: ServiceType.electrical,
-                                  label: 'Electrical',
-                                  onTap: () => _onCategoryTapped(
-                                    ServiceType.electrical,
-                                    'Electrical',
-                                  ),
-                                ),
-                              ],
+                            // Browse Services Section
+                            _buildSectionHeader(
+                              title: 'Browse Services',
+                              actionTitle: 'See All',
+                              onActionTap: () => _navigateToChooseService(),
                             ),
-                          ),
+                            const SizedBox(height: 14),
+
+                            // Browse Services: 2 Rows x 3 Columns
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Column(
+                                children: [
+                                  // Row 1: Electrical, Plumbing, Vehicle Service
+                                  Row(
+                                    children: [
+                                      ServiceGridCard(
+                                        key: const ValueKey(
+                                          'browse_service_electrical',
+                                        ),
+                                        type: ServiceType.electrical,
+                                        label: 'Electrical',
+                                        onTap: () => _onCategoryTapped(
+                                          ServiceType.electrical,
+                                          'Electrical',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      ServiceGridCard(
+                                        key: const ValueKey(
+                                          'browse_service_plumbing',
+                                        ),
+                                        type: ServiceType.plumbing,
+                                        label: 'Plumbing',
+                                        onTap: () => _onCategoryTapped(
+                                          ServiceType.plumbing,
+                                          'Plumbing',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      ServiceGridCard(
+                                        key: const ValueKey(
+                                          'browse_service_vehicle_service',
+                                        ),
+                                        type: ServiceType.vehicleService,
+                                        label: 'Vehicle\nService',
+                                        onTap: () => _onCategoryTapped(
+                                          ServiceType.vehicleService,
+                                          'Vehicle Service',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+
+                                  // Row 2: AC Repair, Painting, Appliance Repair
+                                  Row(
+                                    children: [
+                                      ServiceGridCard(
+                                        key: const ValueKey(
+                                          'browse_service_ac_repair',
+                                        ),
+                                        type: ServiceType.acRepair,
+                                        label: 'AC Repair',
+                                        onTap: () => _onCategoryTapped(
+                                          ServiceType.acRepair,
+                                          'AC Repair',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      ServiceGridCard(
+                                        key: const ValueKey(
+                                          'browse_service_painting',
+                                        ),
+                                        type: ServiceType.painting,
+                                        label: 'Painting',
+                                        onTap: () => _onCategoryTapped(
+                                          ServiceType.painting,
+                                          'Painting',
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      ServiceGridCard(
+                                        key: const ValueKey(
+                                          'browse_service_appliance_repair',
+                                        ),
+                                        type: ServiceType.applianceRepair,
+                                        label: 'Appliance\nRepair',
+                                        onTap: () => _onCategoryTapped(
+                                          ServiceType.applianceRepair,
+                                          'Appliance Repair',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                            const SizedBox(height: 28),
+
+                            // Popular Services Section
+                            _buildSectionHeader(title: 'Popular Services'),
+                            const SizedBox(height: 14),
+
+                            // Popular Services: 1 Row x 3 Columns (Vehicle Service, Plumbing, Electrical)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  ServiceGridCard(
+                                    key: const ValueKey(
+                                      'popular_service_vehicle_service',
+                                    ),
+                                    type: ServiceType.vehicleService,
+                                    label: 'Vehicle\nService',
+                                    onTap: () => _onCategoryTapped(
+                                      ServiceType.vehicleService,
+                                      'Vehicle Service',
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  ServiceGridCard(
+                                    key: const ValueKey(
+                                      'popular_service_plumbing',
+                                    ),
+                                    type: ServiceType.plumbing,
+                                    label: 'Plumbing',
+                                    onTap: () => _onCategoryTapped(
+                                      ServiceType.plumbing,
+                                      'Plumbing',
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  ServiceGridCard(
+                                    key: const ValueKey(
+                                      'popular_service_electrical',
+                                    ),
+                                    type: ServiceType.electrical,
+                                    label: 'Electrical',
+                                    onTap: () => _onCategoryTapped(
+                                      ServiceType.electrical,
+                                      'Electrical',
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -312,23 +980,24 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                   NearFixBottomNavBar(
                     currentIndex: _currentNavIndex,
                     onTap: (index) {
-                      if (index == 2) {
-                        setState(() {
-                          _currentNavIndex = 2;
-                        });
-                        context.push('/nearfix/bookings').then((_) {
-                          if (mounted) {
-                            setState(() {
-                              _currentNavIndex = 0;
-                            });
-                          }
-                        });
-                      } else if (index == 0) {
-                        setState(() {
-                          _currentNavIndex = 0;
-                        });
+                      if (index == 0) {
+                        setState(() => _currentNavIndex = 0);
+                      } else if (widget.isDebugPreview && index == 1) {
+                        _openBottomNavRoute(index, '/nearfix/services/choose');
+                      } else if (index == 2) {
+                        _openBottomNavRoute(index, '/nearfix/bookings');
+                      } else if (widget.isDebugPreview && index == 3) {
+                        _openBottomNavRoute(index, '/nearfix/bookings/chat');
+                      } else if (index == 4) {
+                        _openCustomerAccount();
                       } else {
-                        final labels = ['Home', 'Services', 'Bookings', 'Chat', 'Profile'];
+                        final labels = [
+                          'Home',
+                          'Services',
+                          'Bookings',
+                          'Chat',
+                          'Profile',
+                        ];
                         ScaffoldMessenger.of(context).hideCurrentSnackBar();
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(

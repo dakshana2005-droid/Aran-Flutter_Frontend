@@ -459,7 +459,9 @@ class UpcomingTodayScreen extends StatelessWidget {
                           animation: BookingRepository.bookingsNotifier,
                           builder: (context, _) {
                             final bookings =
-                                BookingRepository.getUpcomingTodayBookings();
+                                BookingRepository.getUpcomingTodayBookings(
+                              providerId: 'ravi_ac_01',
+                            );
 
                             return SingleChildScrollView(
                               physics: const BouncingScrollPhysics(),

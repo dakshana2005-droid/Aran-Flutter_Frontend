@@ -34,31 +34,30 @@ class _CustomerNotificationsScreenState
   NotificationFilter _selectedFilter = NotificationFilter.all;
 
   void _onNotificationTap(CustomerNotification notification) {
-    CustomerNotificationRepository.instance.markAsRead(notification.id);
-
     // 1. Provider Chat Message Notification
     if (notification.primaryCategory == NotificationFilter.messages ||
         notification.targetRoute == '/nearfix/bookings/chat') {
       final bookingId = notification.bookingId ?? notification.conversationId;
-      if (bookingId != null) {
-        final booking = BookingRepository.getBookingById(bookingId);
-        // Authorization check: customer can only access authorized conversations
-        if (booking != null && !booking.isContactAuthorized) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'You are not authorized to access this conversation.',
-              ),
-              behavior: SnackBarBehavior.floating,
+      final booking =
+          bookingId == null ? null : BookingRepository.getBookingById(bookingId);
+      if (booking == null ||
+          !booking.isContactAuthorized ||
+          (notification.isDemoMessage && !booking.isSimulated)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'You are not authorized to access this conversation.',
             ),
-          );
-          return;
-        }
-        _navigateToChat(bookingId, booking: booking);
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
         return;
       }
+      _navigateToChat(booking);
+      return;
     }
 
+    CustomerNotificationRepository.instance.markAsRead(notification.id);
     // 2. Booking Notification
     if (notification.bookingId != null) {
       _navigateToBooking(notification.bookingId!);
@@ -68,17 +67,17 @@ class _CustomerNotificationsScreenState
     }
   }
 
-  void _navigateToChat(String bookingId, {BookingModel? booking}) {
+  void _navigateToChat(BookingModel booking) {
     try {
       context.push(
-        '/nearfix/bookings/chat?bookingId=$bookingId',
+        '/nearfix/bookings/chat?bookingId=${Uri.encodeQueryComponent(booking.id)}',
         extra: booking,
       );
     } catch (_) {
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (_) => CustomerBookingChatScreen(
-            bookingId: bookingId,
+            bookingId: booking.id,
             booking: booking,
           ),
         ),
@@ -469,6 +468,18 @@ class _CustomerNotificationsScreenState
                               : FontWeight.w500,
                         ),
                       ),
+                      if (notification.isDemoMessage)
+                        const Padding(
+                          padding: EdgeInsets.only(top: 4),
+                          child: Text(
+                            'Demo message',
+                            style: TextStyle(
+                              color: Color(0xFF9A3412),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),

@@ -51,13 +51,19 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       _currentAddress = 'Colombo 03, Colombo';
       _locationController = TextEditingController(text: 'Colombo 03');
     }
-    _locationFocusNode = FocusNode();
+    _locationFocusNode = FocusNode()..addListener(_onLocationFocusChanged);
+  }
+
+  void _onLocationFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _locationController.dispose();
-    _locationFocusNode.dispose();
+    _locationFocusNode
+      ..removeListener(_onLocationFocusChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -169,8 +175,11 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       context.pop(_currentAddress);
     } else {
       context.push(
-        '/nearfix/providers/top?category=${Uri.encodeComponent(widget.selectedCategory)}&location=${Uri.encodeComponent(_currentAddress)}',
-        extra: {'category': widget.selectedCategory, 'location': _currentAddress},
+        '/nearfix/providers/top?category=${Uri.encodeComponent(widget.selectedCategory)}',
+        extra: {
+          'category': widget.selectedCategory,
+          'location': _currentAddress,
+        },
       );
     }
   }
@@ -491,12 +500,20 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   }
 
   Widget _buildManualInputField() {
-    return Container(
+    final isFocused = _locationFocusNode.hasFocus;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOut,
       height: 48,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: isFocused
+              ? AppTheme.primaryOrange.withValues(alpha: 0.65)
+              : const Color(0xFFE2E8F0),
+          width: isFocused ? 1.4 : 1,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -506,6 +523,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         ],
       ),
       child: TextField(
+        key: const ValueKey('set_location_search_field'),
         controller: _locationController,
         focusNode: _locationFocusNode,
         style: const TextStyle(
@@ -517,8 +535,17 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         onSubmitted: _onManualLocationSubmitted,
         decoration: const InputDecoration(
           isDense: true,
+          filled: false,
+          fillColor: Colors.transparent,
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(vertical: 14),
+          prefixIconConstraints: BoxConstraints(minWidth: 48, minHeight: 48),
+          suffixIconConstraints: BoxConstraints(minWidth: 48, minHeight: 48),
           prefixIcon: Icon(
             Icons.search_rounded,
             color: Color(0xFF94A3B8),

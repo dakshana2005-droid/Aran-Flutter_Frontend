@@ -9,9 +9,10 @@ Future<Uint8List?> pickImageFromBrowser() async {
   final uploadInput = html.FileUploadInputElement()
     ..accept = 'image/png,image/jpeg,image/jpg,image/webp'
     ..multiple = false;
-  uploadInput.click();
-
-  uploadInput.onChange.listen((event) {
+  final cancelSubscription = uploadInput.on['cancel'].listen((_) {
+    if (!completer.isCompleted) completer.complete(null);
+  });
+  final changeSubscription = uploadInput.onChange.listen((event) {
     final files = uploadInput.files;
     if (files == null || files.isEmpty) {
       if (!completer.isCompleted) completer.complete(null);
@@ -39,5 +40,11 @@ Future<Uint8List?> pickImageFromBrowser() async {
     });
   });
 
-  return completer.future;
+  try {
+    uploadInput.click();
+    return await completer.future;
+  } finally {
+    await changeSubscription.cancel();
+    await cancelSubscription.cancel();
+  }
 }
