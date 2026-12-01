@@ -10,6 +10,7 @@ import '../repositories/rescue_notification_repository.dart';
 import '../repositories/rescue_profile_repository.dart';
 import 'my_profile_screen.dart';
 import 'my_requests_screen.dart';
+import 'notifications_screen.dart';
 
 // ======================================
 // RESCUELINK LK COLOURS
@@ -162,21 +163,6 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   }
 
   // ======================================
-  // NOT CONNECTED MESSAGE
-  // ======================================
-
-  void _showNotReady(BuildContext context, String name) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$name screen is not connected yet.'),
-        backgroundColor: RescueLinkColors.navy,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  // ======================================
   // FEATURE NAVIGATION
   // ======================================
 
@@ -206,8 +192,6 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
           builder: (context) => const SafetyGuideScreen(),
         ),
       );
-    } else {
-      _showNotReady(context, name);
     }
   }
 
@@ -417,7 +401,12 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () {
-          _showNotReady(context, 'Notifications');
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/notifications'),
+              builder: (context) => const NotificationsScreen(),
+            ),
+          );
         },
         child: SizedBox(
           width: 40,

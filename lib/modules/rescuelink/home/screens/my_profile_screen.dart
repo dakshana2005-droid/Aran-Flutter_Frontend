@@ -103,28 +103,32 @@ class MyProfileScreen extends StatelessWidget {
         final l10n =
             RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
-        return Container(
-          color: mintBackground,
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(context),
-                const SizedBox(height: 10),
-                _buildTitle(l10n),
-                const SizedBox(height: 18),
-                _buildAvatar(),
-                const SizedBox(height: 10),
-                _buildYourProfileLabel(l10n),
-                const SizedBox(height: 16),
-                _buildPersonalDetailsCard(context, profile, l10n),
-                const SizedBox(height: 18),
-                _buildEditProfileButton(context, l10n),
-                const SizedBox(height: 12),
-                _buildLogoutButton(context, l10n),
-              ],
+        return Scaffold(
+          backgroundColor: RescueLinkColors.background,
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: 10),
+                  _buildTitle(l10n),
+                  const SizedBox(height: 16),
+                  _buildAvatar(),
+                  const SizedBox(height: 10),
+                  _buildYourProfileLabel(l10n),
+                  const SizedBox(height: 16),
+                  _buildPersonalDetailsCard(context, profile, l10n),
+                  const SizedBox(height: 18),
+                  _buildEditProfileButton(context, l10n),
+                  const SizedBox(height: 12),
+                  _buildLogoutButton(context, l10n),
+                ],
+              ),
             ),
           ),
         );
@@ -205,21 +209,26 @@ class MyProfileScreen extends StatelessWidget {
         Text(
           l10n.myProfileTitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            color: RescueLinkColors.navy,
-            letterSpacing: -0.4,
+          style: l10n.applyLocalizedStyle(
+            const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: RescueLinkColors.navy,
+              letterSpacing: -0.4,
+            ),
+            englishLetterSpacing: -0.4,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           l10n.myProfileSubtitle,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 13,
-            color: Color(0xFF334A64),
-            fontWeight: FontWeight.w500,
+          style: l10n.applyLocalizedStyle(
+            const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF526579),
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],

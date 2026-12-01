@@ -648,10 +648,10 @@ class RescueLinkLocalizations {
           : 'Backup Verification Code');
 
   String get backupCodeSubtitle => isTamil
-      ? 'மீட்புக் குழுவினர் இந்த 4 இலக்க குறியீட்டை நேரடியாகச் சரிபார்க்கலாம்.'
+      ? 'மீட்புக் குழுவினர் இந்த 6 இலக்க குறியீட்டை நேரடியாகச் சரிபார்க்கலாம்.'
       : (isSinhala
-          ? 'මුදාගැනීමේ කණ්ඩායමට මෙම ඉලක්කම් 4 කේතය අතින් තහවුරු කළ හැක.'
-          : 'Responder can verify this 4-digit code manually.');
+          ? 'මුදාගැනීමේ කණ්ඩායමට මෙම ඉලක්කම් 6 කේතය අතින් තහවුරු කළ හැක.'
+          : 'Responder can verify this 6-digit code manually.');
 
   String get noVerificationCodeProvided => isTamil
       ? 'சரிபார்ப்புக் குறியீடு எதுவும் வழங்கப்படவில்லை'
@@ -1012,4 +1012,109 @@ class RescueLinkLocalizations {
   String unableToOpenLink(String url) => isTamil
       ? 'இணைப்பைத் திறக்க இயலவில்லை: $url'
       : (isSinhala ? 'සබැඳිය විවෘත කළ නොහැක: $url' : 'Unable to open link: $url');
+
+  // ==========================================================================
+  // NOTIFICATIONS SCREEN
+  // ==========================================================================
+
+  String get notificationsTitle => isTamil
+      ? 'அறிவிப்புகள்'
+      : (isSinhala ? 'දැනුම්දීම්' : 'Notifications');
+
+  String get notificationFilterAll =>
+      isTamil ? 'அனைத்தும்' : (isSinhala ? 'සියල්ල' : 'All');
+
+  String get notificationFilterAlerts =>
+      isTamil ? 'எச்சரிக்கைகள்' : (isSinhala ? 'අනතුරු' : 'Alerts');
+
+  String get notificationFilterUpdates =>
+      isTamil ? 'தகவல்கள்' : (isSinhala ? 'යාවත්කාලීන' : 'Updates');
+
+  String get notificationFilterRequests =>
+      isTamil ? 'கோரிக்கைகள்' : (isSinhala ? 'ඉල්ලීම්' : 'Requests');
+
+  String get noNotificationsYet => isTamil
+      ? 'இதுவரை அறிவிப்புகள் இல்லை'
+      : (isSinhala ? 'තවමත් දැනුම්දීම් නොමැත' : 'No Notifications Yet');
+
+  String get noNotificationsSubtitle => isTamil
+      ? 'புதிய எச்சரிக்கைகள் மற்றும் கோரிக்கை தகவல்கள் இங்கே தோன்றும்.'
+      : (isSinhala
+          ? 'නව අනතුරු ඇඟවීම් සහ ඉල්ලීම් යාවත්කාලීන මෙහි දිස්වනු ඇත.'
+          : 'New alerts and request updates will appear here.');
+
+  String noFilteredNotifications(String filterLabel) => isTamil
+      ? '$filterLabel பிரிவில் அறிவிப்புகள் இல்லை'
+      : (isSinhala
+          ? '$filterLabel දැනුම්දීම් නොමැත'
+          : 'No $filterLabel Notifications');
+
+  String get markAllReadLabel => isTamil
+      ? 'அனைத்தையும் படித்ததாகக் குறி'
+      : (isSinhala ? 'සියල්ල කියවූ ලෙස' : 'Mark all read');
+
+  String get markAsReadLabel => isTamil
+      ? 'படித்ததாகக் குறி'
+      : (isSinhala ? 'කියවූ ලෙස සලකුණු කරන්න' : 'Mark as read');
+
+  String notificationCategoryLabel(String categoryName) {
+    switch (categoryName) {
+      case 'disasterWarning':
+        return isTamil
+            ? 'பேரிடர் எச்சரிக்கை'
+            : (isSinhala ? 'ආපදා අනතුරු ඇඟවීම' : 'Disaster Warning');
+      case 'reliefCentreUpdate':
+        return isTamil
+            ? 'நிவாரண மைய தகவல்'
+            : (isSinhala ? 'සහන මධ්‍යස්ථාන තොරතුරු' : 'Relief Centre Update');
+      case 'requestReceived':
+        return isTamil
+            ? 'கோரிக்கை பெறப்பட்டது'
+            : (isSinhala ? 'ඉල්ලීම ලැබුණි' : 'Request Received');
+      case 'safetyTip':
+        return isTamil
+            ? 'பாதுகாப்பு குறிப்பு'
+            : (isSinhala ? 'ආරක්ෂිත උපදෙස්' : 'Safety Tip');
+      case 'requestStatusUpdate':
+        return isTamil
+            ? 'கோரிக்கை நிலை தகவல்'
+            : (isSinhala ? 'ඉල්ලීම් තත්ත්ව යාවත්කාලීනය' : 'Request Status Update');
+      default:
+        return categoryName;
+    }
+  }
+
+  String formatNotificationRelativeTime(
+    DateTime receivedAt, {
+    DateTime? now,
+  }) {
+    final reference = now ?? DateTime.now();
+    final diff = reference.difference(receivedAt);
+
+    if (diff.inMinutes < 1) {
+      return isTamil ? 'இப்போது' : (isSinhala ? 'දැන්' : 'Just now');
+    }
+    if (diff.inMinutes < 60) {
+      final m = diff.inMinutes;
+      return isTamil
+          ? '$m நிமி. முன்'
+          : (isSinhala ? 'මිනි. $mකට පෙර' : '${m}m ago');
+    }
+    if (diff.inHours < 24) {
+      final h = diff.inHours;
+      return isTamil
+          ? '$h மணி முன்'
+          : (isSinhala ? 'පැය $hකට පෙර' : '${h}h ago');
+    }
+    if (diff.inDays < 7) {
+      final d = diff.inDays;
+      return isTamil
+          ? '$d நா. முன்'
+          : (isSinhala ? 'දින $dකට පෙර' : '${d}d ago');
+    }
+
+    final dd = receivedAt.day.toString().padLeft(2, '0');
+    final mm = receivedAt.month.toString().padLeft(2, '0');
+    return '$dd/$mm/${receivedAt.year}';
+  }
 }

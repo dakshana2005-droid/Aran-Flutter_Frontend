@@ -1,5 +1,5 @@
-import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -35,7 +35,7 @@ void main() {
     String description = 'Water rising rapidly near bridge, need boat evacuation',
     String phone = '771234567',
     Uint8List? photoBytes,
-    String? demoCode = '4829',
+    String? demoCode = '482910',
   }) {
     return RescueRequestModel(
       localReferenceId: 'RL-DEMO-4829',
@@ -74,6 +74,64 @@ void main() {
         qrPayload: 'https://rescuelink.lk/verify?id=RL-4829',
       );
       expect(request.toQrPayload(), 'https://rescuelink.lk/verify?id=RL-4829');
+    });
+
+    test('Backup code validation accepts 6-digit codes, legacy 4-digit codes, optional empty/null, and preserves leading zeros', () {
+      expect(RescueRequestModel.isValidVerificationCode(null), isTrue);
+      expect(RescueRequestModel.isValidVerificationCode(''), isTrue);
+      expect(RescueRequestModel.isValidVerificationCode('001234'), isTrue);
+      expect(RescueRequestModel.isValidVerificationCode('987654'), isTrue);
+      expect(RescueRequestModel.isValidVerificationCode('0042'), isTrue); // legacy 4-digit
+
+      expect(RescueRequestModel.isValidVerificationCode('123'), isFalse);
+      expect(RescueRequestModel.isValidVerificationCode('12345'), isFalse);
+      expect(RescueRequestModel.isValidVerificationCode('1234567'), isFalse);
+      expect(RescueRequestModel.isValidVerificationCode('12ab56'), isFalse);
+
+      expect(RescueRequestModel.isCompleteSixDigitCode('001234'), isTrue);
+      expect(RescueRequestModel.isCompleteSixDigitCode('0042'), isFalse);
+
+      final req = createSampleRequest(demoCode: null).copyWith(
+        localReferenceId: 'RL-20261201-0001',
+        verificationCode: null,
+      );
+      RescueRequestRepository.instance.addRequest(req);
+
+      // Stores leading zeros as exact string
+      expect(
+        RescueRequestRepository.instance.updateVerificationCode('RL-20261201-0001', '001234'),
+        isTrue,
+      );
+      expect(
+        RescueRequestRepository.instance.getVerificationCode('RL-20261201-0001'),
+        '001234',
+      );
+
+      // Rejects non-numeric and wrong-length codes
+      expect(
+        RescueRequestRepository.instance.updateVerificationCode('RL-20261201-0001', '12ab34'),
+        isFalse,
+      );
+      expect(
+        RescueRequestRepository.instance.getVerificationCode('RL-20261201-0001'),
+        '001234',
+      );
+
+      // Preserves legacy 4-digit codes untouched
+      final legacyReq = createSampleRequest(demoCode: '0042').copyWith(
+        localReferenceId: 'RL-20261130-0001',
+        verificationCode: '0042',
+      );
+      RescueRequestRepository.instance.addRequest(legacyReq);
+      expect(
+        RescueRequestRepository.instance.getVerificationCode('RL-20261130-0001'),
+        '0042',
+      );
+      // Separate requests keep separate codes
+      expect(
+        RescueRequestRepository.instance.getVerificationCode('RL-20261201-0001'),
+        '001234',
+      );
     });
   });
 
@@ -307,8 +365,8 @@ void main() {
     });
   });
 
-  group('Requirements 2, 3, 4, 5, 7: Request QR Code, 4-Box Backup Verification Code, and Details UI', () {
-    testWidgets('Displays visible QR code, 4 separate editable OTP-style boxes, and unmasked contact', (tester) async {
+  group('Requirements 2, 3, 4, 5, 7: Request QR Code, 6-Box Backup Verification Code, and Details UI', () {
+    testWidgets('Displays visible QR code, 6 separate editable OTP-style boxes, focus movement, backspace, paste, and leading zeros', (tester) async {
       tester.view.physicalSize = const Size(393 * 2, 852 * 2);
       tester.view.devicePixelRatio = 2.0;
       addTearDown(() {
@@ -337,40 +395,68 @@ void main() {
       expect(find.text('Show this QR code to emergency responders to verify your request.'), findsOneWidget);
       expect(find.byType(CustomPaint), findsWidgets);
 
-      // Section D: 4-Box Backup Verification Code
+      // Section D: 6-Box Backup Verification Code
       expect(find.text('Backup Verification Code'), findsOneWidget);
-      expect(find.text('Responder can verify this 4-digit code manually.'), findsOneWidget);
+      expect(find.text('Responder can verify this 6-digit code manually.'), findsOneWidget);
 
-      // Exactly 4 separate OTP textfields
+      // Exactly 6 separate OTP textfields in a single horizontal row
       final textFields = find.byType(TextField);
-      expect(textFields, findsNWidgets(4));
+      expect(textFields, findsNWidgets(6));
+      final firstY = tester.getCenter(textFields.at(0)).dy;
+      for (int i = 1; i < 6; i++) {
+        expect(tester.getCenter(textFields.at(i)).dy, closeTo(firstY, 0.5));
+      }
 
       // Boxes initially empty by default
       final state = tester.state(find.byType(RequestDetailsScreen)) as dynamic;
       expect(state.combinedVerificationCode, '');
 
-      // User types individual digits into each box
-      await tester.enterText(textFields.at(0), '5');
-      await tester.enterText(textFields.at(1), '8');
-      await tester.enterText(textFields.at(2), '2');
-      await tester.enterText(textFields.at(3), '9');
+      // Non-numeric input is rejected by digitsOnly formatter
+      await tester.enterText(textFields.at(0), 'a');
+      await tester.pumpAndSettle();
+      expect(state.combinedVerificationCode, '');
+
+      // User types individual digits with automatic focus movement (0 -> 1 -> ... -> 5)
+      await tester.tap(textFields.at(0));
+      await tester.pumpAndSettle();
+      await tester.enterText(textFields.at(0), '0');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(textFields.at(1)).focusNode?.hasFocus, isTrue);
+
+      await tester.enterText(textFields.at(1), '0');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(textFields.at(2)).focusNode?.hasFocus, isTrue);
+
+      await tester.enterText(textFields.at(2), '5');
+      await tester.enterText(textFields.at(3), '8');
+      await tester.enterText(textFields.at(4), '2');
+      await tester.enterText(textFields.at(5), '9');
       await tester.pumpAndSettle();
 
-      expect(find.text('5'), findsOneWidget);
-      expect(find.text('8'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
-      expect(find.text('9'), findsOneWidget);
-      expect(state.combinedVerificationCode, '5829');
+      expect(state.combinedVerificationCode, '005829');
 
-      // Test pasting a 4-digit code into box 0
-      await tester.enterText(textFields.at(0), '7341');
+      // Backspace navigation: clearing box 5 then sending Backspace on empty box 5 clears box 4 & moves focus back
+      await tester.enterText(textFields.at(5), '');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(textFields.at(4)).focusNode?.hasFocus, isTrue);
+
+      await tester.tap(textFields.at(5));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(textFields.at(4)).focusNode?.hasFocus, isTrue);
+      expect(state.combinedVerificationCode, '0058');
+
+      // Test pasting a complete 6-digit code with leading zeros into box 0
+      await tester.enterText(textFields.at(0), '007341');
       await tester.pumpAndSettle();
 
+      expect(find.text('0'), findsNWidgets(2));
       expect(find.text('7'), findsOneWidget);
       expect(find.text('3'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
-      expect(state.combinedVerificationCode, '7341');
+      expect(state.combinedVerificationCode, '007341');
 
       // Scanner elements are removed
       expect(find.text('Scan QR Code'), findsNothing);
@@ -604,10 +690,10 @@ void main() {
       expect(find.text('Request QR Code'), findsOneWidget);
     });
 
-    testWidgets('Displays previously entered 4-digit code in 4 read-only boxes and preserves leading zeros', (tester) async {
-      final req = createSampleRequest(demoCode: '0042').copyWith(
+    testWidgets('Displays previously entered 6-digit code in 6 read-only boxes and preserves leading zeros', (tester) async {
+      final req = createSampleRequest(demoCode: '001234').copyWith(
         localReferenceId: 'RL-20261130-0001',
-        verificationCode: '0042',
+        verificationCode: '001234',
       );
       RescueRequestRepository.instance.addRequest(req);
 
@@ -618,9 +704,46 @@ void main() {
 
       // Heading and subtitle for backup code
       expect(find.text('Backup Verification Code'), findsOneWidget);
-      expect(find.text('Responder can verify this 4-digit code manually.'), findsOneWidget);
+      expect(find.text('Responder can verify this 6-digit code manually.'), findsOneWidget);
 
-      // Verify 4 read-only digit boxes preserving leading zeros ('0', '0', '4', '2')
+      // Verify 6 read-only digit boxes preserving leading zeros ('0', '0', '1', '2', '3', '4')
+      expect(find.text('0'), findsNWidgets(2));
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+    });
+
+    testWidgets('Preserves legacy 4-digit requests without invalidation and switches seamlessly to 6-digit requests', (tester) async {
+      final legacyReq = createSampleRequest(demoCode: '0042').copyWith(
+        localReferenceId: 'RL-20261130-0001',
+        serverRequestId: 'REQ-LEGACY',
+        verificationCode: '0042',
+      );
+      final sixDigitReq = createSampleRequest(demoCode: '135790').copyWith(
+        localReferenceId: 'RL-20261201-0002',
+        serverRequestId: 'REQ-6DIGIT',
+        verificationCode: '135790',
+      );
+      RescueRequestRepository.instance.addRequest(legacyReq);
+      RescueRequestRepository.instance.addRequest(sixDigitReq);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      // Latest is 6-digit request: 1, 3, 5, 7, 9, 0
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+
+      // Switch to legacy 4-digit request: 0, 0, 4, 2
+      await tester.tap(find.widgetWithText(ChoiceChip, 'REQ-LEGACY'));
+      await tester.pumpAndSettle();
       expect(find.text('0'), findsNWidgets(2));
       expect(find.text('4'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
@@ -640,21 +763,21 @@ void main() {
 
       expect(find.text('Backup Verification Code'), findsOneWidget);
       expect(find.text('No verification code provided'), findsOneWidget);
-      // Ensure no 4 boxes rendered when code is missing
+      // Ensure no boxes rendered when code is missing
       expect(find.text('0'), findsNothing);
       expect(find.text('4'), findsNothing);
     });
 
-    testWidgets('Switching request IDs updates both QR code and the 4-digit verification code', (tester) async {
-      final req1 = createSampleRequest(demoCode: '1357').copyWith(
+    testWidgets('Switching request IDs updates both QR code and the 6-digit verification code', (tester) async {
+      final req1 = createSampleRequest(demoCode: '135792').copyWith(
         localReferenceId: 'RL-20261130-0001',
         serverRequestId: 'REQ-1',
-        verificationCode: '1357',
+        verificationCode: '135792',
       );
-      final req2 = createSampleRequest(demoCode: '0892').copyWith(
+      final req2 = createSampleRequest(demoCode: '046801').copyWith(
         localReferenceId: 'RL-20261130-0002',
         serverRequestId: 'REQ-2',
-        verificationCode: '0892',
+        verificationCode: '046801',
       );
       RescueRequestRepository.instance.addRequest(req1);
       RescueRequestRepository.instance.addRequest(req2);
@@ -664,13 +787,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Initial active is REQ-2 (latest)
-      expect(find.text('0'), findsOneWidget);
+      // Initial active is REQ-2 (latest): 046801
+      expect(find.text('0'), findsNWidgets(2));
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('6'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
-      expect(find.text('9'), findsOneWidget);
-      expect(find.text('2'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
 
-      // Switch to REQ-1
+      // Switch to REQ-1: 135792
       await tester.tap(find.widgetWithText(ChoiceChip, 'REQ-1'));
       await tester.pumpAndSettle();
 
@@ -678,9 +802,11 @@ void main() {
       expect(find.text('3'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
 
-    testWidgets('Entering verification code in RequestDetailsScreen syncs to RescueRequestRepository and appears in MyRequestsScreen', (tester) async {
+    testWidgets('Entering 6-digit verification code in RequestDetailsScreen syncs to RescueRequestRepository and appears in MyRequestsScreen', (tester) async {
       final initialReq = createSampleRequest().copyWith(
         localReferenceId: 'RL-20261130-0099',
         verificationCode: null,
@@ -694,35 +820,41 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Enter 4 digits into the 4 input fields: 9, 0, 1, 5
+      // Enter 6 digits into the 6 input fields: 0, 9, 1, 5, 4, 2
       final textFields = find.byType(TextField);
-      expect(textFields, findsNWidgets(4));
+      expect(textFields, findsNWidgets(6));
 
-      await tester.enterText(textFields.at(0), '9');
+      await tester.enterText(textFields.at(0), '0');
       await tester.pumpAndSettle();
-      await tester.enterText(textFields.at(1), '0');
+      await tester.enterText(textFields.at(1), '9');
       await tester.pumpAndSettle();
       await tester.enterText(textFields.at(2), '1');
       await tester.pumpAndSettle();
       await tester.enterText(textFields.at(3), '5');
       await tester.pumpAndSettle();
+      await tester.enterText(textFields.at(4), '4');
+      await tester.pumpAndSettle();
+      await tester.enterText(textFields.at(5), '2');
+      await tester.pumpAndSettle();
 
-      // Check repository was synced
+      // Check repository was synced with leading zero preserved
       final storedReq = RescueRequestRepository.instance.requests.firstWhere(
         (r) => r.localReferenceId == 'RL-20261130-0099',
       );
-      expect(storedReq.verificationCode, '9015');
+      expect(storedReq.verificationCode, '091542');
 
-      // Now open MyRequestsScreen and verify 9015 appears in the 4 digit boxes
+      // Now open MyRequestsScreen and verify 091542 appears in the 6 digit boxes
       await tester.pumpWidget(
         const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('9'), findsOneWidget);
       expect(find.text('0'), findsOneWidget);
+      expect(find.text('9'), findsOneWidget);
       expect(find.text('1'), findsOneWidget);
       expect(find.text('5'), findsOneWidget);
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
   });
 
@@ -821,8 +953,8 @@ void main() {
     });
   });
 
-  group('Requirement 17: Multi-screen widths (320-430px) and Text Scale Responsiveness', () {
-    const testWidths = [320.0, 360.0, 375.0, 390.0, 393.0, 414.0, 430.0];
+  group('Requirement 17: Multi-screen widths (320-480px) and Text Scale Responsiveness', () {
+    const testWidths = [320.0, 360.0, 375.0, 390.0, 393.0, 414.0, 430.0, 480.0];
     const textScales = [1.0, 1.3];
 
     for (final width in testWidths) {
@@ -1099,6 +1231,7 @@ void main() {
       expect(find.text('கோரிக்கை விவரங்கள்'), findsOneWidget);
       expect(find.text('கோரிக்கை QR குறியீடு'), findsOneWidget);
       expect(find.text('காப்பு சரிபார்ப்புக் குறியீடு'), findsOneWidget);
+      expect(find.text('மீட்புக் குழுவினர் இந்த 6 இலக்க குறியீட்டை நேரடியாகச் சரிபார்க்கலாம்.'), findsOneWidget);
       expect(find.text('தொடரவும்'), findsOneWidget);
 
       // 6. Find Shelters in Tamil
@@ -1113,14 +1246,14 @@ void main() {
       // Official shelter names remain untranslated
       expect(find.text('St. Antony’s Church'), findsOneWidget);
 
-      // 7. My Requests with active submitted request in Tamil
+      // 7. My Requests with active submitted request in Tamil (6-digit code)
       final activeReq = createSampleRequest(
         category: 'Custom Medicine Need',
         location: 'Jaffna Town',
-        demoCode: '0042',
+        demoCode: '004218',
       ).copyWith(
         localReferenceId: 'RL-20261130-0042',
-        verificationCode: '0042',
+        verificationCode: '004218',
       );
       RescueRequestRepository.instance.addRequest(activeReq);
 
@@ -1133,12 +1266,15 @@ void main() {
       expect(find.text('தற்போதைய நிலை'), findsOneWidget);
       expect(find.text('கோரிக்கை QR குறியீடு'), findsOneWidget);
       expect(find.text('காப்பு சரிபார்ப்புக் குறியீடு'), findsOneWidget);
+      expect(find.text('மீட்புக் குழுவினர் இந்த 6 இலக்க குறியீட்டை நேரடியாகச் சரிபார்க்கலாம்.'), findsOneWidget);
       // User entered custom category is preserved as-is
       expect(find.text('Custom Medicine Need'), findsOneWidget);
-      // 4-digit code preserved
+      // 6-digit code preserved with leading zeros
       expect(find.text('0'), findsNWidgets(2));
       expect(find.text('4'), findsOneWidget);
       expect(find.text('2'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
     });
 
     testWidgets('Switching to Sinhala localizes Home, My Requests, My Profile, Request Help, and Request Details', (tester) async {
@@ -1188,6 +1324,7 @@ void main() {
       expect(find.text('ඉල්ලීම් විස්තර'), findsOneWidget);
       expect(find.text('ඉල්ලීම් QR කේතය'), findsOneWidget);
       expect(find.text('අතිරේක තහවුරු කිරීමේ කේතය'), findsOneWidget);
+      expect(find.text('මුදාගැනීමේ කණ්ඩායමට මෙම ඉලක්කම් 6 කේතය අතින් තහවුරු කළ හැක.'), findsOneWidget);
       expect(find.text('ඉදිරියට යන්න'), findsOneWidget);
 
       // 6. Find Shelters in Sinhala
@@ -1200,14 +1337,14 @@ void main() {
       expect(find.text('10 කි.මී. දුරින්'), findsOneWidget);
       expect(find.text('St. Antony’s Church'), findsOneWidget);
 
-      // 7. My Requests with active submitted request in Sinhala
+      // 7. My Requests with active submitted request in Sinhala (6-digit code)
       final activeReq = createSampleRequest(
         category: 'Custom Medicine Need',
         location: 'Kandy Road',
-        demoCode: '0789',
+        demoCode: '078912',
       ).copyWith(
         localReferenceId: 'RL-20261130-0789',
-        verificationCode: '0789',
+        verificationCode: '078912',
       );
       RescueRequestRepository.instance.addRequest(activeReq);
 
@@ -1220,11 +1357,14 @@ void main() {
       expect(find.text('වත්මන් තත්ත්වය'), findsOneWidget);
       expect(find.text('ඉල්ලීම් QR කේතය'), findsOneWidget);
       expect(find.text('අතිරේක තහවුරු කිරීමේ කේතය'), findsOneWidget);
+      expect(find.text('මුදාගැනීමේ කණ්ඩායමට මෙම ඉලක්කම් 6 කේතය අතින් තහවුරු කළ හැක.'), findsOneWidget);
       expect(find.text('Custom Medicine Need'), findsOneWidget);
       expect(find.text('0'), findsOneWidget);
       expect(find.text('7'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
       expect(find.text('9'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
 
     testWidgets('Requirement: 4 Emergency Types and Other Custom Input Field Behavior', (tester) async {
@@ -1301,5 +1441,140 @@ void main() {
       expect(find.text('Specify Emergency Type'), findsNothing);
       expect(find.text('Enter your emergency type'), findsNothing);
     });
+  });
+
+  group('Requirement: Direct Back Navigation Without Unsent SOS Details Confirmation', () {
+    setUp(() {
+      RescueRequestRepository.instance.clear();
+      RescueProfileRepository.instance.reset();
+      RescueProfileRepository.instance.setLanguage('English');
+      RescueLinkHomeScreen.selectTab(0);
+    });
+
+    testWidgets(
+      'Top-left back arrow returns directly to Home without confirmation popup even when form has unsent data, preserving existing requests',
+      (tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // Seed an existing saved request with QR payload and Not sent status
+        final existing = RescueRequestModel(
+          localReferenceId: 'RL-20261201-EXISTING',
+          emergencyCategory: 'Flood',
+          location: 'Kelaniya River Road, Gampaha',
+          description: 'Need boat evacuation',
+          contactNumber: '771234567',
+          createdAt: DateTime(2026, 12, 1, 10, 0),
+          transmissionStatus: 'Not sent',
+          qrPayload: 'RESCUELINK|RL-20261201-EXISTING',
+        );
+        RescueRequestRepository.instance.addRequest(existing);
+
+        await tester.pumpWidget(
+          const MaterialApp(home: RescueLinkHomeScreen(initialIndex: 0)),
+        );
+        await tester.pumpAndSettle();
+
+        // Navigate Home -> Request Help
+        await tester.tap(find.text('Request\nHelp'));
+        await tester.pumpAndSettle();
+        expect(find.byType(RequestHelpScreen), findsOneWidget);
+
+        // Fill unfinished SOS details
+        final textFields = find.byType(TextField);
+        await tester.enterText(textFields.at(0), 'Matara Town');
+        await tester.enterText(textFields.at(1), 'Need medical supplies');
+        await tester.enterText(textFields.at(2), '771234567');
+        await tester.pumpAndSettle();
+
+        // Tap top-left back arrow
+        await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+        await tester.pumpAndSettle();
+
+        // No confirmation popup or dialog options
+        expect(find.text('Unsent SOS Details'), findsNothing);
+        expect(find.text('Stay on Form'), findsNothing);
+        expect(find.text('Leave to Home'), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+
+        // Directly back on single RescueLinkHomeScreen without auto-submitting
+        expect(find.byType(RequestHelpScreen), findsNothing);
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        expect(RescueLinkHomeScreen.tabNotifier.value, 0);
+        expect(RescueRequestRepository.instance.requests.length, 1);
+        expect(
+          RescueRequestRepository.instance.requests.first.localReferenceId,
+          'RL-20261201-EXISTING',
+        );
+        expect(
+          RescueRequestRepository.instance.requests.first.transmissionStatus,
+          'Not sent',
+        );
+        expect(
+          RescueRequestRepository.instance.requests.first.toQrPayload(),
+          'RESCUELINK|RL-20261201-EXISTING',
+        );
+      },
+    );
+
+    testWidgets(
+      'System/browser back returns directly to Home without confirmation dialog from pushed stack and root route without duplicating Home',
+      (tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // Case 1: Pushed from My Requests tab (tab index 1)
+        await tester.pumpWidget(
+          const MaterialApp(home: RescueLinkHomeScreen(initialIndex: 1)),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Request Help'));
+        await tester.pumpAndSettle();
+        expect(find.byType(RequestHelpScreen), findsOneWidget);
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Enter your village, landmark or address'),
+          'Kalutara North',
+        );
+        await tester.pumpAndSettle();
+
+        // Simulate Android system back / browser back
+        await Navigator.of(tester.element(find.byType(RequestHelpScreen))).maybePop();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Unsent SOS Details'), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(RequestHelpScreen), findsNothing);
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        expect(RescueLinkHomeScreen.tabNotifier.value, 0);
+
+        // Case 2: Opened as standalone root route -> maybePop replaces with single Home
+        await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Enter your village, landmark or address'),
+          'Kandy City',
+        );
+        await tester.pumpAndSettle();
+
+        await Navigator.of(tester.element(find.byType(RequestHelpScreen))).maybePop();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Unsent SOS Details'), findsNothing);
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(find.byType(RequestHelpScreen), findsNothing);
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+      },
+    );
   });
 }

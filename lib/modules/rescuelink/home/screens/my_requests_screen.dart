@@ -633,36 +633,55 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   ) {
     final code = request.effectiveVerificationCode?.trim();
     if (code != null && code.isNotEmpty) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: List.generate(4, (index) {
-          final digit = index < code.length ? code[index] : '';
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 5),
-            child: Container(
-              width: 50,
-              height: 54,
-              decoration: BoxDecoration(
-                color: const Color(0xFFD5F3EE),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFF80CBC4),
-                  width: 1.2,
-                ),
-              ),
-              child: Center(
-                child: Text(
-                  digit,
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    color: Color(0xFF071B4D),
+      final isLegacyFourDigit =
+          RegExp(r'^\d{4}$').hasMatch(code);
+      final boxCount = isLegacyFourDigit
+          ? RescueRequestModel.legacyVerificationCodeLength
+          : RescueRequestModel.verificationCodeLength;
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final maxWidth = constraints.maxWidth;
+          final gap = maxWidth < 290 ? 4.0 : 6.0;
+          final boxWidth =
+              ((maxWidth - gap * (boxCount - 1)) / boxCount)
+                  .floorToDouble()
+                  .clamp(34.0, 48.0);
+          final boxHeight = boxWidth < 40 ? 46.0 : 54.0;
+          final fontSize = boxWidth < 40 ? 19.0 : 21.0;
+
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(boxCount, (index) {
+              final digit = index < code.length ? code[index] : '';
+              return Padding(
+                padding: EdgeInsets.only(right: index < boxCount - 1 ? gap : 0),
+                child: Container(
+                  width: boxWidth,
+                  height: boxHeight,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD5F3EE),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: const Color(0xFF80CBC4),
+                      width: 1.2,
+                    ),
+                  ),
+                  child: Center(
+                    child: Text(
+                      digit,
+                      style: TextStyle(
+                        fontSize: fontSize,
+                        fontWeight: FontWeight.w900,
+                        color: const Color(0xFF071B4D),
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
+              );
+            }),
           );
-        }),
+        },
       );
     }
 
