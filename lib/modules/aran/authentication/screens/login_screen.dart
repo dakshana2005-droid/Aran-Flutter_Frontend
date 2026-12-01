@@ -4,18 +4,21 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/validators.dart';
+import '../../home/screens/aran_home_screen.dart';
 import '../widgets/aran_logo.dart';
+import '../widgets/guest_auth_button.dart';
 
-/// Screen 02: Login Screen (Email / Phone with Password)
+/// Screen 02: Login Screen (Email & Password Authentication)
 ///
-/// Features official ARAN branding with custom Tamil wordmark, segmented login method
-/// selection, dual email/phone and password inputs, remember me, forgot password,
-/// primary gradient Log In action, social provider options, and registration footer.
+/// Features official ARAN branding with custom Tamil wordmark, Welcome Back! heading,
+/// email and password inputs, primary gradient Log In action, Google and Apple
+/// social options, and Continue as Guest entry point.
 class LoginScreen extends StatefulWidget {
   final VoidCallback? onBackPressed;
   final VoidCallback? onPhoneOtpPressed;
   final VoidCallback? onForgotPasswordPressed;
   final VoidCallback? onRegisterPressed;
+  final VoidCallback? onGuestPressed;
   final void Function(String identifier, String password, bool rememberMe)?
       onLoginSubmit;
 
@@ -25,6 +28,7 @@ class LoginScreen extends StatefulWidget {
     this.onPhoneOtpPressed,
     this.onForgotPasswordPressed,
     this.onRegisterPressed,
+    this.onGuestPressed,
     this.onLoginSubmit,
   });
 
@@ -34,16 +38,14 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _identifierController = TextEditingController();
+  final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
-  bool _rememberMe = false;
-  int _selectedMethodIndex = 0; // 0: Email / Phone, 1: Phone OTP
 
   @override
   void dispose() {
-    _identifierController.dispose();
+    _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -60,66 +62,16 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _handlePhoneOtp() {
-    if (widget.onPhoneOtpPressed != null) {
-      widget.onPhoneOtpPressed!();
-      return;
-    }
-    try {
-      context.push(AppRoutes.phoneLogin);
-    } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Phone OTP login is pending implementation.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  void _handleForgotPassword() {
-    if (widget.onForgotPasswordPressed != null) {
-      widget.onForgotPasswordPressed!();
-      return;
-    }
-    try {
-      context.push(AppRoutes.forgotPassword);
-    } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Password recovery is pending implementation.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
-  void _handleRegister() {
-    if (widget.onRegisterPressed != null) {
-      widget.onRegisterPressed!();
-      return;
-    }
-    try {
-      context.push(AppRoutes.register);
-    } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Registration screen is pending implementation.'),
-          duration: Duration(seconds: 2),
-        ),
-      );
-    }
-  }
-
   void _handleLogin() {
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) return;
 
+    final trimmedEmail = _emailController.text.trim();
     if (widget.onLoginSubmit != null) {
       widget.onLoginSubmit!(
-        _identifierController.text.trim(),
+        trimmedEmail,
         _passwordController.text,
-        _rememberMe,
+        false,
       );
     }
 
@@ -141,6 +93,58 @@ class _LoginScreenState extends State<LoginScreen> {
         duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  void _handleGuest() {
+    if (widget.onGuestPressed != null) {
+      widget.onGuestPressed!();
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go('${AppRoutes.aranHome}?guest=true');
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) => const AranHomeScreen(isGuest: true),
+        ),
+      );
+    }
+  }
+
+  void _handleRegister() {
+    if (widget.onRegisterPressed != null) {
+      widget.onRegisterPressed!();
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(AppRoutes.register);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Registration route unavailable')),
+      );
+    }
+  }
+
+  void _handleForgotPassword() {
+    if (widget.onForgotPasswordPressed != null) {
+      widget.onForgotPasswordPressed!();
+      return;
+    }
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push(AppRoutes.forgotPassword);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Password recovery flow is pending backend integration.',
+          ),
+          duration: Duration(seconds: 2),
+        ),
+      );
+    }
   }
 
   @override
@@ -180,7 +184,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         children: [
                           const SizedBox(height: AppSpacing.xs),
 
-                          // Header: Circular Back Button aligned top-left
+                          // 1. Back button
                           Align(
                             alignment: Alignment.topLeft,
                             child: Container(
@@ -216,7 +220,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           const SizedBox(height: 2.0),
 
-                          // Official ARAN Emblem
+                          // 2. ARAN emblem
                           const AranLogo(
                             height: 72.0,
                             fit: BoxFit.contain,
@@ -225,7 +229,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           const SizedBox(height: 4.0),
 
-                          // Official Tamil Calligraphy Wordmark
+                          // 3. Tamil wordmark
                           Image.asset(
                             AppAssets.aranTamilWordmark,
                             width: 130.0,
@@ -235,7 +239,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           const SizedBox(height: AppSpacing.md),
 
-                          // Heading
+                          // 4. Welcome Back! heading
                           const Text(
                             'Welcome Back!',
                             textAlign: TextAlign.center,
@@ -250,9 +254,9 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           const SizedBox(height: 4.0),
 
-                          // Subtitle
+                          // 5. Login with your email address subtitle
                           const Text(
-                            'Log in to continue',
+                            'Login with your email address',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: AppColors.secondaryText,
@@ -263,41 +267,42 @@ class _LoginScreenState extends State<LoginScreen> {
 
                           const SizedBox(height: AppSpacing.lg),
 
-                          // Login Method Selector (Rounded Segmented Control)
-                          _buildMethodSelector(),
-
-                          const SizedBox(height: AppSpacing.lg),
-
-                          // Input Fields
-                          _buildIdentifierField(),
+                          // 6. Email Address input
+                          _buildEmailField(),
 
                           const SizedBox(height: AppSpacing.md),
 
+                          // 7. Password input
                           _buildPasswordField(),
 
-                          const SizedBox(height: AppSpacing.sm),
+                          const SizedBox(height: 10.0),
 
-                          // Remember Me & Forgot Password Row
-                          _buildRememberAndForgotRow(),
+                          // 7b. Right-aligned Forgot Password? link
+                          _buildForgotPasswordLink(),
 
-                          const SizedBox(height: AppSpacing.lg),
+                          const SizedBox(height: 18.0),
 
-                          // Primary Log In Action Button
+                          // 8. Log In button
                           _buildLoginButton(),
 
                           const SizedBox(height: AppSpacing.xl),
 
-                          // Social Login Divider
+                          // 9. "or continue with" divider
                           _buildSocialDivider(),
 
                           const SizedBox(height: AppSpacing.md),
 
-                          // Social Providers (Google & Apple)
+                          // 10. Google and Apple buttons in one row
                           _buildSocialButtons(),
 
-                          const SizedBox(height: AppSpacing.xl),
+                          const SizedBox(height: AppSpacing.md),
 
-                          // Registration Footer
+                          // 11. Full-width Continue as Guest button
+                          GuestAuthButton(onTap: _handleGuest),
+
+                          const SizedBox(height: AppSpacing.lg),
+
+                          // 12. Registration footer
                           _buildRegistrationFooter(),
 
                           const SizedBox(height: AppSpacing.xl),
@@ -314,114 +319,8 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Rounded segmented control switching between "Email / Phone" and "Phone OTP".
-  Widget _buildMethodSelector() {
-    return Container(
-      height: 48.0,
-      padding: const EdgeInsets.all(4.0),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEBF1F8),
-        borderRadius: BorderRadius.circular(999.0),
-        border: Border.all(
-          color: AppColors.border.withValues(alpha: 0.6),
-          width: 1.0,
-        ),
-      ),
-      child: Row(
-        children: [
-          // Selected by default: Email / Phone
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                if (_selectedMethodIndex != 0) {
-                  setState(() => _selectedMethodIndex = 0);
-                }
-              },
-              child: Container(
-                height: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: _selectedMethodIndex == 0
-                      ? const LinearGradient(
-                          colors: [
-                            Color(0xFF397DBD),
-                            Color(0xFF28669E),
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(999.0),
-                  boxShadow: _selectedMethodIndex == 0
-                      ? [
-                          BoxShadow(
-                            color: const Color(0xFF28669E).withValues(alpha: 0.25),
-                            blurRadius: 8.0,
-                            offset: const Offset(0, 2),
-                          ),
-                        ]
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'Email / Phone',
-                  style: TextStyle(
-                    color: _selectedMethodIndex == 0
-                        ? Colors.white
-                        : AppColors.darkNavy,
-                    fontSize: 14.0,
-                    fontWeight: _selectedMethodIndex == 0
-                        ? FontWeight.w700
-                        : FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ),
-
-          // Unselected: Phone OTP (navigates to phone login flow)
-          Expanded(
-            child: GestureDetector(
-              onTap: () {
-                _handlePhoneOtp();
-              },
-              child: Container(
-                height: double.infinity,
-                decoration: BoxDecoration(
-                  gradient: _selectedMethodIndex == 1
-                      ? const LinearGradient(
-                          colors: [
-                            Color(0xFF397DBD),
-                            Color(0xFF28669E),
-                          ],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                        )
-                      : null,
-                  borderRadius: BorderRadius.circular(999.0),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'Phone OTP',
-                  style: TextStyle(
-                    color: _selectedMethodIndex == 1
-                        ? Colors.white
-                        : AppColors.darkNavy,
-                    fontSize: 14.0,
-                    fontWeight: _selectedMethodIndex == 1
-                        ? FontWeight.w700
-                        : FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// White, rounded, subtle-shadowed input field for Email or Phone.
-  Widget _buildIdentifierField() {
+  /// White, rounded, subtle-shadowed input field for Email Address.
+  Widget _buildEmailField() {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -436,7 +335,8 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       ),
       child: TextFormField(
-        controller: _identifierController,
+        key: const Key('login_email_field'),
+        controller: _emailController,
         keyboardType: TextInputType.emailAddress,
         textInputAction: TextInputAction.next,
         style: const TextStyle(
@@ -445,7 +345,7 @@ class _LoginScreenState extends State<LoginScreen> {
           fontWeight: FontWeight.w500,
         ),
         decoration: const InputDecoration(
-          hintText: 'Email Address / Phone Number',
+          hintText: 'Enter Email Address',
           hintStyle: TextStyle(
             color: AppColors.secondaryText,
             fontSize: 14.5,
@@ -462,7 +362,7 @@ class _LoginScreenState extends State<LoginScreen> {
             vertical: 16.0,
           ),
         ),
-        validator: AppValidators.emailOrPhone,
+        validator: AppValidators.email,
       ),
     );
   }
@@ -483,6 +383,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
       ),
       child: TextFormField(
+        key: const Key('login_password_field'),
         controller: _passwordController,
         obscureText: _obscurePassword,
         textInputAction: TextInputAction.done,
@@ -493,7 +394,7 @@ class _LoginScreenState extends State<LoginScreen> {
           fontWeight: FontWeight.w500,
         ),
         decoration: InputDecoration(
-          hintText: 'Password',
+          hintText: 'Enter Password',
           hintStyle: const TextStyle(
             color: AppColors.secondaryText,
             fontSize: 14.5,
@@ -532,79 +433,6 @@ class _LoginScreenState extends State<LoginScreen> {
           }
           return null;
         },
-      ),
-    );
-  }
-
-  /// Row with Remember Me checkbox on left and Forgot Password? link on right.
-  Widget _buildRememberAndForgotRow() {
-    return SizedBox(
-      width: double.infinity,
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: AppSpacing.xs,
-        children: [
-          // Working Remember Me checkbox
-          InkWell(
-            borderRadius: BorderRadius.circular(8.0),
-            onTap: () {
-              setState(() => _rememberMe = !_rememberMe);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: Checkbox(
-                      value: _rememberMe,
-                      onChanged: (val) {
-                        setState(() => _rememberMe = val ?? false);
-                      },
-                      activeColor: AppColors.actionBlue,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5.0),
-                      ),
-                      side: const BorderSide(
-                        color: AppColors.border,
-                        width: 1.4,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8.0),
-                  const Text(
-                    'Remember me',
-                    style: TextStyle(
-                      color: AppColors.primaryText,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          // Forgot Password? text link
-          InkWell(
-            borderRadius: BorderRadius.circular(6.0),
-            onTap: _handleForgotPassword,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 4.0),
-              child: Text(
-                'Forgot Password?',
-                style: TextStyle(
-                  color: AppColors.actionBlue,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -664,38 +492,38 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Horizontal divider with centered "or continue with" label.
+  /// Horizontal divider reading "or continue with".
   Widget _buildSocialDivider() {
-    return const Row(
+    return Row(
       children: [
         Expanded(
-          child: Divider(
-            color: AppColors.border,
-            thickness: 1.0,
+          child: Container(
+            height: 1.0,
+            color: AppColors.border.withValues(alpha: 0.8),
           ),
         ),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 14.0),
           child: Text(
             'or continue with',
             style: TextStyle(
               color: AppColors.secondaryText,
-              fontSize: 13.5,
+              fontSize: 13.0,
               fontWeight: FontWeight.w500,
             ),
           ),
         ),
         Expanded(
-          child: Divider(
-            color: AppColors.border,
-            thickness: 1.0,
+          child: Container(
+            height: 1.0,
+            color: AppColors.border.withValues(alpha: 0.8),
           ),
         ),
       ],
     );
   }
 
-  /// Social sign-in options for Google and Apple only.
+  /// Side-by-side Google and Apple login buttons.
   Widget _buildSocialButtons() {
     return Row(
       children: [
@@ -767,35 +595,68 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  /// Registration footer navigating to AppRoutes.register.
-  Widget _buildRegistrationFooter() {
-    return Wrap(
-      alignment: WrapAlignment.center,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        const Text(
-          "Don't have an account? ",
-          style: TextStyle(
-            color: AppColors.secondaryText,
-            fontSize: 14.0,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        GestureDetector(
-          onTap: _handleRegister,
+  Widget _buildForgotPasswordLink() {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Semantics(
+        button: true,
+        label: 'Forgot Password?',
+        child: InkWell(
+          key: const Key('login_forgot_password_link'),
+          borderRadius: BorderRadius.circular(6.0),
+          onTap: _handleForgotPassword,
           child: const Padding(
-            padding: EdgeInsets.symmetric(vertical: 4.0),
+            padding: EdgeInsets.symmetric(horizontal: 4.0, vertical: 6.0),
             child: Text(
-              'Register',
+              'Forgot Password?',
               style: TextStyle(
                 color: AppColors.actionBlue,
                 fontSize: 14.0,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
         ),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildRegistrationFooter() {
+    return Center(
+      child: Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Text(
+            "Don't have an account? ",
+            style: TextStyle(
+              color: AppColors.secondaryText,
+              fontSize: 14.0,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          Semantics(
+            button: true,
+            label: 'Register',
+            child: InkWell(
+              key: const Key('login_register_link'),
+              onTap: _handleRegister,
+              borderRadius: BorderRadius.circular(6),
+              child: const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Text(
+                  'Register',
+                  style: TextStyle(
+                    color: AppColors.actionBlue,
+                    fontSize: 14.0,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

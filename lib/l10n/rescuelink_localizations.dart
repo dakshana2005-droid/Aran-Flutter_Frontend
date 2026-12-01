@@ -206,6 +206,9 @@ class RescueLinkLocalizations {
   String get statusReceived =>
       isTamil ? 'பெறப்பட்டது' : (isSinhala ? 'ලැබී ඇත' : 'Received');
 
+  String get statusFailed =>
+      isTamil ? 'தோல்வியடைந்தது' : (isSinhala ? 'අසාර්ථක විය' : 'Failed');
+
   String get statusUnderReview => isTamil
       ? 'பரிசீலனையில் உள்ளது'
       : (isSinhala ? 'සමාලෝචනය වෙමින් පවතී' : 'Under Review');
@@ -590,6 +593,11 @@ class RescueLinkLocalizations {
       return isTamil
           ? 'மருத்துவ உதவி'
           : (isSinhala ? 'වෛද්‍ය හදිසි' : 'Medical');
+    }
+    if (cat.contains('trapped')) {
+      return isTamil
+          ? 'சிக்கியுள்ளார்'
+          : (isSinhala ? 'සිරවී සිටීම' : 'Trapped');
     }
     if (cat.contains('food & water') || (cat.contains('food') && cat.contains('water')) || cat == 'food' || cat == 'water') {
       return isTamil

@@ -12,8 +12,8 @@ import '../widgets/aran_logo.dart';
 ///
 /// Implements phone number OTP verification specifically for the user
 /// registration flow. Features ARAN branding with custom Tamil wordmark,
-/// 3-step progress indicator (Details completed with green check mark,
-/// Role pending, Verify active), dynamic phone number display, 6 discrete
+/// 2-step progress indicator (Details completed with green check mark,
+/// Verify active), dynamic phone number display, 6 discrete
 /// single-border OTP cells, primary "Verify & Continue" action button,
 /// 30-second resend cooldown timer, and Change Number navigation back to Screen 05.
 class RegistrationOtpScreen extends StatefulWidget {
@@ -246,6 +246,20 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
       return;
     }
 
+    final isProvider =
+        widget.draft.role == RegistrationRole.serviceProvider ||
+        widget.draft.selectedRole == 'service_provider';
+    final targetRoute =
+        isProvider ? AppRoutes.verificationPending : AppRoutes.accountSuccess;
+
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      context.push(
+        targetRoute,
+        extra: widget.draft,
+      );
+    }
+
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -253,12 +267,11 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
           'Registration OTP verification service is pending backend integration. No account created.',
         ),
         action: SnackBarAction(
-          label: 'Preview Role (Debug)',
+          label: 'Preview (Debug)',
           onPressed: () {
-            final router = GoRouter.maybeOf(context);
             if (router != null) {
               context.push(
-                AppRoutes.roleSelection,
+                targetRoute,
                 extra: widget.draft,
               );
             }
@@ -455,10 +468,9 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
     );
   }
 
-  /// 3-Step Registration Progress Indicator matching requirements:
+  /// 2-Step Registration Progress Indicator:
   /// Details: Completed (Green Check Mark)
-  /// Role: Pending (Inactive '2')
-  /// Verify: Active Verification Step ('3' with blue gradient)
+  /// Verify: Active Verification Step ('2' with blue gradient)
   Widget _buildProgressIndicator() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
@@ -473,7 +485,7 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
             isActive: false,
           ),
 
-          // Connector line 1
+          // Connector line
           Expanded(
             child: Container(
               height: 2.0,
@@ -488,23 +500,6 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
             label: 'Verify',
             isCompleted: false,
             isActive: true,
-          ),
-
-          // Connector line 2
-          Expanded(
-            child: Container(
-              height: 2.0,
-              margin: const EdgeInsets.only(bottom: 18.0),
-              color: const Color(0xFFD4DFEB),
-            ),
-          ),
-
-          // Step 3: Role (Pending / Inactive)
-          _buildStepItem(
-            stepNumber: '3',
-            label: 'Role',
-            isCompleted: false,
-            isActive: false,
           ),
         ],
       ),

@@ -146,24 +146,19 @@ class RescueLinkHeaderLogo extends StatelessWidget {
             children: [
               Text.rich(
                 TextSpan(
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.4,
+                  ),
                   children: [
                     TextSpan(
                       text: 'RescueLink ',
-                      style: TextStyle(
-                        color: _navy,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.4,
-                      ),
+                      style: TextStyle(color: _navy),
                     ),
                     TextSpan(
                       text: 'LK',
-                      style: TextStyle(
-                        color: _teal,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: -0.4,
-                      ),
+                      style: TextStyle(color: _teal),
                     ),
                   ],
                 ),
