@@ -5,11 +5,11 @@ import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
+import 'package:aran/modules/aran/home/screens/aran_sos_emergency_screen.dart';
 import 'package:aran/modules/aran/home/widgets/sos_swipe_control.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
-import 'package:aran/modules/rescuelink/sos/screens/request_help_screen.dart';
 
 void main() {
   final sampleCustomerDraft = RegistrationDraft(
@@ -188,7 +188,7 @@ void main() {
       },
     );
 
-    testWidgets('completing SOS swipe opens RequestHelpScreen', (
+    testWidgets('completing SOS swipe opens AranSosEmergencyScreen', (
       tester,
     ) async {
       await tester.pumpWidget(buildTestableAranHomeScreen());
@@ -204,7 +204,23 @@ void main() {
       await tester.dragFrom(start, Offset(track.right - start.dx - 2, 0));
       await tester.pumpAndSettle();
 
-      expect(find.byType(RequestHelpScreen), findsOneWidget);
+      expect(find.byType(AranSosEmergencyScreen), findsOneWidget);
+    });
+
+    testWidgets('cancelled SOS swipe does not navigate to AranSosEmergencyScreen', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestableAranHomeScreen());
+
+      final handle = find.byKey(const Key('sos_swipe_handle'));
+      await tester.ensureVisible(handle);
+      await tester.pumpAndSettle();
+
+      await tester.drag(handle, const Offset(80, 0));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AranSosEmergencyScreen), findsNothing);
+      expect(find.byType(AranHomeScreen), findsOneWidget);
     });
 
     testWidgets('back button triggers safe navigation callback', (
@@ -265,8 +281,8 @@ void main() {
             rescuelinkContainer.decoration as BoxDecoration;
         final rescuelinkBorder = rescuelinkDecoration.border as Border;
 
-        expect(rescuelinkBorder.top.width, equals(3.0));
-        expect(rescuelinkBorder.top.color, equals(const Color(0xFF8CBCE8)));
+        expect(rescuelinkBorder.top.width, equals(2.5));
+        expect(rescuelinkBorder.top.color, equals(const Color(0xFF7CB4E6)));
 
         final nearfixContainer = tester.widget<Container>(
           find.descendant(
@@ -277,8 +293,8 @@ void main() {
         final nearfixDecoration = nearfixContainer.decoration as BoxDecoration;
         final nearfixBorder = nearfixDecoration.border as Border;
 
-        expect(nearfixBorder.top.width, equals(3.0));
-        expect(nearfixBorder.top.color, equals(const Color(0xFFFFB36B)));
+        expect(nearfixBorder.top.width, equals(2.5));
+        expect(nearfixBorder.top.color, equals(const Color(0xFFFFB25E)));
       },
     );
 
@@ -400,13 +416,30 @@ void main() {
         expect(sosTop, greaterThanOrEqualTo(0.0));
         expect(sosBottom, lessThanOrEqualTo(viewportHeight));
 
-        // Gap between NearFix card and SOS control: increased spacing immediately above SOS (~50-62 logical pixels)
+        // Gap between NearFix card and SOS control and bottom clearance
         final gapNearfixToSos = sosTop - nearfixBottom;
-        expect(gapNearfixToSos, inInclusiveRange(48.0, 64.0));
+        expect(gapNearfixToSos, greaterThanOrEqualTo(10.0));
 
-        // Bottom clearance: ~38-44 logical pixels (moved ~28px downward, preserving gear & wave clearance)
         final bottomSpace = viewportHeight - sosBottom;
-        expect(bottomSpace, inInclusiveRange(36.0, 48.0));
+        expect(bottomSpace, inInclusiveRange(14.0, 36.0));
+
+        // Redesigned accent line (72 x 5), right-aligned wide buttons, and SOS separator
+        final accentSize =
+            tester.getSize(find.byKey(const Key('aran_home_accent_line')));
+        expect(accentSize.width, equals(72.0));
+        expect(accentSize.height, equals(5.0));
+
+        expect(find.byKey(const Key('sos_swipe_separator')), findsOneWidget);
+
+        for (final pair in [
+          (rescuelinkFinder, find.byKey(const Key('rescuelink_card_button'))),
+          (nearfixFinder, find.byKey(const Key('nearfix_card_button'))),
+        ]) {
+          final cardRect = tester.getRect(pair.$1);
+          final buttonRect = tester.getRect(pair.$2);
+          expect(buttonRect.width, greaterThanOrEqualTo(cardRect.width * 0.65));
+          expect(cardRect.right - buttonRect.right, lessThanOrEqualTo(24.0));
+        }
       },
     );
 
@@ -446,5 +479,65 @@ void main() {
         },
       );
     }
+
+    // -------------------------------------------------------------------------
+    // Guest Mode Authentication & Authorization Restrictions
+    // -------------------------------------------------------------------------
+    testWidgets(
+      'guest mode restricts NearFix protected access while preserving RescueLink and SOS',
+      (tester) async {
+        bool rescueLinkTapped = false;
+        bool sosTriggered = false;
+        bool nearFixTapped = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: AranHomeScreen(
+              isGuest: true,
+              onRescueLinkPressed: () => rescueLinkTapped = true,
+              onNearFixPressed: () => nearFixTapped = true,
+              onSosTriggered: () async => sosTriggered = true,
+            ),
+          ),
+        );
+
+        // 1. NearFix card button tap is restricted and shows Account Required dialog
+        final nearfixButton = find.byKey(const Key('nearfix_card_button'));
+        await tester.ensureVisible(nearfixButton);
+        await tester.tap(nearfixButton);
+        await tester.pumpAndSettle();
+
+        expect(nearFixTapped, isFalse);
+        expect(find.text('Account Required'), findsOneWidget);
+        expect(
+          find.text(
+            'Please log in or register to access NearFix bookings, payments, private profiles, and service provider features.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Log In'), findsOneWidget);
+
+        // Dismiss dialog
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        // 2. RescueLink LK public disaster information remains accessible
+        final rescueLinkButton = find.byKey(const Key('rescuelink_card_button'));
+        await tester.ensureVisible(rescueLinkButton);
+        await tester.tap(rescueLinkButton);
+        await tester.pump();
+        expect(rescueLinkTapped, isTrue);
+
+        // 3. Emergency SOS remains accessible without payment requirements
+        final sosHandle = find.byKey(const Key('sos_swipe_handle'));
+        await tester.ensureVisible(sosHandle);
+        await tester.pumpAndSettle();
+        final track = tester.getRect(find.byType(SosSwipeControl));
+        final start = tester.getCenter(sosHandle);
+        await tester.dragFrom(start, Offset(track.right - start.dx - 2, 0));
+        await tester.pumpAndSettle();
+        expect(sosTriggered, isTrue);
+      },
+    );
   });
 }

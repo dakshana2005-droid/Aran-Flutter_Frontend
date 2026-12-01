@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import '../../bookings/models/customer_chat.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../models/customer_notification.dart';
 
@@ -111,8 +112,57 @@ class CustomerNotificationRepository {
       ValueNotifier<List<CustomerNotification>>([]);
 
   void _initDefaultNotifications() {
-    _notifications.clear();
-    _notifications.addAll(_initialSeed());
+    _notifications
+      ..clear()
+      ..addAll(_initialSeed())
+      ..insertAll(1, _demoMessageNotifications());
+    _notify();
+  }
+
+  Iterable<CustomerNotification> _demoMessageNotifications() sync* {
+    const samples = [
+      (
+        bookingId: 'NF-88242',
+        providerId: 'ravi_ac_01',
+        text: 'Hi! I will arrive at your location by 10:30 AM.',
+        time: '9:45 AM',
+      ),
+      (
+        bookingId: 'NF-88243',
+        providerId: 'priyantha_paint_01',
+        text: 'I have sent the updated quotation. Please check it.',
+        time: '9:20 AM',
+      ),
+      (
+        bookingId: 'NF-88241',
+        providerId: 'kandy_cool_01',
+        text: 'Can you confirm your service address?',
+        time: '8:30 AM',
+      ),
+    ];
+    for (final sample in samples) {
+      final booking = BookingRepository.getBookingById(sample.bookingId);
+      if (booking == null ||
+          !mayOpenCustomerChat(booking) ||
+          booking.providerId != sample.providerId) {
+        continue;
+      }
+      yield _buildProviderMessage(
+        bookingId: booking.id,
+        messageId: 'demo_${booking.id}',
+        messageText: sample.text,
+        time: sample.time,
+        providerName: booking.providerName,
+        isDemoMessage: true,
+      );
+    }
+  }
+
+  void clearCustomerMessageSession() {
+    _notifications.removeWhere(
+      (notification) => notification.primaryCategory == NotificationFilter.messages,
+    );
+    _notifications.insertAll(0, _demoMessageNotifications());
     _notify();
   }
 
@@ -209,17 +259,36 @@ class CustomerNotificationRepository {
 
     // 2. Authorization check: customer can only access authorized conversations
     final booking = BookingRepository.getBookingById(bookingId);
-    if (booking != null && !booking.isContactAuthorized) {
+    if (booking == null || !mayOpenCustomerChat(booking)) {
       return null;
     }
 
-    final resolvedProviderName = providerName ??
-        booking?.providerName ??
-        'Service Provider';
+    final notification = _buildProviderMessage(
+      bookingId: bookingId,
+      messageId: messageId,
+      messageText: messageText,
+      time: time,
+      providerName: providerName ?? booking.providerName,
+      dateGroup: dateGroup,
+    );
+    // Insert at beginning so the latest message notification is shown first.
+    _notifications.insert(0, notification);
+    _notify();
+    return notification;
+  }
 
-    final notification = CustomerNotification(
+  CustomerNotification _buildProviderMessage({
+    required String bookingId,
+    required String messageId,
+    required String messageText,
+    required String time,
+    required String providerName,
+    NotificationDateGroup dateGroup = NotificationDateGroup.today,
+    bool isDemoMessage = false,
+  }) {
+    return CustomerNotification(
       id: 'notif_msg_$messageId',
-      title: resolvedProviderName,
+      title: providerName,
       description: messageText,
       time: time,
       dateGroup: dateGroup,
@@ -229,20 +298,18 @@ class CustomerNotificationRepository {
         NotificationFilter.bookings,
       },
       isRead: false,
+      isDemoMessage: isDemoMessage,
       icon: Icons.chat_bubble_outline_rounded,
       iconColor: const Color(0xFFFE5800),
       iconBackgroundColor: const Color(0xFFFFEDD5),
       bookingId: bookingId,
       conversationId: bookingId,
       messageId: messageId,
-      providerName: resolvedProviderName,
+      messageTimestamp: CustomerNotification.parseMessageTime(time, dateGroup),
+      providerName: providerName,
       targetRoute: '/nearfix/bookings/chat',
     );
 
-    // Insert at beginning so the latest message notification is shown first
-    _notifications.insert(0, notification);
-    _notify();
-    return notification;
   }
 
   void markAllAsRead() {

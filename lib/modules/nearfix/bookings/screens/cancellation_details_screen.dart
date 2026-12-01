@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -236,7 +237,7 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
             ),
           ),
           const Expanded(
-            child: Text(
+            child: NearFixCustomerText(
               'Cancellation Details',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -277,7 +278,7 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            const NearFixCustomerText(
               'Booking Not Found',
               style: TextStyle(
                 color: AppTheme.darkNavy,
@@ -286,7 +287,7 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
+            const NearFixCustomerText(
               'This booking record is unavailable or you do not have permission to view it.',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -309,7 +310,7 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
                     const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
                 elevation: 0,
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Back to My Bookings',
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
@@ -488,7 +489,7 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Text(
+              const NearFixCustomerText(
                 'Booking Information',
                 style: TextStyle(
                   color: AppTheme.darkNavy,
@@ -663,7 +664,7 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
                 ),
               ),
               const SizedBox(width: 10),
-              const Text(
+              const NearFixCustomerText(
                 'Payment Information',
                 style: TextStyle(
                   color: AppTheme.darkNavy,
@@ -689,7 +690,7 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
             children: [
               const SizedBox(
                 width: 130,
-                child: Text(
+                child: NearFixCustomerText(
                   'Payment Status',
                   style: TextStyle(
                     color: Color(0xFF64748B),
@@ -714,8 +715,8 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
                               : const Color(0xFFF1F5F9)),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: Text(
-                      booking.paymentStatus,
+                    child: NearFixCustomerText(
+                      booking.displayPaymentStatus,
                       style: TextStyle(
                         color: isPaid
                             ? const Color(0xFF166534)
@@ -807,7 +808,7 @@ class _CancellationDetailsScreenState extends State<CancellationDetailsScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
         ),
-        child: const Text(
+        child: const NearFixCustomerText(
           'Back to My Bookings',
           style: TextStyle(
             fontSize: 15,

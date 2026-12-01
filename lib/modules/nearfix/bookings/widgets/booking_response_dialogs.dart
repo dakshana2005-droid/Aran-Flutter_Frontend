@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -5,6 +6,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
+import '../utils/booking_schedule_utils.dart';
 
 /// Shows a NearFix dialog styled with the official design system:
 /// - White rounded dialog card (radius 24)
@@ -49,20 +51,29 @@ class BookingCountdownWidget extends StatefulWidget {
 
 class _BookingCountdownWidgetState extends State<BookingCountdownWidget> {
   Timer? _timer;
+  StreamSubscription<BookingResponseEvent>? _responseSubscription;
+  BookingModel? _responseBooking;
+
+  BookingModel get _booking => _responseBooking ?? widget.booking;
 
   @override
   void initState() {
     super.initState();
+    _responseSubscription = BookingRepository.responseStream.listen((event) {
+      if (!mounted || event.booking.id != widget.booking.id) return;
+      _timer?.cancel();
+      setState(() => _responseBooking = event.booking);
+    });
     _startTimer();
   }
 
   void _startTimer() {
     _timer?.cancel();
-    if (!widget.booking.isAwaitingAcceptance) return;
+    if (!_booking.isAwaitingAcceptance) return;
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (widget.booking.remainingResponseTime().inSeconds <= 0) {
+      if (_booking.remainingResponseTime() == Duration.zero) {
         _timer?.cancel();
         BookingRepository.checkAndExpireRequests();
       }
@@ -74,7 +85,10 @@ class _BookingCountdownWidgetState extends State<BookingCountdownWidget> {
   void didUpdateWidget(covariant BookingCountdownWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.booking.id != widget.booking.id ||
-        oldWidget.booking.requestStatus != widget.booking.requestStatus) {
+        oldWidget.booking.requestStatus != widget.booking.requestStatus ||
+        oldWidget.booking.requestExpiryTimestamp !=
+            widget.booking.requestExpiryTimestamp) {
+      _responseBooking = null;
       _startTimer();
     }
   }
@@ -82,13 +96,15 @@ class _BookingCountdownWidgetState extends State<BookingCountdownWidget> {
   @override
   void dispose() {
     _timer?.cancel();
+    _responseSubscription?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final remainingStr = widget.booking.formatRemainingResponseTime();
-    final fraction = widget.booking.responseTimeProgressFraction();
+    final now = BookingClock.now();
+    final remainingStr = _booking.formatRemainingResponseTime(now);
+    final fraction = _booking.responseTimeProgressFraction(now);
 
     if (widget.compact) {
       return Row(
@@ -130,7 +146,7 @@ class _BookingCountdownWidgetState extends State<BookingCountdownWidget> {
                   ),
                   SizedBox(width: 6),
                   Flexible(
-                    child: Text(
+                    child: NearFixCustomerText(
                       'Response Deadline:',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -242,7 +258,7 @@ class RequestSentDialog extends StatelessWidget {
           const SizedBox(height: 14),
 
           // Title & Description
-          const Text(
+          const NearFixCustomerText(
             'Request Sent Successfully!',
             key: ValueKey('request_sent_title'),
             textAlign: TextAlign.center,
@@ -254,8 +270,8 @@ class RequestSentDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Your booking request has been submitted. The provider has up to 24 hours to respond.',
+          const NearFixCustomerText(
+            'Your booking request has been submitted. The provider has up to 1 hour to respond.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Color(0xFF64748B),
@@ -360,7 +376,7 @@ class RequestSentDialog extends StatelessWidget {
                         color: const Color(0xFFFEF3C7),
                         borderRadius: BorderRadius.circular(6),
                       ),
-                      child: const Text(
+                      child: const NearFixCustomerText(
                         'Awaiting Provider Acceptance',
                         style: TextStyle(
                           color: Color(0xFFD97706),
@@ -399,7 +415,7 @@ class RequestSentDialog extends StatelessWidget {
               ),
               const SizedBox(width: 5),
               const Flexible(
-                child: Text(
+                child: NearFixCustomerText(
                   'You can check the booking status anytime in My Bookings.',
                   style: TextStyle(
                     color: Color(0xFF64748B),
@@ -414,7 +430,7 @@ class RequestSentDialog extends StatelessWidget {
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Text(
+                child: const NearFixCustomerText(
                   'Demo',
                   style: TextStyle(
                     color: Color(0xFF64748B),
@@ -442,7 +458,7 @@ class RequestSentDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Track My Booking',
                 style: TextStyle(
                   fontSize: 14.5,
@@ -464,7 +480,7 @@ class RequestSentDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Back to Home',
                 style: TextStyle(
                   fontSize: 13.5,
@@ -548,7 +564,7 @@ class BookingAcceptedDialog extends StatelessWidget {
           const SizedBox(height: 14),
 
           // Title & Description
-          const Text(
+          const NearFixCustomerText(
             'Booking Accepted!',
             key: ValueKey('booking_accepted_title'),
             textAlign: TextAlign.center,
@@ -560,7 +576,7 @@ class BookingAcceptedDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          const NearFixCustomerText(
             'Your provider has accepted your booking request.',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -627,7 +643,7 @@ class BookingAcceptedDialog extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Booking Reference',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -652,7 +668,7 @@ class BookingAcceptedDialog extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Scheduled Date & Time',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -690,7 +706,7 @@ class BookingAcceptedDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'View Booking Summary',
                 style: TextStyle(
                   fontSize: 14.5,
@@ -715,7 +731,7 @@ class BookingAcceptedDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Close',
                 style: TextStyle(
                   fontSize: 13.5,
@@ -799,7 +815,7 @@ class RequestDeclinedDialog extends StatelessWidget {
           const SizedBox(height: 14),
 
           // Title & Description
-          const Text(
+          const NearFixCustomerText(
             'Request Declined',
             key: ValueKey('request_declined_title'),
             textAlign: TextAlign.center,
@@ -811,7 +827,7 @@ class RequestDeclinedDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          const NearFixCustomerText(
             'The provider is unable to accept your booking request.',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -873,7 +889,7 @@ class RequestDeclinedDialog extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Reference',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -910,7 +926,7 @@ class RequestDeclinedDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Choose Another Provider',
                 style: TextStyle(
                   fontSize: 14.5,
@@ -934,7 +950,7 @@ class RequestDeclinedDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Back to Home',
                 style: TextStyle(
                   fontSize: 13.5,
@@ -1018,7 +1034,7 @@ class RequestExpiredDialog extends StatelessWidget {
           const SizedBox(height: 14),
 
           // Title & Description
-          const Text(
+          const NearFixCustomerText(
             'Request Expired',
             key: ValueKey('request_expired_title'),
             textAlign: TextAlign.center,
@@ -1030,7 +1046,7 @@ class RequestExpiredDialog extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          const NearFixCustomerText(
             'The provider did not respond before the booking request deadline.',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -1092,7 +1108,7 @@ class RequestExpiredDialog extends StatelessWidget {
                   spacing: 8,
                   runSpacing: 4,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Booking Reference',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -1129,7 +1145,7 @@ class RequestExpiredDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Choose Another Provider',
                 style: TextStyle(
                   fontSize: 14.5,
@@ -1153,7 +1169,7 @@ class RequestExpiredDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Try Again',
                 style: TextStyle(
                   fontSize: 13.5,
@@ -1207,7 +1223,7 @@ class PendingBookingDetailsDialog extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              const NearFixCustomerText(
                 'Pending Request Details',
                 style: TextStyle(
                   color: AppTheme.darkNavy,
@@ -1283,7 +1299,7 @@ class PendingBookingDetailsDialog extends StatelessWidget {
                       size: 16,
                     ),
                     SizedBox(width: 6),
-                    Text(
+                    NearFixCustomerText(
                       'Awaiting Provider Acceptance',
                       style: TextStyle(
                         color: Color(0xFF92400E),
@@ -1330,7 +1346,7 @@ class PendingBookingDetailsDialog extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: const Text(
+              child: const NearFixCustomerText(
                 'Close',
                 style: TextStyle(
                   fontSize: 14,

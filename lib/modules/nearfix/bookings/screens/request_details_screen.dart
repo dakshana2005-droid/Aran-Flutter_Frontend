@@ -4,6 +4,7 @@ import '../../home/screens/availability_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../repositories/booking_repository.dart';
+import '../widgets/booking_response_dialogs.dart';
 import 'job_details_screen.dart';
 import 'new_requests_screen.dart';
 
@@ -175,7 +176,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
             ),
             margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             content: Text(
-              e.message,
+              NearFixLocalizations.of(context).customerText(e.message),
               style: const TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,
@@ -589,6 +590,11 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     );
 
     if (confirmed == true && mounted) {
+      final booking = BookingRepository.getBookingById(widget.request.effectiveId);
+      if (booking != null &&
+          !BookingRepository.simulateProviderDecline(booking.id)) {
+        return;
+      }
       widget.onDeclineConfirmed?.call();
       NewRequestsScreen.declinedRequestIds.add(widget.request.effectiveId);
       Navigator.of(context).pop(true);
@@ -836,6 +842,19 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                           DemoAvailabilityStore.notifier,
                         ]),
                         builder: (context, _) {
+                          final booking = BookingRepository.getBookingById(
+                            widget.request.effectiveId,
+                          );
+                          if (booking != null &&
+                              booking.isCancelledDeclinedOrExpired) {
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(l10n.customerText(booking.outcomeTitle)),
+                              subtitle: Text(
+                                l10n.customerText(booking.outcomeDescription),
+                              ),
+                            );
+                          }
                           final providerId =
                               widget.request.providerId ?? 'ravi_ac_01';
                           final hasActive =
@@ -847,6 +866,12 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (booking != null && booking.isAwaitingAcceptance) ...[
+                                Text(l10n.customerText('Demo Mode: Booking request simulated')),
+                                const SizedBox(height: 8),
+                                BookingCountdownWidget(booking: booking, compact: true),
+                                const SizedBox(height: 12),
+                              ],
                               if (isDisabled)
                                 // Busy / Unavailable banner shown above the disabled Accept button
                                 Container(

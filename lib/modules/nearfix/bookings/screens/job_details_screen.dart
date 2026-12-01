@@ -2360,7 +2360,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     // Screen 17: In Progress -> Complete Job (no direct cancel after job starts)
     if ((widget.isAuthorizedProvider ?? true) &&
         latestStatus == BookingStatus.inProgress &&
-        latestBooking != null) {
+        latestBooking != null &&
+        !latestBooking.isCustomerConfirmationPending) {
       return NearFixTapSpotlightTarget(
         borderRadius: 16,
         isNavigation: false,

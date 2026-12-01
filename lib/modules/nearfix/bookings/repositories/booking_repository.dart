@@ -1,3 +1,4 @@
+import '../../feedback/models/booking_review.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/scheduler.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../core/storage/local_booking_storage.dart';
 import '../models/booking_draft.dart';
 import '../models/booking_model.dart';
+import '../models/customer_chat.dart';
 import '../screens/new_requests_screen.dart';
 import '../utils/booking_schedule_utils.dart';
 import '../../earnings/services/demo_earnings_store.dart';
@@ -59,6 +61,13 @@ class BookingRepository {
 
   static final List<BookingModel> _bookings = [];
   static bool _hasLoadedFromStorage = false;
+  static bool _monitorExpiry = false;
+  static Timer? _expiryTimer;
+  static const _demoMode = bool.fromEnvironment(
+    'NEARFIX_DEMO_MODE',
+    defaultValue: true,
+  );
+  static bool get isDemoMode => _demoMode;
 
   /// Simulated customer notification events queued during frontend flows
   /// (e.g. cancellation, arrival confirmation request, completion confirmation request).
@@ -121,6 +130,96 @@ class BookingRepository {
     }
   }
 
+  static final _workflowScenarioId = RegExp(
+    '^${BookingModel.workflowDemoIdPrefix}'
+    r'(PROGRESS|CASH|ONLINE)(-[0-9]+)?$',
+  );
+  static Future<void>? _workflowReset;
+
+  /// Starts a fresh customer workflow demo session at app startup.
+  static Future<void> resetWorkflowDemoFixtures() =>
+      _workflowReset ??= _resetWorkflowDemoFixtures().whenComplete(() {
+        _workflowReset = null;
+      });
+
+  static Future<void> _resetWorkflowDemoFixtures() async {
+    if (!_demoMode) return;
+    _ensureLoaded();
+
+    final staleFixtures = _bookings.where(
+      (booking) =>
+          booking.isWorkflowDemo &&
+          _workflowScenarioId.hasMatch(booking.id) &&
+          (booking.isActive ||
+              (booking.isPending && !booking.isCancelledDeclinedOrExpired)),
+    ).toSet();
+    final archive = {
+      for (final booking in LocalBookingStorage.loadWorkflowPaymentArchive())
+        booking.id: booking,
+    };
+    final paidFixtures = staleFixtures.where(
+      (booking) => booking.demoPaymentConfirmedAt != null,
+    );
+    if (paidFixtures.isNotEmpty) {
+      for (final booking in paidFixtures) {
+        archive[booking.id] = booking;
+      }
+      // Save the original transactions before taking them out of Active.
+      if (!await LocalBookingStorage.saveWorkflowPaymentArchive(
+        archive.values.toList(),
+      )) {
+        return;
+      }
+    }
+
+    final existingIds = {
+      for (final booking in _bookings)
+        if (!staleFixtures.contains(booking)) booking.id.toUpperCase(),
+      ...archive.keys.map((id) => id.toUpperCase()),
+    };
+    final now = BookingClock.now();
+    final demos = <BookingModel>[];
+    for (final scenario in ['PROGRESS', 'CASH', 'ONLINE']) {
+      final workFinished = scenario != 'PROGRESS';
+      final scenarioId = '${BookingModel.workflowDemoIdPrefix}$scenario';
+      var generation = 1;
+      while (existingIds.contains('$scenarioId-$generation')) {
+        generation++;
+      }
+      demos.add(
+        BookingModel(
+          id: '$scenarioId-$generation',
+          providerId: 'ravi_ac_01',
+          providerName: 'Ravi AC Service',
+          providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+          serviceNames: const ['AC Service'],
+          category: 'AC Repair',
+          location: 'Colombo, Sri Lanka',
+          locationLabel: 'Home',
+          scheduledDate: now,
+          timeSlot: '10:00 AM - 12:00 PM',
+          status: BookingStatus.inProgress,
+          requestStatus: BookingRequestStatus.accepted,
+          createdAt: now,
+          customerId: CustomerChatSession.id,
+          estimatedTotal: 4800,
+          approvedQuoteAmount: 4800,
+          isQuoteApproved: true,
+          isWorkFinished: workFinished,
+          serviceProgress: workFinished ? 'Work Finished' : 'Work in Progress',
+          paymentStatus: 'Unpaid',
+          isSimulated: true,
+          hasShownResponsePopup: true,
+        ),
+      );
+    }
+
+    _bookings.removeWhere(staleFixtures.contains);
+    _bookings.insertAll(0, demos);
+    await _saveToStorage();
+    _notify();
+  }
+
   static void _ensureLoaded() {
     if (!_hasLoadedFromStorage) {
       _hasLoadedFromStorage = true;
@@ -128,16 +227,18 @@ class BookingRepository {
       if (loaded.isNotEmpty) {
         _bookings.clear();
         _bookings.addAll(loaded);
-      } else {
+      } else if (_demoMode) {
         // Initial demo seed bookings representing the 4 status categories
         _bookings.clear();
-        _bookings.addAll(_initialDemoBookings);
+        _bookings.addAll(_initialDemoBookings());
         _saveToStorage();
       }
     }
   }
 
-  static List<BookingModel> get _initialDemoBookings {
+  static List<BookingModel> _initialDemoBookings({
+    bool includeGeneratedHistory = true,
+  }) {
     final slNow = getSriLankaNow();
     final today = DateTime(slNow.year, slNow.month, slNow.day, 10, 0);
     final yesterday = today.subtract(const Duration(days: 1));
@@ -166,7 +267,7 @@ class BookingRepository {
     final pastMonth3 = months[pastDate3.month - 1];
 
     final List<BookingModel> seed = [
-      // Existing demo bookings
+      // Demo bookings include pre-existing completed payment history.
       BookingModel(
         id: 'NF-88242',
         providerId: 'ravi_ac_01',
@@ -251,10 +352,7 @@ class BookingRepository {
         isQuoteApproved: true,
         isWorkFinished: false,
         serviceProgress: 'Work in Progress',
-        selectedPaymentMethod: 'Cash on Completion (Demo)',
-        paymentStatus: 'Pending',
-        hasSavedBill: true,
-        billReference: '#INV-88241',
+        paymentStatus: 'Unpaid',
         isSimulated: true,
         hasShownResponsePopup: true,
         fullAddress: 'No. 18, Peradeniya Road, Kandy, Sri Lanka',
@@ -334,6 +432,7 @@ class BookingRepository {
         isLocationAuthorized: false,
       ),
     ];
+    if (!includeGeneratedHistory) return seed;
 
     // Generate 120 completed demo bookings for the demo provider (ravi_ac_01)
     const int completedCount = 120;
@@ -554,8 +653,37 @@ class BookingRepository {
     return [...seed, ...generated];
   }
 
-  static void _saveToStorage() {
-    LocalBookingStorage.saveBookings(_bookings);
+  /// Reconciles saved requests on startup and expires pending demo requests
+  /// while the app is running, even when no countdown is visible.
+  static void startExpiryMonitoring() {
+    _monitorExpiry = true;
+    checkAndExpireRequests();
+    _scheduleNextExpiry();
+  }
+
+  static void _scheduleNextExpiry() {
+    if (!_monitorExpiry) return;
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+
+    DateTime? nextDeadline;
+    for (final booking in _bookings) {
+      if (!booking.isSimulated || !booking.isAwaitingAcceptance) continue;
+      final deadline = booking.requestExpiryTimestamp!;
+      if (nextDeadline == null || deadline.isBefore(nextDeadline)) {
+        nextDeadline = deadline;
+      }
+    }
+    if (nextDeadline == null) return;
+
+    _expiryTimer = Timer(nextDeadline.difference(BookingClock.now()), () {
+      if (checkAndExpireRequests().isEmpty) _scheduleNextExpiry();
+    });
+  }
+
+  static Future<void> _saveToStorage() async {
+    _scheduleNextExpiry();
+    await LocalBookingStorage.saveBookings(_bookings);
   }
 
   /// Checks all pending bookings against their expiry deadline and transitions
@@ -568,10 +696,9 @@ class BookingRepository {
 
     for (int i = 0; i < _bookings.length; i++) {
       final b = _bookings[i];
-      if (b.requestStatus == BookingRequestStatus.pendingAcceptance &&
-          b.status != BookingStatus.cancelled) {
+      if (b.isSimulated && b.isAwaitingAcceptance) {
         if (b.requestExpiryTimestamp != null &&
-            now.isAfter(b.requestExpiryTimestamp!)) {
+            !now.isBefore(b.requestExpiryTimestamp!)) {
           final updated = b.copyWith(
             requestStatus: BookingRequestStatus.expired,
             status: BookingStatus.cancelled,
@@ -600,14 +727,14 @@ class BookingRepository {
 
     if (changed) {
       _saveToStorage();
-      repositoryRevision.value++;
+      _notify();
     }
 
     return newlyExpired;
   }
 
   /// Submits a booking request from the customer's draft.
-  /// Validates scheduled time, calculates 24-hour response deadline,
+  /// Validates scheduled time, sets the booking response deadline,
   /// generates unique request ID, and sets status to pendingAcceptance.
   static Future<BookingModel> createBookingRequest(
     BookingDraft draft, {
@@ -635,15 +762,6 @@ class BookingRepository {
     final randomNum = math.Random().nextInt(90000) + 10000;
     final requestId = 'NF-$randomNum';
 
-    // 2. Calculate expiry deadline using whichever occurs first:
-    // - Request creation time + 24 hours
-    // - Scheduled service start time
-    final expiryDeadline = BookingScheduleUtils.calculateExpiryDeadline(
-      now,
-      draft.scheduledDate,
-      draft.timeSlot,
-    );
-
     final booking = BookingModel(
       id: requestId,
       providerId: draft.providerId,
@@ -663,7 +781,7 @@ class BookingRepository {
       status: BookingStatus.pendingConfirmation,
       requestStatus: BookingRequestStatus.pendingAcceptance,
       createdAt: now,
-      requestExpiryTimestamp: expiryDeadline,
+      customerId: CustomerChatSession.id,
       estimatedTotal: estimatedTotal,
       isQuoteApproved: false, // Quotation requires separate provider prep & approval
       isWorkFinished: false,
@@ -676,7 +794,7 @@ class BookingRepository {
     );
 
     _bookings.insert(0, booking);
-    _saveToStorage();
+    await _saveToStorage();
     _notify();
     return booking;
   }
@@ -685,7 +803,9 @@ class BookingRepository {
   static List<BookingModel> getAllBookings() {
     _ensureLoaded();
     checkAndExpireRequests();
-    return List.unmodifiable(_bookings);
+    return List.unmodifiable(
+      _bookings.where((booking) => _demoMode || !booking.isSimulated),
+    );
   }
 
   /// Finds a specific booking by its request ID.
@@ -695,6 +815,7 @@ class BookingRepository {
     try {
       final clean = id.replaceAll('#', '').trim().toLowerCase();
       return _bookings.firstWhere((b) {
+        if (!_demoMode && b.isSimulated) return false;
         final bId = b.id.replaceAll('#', '').trim().toLowerCase();
         return bId == clean ||
             bId.replaceAll('req-', '') == clean.replaceAll('req-', '');
@@ -714,43 +835,24 @@ class BookingRepository {
       _bookings.insert(0, booking);
     }
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
   }
 
   /// Filters bookings matching a specific My Bookings tab.
   static List<BookingModel> getBookingsForTab(dynamic tab) {
-    _ensureLoaded();
-    checkAndExpireRequests();
+    final bookings = getAllBookings();
     final tabName = tab.toString().split('.').last.toLowerCase();
     switch (tabName) {
       case 'pending':
-        return _bookings.where((b) {
-          if (b.status == BookingStatus.completed ||
-              b.status == BookingStatus.cancelled ||
-              b.status == BookingStatus.inProgress) {
-            return false;
-          }
-          if (b.status == BookingStatus.pendingConfirmation) return true;
-          if (b.isScheduled) return true;
-          return false;
-        }).toList();
+        return bookings.where((b) => b.isPending).toList();
       case 'active':
-        return _bookings.where((b) {
-          if (b.status == BookingStatus.completed ||
-              b.status == BookingStatus.cancelled) {
-            return false;
-          }
-          if (b.status == BookingStatus.pendingConfirmation || b.isScheduled) {
-            return false;
-          }
-          return b.status == BookingStatus.inProgress;
-        }).toList();
+        return bookings.where((b) => b.isActive).toList();
       case 'completed':
-        return _bookings.where((b) => b.status == BookingStatus.completed).toList();
+        return bookings.where((b) => b.status == BookingStatus.completed).toList();
       case 'cancelled':
-        return _bookings.where((b) => b.status == BookingStatus.cancelled).toList();
+        return bookings.where((b) => b.status == BookingStatus.cancelled).toList();
       default:
-        return List.unmodifiable(_bookings);
+        return bookings;
     }
   }
 
@@ -781,33 +883,19 @@ class BookingRepository {
     if (idx == -1) return false;
     final b = _bookings[idx];
 
-    // Invalid transition checks
-    if (b.status == BookingStatus.cancelled ||
-        b.requestStatus == BookingRequestStatus.expired ||
-        b.requestStatus == BookingRequestStatus.declined ||
-        b.requestStatus == BookingRequestStatus.cancelled) {
-      return false;
-    }
-
-    if (b.requestStatus == BookingRequestStatus.accepted) {
-      return true; // Already accepted
-    }
-
-    // Do not allow acceptance at or after expiry deadline
-    if (b.requestExpiryTimestamp != null &&
-        now.isAfter(b.requestExpiryTimestamp!)) {
-      checkAndExpireRequests(atTime: now);
-      return false;
-    }
+    if (!b.isSimulated || b.status == BookingStatus.cancelled) return false;
+    if (b.isRequestAccepted) return true;
+    if (!b.isAwaitingAcceptance) return false;
 
     final updated = b.copyWith(
       requestStatus: BookingRequestStatus.accepted,
       status: BookingStatus.confirmed,
       serviceProgress: 'Provider Confirmed',
       providerResponseTimestamp: now,
+      acceptanceTimestamp: b.acceptanceTimestamp ?? now,
       isQuoteApproved: false, // Provider acceptance ALONE does not approve quote!
       hasSavedBill: false,
-      selectedPaymentMethod: null,
+      clearBillReference: true,
       hasShownResponsePopup: false,
     );
     _bookings[idx] = updated;
@@ -833,11 +921,7 @@ class BookingRepository {
     if (idx == -1) return false;
     final b = _bookings[idx];
 
-    if (b.status == BookingStatus.completed ||
-        b.requestStatus == BookingRequestStatus.accepted ||
-        b.requestStatus == BookingRequestStatus.expired) {
-      return false;
-    }
+    if (!b.isSimulated || !b.isAwaitingAcceptance) return false;
 
     final updated = b.copyWith(
       requestStatus: BookingRequestStatus.declined,
@@ -861,43 +945,6 @@ class BookingRepository {
     _notify();
     _responseStreamController.add(
       BookingResponseEvent(updated, BookingResponseType.declined),
-    );
-    return true;
-  }
-
-  /// Simulates response deadline expiry for a booking.
-  static bool simulateRequestExpiry(String id) {
-    _ensureLoaded();
-    final idx = _bookings.indexWhere((b) => b.id == id);
-    if (idx == -1) return false;
-    final b = _bookings[idx];
-    if (b.requestStatus != BookingRequestStatus.pendingAcceptance) {
-      return false;
-    }
-
-    final expiryTime = BookingClock.now();
-    final updated = b.copyWith(
-      requestStatus: BookingRequestStatus.expired,
-      status: BookingStatus.cancelled,
-      requestExpiryTimestamp: expiryTime,
-      cancellationDateTime: expiryTime,
-      cancelledBy: 'System',
-      cancellationReason:
-          'The provider did not respond before the booking request deadline.',
-      hasShownResponsePopup: false,
-      paymentStatus: 'Not Paid',
-      clearRefundStatus: true,
-      clearSelectedPaymentMethod: true,
-      isQuoteApproved: false,
-      clearApprovedQuoteAmount: true,
-      hasSavedBill: false,
-      clearBillReference: true,
-    );
-    _bookings[idx] = updated;
-    _saveToStorage();
-    _notify();
-    _responseStreamController.add(
-      BookingResponseEvent(updated, BookingResponseType.expired),
     );
     return true;
   }
@@ -949,7 +996,8 @@ class BookingRepository {
 
     // Cannot approve quote for cancelled or completed booking
     if (b.status == BookingStatus.cancelled ||
-        b.status == BookingStatus.completed) {
+        b.status == BookingStatus.completed ||
+        b.isCustomerConfirmationPending) {
       return false;
     }
 
@@ -1002,9 +1050,17 @@ class BookingRepository {
     final success = DemoQuoteStore.approveQuote(draft.requestId);
     if (!success) return false;
 
+    final billItems = <String, num>{};
+    for (final item in draft.items) {
+      final label = '${item.category}: ${item.description}';
+      billItems.update(label, (amount) => amount + item.amount,
+          ifAbsent: () => item.amount);
+    }
     _bookings[idx] = b.copyWith(
       isQuoteApproved: true,
       approvedQuoteAmount: effectiveApprovedAmount,
+      serviceCharge: draft.labour,
+      approvedBillItems: Map.unmodifiable(billItems),
     );
     _saveToStorage();
     _notify();
@@ -1043,7 +1099,8 @@ class BookingRepository {
 
     // Cannot reject quotation for already cancelled or completed booking
     if (b.status == BookingStatus.cancelled ||
-        b.status == BookingStatus.completed) {
+        b.status == BookingStatus.completed ||
+        b.isCustomerConfirmationPending) {
       return false;
     }
 
@@ -1082,40 +1139,41 @@ class BookingRepository {
   }
 
   /// Simulates provider starting the job on site (moves to Active tab).
-  static bool simulateWorkStarted(String id) {
-    _ensureLoaded();
-    final idx = _bookings.indexWhere((b) => b.id == id);
-    if (idx == -1) return false;
-    final b = _bookings[idx];
-    if (b.status == BookingStatus.cancelled ||
-        b.status == BookingStatus.completed) {
+  static bool simulateWorkStarted(String id) => startJob(id);
+
+  /// True only for a current customer's approved, unfinished demo job.
+  static bool canSimulateProviderFinishingWork(BookingModel booking) =>
+      booking.isSimulated &&
+      (booking.customerId == null || booking.customerId == CustomerChatSession.id) &&
+      booking.isProviderAccepted &&
+      booking.isQuoteApproved &&
+      (booking.status == BookingStatus.confirmed ||
+          (booking.status == BookingStatus.inProgress && !booking.isWorkFinished));
+
+  /// Demo customer shortcut for testing the provider milestone without a backend.
+  static bool simulateProviderFinishingWork(String id) {
+    final booking = getBookingById(id);
+    if (booking == null || !canSimulateProviderFinishingWork(booking)) {
       return false;
     }
-    // Pending and rejected quotations cannot authorize work
-    if (!b.isQuoteApproved) {
+    if (booking.status == BookingStatus.confirmed &&
+        !startJob(booking.id, providerId: booking.providerId)) {
       return false;
     }
-    _bookings[idx] = b.copyWith(
-      status: BookingStatus.inProgress,
-      serviceProgress: 'Work in Progress',
-    );
-    _saveToStorage();
-    _notify();
-    return true;
+    return booking.isWorkFinished || simulateWorkFinished(booking.id);
   }
 
   /// Simulates technician completing the service work on site.
   /// Validates that:
   /// - The booking exists and is not already cancelled or completed.
-  /// - Only inProgress jobs (or confirmed jobs) can have work finished.
+  /// - Only in-progress jobs can have work finished.
   /// - Quotation must be approved before work can be finished.
   static bool simulateWorkFinished(String id) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
     final b = _bookings[idx];
-    if (b.status == BookingStatus.cancelled ||
-        b.status == BookingStatus.completed ||
+    if (b.status != BookingStatus.inProgress ||
         b.isWorkFinished) {
       return false;
     }
@@ -1155,13 +1213,15 @@ class BookingRepository {
         cancelledBy: cancelledBy ?? 'Customer',
         cancellationReason: reason ?? 'Cancelled by customer request',
         hasShownResponsePopup: true, // No response popup for cancelled requests
-        paymentStatus: wasAccepted ? b.paymentStatus : 'Not Paid',
+        paymentStatus: wasAccepted && !b.hasUnconfirmedPaidLabel
+            ? b.paymentStatus
+            : 'Not Paid',
         clearRefundStatus: !wasAccepted,
         clearSelectedPaymentMethod: !wasAccepted,
         isQuoteApproved: wasAccepted ? b.isQuoteApproved : false,
         clearApprovedQuoteAmount: !wasAccepted,
-        hasSavedBill: wasAccepted ? b.hasSavedBill : false,
-        clearBillReference: !wasAccepted,
+        hasSavedBill: wasAccepted && !b.hasUnconfirmedPaidLabel && b.hasSavedBill,
+        clearBillReference: !wasAccepted || b.hasUnconfirmedPaidLabel,
         cancellationPendingType: CancellationPendingType.none,
         isLocationAuthorized: wasAccepted ? false : b.isLocationAuthorized,
         isContactAuthorized: wasAccepted ? false : b.isContactAuthorized,
@@ -1319,7 +1379,7 @@ class BookingRepository {
   /// - The booking exists and is not already completed or cancelled.
   /// - If [providerId] is provided, it matches the assigned provider.
   /// - Work cannot be completed unless quotation is approved (for quotation-required jobs).
-  /// - Only confirmed or inProgress jobs can transition to completed.
+  /// - Only in-progress jobs can transition to completed.
   /// Customer payment status remains strictly separate and is not automatically marked paid.
   static bool completeJob(String id, {String? providerId}) {
     _ensureLoaded();
@@ -1331,16 +1391,15 @@ class BookingRepository {
           b.providerId != providerId) {
         return false;
       }
-      // Prevent completing already completed, cancelled, pending-cancellation, or unconfirmed bookings
-      if (b.status == BookingStatus.completed ||
-          b.status == BookingStatus.cancelled ||
-          b.status == BookingStatus.pendingConfirmation ||
-          b.isCancellationPending) {
+      if (b.status != BookingStatus.inProgress || b.isCancellationPending) {
         return false;
       }
       // Quotation must be approved before job can be completed
       if (!b.isQuoteApproved) {
         return false;
+      }
+      if (b.isSimulated && b.customerId != null) {
+        return simulateWorkFinished(id);
       }
       _bookings[idx] = b.copyWith(
         status: BookingStatus.completed,
@@ -1348,6 +1407,10 @@ class BookingRepository {
         isWorkFinished: true,
         serviceProgress: 'Completed',
         completionDateTime: BookingClock.now(),
+        // Old pre-completion paid labels cannot become valid on completion.
+        paymentStatus: b.hasUnconfirmedPaidLabel ? 'Unpaid' : b.paymentStatus,
+        clearBillReference: b.hasUnconfirmedPaidLabel,
+        hasSavedBill: !b.hasUnconfirmedPaidLabel && b.hasSavedBill,
       );
       _saveToStorage();
       _notify();
@@ -1841,6 +1904,94 @@ class BookingRepository {
     return true;
   }
 
+  /// Records a successful explicit local demo payment against the latest booking.
+  static BookingModel? confirmDemoPayment(
+    String id, {
+    required String method,
+    bool allowBeforeCustomerConfirmation = false,
+  }) {
+    if (!_demoMode) return null;
+    if (allowBeforeCustomerConfirmation &&
+        method != 'Credit / Debit Card (Demo)' &&
+        method != 'Mobile Wallet (Demo)') {
+      return null;
+    }
+    final booking = getBookingById(id);
+    if (booking == null ||
+        !booking.isOnlinePaymentEligible ||
+        (!booking.isFinalAmountConfirmed && !allowBeforeCustomerConfirmation)) {
+      return null;
+    }
+
+    final paid = booking.copyWith(
+      paymentStatus: 'Paid (Simulated)',
+      demoPaymentConfirmedAt: BookingClock.now(),
+      selectedPaymentMethod: method,
+      hasSavedBill: true,
+      billReference: booking.billReference ??
+          '#INV-${booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}',
+    );
+    updateBooking(paid);
+    return paid;
+  }
+
+  static BookingModel? confirmCustomerCompletion(String id, String notes) {
+    final booking = getBookingById(id);
+    if (booking == null ||
+        (booking.customerId != null &&
+            booking.customerId != CustomerChatSession.id) ||
+        !booking.canConfirmCustomerCompletion ||
+        notes.characters.length > 500) {
+      return null;
+    }
+    final completed = booking.copyWith(
+      status: BookingStatus.completed,
+      completionConfirmationStatus: CompletionConfirmationStatus.confirmed,
+      completionDateTime: BookingClock.now(),
+      customerId: booking.customerId ?? CustomerChatSession.id,
+      customerCompletionNotes: notes.trim(),
+      serviceProgress: 'Completed',
+      paymentStatus: booking.hasUnconfirmedPaidLabel
+          ? 'Unpaid'
+          : booking.paymentStatus,
+      clearBillReference: booking.hasUnconfirmedPaidLabel,
+      hasSavedBill: !booking.hasUnconfirmedPaidLabel && booking.hasSavedBill,
+    );
+    updateBooking(completed);
+    return completed;
+  }
+
+  static bool canReview(BookingModel booking) =>
+      booking.isSimulated &&
+      booking.status == BookingStatus.completed &&
+      booking.customerId == CustomerChatSession.id &&
+      booking.providerId.trim().isNotEmpty &&
+      booking.customerReview == null;
+
+  static Future<bool> saveCustomerReview(String id, BookingReview review) async {
+    final booking = getBookingById(id);
+    if (booking == null ||
+        !canReview(booking) ||
+        review.rating < 1 ||
+        review.rating > 5 ||
+        review.comment.characters.length > 500 ||
+        !BookingReview.qualities.toSet().containsAll(review.qualityTags)) {
+      return false;
+    }
+    final index = _bookings.indexOf(booking);
+    _bookings[index] = booking.copyWith(customerReview: review);
+    if (!await LocalBookingStorage.saveBookings(_bookings)) {
+      final current = _bookings.indexWhere((entry) => entry.id == booking.id);
+      if (current != -1 && identical(_bookings[current].customerReview, review)) {
+        _bookings[current] = _bookings[current].copyWith(clearCustomerReview: true);
+        await LocalBookingStorage.saveBookings(_bookings);
+      }
+      return false;
+    }
+    _notify();
+    return true;
+  }
+
   /// Confirms a booking for an accepted DemoRequest and stores it in the shared state.
   /// Accepting a request creates a confirmed booking, but leaves quotation approval
   /// as separate (isQuoteApproved: false) until customer approval is simulated or received,
@@ -1850,6 +2001,7 @@ class BookingRepository {
     bool isDirectCharge = false,
   }) {
     _ensureLoaded();
+    checkAndExpireRequests();
     final effectiveId = request.effectiveId;
     final existingIdx = _bookings.indexWhere((b) =>
         b.id.toLowerCase() == effectiveId.toLowerCase() ||
@@ -1857,6 +2009,9 @@ class BookingRepository {
 
     if (existingIdx != -1) {
       final existing = _bookings[existingIdx];
+      if (existing.isCancelledDeclinedOrExpired) {
+        throw StateError(existing.outcomeDescription);
+      }
       // Guard: reject re-confirmation if provider already has a *different* active booking
       final otherActive = _bookings.any((b) =>
           b.id != existing.id &&
@@ -1869,6 +2024,15 @@ class BookingRepository {
             'Complete or cancel it before accepting another request.');
       }
       final now = BookingClock.now();
+      if (existing.isAwaitingAcceptance) {
+        if (!simulateProviderAcceptance(existing.id)) {
+          throw StateError(
+            getBookingById(existing.id)?.outcomeDescription ??
+                'This booking request is no longer available.',
+          );
+        }
+        return _bookings[existingIdx];
+      }
       // Preserve existing approval status if it was previously approved
       final updated = existing.copyWith(
         status: BookingStatus.confirmed,
@@ -1962,12 +2126,15 @@ class BookingRepository {
   static void forceReload() {
     _hasLoadedFromStorage = false;
     _ensureLoaded();
+    _scheduleNextExpiry();
   }
 
   /// Resets demo state (useful for tests).
-  static void resetDemoState() {
+  static void resetDemoState({bool includeGeneratedHistory = true}) {
     _bookings.clear();
-    _bookings.addAll(_initialDemoBookings);
+    _bookings.addAll(
+      _initialDemoBookings(includeGeneratedHistory: includeGeneratedHistory),
+    );
     preparedCustomerEvents.clear();
     _hasLoadedFromStorage = true;
     _saveToStorage();
@@ -1979,6 +2146,7 @@ class BookingRepository {
     _bookings.clear();
     preparedCustomerEvents.clear();
     LocalBookingStorage.clear();
+    _scheduleNextExpiry();
     _hasLoadedFromStorage = true;
     _notify();
   }

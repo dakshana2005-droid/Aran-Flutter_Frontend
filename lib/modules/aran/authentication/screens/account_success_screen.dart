@@ -57,12 +57,8 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
         if (context.canPop()) {
           context.pop();
         } else {
-          final isProvider =
-              widget.draft?.role == RegistrationRole.serviceProvider;
           context.go(
-            isProvider
-                ? AppRoutes.providerProfileOnboarding
-                : AppRoutes.roleSelection,
+            AppRoutes.register,
             extra: widget.draft,
           );
         }
@@ -73,9 +69,7 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Registration completed. Please proceed to ARAN Home.',
-          ),
+          content: Text('Registration completed. Please proceed to ARAN Home.'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -88,13 +82,31 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
       return;
     }
 
+    if (!widget.isGenuineCreation) {
+      final isProvider = widget.draft?.role == RegistrationRole.serviceProvider;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            isProvider
+                ? 'Provider Dashboard is unavailable from registration preview.'
+                : 'ARAN Home is unavailable from registration preview.',
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    final draft = widget.draft?.sanitized();
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      context.go(AppRoutes.aranHome, extra: widget.draft);
+      context.go(AppRoutes.aranHome, extra: draft);
     } else {
-      Navigator.of(context).push(
+      Navigator.of(context).pushReplacement(
         MaterialPageRoute(
-          builder: (context) => AranHomeScreen(draft: widget.draft),
+          builder: (context) => AranHomeScreen(draft: draft),
         ),
       );
     }
@@ -129,14 +141,22 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
                     builder: (context, constraints) {
                       final screenHeight = constraints.maxHeight;
                       // Adaptive ratio t: 0.0 at screenHeight <= 640 to 1.0 at screenHeight >= 880 (target 412x915)
-                      final t =
-                          ((screenHeight - 640.0) / 240.0).clamp(0.0, 1.0);
+                      final t = ((screenHeight - 640.0) / 240.0).clamp(
+                        0.0,
+                        1.0,
+                      );
 
                       final spacingHeadingToProgress = _lerp(18.0, 26.0, t);
-                      final spacingProgressToIllustration =
-                          _lerp(22.0, 44.0, t);
-                      final spacingIllustrationToSuccessHeading =
-                          _lerp(20.0, 36.0, t);
+                      final spacingProgressToIllustration = _lerp(
+                        22.0,
+                        44.0,
+                        t,
+                      );
+                      final spacingIllustrationToSuccessHeading = _lerp(
+                        20.0,
+                        36.0,
+                        t,
+                      );
                       final spacingHeadingToDescription = _lerp(10.0, 16.0, t);
                       final spacingDescriptionToButton = _lerp(26.0, 52.0, t);
                       final spacingBottom = _lerp(20.0, 44.0, t);
@@ -161,8 +181,9 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
                                   color: Colors.white,
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color:
-                                        AppColors.border.withValues(alpha: 0.8),
+                                    color: AppColors.border.withValues(
+                                      alpha: 0.8,
+                                    ),
                                     width: 1.2,
                                   ),
                                   boxShadow: const [
@@ -262,8 +283,10 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
                             ),
 
                             // Success Heading
-                            const Text(
-                              'Account Created\nSuccessfully!',
+                            Text(
+                              widget.isGenuineCreation
+                                  ? 'Account Created\nSuccessfully!'
+                                  : 'Registration Preview\nCompleted',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: AppColors.darkNavy,
@@ -277,8 +300,10 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
                             SizedBox(height: spacingHeadingToDescription),
 
                             // Supporting Description
-                            const Text(
-                              'Your ARAN account has been created.\nYou can now explore the app.',
+                            Text(
+                              widget.isGenuineCreation
+                                  ? 'Your ARAN account has been created.\nYou can now explore the app.'
+                                  : 'No ARAN account was created or signed in.\nThis is a frontend preview only.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: AppColors.secondaryText,
@@ -317,10 +342,7 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           // Step 1: Details (Completed with Blue Check)
-          _buildStepItem(
-            label: 'Details',
-            isFinal: false,
-          ),
+          _buildStepItem(label: 'Details', isFinal: false),
 
           // Connector line 1 (Completed Blue)
           Expanded(
@@ -332,10 +354,7 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
           ),
 
           // Step 2: Verify (Completed with Blue Check)
-          _buildStepItem(
-            label: 'Verify',
-            isFinal: false,
-          ),
+          _buildStepItem(label: 'Verify', isFinal: false),
 
           // Connector line 2 (Completed Blue)
           Expanded(
@@ -347,19 +366,13 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
           ),
 
           // Step 3: Role (Final Completed Step - Filled Blue Circle with White Check)
-          _buildStepItem(
-            label: 'Role',
-            isFinal: true,
-          ),
+          _buildStepItem(label: 'Role', isFinal: true),
         ],
       ),
     );
   }
 
-  Widget _buildStepItem({
-    required String label,
-    required bool isFinal,
-  }) {
+  Widget _buildStepItem({required String label, required bool isFinal}) {
     BoxDecoration decoration;
     Widget icon;
 
@@ -368,10 +381,7 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
       decoration = BoxDecoration(
         shape: BoxShape.circle,
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF397DBD),
-            Color(0xFF28669E),
-          ],
+          colors: [Color(0xFF397DBD), Color(0xFF28669E)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -383,20 +393,13 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
           ),
         ],
       );
-      icon = const Icon(
-        Icons.check_rounded,
-        size: 18.0,
-        color: Colors.white,
-      );
+      icon = const Icon(Icons.check_rounded, size: 18.0, color: Colors.white);
     } else {
       // Earlier completed steps: pale blue background with blue check
       decoration = BoxDecoration(
         shape: BoxShape.circle,
         color: const Color(0xFFE8F1FA),
-        border: Border.all(
-          color: const Color(0xFF28669E),
-          width: 1.5,
-        ),
+        border: Border.all(color: const Color(0xFF28669E), width: 1.5),
       );
       icon = const Icon(
         Icons.check_rounded,
@@ -579,10 +582,7 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
       height: 52.0,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF397DBD),
-            Color(0xFF28669E),
-          ],
+          colors: [Color(0xFF397DBD), Color(0xFF28669E)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -601,14 +601,17 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
           key: const Key('account_success_home_button'),
           onTap: _handleGoHome,
           borderRadius: BorderRadius.circular(999.0),
-          child: const Center(
+          child: Center(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Go to ARAN Home',
+                    !widget.isGenuineCreation &&
+                            widget.draft?.role == RegistrationRole.serviceProvider
+                        ? 'Go to Provider Dashboard'
+                        : 'Go to ARAN Home',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 17.0,

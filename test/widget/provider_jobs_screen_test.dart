@@ -34,7 +34,7 @@ void main() {
   setUp(() {
     BookingClock.reset();
     NewRequestsScreen.resetDemoState();
-    BookingRepository.resetDemoState();
+    BookingRepository.resetDemoState(includeGeneratedHistory: false);
     DemoQuoteStore.clear();
     DemoEarningsStore.reset();
     ProviderNotificationStore.resetDemoState();

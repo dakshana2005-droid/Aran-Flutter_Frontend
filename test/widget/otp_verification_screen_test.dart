@@ -5,7 +5,6 @@ import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/otp_verification_screen.dart';
-import 'package:aran/modules/aran/authentication/screens/phone_login_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 
 void main() {
@@ -304,23 +303,12 @@ void main() {
       );
     });
 
-    testWidgets('navigates via GoRouter routes cleanly', (tester) async {
+    testWidgets('obsolete AppRoutes.otpVerification redirects to LoginScreen', (tester) async {
       await tester.pumpWidget(buildRoutedApp());
       await tester.pumpAndSettle();
 
-      expect(find.byType(OtpVerificationScreen), findsOneWidget);
-
-      // Tap Email / Phone to go to LoginScreen
-      await tester.tap(find.text('Email / Phone'));
-      await tester.pumpAndSettle();
-
       expect(find.byType(LoginScreen), findsOneWidget);
-
-      // From LoginScreen go to PhoneLoginScreen
-      await tester.tap(find.text('Phone OTP'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(PhoneLoginScreen), findsOneWidget);
+      expect(find.byType(OtpVerificationScreen), findsNothing);
     });
 
     group('Responsive Viewport Overflow Tests', () {
