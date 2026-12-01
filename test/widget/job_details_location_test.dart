@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
@@ -63,7 +62,7 @@ void main() {
 
       // Approximate Service Area is displayed
       expect(find.text('Service Area'), findsOneWidget);
-      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Duplication Road, Kollupitiya'), findsOneWidget);
 
       // Customer Note is displayed
       expect(find.text('Customer Note'), findsOneWidget);
@@ -188,14 +187,15 @@ void main() {
       expect(find.byKey(const Key('customer_landmark')), findsOneWidget);
       expect(find.textContaining('Opposite Liberty Plaza'), findsOneWidget);
 
-      // Action buttons: Get Directions and Contact Customer
-      expect(find.byKey(const Key('get_directions_button')), findsOneWidget);
+      // Action buttons: Get Directions removed; Contact Customer & Chat with Customer retained
+      expect(find.byKey(const Key('get_directions_button')), findsNothing);
+      expect(find.text('Get Directions'), findsNothing);
       expect(find.byKey(const Key('contact_customer_button')), findsOneWidget);
-      expect(find.text('Get Directions'), findsOneWidget);
+      expect(find.byKey(const Key('chat_customer_button')), findsOneWidget);
       expect(find.text('Contact Customer'), findsOneWidget);
     });
 
-    testWidgets('Tapping Get Directions triggers directions handler gracefully',
+    testWidgets('Get Directions is removed and Contact / Chat actions render gracefully',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 1100);
       tester.view.devicePixelRatio = 1.0;
@@ -225,12 +225,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final directionsBtn = find.byKey(const Key('get_directions_button'));
-      expect(directionsBtn, findsOneWidget);
-
-      // Tap Get Directions - handles without crash
-      await tester.tap(directionsBtn);
-      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('get_directions_button')), findsNothing);
+      expect(find.text('Get Directions'), findsNothing);
+      expect(find.byKey(const Key('contact_customer_button')), findsOneWidget);
+      expect(find.byKey(const Key('chat_customer_button')), findsOneWidget);
     });
 
     testWidgets('Tapping Contact Customer opens contact modal with phone and call button',
@@ -421,17 +419,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final directionsBtn = find.byKey(const Key('get_directions_button'));
-      expect(directionsBtn, findsOneWidget);
-
-      await tester.tap(directionsBtn);
-      await tester.pump();
-
-      // Graceful error feedback snackbar is displayed
-      expect(
-        find.text('Customer service location details unavailable.'),
-        findsOneWidget,
-      );
+      // Missing coordinates/address renders safely without Get Directions
+      expect(find.byKey(const Key('get_directions_button')), findsNothing);
+      expect(find.byKey(const Key('customer_location_card')), findsOneWidget);
+      expect(find.byKey(const Key('customer_full_address')), findsOneWidget);
+      expect(find.byKey(const Key('contact_customer_button')), findsOneWidget);
+      expect(find.byKey(const Key('chat_customer_button')), findsOneWidget);
     });
   });
 
@@ -478,42 +471,19 @@ void main() {
       // Landmark label in Tamil
       expect(find.textContaining('அடையாளக் குறி'), findsOneWidget);
 
-      // Get Directions in Tamil
-      expect(find.text('திசைகளைப் பெறுங்கள்'), findsOneWidget);
+      // Get Directions in Tamil is removed
+      expect(find.text('திசைகளைப் பெறுங்கள்'), findsNothing);
 
       // Contact Customer in Tamil
       expect(find.text('வாடிக்கையாளரைத் தொடர்புகொள்ளவும்'), findsOneWidget);
     });
 
     testWidgets(
-        'Get Directions destination prioritizes verified authorized service address to match displayed address',
+        'Customer location card displays verified authorized service address without Get Directions',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 1100);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
-
-      String? launchedUrl;
-      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(
-        const MethodChannel('plugins.flutter.io/url_launcher'),
-        (MethodCall methodCall) async {
-          if (methodCall.method == 'launch') {
-            launchedUrl = (methodCall.arguments as Map<dynamic, dynamic>)['url'] as String?;
-            return true;
-          }
-          if (methodCall.method == 'canLaunch') {
-            return true;
-          }
-          return null;
-        },
-      );
-      addTearDown(() {
-        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-            .setMockMethodCallHandler(
-          const MethodChannel('plugins.flutter.io/url_launcher'),
-          null,
-        );
-      });
 
       // Tap Repair request with specific address and conflicting demo coordinates
       final tapRequest = NewRequestsScreen.mockRequests.firstWhere(
@@ -539,23 +509,10 @@ void main() {
         findsOneWidget,
       );
 
-      final directionsBtn = find.byKey(const Key('get_directions_button'));
-      expect(directionsBtn, findsOneWidget);
-
-      // Tap Get Directions and capture the launched URL
-      await tester.tap(directionsBtn);
-      await tester.pumpAndSettle();
-
-      expect(launchedUrl, isNotNull);
-      final launchedUri = Uri.parse(launchedUrl!);
-
-      // Assert destination query parameter matches the displayed full address
-      final destinationParam = launchedUri.queryParameters['destination'];
-      expect(destinationParam, equals(expectedAddress));
-
-      // Assert destination does NOT use the conflicting demo coordinates (6.9034, 79.8541)
-      expect(destinationParam, isNot(contains('6.9034')));
-      expect(destinationParam, isNot(contains('79.8541')));
+      expect(find.byKey(const Key('get_directions_button')), findsNothing);
+      expect(find.text('Get Directions'), findsNothing);
+      expect(find.byKey(const Key('contact_customer_button')), findsOneWidget);
+      expect(find.byKey(const Key('chat_customer_button')), findsOneWidget);
     });
   });
 }

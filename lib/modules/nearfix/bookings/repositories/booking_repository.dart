@@ -9,9 +9,35 @@ import '../models/booking_model.dart';
 import '../models/customer_chat.dart';
 import '../screens/new_requests_screen.dart';
 import '../utils/booking_schedule_utils.dart';
+import '../../earnings/services/demo_earnings_store.dart';
+import '../../home/screens/notifications_screen.dart';
 import '../../providers/models/transport_fee_model.dart';
 import '../../providers/repositories/transport_fee_repository.dart';
 import '../../quotations/models/demo_quote.dart';
+
+/// Simulated customer notification event prepared for future backend delivery.
+/// Frontend-only demonstration artifact; does NOT claim real push/SMS delivery.
+class SimulatedCustomerNotificationEvent {
+  final String id;
+  final String bookingId;
+  final String providerId;
+  final String type;
+  final String title;
+  final String message;
+  final DateTime timestamp;
+  final bool isSimulated;
+
+  const SimulatedCustomerNotificationEvent({
+    required this.id,
+    required this.bookingId,
+    required this.providerId,
+    required this.type,
+    required this.title,
+    required this.message,
+    required this.timestamp,
+    this.isSimulated = true,
+  });
+}
 
 /// Response types emitted when a provider response event occurs.
 enum BookingResponseType {
@@ -42,6 +68,34 @@ class BookingRepository {
     defaultValue: true,
   );
   static bool get isDemoMode => _demoMode;
+
+  /// Simulated customer notification events queued during frontend flows
+  /// (e.g. cancellation, arrival confirmation request, completion confirmation request).
+  static final List<SimulatedCustomerNotificationEvent> preparedCustomerEvents =
+      [];
+
+  static void _prepareCustomerEvent({
+    required String bookingId,
+    required String providerId,
+    required String type,
+    required String title,
+    required String message,
+  }) {
+    final eventId = 'sim_cust_${type}_${bookingId.trim().toLowerCase()}';
+    preparedCustomerEvents.removeWhere((e) => e.id == eventId);
+    preparedCustomerEvents.insert(
+      0,
+      SimulatedCustomerNotificationEvent(
+        id: eventId,
+        bookingId: bookingId,
+        providerId: providerId,
+        type: type,
+        title: title,
+        message: message,
+        timestamp: BookingClock.now(),
+      ),
+    );
+  }
 
   /// Global notifier incremented whenever bookings change in the repository.
   static final ValueNotifier<int> repositoryRevision = ValueNotifier<int>(0);
@@ -188,6 +242,30 @@ class BookingRepository {
     final slNow = getSriLankaNow();
     final today = DateTime(slNow.year, slNow.month, slNow.day, 10, 0);
     final yesterday = today.subtract(const Duration(days: 1));
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+    final pastDate1 = DateTime(slNow.year, slNow.month, slNow.day, 10, 0)
+        .subtract(const Duration(days: 2));
+    final pastMonth1 = months[pastDate1.month - 1];
+    final pastDate2 = DateTime(slNow.year, slNow.month, slNow.day, 11, 0)
+        .subtract(const Duration(days: 4));
+    final pastMonth2 = months[pastDate2.month - 1];
+    final pastDate3 = DateTime(slNow.year, slNow.month, slNow.day, 15, 0)
+        .subtract(const Duration(days: 5));
+    final pastMonth3 = months[pastDate3.month - 1];
+
     final List<BookingModel> seed = [
       // Demo bookings include pre-existing completed payment history.
       BookingModel(
@@ -197,13 +275,14 @@ class BookingRepository {
         providerAvatar: 'assets/images/nearfix/provider_avatar.png',
         serviceNames: const ['AC Service'],
         category: 'AC Repair',
-        location: 'Colombo, Sri Lanka',
+        location: 'Galle Road, Kollupitiya, Colombo 03',
         locationLabel: 'Home',
-        scheduledDate: today,
-        timeSlot: 'Today; 10:00 AM',
+        scheduledDate: pastDate1,
+        completionDateTime: pastDate1.add(const Duration(hours: 2)),
+        timeSlot: '${pastDate1.day} $pastMonth1 ${pastDate1.year}, 10:00 AM',
         status: BookingStatus.completed,
         requestStatus: BookingRequestStatus.accepted,
-        createdAt: yesterday,
+        createdAt: pastDate1.subtract(const Duration(days: 1)),
         estimatedTotal: 4800,
         approvedQuoteAmount: 4800,
         isQuoteApproved: true,
@@ -294,11 +373,12 @@ class BookingRepository {
         category: 'Carpentry',
         location: 'Jaffna, Sri Lanka',
         locationLabel: 'Home',
-        scheduledDate: yesterday,
-        timeSlot: 'Yesterday; 11:00 AM',
+        scheduledDate: pastDate2,
+        completionDateTime: pastDate2.add(const Duration(hours: 2)),
+        timeSlot: '${pastDate2.day} $pastMonth2 ${pastDate2.year}, 11:00 AM',
         status: BookingStatus.completed,
         requestStatus: BookingRequestStatus.accepted,
-        createdAt: yesterday.subtract(const Duration(days: 1)),
+        createdAt: pastDate2.subtract(const Duration(days: 1)),
         estimatedTotal: 7200,
         approvedQuoteAmount: 7200,
         isQuoteApproved: true,
@@ -327,12 +407,12 @@ class BookingRepository {
         category: 'Gardening',
         location: 'Galle, Sri Lanka',
         locationLabel: 'Home',
-        scheduledDate: yesterday,
-        timeSlot: 'Yesterday; 03:00 PM',
+        scheduledDate: pastDate3,
+        cancellationDateTime: pastDate3.add(const Duration(hours: 1)),
+        timeSlot: '${pastDate3.day} $pastMonth3 ${pastDate3.year}, 03:00 PM',
         status: BookingStatus.cancelled,
         requestStatus: BookingRequestStatus.cancelled,
-        createdAt: yesterday.subtract(const Duration(days: 2)),
-        cancellationDateTime: yesterday,
+        createdAt: pastDate3.subtract(const Duration(days: 2)),
         cancelledBy: 'Customer',
         cancellationReason: 'Customer requested reschedule due to conflict',
         estimatedTotal: 3500,
@@ -346,8 +426,8 @@ class BookingRepository {
         landmark: 'Near Galle Lighthouse',
         latitude: 6.0270,
         longitude: 80.2170,
-        customerName: 'Anura De Silva',
-        customerPhone: '+94 72 333 2211',
+        customerName: 'S. K. Perera',
+        customerPhone: '+94 71 555 4433',
         isContactAuthorized: false,
         isLocationAuthorized: false,
       ),
@@ -357,25 +437,131 @@ class BookingRepository {
     // Generate 120 completed demo bookings for the demo provider (ravi_ac_01)
     const int completedCount = 120;
     const int cancelledCount = 5;
-    final List<String> serviceCategories = ['Electrical', 'Plumbing', 'Vehicle Service', 'AC Repair', 'Painting', 'Appliance Repair', 'Cleaning Service', 'Pest Control', 'Locksmith'];
-    const Map<String, String> categoryServiceName = {
-      'Electrical': 'Electrical Repair',
-      'Plumbing': 'Plumbing Repair',
-      'Vehicle Service': 'Vehicle Service',
-      'AC Repair': 'AC Service',
-      'Painting': 'House Painting',
-      'Appliance Repair': 'Appliance Repair',
-      'Cleaning Service': 'Home Cleaning',
-      'Pest Control': 'Pest Control',
-      'Locksmith': 'Lock Repair',
-    };
-    final random = math.Random(0); // deterministic seed
+
+    final List<Map<String, String>> providerServices = const [
+      // 1. Plumbing
+      {'service': 'Tap Replacement', 'category': 'Plumbing'},
+      // 2. Electrical
+      {'service': 'Lighting Setup', 'category': 'Electrical'},
+      // 3. AC Repair
+      {'service': 'Dust Cleaning', 'category': 'AC Repair'},
+      // 4. Appliance Repair
+      {'service': 'Washing Machine Repair', 'category': 'Appliance Repair'},
+      // 5. Carpentry
+      {'service': 'Furniture Assembly', 'category': 'Carpentry'},
+      // 6. Painting
+      {'service': 'House Painting', 'category': 'Painting'},
+      // 7. Plumbing
+      {'service': 'Pipe Repair', 'category': 'Plumbing'},
+      // 8. Electrical
+      {'service': 'Circuit Breaker', 'category': 'Electrical'},
+      // 9. AC Repair
+      {'service': 'Gas Refilling', 'category': 'AC Repair'},
+      // 10. Appliance Repair
+      {'service': 'Refrigerator Repair', 'category': 'Appliance Repair'},
+      // 11. Plumbing
+      {'service': 'Drain Cleaning', 'category': 'Plumbing'},
+      // 12. Electrical
+      {'service': 'Wiring Repair', 'category': 'Electrical'},
+    ];
+
+    const List<_DemoColomboAddress> colomboAddresses = [
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 42',
+        locationLabel: 'Duplication Road, Kollupitiya, Colombo 03',
+        landmark: 'Near Liberty Plaza',
+        latitude: 6.9035,
+        longitude: 79.8512,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 18',
+        locationLabel: 'Galle Road, Bambalapitiya, Colombo 04',
+        landmark: 'Near Majestic City',
+        latitude: 6.8923,
+        longitude: 79.8562,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 75',
+        locationLabel: 'Havelock Road, Colombo 05',
+        landmark: 'Near Havelock City Mall',
+        latitude: 6.8795,
+        longitude: 79.8660,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 29',
+        locationLabel: 'Station Road, Wellawatte, Colombo 06',
+        landmark: 'Near Wellawatte Railway Station',
+        latitude: 6.8743,
+        longitude: 79.8601,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 14',
+        locationLabel: 'Flower Road, Colombo 07',
+        landmark: 'Near Cinnamon Gardens',
+        latitude: 6.9080,
+        longitude: 79.8630,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 112',
+        locationLabel: 'Baseline Road, Borella, Colombo 08',
+        landmark: 'Near Borella Junction',
+        latitude: 6.9147,
+        longitude: 79.8778,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 34',
+        locationLabel: 'Elvitigala Mawatha, Narahenpita',
+        landmark: 'Near Asiri Surgical Hospital',
+        latitude: 6.8967,
+        longitude: 79.8789,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 15',
+        locationLabel: 'High Level Road, Kirulapone',
+        landmark: 'Near Kirulapone Market',
+        latitude: 6.8781,
+        longitude: 79.8767,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 63',
+        locationLabel: 'Hill Street, Dehiwala',
+        landmark: 'Near Dehiwala Zoo Junction',
+        latitude: 6.8511,
+        longitude: 79.8659,
+      ),
+      _DemoColomboAddress(
+        houseAndStreet: 'No. 22',
+        locationLabel: 'Galle Road, Mount Lavinia',
+        landmark: 'Near Mount Lavinia Hotel',
+        latitude: 6.8378,
+        longitude: 79.8647,
+      ),
+    ];
+
     final List<BookingModel> generated = [];
     for (int i = 0; i < completedCount; i++) {
-      final daysAgo = random.nextInt(365) + 1; // 1..365 days ago
-      final scheduled = DateTime(slNow.year, slNow.month, slNow.day).subtract(Duration(days: daysAgo));
-      final category = serviceCategories[i % serviceCategories.length];
-      final serviceName = categoryServiceName[category] ?? category;
+      final dayOffset = 2 + (i ~/ 2);
+      final isSecondJobOfDay = (i % 2 == 1);
+      final int startHour = isSecondJobOfDay ? 9 : (i % 4 == 0 ? 13 : 16);
+      final int startMinute = 30;
+      final scheduled = DateTime(
+        slNow.year,
+        slNow.month,
+        slNow.day,
+        startHour,
+        startMinute,
+      ).subtract(Duration(days: dayOffset));
+      final serviceInfo = providerServices[i % providerServices.length];
+      final serviceName = serviceInfo['service']!;
+      final category = serviceInfo['category']!;
+      final addr = colomboAddresses[i % colomboAddresses.length];
+      final monthName = months[scheduled.month - 1];
+      final ampm = startHour >= 12 ? 'PM' : 'AM';
+      final displayHourNum =
+          startHour == 0 ? 12 : (startHour > 12 ? startHour - 12 : startHour);
+      final displayHour = displayHourNum.toString().padLeft(2, '0');
+      final timeStr = '$displayHour:30 $ampm';
+
       generated.add(
         BookingModel(
           id: 'NF-HIST-COMP-${i.toString().padLeft(3, '0')}',
@@ -384,13 +570,14 @@ class BookingRepository {
           providerAvatar: 'assets/images/nearfix/provider_avatar.png',
           serviceNames: [serviceName],
           category: category,
-          location: 'Colombo, Sri Lanka',
+          location: addr.locationLabel,
           locationLabel: 'Home',
           scheduledDate: scheduled,
-          timeSlot: '${scheduled.day}/${scheduled.month}/${scheduled.year}',
+          completionDateTime: scheduled.add(const Duration(hours: 2)),
+          timeSlot: '${scheduled.day} $monthName ${scheduled.year}, $timeStr',
           status: BookingStatus.completed,
           requestStatus: BookingRequestStatus.accepted,
-          createdAt: scheduled.subtract(const Duration(days: 1)),
+          createdAt: scheduled.subtract(const Duration(days: 1, hours: 2)),
           estimatedTotal: 5000,
           approvedQuoteAmount: 5000,
           isQuoteApproved: true,
@@ -401,10 +588,10 @@ class BookingRepository {
           billReference: '#INV-HIST-COMP-${i.toString().padLeft(3, '0')}',
           isSimulated: true,
           hasShownResponsePopup: true,
-          fullAddress: 'No. 10, Main St, Colombo, Sri Lanka',
-          landmark: 'Near City Hall',
-          latitude: 6.9271,
-          longitude: 79.8612,
+          fullAddress: addr.fullAddress,
+          landmark: addr.landmark,
+          latitude: addr.latitude,
+          longitude: addr.longitude,
           customerName: 'Demo Customer ${i + 1}',
           customerPhone: '+94 70 ${i % 1000}'.padLeft(10, '0'),
           isContactAuthorized: true,
@@ -414,10 +601,15 @@ class BookingRepository {
     }
     // Generate 5 cancelled demo bookings for the same provider
     for (int i = 0; i < cancelledCount; i++) {
-      final daysAgo = random.nextInt(365) + 1;
-      final scheduled = DateTime(slNow.year, slNow.month, slNow.day).subtract(Duration(days: daysAgo));
-      final category = serviceCategories[i % serviceCategories.length];
-      final serviceName = categoryServiceName[category] ?? category;
+      final daysAgo = 5 + (i * 7); // 5, 12, 19, 26, 33 days ago
+      final scheduled = DateTime(slNow.year, slNow.month, slNow.day, 14, 0)
+          .subtract(Duration(days: daysAgo));
+      final cancellation = scheduled.subtract(const Duration(hours: 3));
+      final serviceInfo = providerServices[(i + 4) % providerServices.length];
+      final serviceName = serviceInfo['service']!;
+      final category = serviceInfo['category']!;
+      final addr = colomboAddresses[(i + 5) % colomboAddresses.length];
+      final monthName = months[scheduled.month - 1];
       generated.add(
         BookingModel(
           id: 'NF-HIST-CANC-${i.toString().padLeft(3, '0')}',
@@ -426,10 +618,11 @@ class BookingRepository {
           providerAvatar: 'assets/images/nearfix/provider_avatar.png',
           serviceNames: [serviceName],
           category: category,
-          location: 'Colombo, Sri Lanka',
+          location: addr.locationLabel,
           locationLabel: 'Home',
           scheduledDate: scheduled,
-          timeSlot: '${scheduled.day}/${scheduled.month}/${scheduled.year}',
+          cancellationDateTime: cancellation,
+          timeSlot: '${scheduled.day} $monthName ${scheduled.year}, 02:00 PM',
           status: BookingStatus.cancelled,
           requestStatus: BookingRequestStatus.declined,
           createdAt: scheduled.subtract(const Duration(days: 1)),
@@ -443,14 +636,16 @@ class BookingRepository {
           billReference: '',
           isSimulated: true,
           hasShownResponsePopup: true,
-          fullAddress: 'No. 10, Main St, Colombo, Sri Lanka',
-          landmark: 'Near City Hall',
-          latitude: 6.9271,
-          longitude: 79.8612,
+          fullAddress: addr.fullAddress,
+          landmark: addr.landmark,
+          latitude: addr.latitude,
+          longitude: addr.longitude,
           customerName: 'Demo Customer Cancel ${i + 1}',
           customerPhone: '+94 70 ${i % 1000}'.padLeft(10, '0'),
-          isContactAuthorized: true,
-          isLocationAuthorized: true,
+          cancelledBy: 'Customer',
+          cancellationReason: 'Customer requested cancellation',
+          isContactAuthorized: false,
+          isLocationAuthorized: false,
         ),
       );
     }
@@ -697,6 +892,7 @@ class BookingRepository {
       status: BookingStatus.confirmed,
       serviceProgress: 'Provider Confirmed',
       providerResponseTimestamp: now,
+      acceptanceTimestamp: b.acceptanceTimestamp ?? now,
       isQuoteApproved: false, // Provider acceptance ALONE does not approve quote!
       hasSavedBill: false,
       clearBillReference: true,
@@ -1026,6 +1222,9 @@ class BookingRepository {
         clearApprovedQuoteAmount: !wasAccepted,
         hasSavedBill: wasAccepted && !b.hasUnconfirmedPaidLabel && b.hasSavedBill,
         clearBillReference: !wasAccepted || b.hasUnconfirmedPaidLabel,
+        cancellationPendingType: CancellationPendingType.none,
+        isLocationAuthorized: wasAccepted ? false : b.isLocationAuthorized,
+        isContactAuthorized: wasAccepted ? false : b.isContactAuthorized,
       );
       _saveToStorage();
       _notify();
@@ -1036,7 +1235,7 @@ class BookingRepository {
 
   /// Returns the current DateTime in Sri Lanka Standard Time (UTC+05:30).
   static DateTime getSriLankaNow([DateTime? referenceDate]) {
-    final now = referenceDate ?? DateTime.now();
+    final now = referenceDate ?? BookingClock.now();
     final utc = now.isUtc ? now : now.toUtc();
     return utc.add(const Duration(hours: 5, minutes: 30));
   }
@@ -1155,14 +1354,17 @@ class BookingRepository {
           b.providerId != providerId) {
         return false;
       }
-      if (b.status != BookingStatus.confirmed) {
+      if (b.status != BookingStatus.confirmed || b.isCancellationPending) {
         return false;
       }
       if (!b.isQuoteApproved) {
         return false;
       }
+      final now = BookingClock.now();
       _bookings[idx] = b.copyWith(
         status: BookingStatus.inProgress,
+        arrivalConfirmationStatus: ArrivalConfirmationStatus.confirmed,
+        jobStartTimestamp: b.jobStartTimestamp ?? now,
         serviceProgress: 'Work in Progress',
       );
       _saveToStorage();
@@ -1189,7 +1391,7 @@ class BookingRepository {
           b.providerId != providerId) {
         return false;
       }
-      if (b.status != BookingStatus.inProgress) {
+      if (b.status != BookingStatus.inProgress || b.isCancellationPending) {
         return false;
       }
       // Quotation must be approved before job can be completed
@@ -1201,6 +1403,7 @@ class BookingRepository {
       }
       _bookings[idx] = b.copyWith(
         status: BookingStatus.completed,
+        completionConfirmationStatus: CompletionConfirmationStatus.confirmed,
         isWorkFinished: true,
         serviceProgress: 'Completed',
         completionDateTime: BookingClock.now(),
@@ -1214,6 +1417,491 @@ class BookingRepository {
       return true;
     }
     return false;
+  }
+
+  /// Valid reasons allowed for the "Provide Valid Reason" late cancellation path.
+  static const List<String> validCancellationReasons = [
+    'Medical Emergency',
+    'Family Emergency',
+    'Vehicle Breakdown',
+    'Equipment Failure',
+    'Accident / Unexpected Emergency',
+    'Other',
+  ];
+
+  /// Direct cancellation by the provider within 2 hours of acceptance.
+  /// Rejects cancellation if the 2-hour window has expired, if a pending
+  /// cancellation exists, or if the job has already started/completed/cancelled.
+  static bool cancelBookingDirectly(
+    String id, {
+    String? providerId,
+    DateTime? now,
+  }) {
+    _ensureLoaded();
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+    if (providerId != null &&
+        providerId.isNotEmpty &&
+        b.providerId != providerId) {
+      return false;
+    }
+    final currentTime = now ?? BookingClock.now();
+    if (!b.canCancelDirectly(currentTime)) {
+      return false;
+    }
+
+    _bookings[idx] = b.copyWith(
+      status: BookingStatus.cancelled,
+      requestStatus: BookingRequestStatus.accepted,
+      cancellationDateTime: currentTime,
+      cancelledBy: 'Provider',
+      cancellationMethod: CancellationMethod.directWithinTwoHours,
+      cancellationPendingType: CancellationPendingType.none,
+      cancellationReason:
+          'Cancelled directly by provider within 2-hour cancellation period.',
+      isWorkFinished: false,
+      isLocationAuthorized: false,
+      isContactAuthorized: false,
+      hasShownResponsePopup: true,
+    );
+    _prepareCustomerEvent(
+      bookingId: b.id,
+      providerId: b.providerId,
+      type: 'cancellation',
+      title: 'Booking Cancelled (Simulated)',
+      message:
+          'Provider cancelled booking #${b.id} within the 2-hour direct cancellation window.',
+    );
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Submits a cancellation request requiring Admin permission after 2 hours.
+  /// Keeps the booking active until an authorized Admin decision is received.
+  static bool submitAdminCancellationRequest(
+    String id, {
+    required String explanation,
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final trimmed = explanation.trim();
+    if (trimmed.length < 5) return false;
+
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+    if (providerId != null &&
+        providerId.isNotEmpty &&
+        b.providerId != providerId) {
+      return false;
+    }
+    if (b.status != BookingStatus.confirmed ||
+        b.isCancellationPending ||
+        b.isAwaitingArrivalConfirmation) {
+      return false;
+    }
+
+    _bookings[idx] = b.copyWith(
+      cancellationPendingType: CancellationPendingType.adminPermission,
+      cancellationExplanation: trimmed,
+      clearCancellationRejectionReason: true,
+    );
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Submits a valid-reason late cancellation for validation.
+  /// Keeps the booking active until an authorized validation response is received.
+  static bool submitValidReasonCancellation(
+    String id, {
+    required String reasonCategory,
+    required String explanation,
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final trimmedCategory = reasonCategory.trim();
+    final trimmedExplanation = explanation.trim();
+    if (!validCancellationReasons.contains(trimmedCategory) ||
+        trimmedExplanation.length < 5) {
+      return false;
+    }
+
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+    if (providerId != null &&
+        providerId.isNotEmpty &&
+        b.providerId != providerId) {
+      return false;
+    }
+    if (b.status != BookingStatus.confirmed ||
+        b.isCancellationPending ||
+        b.isAwaitingArrivalConfirmation) {
+      return false;
+    }
+
+    _bookings[idx] = b.copyWith(
+      cancellationPendingType: CancellationPendingType.validReason,
+      selectedValidReasonCategory: trimmedCategory,
+      cancellationExplanation: trimmedExplanation,
+      clearCancellationRejectionReason: true,
+    );
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Processes an authorized (or simulated demo) Admin permission / Valid Reason
+  /// cancellation decision.
+  static bool simulateCancellationDecision(
+    String id, {
+    required bool approved,
+    String? rejectionReason,
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+    if (providerId != null &&
+        providerId.isNotEmpty &&
+        b.providerId != providerId) {
+      return false;
+    }
+    if (b.status != BookingStatus.confirmed || !b.isCancellationPending) {
+      return false;
+    }
+
+    final pendingType = b.cancellationPendingType;
+    final now = BookingClock.now();
+    final serviceName =
+        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+
+    if (approved) {
+      final method = pendingType == CancellationPendingType.adminPermission
+          ? CancellationMethod.adminPermission
+          : CancellationMethod.validReason;
+      final reasonText = pendingType == CancellationPendingType.adminPermission
+          ? (b.cancellationExplanation ?? 'Cancelled with Admin permission.')
+          : '${b.selectedValidReasonCategory ?? 'Valid Reason'}: ${b.cancellationExplanation ?? ''}'
+              .trim();
+
+      _bookings[idx] = b.copyWith(
+        status: BookingStatus.cancelled,
+        requestStatus: BookingRequestStatus.accepted,
+        cancellationDateTime: now,
+        cancelledBy: 'Provider',
+        cancellationMethod: method,
+        cancellationPendingType: CancellationPendingType.none,
+        cancellationReason: reasonText,
+        isWorkFinished: false,
+        isLocationAuthorized: false,
+        isContactAuthorized: false,
+        hasShownResponsePopup: true,
+        clearCancellationRejectionReason: true,
+      );
+      _prepareCustomerEvent(
+        bookingId: b.id,
+        providerId: b.providerId,
+        type: 'cancellation',
+        title: 'Booking Cancelled (Simulated)',
+        message:
+            'Your $serviceName booking (#${b.id}) has been cancelled.',
+      );
+      final title = pendingType == CancellationPendingType.adminPermission
+          ? 'Cancellation Approved'
+          : 'Valid Reason Accepted';
+      final notifKey = pendingType == CancellationPendingType.adminPermission
+          ? 'canc_approved'
+          : 'reason_accepted';
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'notif_${notifKey}_${b.id}',
+        title: title,
+        sender: 'NearFix Operations',
+        message: '$title for $serviceName (#${b.id}). Commission: LKR 0.',
+        category: ProviderNotificationCategory.bookings,
+        providerId: b.providerId,
+        timestamp: now,
+        bookingId: b.id,
+      );
+    } else {
+      final defaultReject =
+          pendingType == CancellationPendingType.adminPermission
+              ? 'Admin did not approve the cancellation request.'
+              : 'Provided valid reason could not be verified.';
+      final reason = (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+          ? rejectionReason.trim()
+          : defaultReject;
+
+      _bookings[idx] = b.copyWith(
+        cancellationPendingType: CancellationPendingType.none,
+        cancellationRejectionReason: reason,
+      );
+      final title = pendingType == CancellationPendingType.adminPermission
+          ? 'Cancellation Rejected'
+          : 'Valid Reason Rejected';
+      final notifKey = pendingType == CancellationPendingType.adminPermission
+          ? 'canc_rejected'
+          : 'reason_rejected';
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'notif_${notifKey}_${b.id}_${now.millisecondsSinceEpoch}',
+        title: title,
+        sender: 'NearFix Operations',
+        message: '$title for $serviceName (#${b.id}): $reason',
+        category: ProviderNotificationCategory.bookings,
+        providerId: b.providerId,
+        timestamp: now,
+        bookingId: b.id,
+      );
+    }
+
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Submits an arrival confirmation request to the customer without starting the job yet.
+  static bool requestArrivalConfirmation(
+    String id, {
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+    if (providerId != null &&
+        providerId.isNotEmpty &&
+        b.providerId != providerId) {
+      return false;
+    }
+    if (!b.canRequestArrival) return false;
+
+    final now = BookingClock.now();
+    final serviceName =
+        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+
+    _bookings[idx] = b.copyWith(
+      arrivalConfirmationStatus: ArrivalConfirmationStatus.awaitingCustomer,
+      arrivalRequestedAt: now,
+      clearArrivalRejectionMessage: true,
+    );
+    _prepareCustomerEvent(
+      bookingId: b.id,
+      providerId: b.providerId,
+      type: 'arrival_confirmation_request',
+      title: 'Confirm Provider Arrival (Simulated)',
+      message:
+          'Provider has arrived for $serviceName (#${b.id}). Please confirm arrival.',
+    );
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Processes an authorized (or simulated demo) customer arrival confirmation.
+  /// Only confirmed arrival moves the booking to `BookingStatus.inProgress`.
+  static bool simulateCustomerArrivalConfirmation(
+    String id, {
+    required bool confirmed,
+    String? rejectionReason,
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+    if (providerId != null &&
+        providerId.isNotEmpty &&
+        b.providerId != providerId) {
+      return false;
+    }
+    if (!b.isAwaitingArrivalConfirmation || b.isCancellationPending) {
+      return false;
+    }
+
+    final now = BookingClock.now();
+    final serviceName =
+        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+
+    if (confirmed) {
+      _bookings[idx] = b.copyWith(
+        status: BookingStatus.inProgress,
+        arrivalConfirmationStatus: ArrivalConfirmationStatus.confirmed,
+        jobStartTimestamp: now,
+        serviceProgress: 'Work in Progress',
+        clearArrivalRejectionMessage: true,
+      );
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'notif_arrival_confirmed_${b.id}',
+        title: 'Customer Confirmed Arrival',
+        sender: b.customerName ?? 'Customer',
+        message:
+            'Arrival confirmed for $serviceName (#${b.id}). Job is now In Progress.',
+        category: ProviderNotificationCategory.bookings,
+        providerId: b.providerId,
+        timestamp: now,
+        bookingId: b.id,
+      );
+    } else {
+      final reason = (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+          ? rejectionReason.trim()
+          : 'Customer indicated you have not arrived at the service location yet.';
+      _bookings[idx] = b.copyWith(
+        arrivalConfirmationStatus: ArrivalConfirmationStatus.rejected,
+        arrivalRejectionMessage: reason,
+      );
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'notif_arrival_rejected_${b.id}_${now.millisecondsSinceEpoch}',
+        title: 'Customer Has Not Confirmed Arrival',
+        sender: b.customerName ?? 'Customer',
+        message: '$serviceName (#${b.id}): $reason',
+        category: ProviderNotificationCategory.bookings,
+        providerId: b.providerId,
+        timestamp: now,
+        bookingId: b.id,
+      );
+    }
+
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Submits a service completion confirmation request without closing the job or creating earnings yet.
+  static bool requestCompletionConfirmation(
+    String id, {
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+    if (providerId != null &&
+        providerId.isNotEmpty &&
+        b.providerId != providerId) {
+      return false;
+    }
+    if (!b.canRequestCompletion || !b.isQuoteApproved) return false;
+
+    final now = BookingClock.now();
+    final serviceName =
+        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+
+    _bookings[idx] = b.copyWith(
+      completionConfirmationStatus:
+          CompletionConfirmationStatus.awaitingCustomer,
+      completionRequestedAt: now,
+      clearCompletionRejectionMessage: true,
+    );
+    _prepareCustomerEvent(
+      bookingId: b.id,
+      providerId: b.providerId,
+      type: 'completion_confirmation_request',
+      title: 'Confirm Service Completion (Simulated)',
+      message:
+          'Provider marked $serviceName (#${b.id}) finished. Please confirm completion.',
+    );
+    _saveToStorage();
+    _notify();
+    return true;
+  }
+
+  /// Processes an authorized (or simulated demo) customer completion confirmation.
+  /// Only confirmed completion sets `BookingStatus.completed`, records pending
+  /// payment in `DemoEarningsStore`, and releases the active booking restriction.
+  static bool simulateCustomerCompletionConfirmation(
+    String id, {
+    required bool confirmed,
+    String? rejectionReason,
+    String? providerId,
+  }) {
+    _ensureLoaded();
+    final idx = _bookings.indexWhere((b) => b.id == id);
+    if (idx == -1) return false;
+    final b = _bookings[idx];
+    if (providerId != null &&
+        providerId.isNotEmpty &&
+        b.providerId != providerId) {
+      return false;
+    }
+    if (!b.isAwaitingCompletionConfirmation ||
+        !b.isQuoteApproved ||
+        b.isCancellationPending) {
+      return false;
+    }
+
+    final now = BookingClock.now();
+    final serviceName =
+        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+
+    if (confirmed) {
+      final updated = b.copyWith(
+        status: BookingStatus.completed,
+        completionConfirmationStatus: CompletionConfirmationStatus.confirmed,
+        isWorkFinished: true,
+        serviceProgress: 'Completed',
+        completionDateTime: now,
+        paymentStatus: 'Payment Pending',
+        clearCompletionRejectionMessage: true,
+      );
+      _bookings[idx] = updated;
+      DemoEarningsStore.recordCompletedService(updated);
+      final totalCharge = (updated.serviceCharge ?? 0) +
+          (updated.transportFee ?? 0);
+      final effectiveTotal = totalCharge > 0
+          ? totalCharge
+          : (updated.approvedQuoteAmount ?? updated.estimatedTotal);
+
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'notif_comp_confirmed_${b.id}',
+        title: 'Service Completion Confirmed',
+        sender: b.customerName ?? 'Customer',
+        message:
+            'Customer confirmed completion of $serviceName (#${b.id}).',
+        category: ProviderNotificationCategory.bookings,
+        providerId: b.providerId,
+        timestamp: now,
+        bookingId: b.id,
+      );
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'notif_pay_pend_${b.id}',
+        title: 'Customer Payment Pending',
+        sender: 'Billing System',
+        message:
+            'Payment of LKR ${effectiveTotal.round()} is pending for $serviceName (#${b.id}).',
+        category: ProviderNotificationCategory.payments,
+        providerId: b.providerId,
+        timestamp: now,
+        bookingId: b.id,
+        earningsRecordId: b.id,
+        targetRoute: 'pending_payments',
+      );
+    } else {
+      final reason = (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+          ? rejectionReason.trim()
+          : 'Customer indicated the requested service is not completed yet.';
+      _bookings[idx] = b.copyWith(
+        completionConfirmationStatus: CompletionConfirmationStatus.rejected,
+        completionRejectionMessage: reason,
+      );
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'notif_comp_rejected_${b.id}_${now.millisecondsSinceEpoch}',
+        title: 'Service Completion Not Confirmed',
+        sender: b.customerName ?? 'Customer',
+        message: '$serviceName (#${b.id}): $reason',
+        category: ProviderNotificationCategory.bookings,
+        providerId: b.providerId,
+        timestamp: now,
+        bookingId: b.id,
+      );
+    }
+
+    _saveToStorage();
+    _notify();
+    return true;
   }
 
   /// Records a successful explicit local demo payment against the latest booking.
@@ -1258,6 +1946,7 @@ class BookingRepository {
     }
     final completed = booking.copyWith(
       status: BookingStatus.completed,
+      completionConfirmationStatus: CompletionConfirmationStatus.confirmed,
       completionDateTime: BookingClock.now(),
       customerId: booking.customerId ?? CustomerChatSession.id,
       customerCompletionNotes: notes.trim(),
@@ -1334,6 +2023,7 @@ class BookingRepository {
             'Provider ${existing.providerId} already has an active booking. '
             'Complete or cancel it before accepting another request.');
       }
+      final now = BookingClock.now();
       if (existing.isAwaitingAcceptance) {
         if (!simulateProviderAcceptance(existing.id)) {
           throw StateError(
@@ -1348,6 +2038,8 @@ class BookingRepository {
         status: BookingStatus.confirmed,
         isQuoteApproved: existing.isQuoteApproved,
         clearApprovedQuoteAmount: !existing.isQuoteApproved,
+        acceptanceTimestamp: existing.acceptanceTimestamp ?? now,
+        providerResponseTimestamp: existing.providerResponseTimestamp ?? now,
       );
       _bookings[existingIdx] = updated;
       _saveToStorage();
@@ -1389,6 +2081,7 @@ class BookingRepository {
     final num computedEstimatedTotal =
         (agreedServiceCharge ?? 0) + (agreedTransportFee ?? 0);
 
+    final now = BookingClock.now();
     final newBooking = BookingModel(
       id: effectiveId,
       providerId: assignedProviderId,
@@ -1396,12 +2089,14 @@ class BookingRepository {
       providerAvatar: 'assets/images/nearfix/provider_avatar.png',
       serviceNames: [request.title],
       category: request.service,
-      location: request.location.split(' - ').first.trim(),
+      location: request.location.split(RegExp(r'\s*[-—]\s*')).first.trim(),
       locationLabel: 'Home',
       scheduledDate: scheduledDate,
       timeSlot: request.time,
       status: BookingStatus.confirmed,
-      createdAt: DateTime.now(),
+      createdAt: now,
+      acceptanceTimestamp: now,
+      providerResponseTimestamp: now,
       estimatedTotal: computedEstimatedTotal,
       serviceCharge: agreedServiceCharge,
       transportFee: agreedTransportFee,
@@ -1409,8 +2104,8 @@ class BookingRepository {
       isWorkFinished: false,
       isSimulated: true,
       fullAddress: request.fullAddress ??
-          (request.location.contains('-')
-              ? 'No. 24, ${request.location.split('-').first.trim()}, Sri Lanka'
+          ((request.location.contains('-') || request.location.contains('—'))
+              ? 'No. 24, ${request.location.split(RegExp(r'[-—]')).first.trim()}, Sri Lanka'
               : 'No. 24, ${request.location.trim()}'),
       landmark: request.landmark,
       latitude: request.latitude,
@@ -1440,6 +2135,7 @@ class BookingRepository {
     _bookings.addAll(
       _initialDemoBookings(includeGeneratedHistory: includeGeneratedHistory),
     );
+    preparedCustomerEvents.clear();
     _hasLoadedFromStorage = true;
     _saveToStorage();
     _notify();
@@ -1448,9 +2144,28 @@ class BookingRepository {
   /// Clears in-memory and persisted bookings (for testing/reset).
   static void clear() {
     _bookings.clear();
+    preparedCustomerEvents.clear();
     LocalBookingStorage.clear();
     _scheduleNextExpiry();
     _hasLoadedFromStorage = true;
     _notify();
   }
+}
+
+class _DemoColomboAddress {
+  final String houseAndStreet;
+  final String locationLabel;
+  final String landmark;
+  final double latitude;
+  final double longitude;
+
+  const _DemoColomboAddress({
+    required this.houseAndStreet,
+    required this.locationLabel,
+    required this.landmark,
+    required this.latitude,
+    required this.longitude,
+  });
+
+  String get fullAddress => '$houseAndStreet, $locationLabel';
 }

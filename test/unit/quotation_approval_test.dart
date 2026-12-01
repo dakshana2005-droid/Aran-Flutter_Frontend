@@ -3,10 +3,12 @@ import 'package:aran/core/storage/local_booking_storage.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
+import 'package:aran/modules/nearfix/bookings/utils/booking_schedule_utils.dart';
 import 'package:aran/modules/nearfix/earnings/models/earnings_models.dart';
 import 'package:aran/modules/nearfix/earnings/services/demo_earnings_store.dart';
 import 'package:aran/modules/nearfix/earnings/services/olympus_commission_calculator.dart';
 import 'package:aran/modules/nearfix/home/screens/availability_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/notifications_screen.dart';
 import 'package:aran/modules/nearfix/providers/models/transport_fee_model.dart';
 import 'package:aran/modules/nearfix/providers/repositories/transport_fee_repository.dart';
 import 'package:aran/modules/nearfix/quotations/models/demo_quote.dart';
@@ -14,9 +16,18 @@ import 'package:aran/modules/nearfix/quotations/models/demo_quote.dart';
 void main() {
   setUp(() {
     TestWidgetsFlutterBinding.ensureInitialized();
+    BookingClock.reset();
+    DemoAvailabilityStore.emergencyPause = false;
     LocalBookingStorage.clear();
     BookingRepository.resetDemoState();
     DemoQuoteStore.clear();
+    DemoEarningsStore.reset();
+    ProviderNotificationStore.resetDemoState();
+  });
+
+  tearDown(() {
+    BookingClock.reset();
+    DemoAvailabilityStore.emergencyPause = false;
   });
 
   group('Quotation Approval Logic - Unit Tests', () {
@@ -735,9 +746,9 @@ void main() {
       expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isTrue);
       expect(BookingRepository.activeBookingCountForProvider('ravi_ac_01'), 1);
       expect(booking.serviceCharge, 3500);
-      // ravi_ac_01 default distanceBased: 250 + 2.3 * 60 = 388.0
-      expect(booking.transportFee, closeTo(388.0, 0.01));
-      expect(booking.estimatedTotal, closeTo(3888.0, 0.01));
+      // ravi_ac_01 default distanceBased: 2.3 * 60 = 138.0 (excludes base fee)
+      expect(booking.transportFee, closeTo(138.0, 0.01));
+      expect(booking.estimatedTotal, closeTo(3638.0, 0.01));
     });
 
     test('3. Second same-day and future-date requests are blocked while active booking exists', () {
@@ -854,9 +865,448 @@ void main() {
       expect(DemoEarningsStore.findById(completed.id)!.totalCommissionAssessed,
           350.0);
       expect(record.laborAmount, 3500.0);
-      expect(record.materialsAmount, closeTo(388.0, 0.01));
+      expect(record.materialsAmount, closeTo(138.0, 0.01));
       // Commission is calculated only on laborAmount (10% of 3500 = 350), not transport
       expect(OlympusCommissionCalculator.calculate(record.laborAmount).totalCommission, 350.0);
+    });
+  });
+
+  group('NearFix Provider Complete Lifecycle - Unit Tests', () {
+    test('9. Acceptance timestamp persists 2-hour direct cancellation boundary (< 2h allowed, >= 2h blocked)', () {
+      final acceptAt = DateTime(2026, 12, 1, 9, 0);
+      BookingClock.setCustomTime(acceptAt);
+
+      final req = NewRequestsScreen.mockRequests.first;
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+
+      expect(booking.acceptanceTimestamp, acceptAt);
+      expect(booking.directCancellationDeadline, DateTime(2026, 12, 1, 11, 0));
+      expect(booking.canCancelDirectly(DateTime(2026, 12, 1, 10, 59, 59)), isTrue);
+      expect(booking.canCancelDirectly(DateTime(2026, 12, 1, 11, 0)), isFalse);
+      expect(booking.canCancelDirectly(DateTime(2026, 12, 1, 11, 0, 1)), isFalse);
+
+      // Exact boundary (>= 2 hours) rejects direct cancellation
+      BookingClock.setCustomTime(DateTime(2026, 12, 1, 11, 0));
+      expect(BookingRepository.cancelBookingDirectly(booking.id), isFalse);
+      expect(BookingRepository.getBookingById(booking.id)!.status, BookingStatus.confirmed);
+
+      // Inside 2 hours (< 2 hours) succeeds and records customer notification event
+      BookingClock.setCustomTime(DateTime(2026, 12, 1, 10, 45));
+      expect(BookingRepository.cancelBookingDirectly(booking.id), isTrue);
+
+      final cancelled = BookingRepository.getBookingById(booking.id)!;
+      expect(cancelled.status, BookingStatus.cancelled);
+      expect(cancelled.cancellationMethod, CancellationMethod.directWithinTwoHours);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isFalse);
+      expect(
+        BookingRepository.preparedCustomerEvents.any(
+          (e) => e.bookingId == booking.id && e.type == 'cancellation',
+        ),
+        isTrue,
+      );
+      // Cancelled bookings never create earnings
+      DemoEarningsStore.recordCompletedService(cancelled);
+      expect(
+        DemoEarningsStore.records.where((r) => r.jobReference == booking.id),
+        isEmpty,
+      );
+    });
+
+    test('10. Direct cancellation enforces provider identity and blocks started/completed/arrival-pending jobs', () {
+      final t0 = DateTime(2026, 12, 1, 9, 0);
+      BookingClock.setCustomTime(t0);
+
+      final req = NewRequestsScreen.mockRequests.first;
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+
+      // Wrong provider rejected
+      expect(
+        BookingRepository.cancelBookingDirectly(booking.id, providerId: 'other_provider'),
+        isFalse,
+      );
+
+      // After requesting arrival, direct cancel is disallowed
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 20)));
+      expect(BookingRepository.requestArrivalConfirmation(booking.id), isTrue);
+      expect(BookingRepository.cancelBookingDirectly(booking.id), isFalse);
+    });
+
+    test('11. Admin Permission late cancellation validates explanation, stays active until approved, and emits notification', () {
+      final acceptAt = DateTime(2026, 12, 1, 8, 0);
+      BookingClock.setCustomTime(acceptAt);
+
+      final req = NewRequestsScreen.mockRequests[0];
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+
+      // Expired 2 hours later
+      BookingClock.setCustomTime(acceptAt.add(const Duration(hours: 2, minutes: 5)));
+      expect(BookingRepository.cancelBookingDirectly(booking.id), isFalse);
+
+      // Short/empty explanation rejected
+      expect(
+        BookingRepository.submitAdminCancellationRequest(booking.id, explanation: '   '),
+        isFalse,
+      );
+      expect(
+        BookingRepository.submitAdminCancellationRequest(booking.id, explanation: 'abc'),
+        isFalse,
+      );
+
+      // Valid submission moves to pending admin permission while staying Confirmed & Busy
+      expect(
+        BookingRepository.submitAdminCancellationRequest(
+          booking.id,
+          explanation: 'Vehicle breakdown on the way to service location.',
+        ),
+        isTrue,
+      );
+      final pending = BookingRepository.getBookingById(booking.id)!;
+      expect(pending.status, BookingStatus.confirmed);
+      expect(pending.cancellationPendingType, CancellationPendingType.adminPermission);
+      expect(pending.isCancellationPending, isTrue);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isTrue);
+      expect(pending.canRequestArrival, isFalse);
+
+      // Rejection keeps booking active & sends rejection notification
+      expect(
+        BookingRepository.simulateCancellationDecision(
+          booking.id,
+          approved: false,
+          rejectionReason: 'Please coordinate replacement technician first.',
+        ),
+        isTrue,
+      );
+      final afterReject = BookingRepository.getBookingById(booking.id)!;
+      expect(afterReject.status, BookingStatus.confirmed);
+      expect(afterReject.isCancellationPending, isFalse);
+      expect(
+        afterReject.cancellationRejectionReason,
+        'Please coordinate replacement technician first.',
+      );
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Cancellation Rejected',
+        ),
+        isTrue,
+      );
+
+      // Resubmit valid reason and approve
+      BookingClock.setCustomTime(acceptAt.add(const Duration(hours: 2, minutes: 15)));
+      expect(
+        BookingRepository.submitAdminCancellationRequest(
+          booking.id,
+          explanation: 'Hospital emergency confirmed with dispatch.',
+        ),
+        isTrue,
+      );
+      BookingClock.setCustomTime(acceptAt.add(const Duration(hours: 2, minutes: 20)));
+      expect(
+        BookingRepository.simulateCancellationDecision(booking.id, approved: true),
+        isTrue,
+      );
+      final approved = BookingRepository.getBookingById(booking.id)!;
+      expect(approved.status, BookingStatus.cancelled);
+      expect(approved.cancellationMethod, CancellationMethod.adminPermission);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isFalse);
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Cancellation Approved',
+        ),
+        isTrue,
+      );
+    });
+
+    test('12. Valid Reason late cancellation validates reason category & explanation, handles acceptance/rejection', () {
+      final acceptAt = DateTime(2026, 12, 1, 8, 0);
+      BookingClock.setCustomTime(acceptAt);
+
+      final req = NewRequestsScreen.mockRequests[1];
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+
+      BookingClock.setCustomTime(acceptAt.add(const Duration(hours: 2, minutes: 30)));
+      // Missing category or short explanation fails
+      expect(
+        BookingRepository.submitValidReasonCancellation(
+          booking.id,
+          reasonCategory: '',
+          explanation: 'Severe fever',
+        ),
+        isFalse,
+      );
+      expect(
+        BookingRepository.submitValidReasonCancellation(
+          booking.id,
+          reasonCategory: BookingRepository.validCancellationReasons.first,
+          explanation: 'bad',
+        ),
+        isFalse,
+      );
+
+      // Valid reason submission
+      expect(
+        BookingRepository.submitValidReasonCancellation(
+          booking.id,
+          reasonCategory: BookingRepository.validCancellationReasons.first,
+          explanation: 'Admitted to clinic with high fever since morning.',
+        ),
+        isTrue,
+      );
+      final pending = BookingRepository.getBookingById(booking.id)!;
+      expect(pending.cancellationPendingType, CancellationPendingType.validReason);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isTrue);
+
+      // Accepted valid reason cancels booking and sends notification
+      BookingClock.setCustomTime(acceptAt.add(const Duration(hours: 2, minutes: 40)));
+      expect(
+        BookingRepository.simulateCancellationDecision(booking.id, approved: true),
+        isTrue,
+      );
+      final accepted = BookingRepository.getBookingById(booking.id)!;
+      expect(accepted.status, BookingStatus.cancelled);
+      expect(accepted.cancellationMethod, CancellationMethod.validReason);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isFalse);
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Valid Reason Accepted',
+        ),
+        isTrue,
+      );
+    });
+
+    test('13. Customer Arrival & Completion Confirmations gate status transitions and prevent duplicate Pending Payments', () {
+      final t0 = DateTime(2026, 12, 1, 9, 0);
+      BookingClock.setCustomTime(t0);
+
+      final req = NewRequestsScreen.mockRequests.first; // 3500 + 138 = 3638
+      final booking = BookingRepository.confirmRequestBooking(req, isDirectCharge: true);
+
+      // Cannot complete before inProgress
+      expect(BookingRepository.requestCompletionConfirmation(booking.id), isFalse);
+
+      // Request arrival confirmation
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 10)));
+      expect(BookingRepository.requestArrivalConfirmation(booking.id), isTrue);
+      expect(
+        BookingRepository.getBookingById(booking.id)!.status,
+        BookingStatus.confirmed,
+      );
+      expect(
+        BookingRepository.preparedCustomerEvents.any(
+          (e) => e.bookingId == booking.id && e.type == 'arrival_confirmation_request',
+        ),
+        isTrue,
+      );
+
+      // Customer says not arrived -> stays confirmed and notifies provider
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 12)));
+      expect(
+        BookingRepository.simulateCustomerArrivalConfirmation(
+          booking.id,
+          confirmed: false,
+          rejectionReason: 'Gate is locked, please wait outside.',
+        ),
+        isTrue,
+      );
+      expect(
+        BookingRepository.getBookingById(booking.id)!.status,
+        BookingStatus.confirmed,
+      );
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Customer Has Not Confirmed Arrival',
+        ),
+        isTrue,
+      );
+
+      // Provider retries arrival confirmation and customer confirms
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 15)));
+      expect(BookingRepository.requestArrivalConfirmation(booking.id), isTrue);
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 16)));
+      expect(
+        BookingRepository.simulateCustomerArrivalConfirmation(booking.id, confirmed: true),
+        isTrue,
+      );
+      final inProgress = BookingRepository.getBookingById(booking.id)!;
+      expect(inProgress.status, BookingStatus.inProgress);
+      expect(inProgress.jobStartTimestamp, t0.add(const Duration(minutes: 16)));
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Customer Confirmed Arrival',
+        ),
+        isTrue,
+      );
+
+      // Request completion confirmation -> rejection keeps In Progress
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 45)));
+      expect(BookingRepository.requestCompletionConfirmation(booking.id), isTrue);
+      expect(
+        BookingRepository.getBookingById(booking.id)!.status,
+        BookingStatus.inProgress,
+      );
+
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 46)));
+      expect(
+        BookingRepository.simulateCustomerCompletionConfirmation(
+          booking.id,
+          confirmed: false,
+          rejectionReason: 'Pipe still drips slowly.',
+        ),
+        isTrue,
+      );
+      expect(
+        BookingRepository.getBookingById(booking.id)!.status,
+        BookingStatus.inProgress,
+      );
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Service Completion Not Confirmed',
+        ),
+        isTrue,
+      );
+      expect(
+        DemoEarningsStore.pendingCustomerPayments
+            .where((r) => r.id == booking.id),
+        isEmpty,
+      );
+
+      // Capture baseline paid earnings & commission before completion
+      final baselinePaidEarnings = DemoEarningsStore.totalPaidLaborEarnings;
+      final baselineCommission = DemoEarningsStore.totalAssessedCommission;
+
+      // Retry completion & customer confirms -> Completed + Pending Payment synced without altering Paid totals
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 55)));
+      expect(BookingRepository.requestCompletionConfirmation(booking.id), isTrue);
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 56)));
+      expect(
+        BookingRepository.simulateCustomerCompletionConfirmation(booking.id, confirmed: true),
+        isTrue,
+      );
+
+      final completed = BookingRepository.getBookingById(booking.id)!;
+      expect(completed.status, BookingStatus.completed);
+      expect(BookingRepository.hasActiveBookingForProvider('ravi_ac_01'), isFalse);
+
+      // Duplicate call rejected
+      expect(
+        BookingRepository.simulateCustomerCompletionConfirmation(booking.id, confirmed: true),
+        isFalse,
+      );
+
+      final pending = DemoEarningsStore.pendingCustomerPayments
+          .where((r) => r.id == booking.id)
+          .toList();
+      expect(pending.length, 1);
+      expect(pending.first.laborAmount, 3500.0);
+      expect(pending.first.materialsAmount, 138.0);
+      expect(pending.first.totalCustomerInvoice, 3638.0);
+      expect(pending.first.isTransportFeeBreakdown, isTrue);
+
+      // Unpaid booking must not affect gross paid labor earnings or assessed commission yet
+      expect(DemoEarningsStore.totalPaidLaborEarnings, baselinePaidEarnings);
+      expect(DemoEarningsStore.totalAssessedCommission, baselineCommission);
+
+      // Recording customer payment generates Customer Payment Received notification and computes commission on labor only (excluding transport)
+      BookingClock.setCustomTime(t0.add(const Duration(minutes: 60)));
+      DemoEarningsStore.recordCustomerPayment(
+        pending.first.id,
+        method: 'Cash',
+      );
+      expect(DemoEarningsStore.totalPaidLaborEarnings, baselinePaidEarnings + 3500.0);
+      expect(DemoEarningsStore.totalAssessedCommission, baselineCommission + 350.0);
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Service Completion Confirmed',
+        ),
+        isTrue,
+      );
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Customer Payment Pending',
+        ),
+        isTrue,
+      );
+      expect(
+        ProviderNotificationStore.allNotifications.any(
+          (n) =>
+              n.bookingId == booking.id &&
+              n.notificationTitle == 'Customer Payment Received',
+        ),
+        isTrue,
+      );
+    });
+
+    test('14. Notifications remain strictly sorted newest-first and deduplicated across categories', () {
+      final now = DateTime.now().add(const Duration(minutes: 5));
+      final t1 = now;
+      final t2 = now.add(const Duration(minutes: 5));
+      final t3 = now.add(const Duration(minutes: 10));
+
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'dup_test_1',
+        title: 'First Event',
+        sender: 'NearFix',
+        message: 'Oldest dynamic event',
+        category: ProviderNotificationCategory.bookings,
+        providerId: 'ravi_ac_01',
+        timestamp: t1,
+      );
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'dup_test_1',
+        title: 'First Event Duplicate',
+        sender: 'NearFix',
+        message: 'Should be ignored',
+        category: ProviderNotificationCategory.bookings,
+        providerId: 'ravi_ac_01',
+        timestamp: t3,
+      );
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'pay_test_2',
+        title: 'Payment Event',
+        sender: 'Billing System',
+        message: 'Middle event',
+        category: ProviderNotificationCategory.payments,
+        providerId: 'ravi_ac_01',
+        timestamp: t2,
+      );
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: 'book_test_3',
+        title: 'Newest Event',
+        sender: 'Customer',
+        message: 'Newest dynamic event',
+        category: ProviderNotificationCategory.bookings,
+        providerId: 'ravi_ac_01',
+        timestamp: t3,
+      );
+
+      final all = ProviderNotificationStore.getFilteredNotifications(
+        ProviderNotificationFilter.all,
+      );
+      expect(all.where((n) => n.id == 'dup_test_1').length, 1);
+      expect(all.first.id, 'book_test_3');
+
+      for (int i = 0; i < all.length - 1; i++) {
+        expect(
+          all[i].timestamp.isBefore(all[i + 1].timestamp),
+          isFalse,
+          reason: 'Notifications must remain sorted newest first',
+        );
+      }
     });
   });
 }

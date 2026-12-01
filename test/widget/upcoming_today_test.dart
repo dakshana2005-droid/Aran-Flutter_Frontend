@@ -7,7 +7,9 @@ import 'package:aran/modules/nearfix/bookings/screens/job_details_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/request_details_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_jobs_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/upcoming_today_screen.dart';
+import 'package:aran/modules/nearfix/home/widgets/upcoming_schedule_card.dart';
 import 'package:aran/modules/nearfix/quotations/models/demo_quote.dart';
 
 void main() {
@@ -26,9 +28,9 @@ void main() {
     DemoQuoteStore.clear();
   });
 
-  group('Upcoming Today Functionality Tests', () {
+  group('Upcoming Today Removal & Preserved Functionality Tests', () {
     testWidgets(
-      'Displays "No upcoming jobs today" when there are no eligible confirmed jobs scheduled for today',
+      'Upcoming Today section is completely removed from Dashboard',
       (WidgetTester tester) async {
         BookingRepository.clear();
         tester.view.physicalSize = const Size(400, 900);
@@ -38,14 +40,14 @@ void main() {
         await tester.pumpWidget(buildDashboard());
         await tester.pumpAndSettle();
 
-        expect(find.text('Upcoming Today'), findsOneWidget);
-        expect(find.text('No upcoming jobs today'), findsOneWidget);
+        expect(find.text('Upcoming Today'), findsNothing);
+        expect(find.text('No upcoming jobs today'), findsNothing);
         expect(find.text('Tap Repair'), findsNothing);
       },
     );
 
     testWidgets(
-      'Preserves Tamil localization for Upcoming Today section header and empty state',
+      'Preserves Tamil localization and does not display Upcoming Today section',
       (WidgetTester tester) async {
         BookingRepository.clear();
         tester.view.physicalSize = const Size(400, 900);
@@ -55,14 +57,13 @@ void main() {
         await tester.pumpWidget(buildDashboard(locale: const Locale('ta')));
         await tester.pumpAndSettle();
 
-        // Tamil section title and empty state text
-        expect(find.text('இன்று வரவிருப்பவை'), findsOneWidget);
-        expect(find.text('இன்று வரவிருக்கும் பணிகள் எதுவும் இல்லை'), findsOneWidget);
+        expect(find.text('இன்று வரவிருப்பவை'), findsNothing);
+        expect(find.text('இன்று வரவிருக்கும் பணிகள் எதுவும் இல்லை'), findsNothing);
       },
     );
 
     testWidgets(
-      'Accepting a request scheduled for Today adds it to Upcoming Today and updates counts',
+      'Accepting a request scheduled for Today updates counts and active jobs remain accessible via Active Jobs card',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -74,8 +75,7 @@ void main() {
         // Initial counts: New Requests = 5, Active Jobs = 0
         expect(find.text('5'), findsOneWidget);
         expect(find.text('0'), findsOneWidget);
-        // Initially no upcoming jobs today
-        expect(find.text('No upcoming jobs today'), findsOneWidget);
+        expect(find.text('Upcoming Today'), findsNothing);
 
         // 1. Open New Requests
         await tester.tap(find.text('New Requests'));
@@ -104,6 +104,7 @@ void main() {
 
         // 4. Tap Done -> returns to Dashboard
         await tester.ensureVisible(find.text('Done'));
+        await tester.ensureVisible(find.text('Done'));
         await tester.tap(find.text('Done'));
         await tester.pump(const Duration(milliseconds: 250));
         await tester.pumpAndSettle();
@@ -114,32 +115,18 @@ void main() {
         expect(find.text('4'), findsOneWidget);
         expect(find.text('1'), findsOneWidget);
 
-        // Upcoming Today now displays the confirmed Tap Repair job
-        expect(find.text('Upcoming Today'), findsOneWidget);
-        expect(find.text('Tap Repair'), findsOneWidget);
-        expect(find.text('Colombo, Sri Lanka'), findsWidgets);
-        expect(find.text('Confirmed'), findsWidgets);
-        expect(find.text('No upcoming jobs today'), findsNothing);
+        // Upcoming Today is NOT on Dashboard
+        expect(find.text('Upcoming Today'), findsNothing);
 
-        // 5. Tap "View All" on Upcoming Today section -> opens dedicated UpcomingTodayScreen
-        await tester.tap(find.text('View All'));
+        // Active jobs accessed via Active Jobs card
+        await tester.tap(find.text('Active Jobs'));
         await tester.pumpAndSettle();
-
-        expect(find.byType(UpcomingTodayScreen), findsOneWidget);
-        expect(find.text('Total Upcoming Jobs: 1'), findsOneWidget);
-        expect(find.text('1'), findsWidgets);
-        expect(find.text('Tap Repair'), findsOneWidget);
-
-        // 6. Navigate Back to Dashboard
-        await tester.tap(find.bySemanticsLabel('Back'));
-        await tester.pumpAndSettle();
-        expect(find.byType(UpcomingTodayScreen), findsNothing);
-        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+        expect(find.byType(ProviderJobsScreen), findsOneWidget);
       },
     );
 
     testWidgets(
-      'Accepting a request scheduled for a future date (Tomorrow) does NOT display in Upcoming Today',
+      'Accepting a request scheduled for a future date updates counts without displaying Upcoming Today',
       (WidgetTester tester) async {
         BookingRepository.clear();
         tester.view.physicalSize = const Size(400, 900);
@@ -173,6 +160,7 @@ void main() {
         await tester.pump(const Duration(seconds: 3));
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text('Done'));
         await tester.tap(find.text('Done'));
         await tester.pump(const Duration(milliseconds: 250));
         await tester.pumpAndSettle();
@@ -183,72 +171,62 @@ void main() {
         expect(find.text('1'), findsOneWidget);
         expect(find.text('4'), findsOneWidget);
 
-        // Because AC Service is scheduled for tomorrow, Upcoming Today still shows empty state
-        expect(find.text('Upcoming Today'), findsOneWidget);
-        expect(find.text('No upcoming jobs today'), findsOneWidget);
-        expect(find.text('AC Service'), findsNothing);
+        // Because Upcoming Today is removed, it remains absent
+        expect(find.text('Upcoming Today'), findsNothing);
+        expect(find.text('No upcoming jobs today'), findsNothing);
       },
     );
 
     testWidgets(
-      'Removing started, completed, or cancelled jobs removes them from Upcoming Today',
+      'UpcomingScheduleCard widget renders correctly when used directly',
       (WidgetTester tester) async {
-        BookingRepository.clear();
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
-        // Confirm Tap Repair for today
-        BookingRepository.confirmRequestBooking(NewRequestsScreen.mockRequests[0]);
-
-        await tester.pumpWidget(buildDashboard());
+        // Empty state
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UpcomingScheduleCard(
+                bookings: const [],
+                onViewAllTap: () {},
+              ),
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
-
-        // Initially displays Tap Repair in Upcoming Today
         expect(find.text('Upcoming Today'), findsOneWidget);
-        expect(find.text('Tap Repair'), findsOneWidget);
-        expect(find.text('No upcoming jobs today'), findsNothing);
-
-        // 1. Transition booking to inProgress (started job)
-        final tapBooking = BookingRepository.getBookingById('req_tap_repair');
-        expect(tapBooking, isNotNull);
-
-        BookingRepository.updateBooking(
-          tapBooking!.copyWith(status: BookingStatus.inProgress),
-        );
-        await tester.pumpAndSettle();
-
-        // Started job must NOT be in Upcoming Today -> displays empty state
-        expect(find.text('Tap Repair'), findsNothing);
         expect(find.text('No upcoming jobs today'), findsOneWidget);
 
-        // 2. Set to confirmed again -> appears in Upcoming Today
-        BookingRepository.updateBooking(
-          tapBooking.copyWith(status: BookingStatus.confirmed),
+        // With bookings
+        final mockBooking = BookingModel(
+          id: 'test_1',
+          providerId: 'ravi_ac_01',
+          providerName: 'Ravi',
+          providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+          serviceNames: const ['Tap Repair'],
+          category: 'Plumbing',
+          location: 'Colombo 03',
+          locationLabel: 'Home',
+          scheduledDate: DateTime.now(),
+          timeSlot: '10:00 AM',
+          status: BookingStatus.confirmed,
+          createdAt: DateTime.now(),
+          estimatedTotal: 3000,
         );
-        await tester.pumpAndSettle();
-        expect(find.text('Tap Repair'), findsOneWidget);
-
-        // 3. Complete job -> removed from Upcoming Today
-        BookingRepository.updateBooking(
-          tapBooking.copyWith(status: BookingStatus.completed),
-        );
-        await tester.pumpAndSettle();
-        expect(find.text('Tap Repair'), findsNothing);
-        expect(find.text('No upcoming jobs today'), findsOneWidget);
-
-        // 4. Set to confirmed again -> appears in Upcoming Today
-        BookingRepository.updateBooking(
-          tapBooking.copyWith(status: BookingStatus.confirmed),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UpcomingScheduleCard(
+                bookings: [mockBooking],
+                onViewAllTap: () {},
+              ),
+            ),
+          ),
         );
         await tester.pumpAndSettle();
         expect(find.text('Tap Repair'), findsOneWidget);
-
-        // 5. Cancel booking -> removed from Upcoming Today
-        BookingRepository.cancelBooking('req_tap_repair', reason: 'Customer cancelled');
-        await tester.pumpAndSettle();
-        expect(find.text('Tap Repair'), findsNothing);
-        expect(find.text('No upcoming jobs today'), findsOneWidget);
       },
     );
 
@@ -316,71 +294,29 @@ void main() {
     );
 
     testWidgets(
-      'Accepting a request and navigating back via app bar back button updates Upcoming Today and Dashboard counts identically',
+      'UpcomingTodayScreen renders correctly standalone with bookings',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
-        await tester.pumpWidget(buildDashboard());
-        await tester.pumpAndSettle();
+        BookingRepository.confirmRequestBooking(NewRequestsScreen.mockRequests[0]);
 
-        // Initially 0 upcoming today jobs (NF-88242 is completed)
-        expect(find.text('Upcoming Today'), findsOneWidget);
-        expect(find.text('No upcoming jobs today'), findsOneWidget);
-
-        // Open New Requests
-        await tester.tap(find.text('New Requests'));
-        await tester.pumpAndSettle();
-
-        // Tap Tap Repair
-        await tester.tap(find.text('Tap Repair'));
-        await tester.pumpAndSettle();
-
-        // Accept request
-        await tester.tap(find.text('Accept Request'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Accept'));
-        await tester.pump(const Duration(milliseconds: 250));
-        await tester.pumpAndSettle();
-
-        expect(find.byType(JobDetailsScreen), findsOneWidget);
-
-        // Advance snackbar
-        await tester.pump(const Duration(seconds: 3));
-        await tester.pumpAndSettle();
-
-        // Navigate back from Job Details via Back button (popping to New Requests)
-        await tester.tap(find.bySemanticsLabel('Back'));
-        await tester.pump(const Duration(milliseconds: 250));
-        await tester.pumpAndSettle();
-
-        expect(find.byType(NewRequestsScreen), findsOneWidget);
-
-        // Navigate back from New Requests to Dashboard
-        await tester.tap(find.bySemanticsLabel('Back'));
-        await tester.pump(const Duration(milliseconds: 250));
-        await tester.pumpAndSettle();
-
-        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-
-        // Accepted job now appears in Upcoming Today on Dashboard
-        expect(find.text('Upcoming Today'), findsOneWidget);
-        expect(find.text('Tap Repair'), findsOneWidget);
-
-        // Open UpcomingTodayScreen
-        await tester.tap(find.text('View All'));
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: UpcomingTodayScreen(),
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(find.byType(UpcomingTodayScreen), findsOneWidget);
         expect(find.text('Total Upcoming Jobs: 1'), findsOneWidget);
-        expect(find.text('1'), findsWidgets);
         expect(find.text('Tap Repair'), findsOneWidget);
       },
     );
 
     testWidgets(
-      'Dashboard and Upcoming Today maintain consistent booking data, provider isolation, and status exclusions',
+      'Dashboard maintains consistent booking data, provider isolation, and status exclusions without Upcoming Today',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -400,14 +336,8 @@ void main() {
         // Active jobs count for ravi_ac_01 is 1 (req_tap_repair confirmed)
         expect(find.text('1'), findsWidgets);
 
-        // Upcoming Today section displays Tap Repair
-        expect(find.text('Tap Repair'), findsOneWidget);
-
-        // Excluded: InProgress (Refrigerator Repair), Completed (AC Service, Furniture Assembly), Cancelled (Garden Maintenance)
-        expect(find.text('AC Service'), findsNothing);
-        expect(find.text('Refrigerator Repair'), findsNothing);
-        expect(find.text('Furniture Assembly'), findsNothing);
-        expect(find.text('Garden Maintenance'), findsNothing);
+        // Upcoming Today section is NOT on Dashboard
+        expect(find.text('Upcoming Today'), findsNothing);
       },
     );
   });
