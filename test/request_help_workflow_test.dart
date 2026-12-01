@@ -479,7 +479,7 @@ void main() {
       expect(find.text('Request Help'), findsOneWidget);
     });
 
-    testWidgets('Displays request info card and 4-stage tracking timeline for unsent request', (tester) async {
+    testWidgets('Displays request info card and QR code card for unsent request', (tester) async {
       final request = createSampleRequest(
         category: 'Rescue / Evacuation',
         location: 'Kinniya, Trincomalee, Sri Lanka',
@@ -492,9 +492,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Info card fields matching reference image 2
+      // Request ID appears in both the ChoiceChip selector and Info Card
+      expect(find.text('RL-DEMO-4829'), findsNWidgets(2));
+
+      // Info card fields
       expect(find.text('Request ID'), findsOneWidget);
-      expect(find.text('RL-DEMO-4829'), findsOneWidget);
       expect(find.text('Help Type'), findsOneWidget);
       expect(find.text('Rescue / Evacuation'), findsOneWidget);
       expect(find.text('Location'), findsOneWidget);
@@ -503,22 +505,17 @@ void main() {
       expect(find.text('Current Status'), findsOneWidget);
       expect(find.text('Not sent'), findsOneWidget);
 
-      // Request Tracking 4 stages
-      expect(find.text('Request Tracking'), findsOneWidget);
-      expect(find.text('Request Submitted'), findsOneWidget);
-      expect(find.text('Your request details are ready — not sent yet.'), findsOneWidget);
-      expect(find.text('Under Review'), findsOneWidget);
-      expect(find.text('Awaiting review.'), findsOneWidget);
-      expect(find.text('In Progress'), findsOneWidget);
-      expect(find.text('Awaiting assignment.'), findsOneWidget);
-      expect(find.text('Completed'), findsOneWidget);
-      expect(find.text('Not completed.'), findsOneWidget);
+      // Request QR Code card is displayed
+      expect(find.text('Request QR Code'), findsOneWidget);
 
-      // Unsent request does NOT have a green checkmark
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      // Offline request must not fabricate server receipt or rescue dispatch
+      expect(find.text('Received'), findsNothing);
+      expect(find.text('Under Review'), findsNothing);
+      expect(find.text('In Progress'), findsNothing);
+      expect(find.text('Completed'), findsNothing);
     });
 
-    testWidgets('Server acknowledged request marks Request Submitted with green checkmark', (tester) async {
+    testWidgets('Server acknowledged request displays Received badge without equating receipt to rescue dispatch', (tester) async {
       final request = createSampleRequest(
         category: 'Flood',
         location: 'Kelaniya River Road',
@@ -534,12 +531,15 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('RLK-20261114-0047'), findsOneWidget);
-      expect(find.text('Request Submitted'), findsNWidgets(2)); // Badge and Stage 1 title
-      expect(find.text('Your request was received by the server.'), findsOneWidget);
+      // Request ID appears in both ChoiceChip selector and Info Card
+      expect(find.text('RLK-20261114-0047'), findsNWidgets(2));
+      expect(find.text('Received'), findsOneWidget);
+      expect(find.text('Not sent'), findsNothing);
+      expect(find.text('Request QR Code'), findsOneWidget);
 
-      // Green checkmark is displayed for completed Request Submitted stage
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      // Server receipt is not equated to dispatch or completion
+      expect(find.text('In Progress'), findsNothing);
+      expect(find.text('Completed'), findsNothing);
     });
 
     testWidgets('Multi-request selection lets user switch active request', (tester) async {

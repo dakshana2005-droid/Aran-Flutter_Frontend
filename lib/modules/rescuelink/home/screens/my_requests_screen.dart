@@ -20,11 +20,13 @@ class MyRequestsScreen extends StatefulWidget {
     this.requestsRepository,
     this.profileRepository,
     this.initialSelectedRequestId,
+    this.onBack,
   });
 
   final RescueRequestRepository? requestsRepository;
   final RescueProfileRepository? profileRepository;
   final String? initialSelectedRequestId;
+  final VoidCallback? onBack;
 
   @override
   State<MyRequestsScreen> createState() => _MyRequestsScreenState();
@@ -45,9 +47,6 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
   String? _selectedRequestId;
 
-  List<RescueRequestModel> get _requests =>
-      _requestsRepo.requestsNotifier.value;
-
   @override
   void initState() {
     super.initState();
@@ -55,17 +54,42 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         widget.requestsRepository ?? RescueRequestRepository.instance;
     _profileRepo = widget.profileRepository ?? RescueProfileRepository.instance;
     _selectedRequestId = widget.initialSelectedRequestId;
+    _syncSelection(_requestsRepo.requests);
   }
 
-  RescueRequestModel? get _selectedRequest {
-    for (final request in _requests) {
-      if (request.localReferenceId == _selectedRequestId ||
-          request.serverRequestId != null &&
-              request.serverRequestId == _selectedRequestId) {
-        return request;
-      }
+  void _syncSelection(List<RescueRequestModel> requests) {
+    if (requests.isEmpty) {
+      _selectedRequestId = null;
+      return;
     }
-    return _requests.firstOrNull;
+    final matchesCurrent = requests.any(
+      (r) =>
+          r.displayRequestId == _selectedRequestId ||
+          r.localReferenceId == _selectedRequestId,
+    );
+    if (!matchesCurrent) {
+      _selectedRequestId = requests.first.displayRequestId;
+    }
+  }
+
+  Future<void> _loadRequests() async {
+    if (!mounted) return;
+    setState(() {
+      _syncSelection(_requestsRepo.requests);
+    });
+  }
+
+  RescueRequestModel? _resolveSelectedRequest(List<RescueRequestModel> requests) {
+    if (requests.isEmpty) return null;
+    try {
+      return requests.firstWhere(
+        (r) =>
+            r.displayRequestId == _selectedRequestId ||
+            r.localReferenceId == _selectedRequestId,
+      );
+    } catch (_) {
+      return requests.first;
+    }
   }
 
   @override
@@ -78,35 +102,39 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       builder: (context, _) {
         final languageCode = _profileRepo.currentProfile.preferredLanguage;
         final loc = RescueLinkLocalizations.fromLanguage(languageCode);
+        final requests = _requestsRepo.requests;
+        final selectedRequest = _resolveSelectedRequest(requests);
 
         return Scaffold(
           backgroundColor: _pageBackground,
           body: SafeArea(
             top: true,
             bottom: false,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _buildHeader(loc),
-                  const SizedBox(height: 20),
-                  if (_requests.isEmpty)
-                    _buildEmptyState(loc)
-                  else ...[
-                    if (_requests.length > 1) _buildRequestSelector(_requests),
-                    const SizedBox(height: 16),
-                    if (_selectedRequest != null) ...[
-                      _buildRequestInfoCard(_selectedRequest!, loc),
+            child: RefreshIndicator(
+              color: _primaryTeal,
+              onRefresh: _loadRequests,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(loc),
+                    const SizedBox(height: 20),
+                    if (requests.isEmpty)
+                      _buildEmptyState(loc)
+                    else ...[
+                      _buildRequestSelector(requests, selectedRequest),
                       const SizedBox(height: 16),
-                      _buildTrackingCard(_selectedRequest!, loc),
-                      const SizedBox(height: 16),
-                      _buildQrCodeCard(_selectedRequest!, loc),
-                      const SizedBox(height: 24),
+                      if (selectedRequest != null) ...[
+                        _buildRequestInfoCard(selectedRequest, loc),
+                        const SizedBox(height: 16),
+                        _buildQrCodeCard(selectedRequest, loc),
+                        const SizedBox(height: 24),
+                      ],
                     ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -187,7 +215,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  Widget _buildRequestSelector(List<RescueRequestModel> requests) {
+  Widget _buildRequestSelector(
+    List<RescueRequestModel> requests,
+    RescueRequestModel? selectedRequest,
+  ) {
     return SizedBox(
       height: 44,
       child: ListView.separated(
@@ -198,7 +229,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         itemBuilder: (context, index) {
           final req = requests[index];
           final isSelected =
-              req.localReferenceId == _selectedRequest?.localReferenceId;
+              selectedRequest != null && req.displayRequestId == selectedRequest.displayRequestId;
 
           return ChoiceChip(
             label: Text(
@@ -224,7 +255,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             onSelected: (selected) {
               if (selected) {
-                setState(() => _selectedRequestId = req.localReferenceId);
+                setState(() => _selectedRequestId = req.displayRequestId);
               }
             },
           );
@@ -238,7 +269,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     RescueLinkLocalizations loc,
   ) {
     final statusText = _resolveStatusText(request, loc);
-    final isOnlineSynced = request.isReceived;
+    final isReceived = request.isReceived;
 
     return Container(
       decoration: BoxDecoration(
@@ -292,7 +323,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
               Flexible(
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -300,9 +331,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: isOnlineSynced
-                        ? _lightMint
-                        : const Color(0xFFFEE2E2),
+                    color: isReceived ? _lightMint : const Color(0xFFFEE2E2),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
@@ -310,9 +339,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
-                      color: isOnlineSynced
-                          ? _primaryTeal
-                          : const Color(0xFFDC2626),
+                      color: isReceived ? _primaryTeal : const Color(0xFFDC2626),
                     ),
                   ),
                 ),
@@ -363,9 +390,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     RescueRequestModel request,
     RescueLinkLocalizations loc,
   ) {
-    final qrData =
-        request.toQrPayload() ??
-        'RESCUELINK:${request.displayRequestId}:${request.createdAt.millisecondsSinceEpoch}';
+    final qrPayload = request.toQrPayload();
+    final qrData = (qrPayload != null && qrPayload.trim().isNotEmpty)
+        ? qrPayload
+        : 'RESCUELINK:${request.displayRequestId}:${request.emergencyCategory}';
 
     return Container(
       decoration: BoxDecoration(
@@ -408,11 +436,12 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
   Widget _buildQrImage(String data, double size) {
     try {
-      final qr = QrCode(
-        payload: QrPayload.fromString(data),
+      final payload = QrPayload.fromString(data);
+      final qrCode = QrCode(
+        payload: payload,
         errorCorrectLevel: QrErrorCorrectLevel.medium,
       );
-      final qrImage = QrImage(qr);
+      final qrImage = QrImage(qrCode);
       return CustomPaint(
         size: Size(size, size),
         painter: _RescueQrCodePainter(qrImage: qrImage, color: _darkNavy),
@@ -514,276 +543,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
-  String _resolveStatusText(
-    RescueRequestModel request,
-    RescueLinkLocalizations loc,
-  ) {
-    return switch (request.transmissionStatus.trim().toLowerCase()) {
-      'under review' || 'under_review' => loc.statusUnderReview,
-      'in progress' || 'in_progress' => loc.statusInProgress,
-      'completed' => loc.statusCompleted,
-      _ when request.isReceived => loc.statusSubmitted,
-      _ when request.isSending => loc.statusSending,
-      _ => loc.statusNotSent,
-    };
-  }
-
-  Widget _buildTrackingCard(
-    RescueRequestModel request,
-    RescueLinkLocalizations loc,
-  ) {
-    // Stage mapping based on actual backend acknowledgment and status:
-    // Stage 0: Request Submitted
-    // Stage 1: Under Review
-    // Stage 2: In Progress
-    // Stage 3: Completed
-    final bool isSubmittedComplete = request.isReceived;
-    final statusLower = request.transmissionStatus.toLowerCase();
-
-    final bool isUnderReviewComplete =
-        statusLower == 'in progress' ||
-        statusLower == 'in_progress' ||
-        statusLower == 'completed';
-    final bool isUnderReviewActive =
-        isSubmittedComplete && !isUnderReviewComplete;
-
-    final bool isInProgressComplete = statusLower == 'completed';
-    final bool isInProgressActive =
-        (statusLower == 'in progress' || statusLower == 'in_progress') &&
-        !isInProgressComplete;
-
-    final bool isCompletedComplete = statusLower == 'completed';
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E9F0)),
-        boxShadow: [
-          BoxShadow(
-            color: _darkNavy.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header: Request Tracking
-          Row(
-            children: [
-              const Icon(Icons.layers_outlined, size: 22, color: _primaryTeal),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  loc.requestTrackingTitle,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: _darkNavy,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // Stage 1: Request Submitted
-          _buildTimelineStep(
-            isCompleted: isSubmittedComplete,
-            isActive: !isSubmittedComplete,
-            showLine: true,
-            lineCompleted: isSubmittedComplete,
-            icon: Icons.home_rounded,
-            title: loc.statusSubmitted,
-            subtitle: isSubmittedComplete
-                ? loc.timelineSubmittedDone
-                : loc.timelineSubmittedPending,
-            highlightContainer: isSubmittedComplete && !isUnderReviewComplete,
-          ),
-
-          // Stage 2: Under Review
-          _buildTimelineStep(
-            isCompleted: isUnderReviewComplete,
-            isActive: isUnderReviewActive,
-            showLine: true,
-            lineCompleted: isUnderReviewComplete,
-            icon: Icons.assignment_outlined,
-            title: loc.statusUnderReview,
-            subtitle: isUnderReviewComplete
-                ? loc.timelineReviewDone
-                : loc.timelineReviewPending,
-            highlightContainer: isUnderReviewActive,
-          ),
-
-          // Stage 3: In Progress
-          _buildTimelineStep(
-            isCompleted: isInProgressComplete,
-            isActive: isInProgressActive,
-            showLine: true,
-            lineCompleted: isInProgressComplete,
-            icon: Icons.local_shipping_outlined,
-            title: loc.statusInProgress,
-            subtitle: isInProgressComplete
-                ? loc.timelineProgressDone
-                : (isInProgressActive
-                      ? loc.timelineProgressActive
-                      : loc.timelineProgressPending),
-            highlightContainer: isInProgressActive,
-          ),
-
-          // Stage 4: Completed
-          _buildTimelineStep(
-            isCompleted: isCompletedComplete,
-            isActive: false,
-            showLine: false,
-            lineCompleted: false,
-            icon: Icons.description_outlined,
-            title: loc.statusCompleted,
-            subtitle: isCompletedComplete
-                ? loc.timelineCompletedDone
-                : loc.timelineCompletedPending,
-            highlightContainer: isCompletedComplete,
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTimelineStep({
-    required bool isCompleted,
-    required bool isActive,
-    required bool showLine,
-    required bool lineCompleted,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    bool highlightContainer = false,
-  }) {
-    // Circle indicator:
-    // Green checkmark if completed.
-    // Teal ring if active (current stage).
-    // Grey ring if pending.
-    Widget indicatorWidget;
-    if (isCompleted) {
-      indicatorWidget = Container(
-        width: 26,
-        height: 26,
-        decoration: const BoxDecoration(
-          color: Color(0xFF16A34A),
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(Icons.check_rounded, color: Colors.white, size: 17),
-      );
-    } else if (isActive) {
-      indicatorWidget = Container(
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(color: _primaryTeal, width: 3),
-        ),
-      );
-    } else {
-      indicatorWidget = Container(
-        width: 26,
-        height: 26,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFFCBD5E1), width: 2.2),
-        ),
-      );
+  String _resolveStatusText(RescueRequestModel req, RescueLinkLocalizations loc) {
+    if (req.isSending) {
+      return loc.statusSending;
     }
-
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Timeline indicator & connecting vertical line
-          Column(
-            children: [
-              indicatorWidget,
-              if (showLine)
-                Expanded(
-                  child: Container(
-                    width: 2.5,
-                    color: lineCompleted
-                        ? const Color(0xFF16A34A)
-                        : const Color(0xFFE2E8F0),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(width: 12),
-
-          // Step details container
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: highlightContainer
-                      ? const Color(0xFFE6F7F5)
-                      : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: highlightContainer
-                            ? const Color(0xFFC4ECE6)
-                            : const Color(0xFFEBF8F7),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(icon, color: _primaryTeal, size: 21),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                              color: _darkNavy,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            subtitle,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: Color(0xFF526579),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    if (!req.isReceived) {
+      return loc.statusNotSent;
+    }
+    return loc.statusReceived;
   }
 
   String _formatTimestamp(DateTime dt) {
