@@ -163,21 +163,6 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   }
 
   // ======================================
-  // NOT CONNECTED MESSAGE
-  // ======================================
-
-  void _showNotReady(BuildContext context, String name) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$name screen is not connected yet.'),
-        backgroundColor: RescueLinkColors.navy,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
-  }
-
-  // ======================================
   // FEATURE NAVIGATION
   // ======================================
 
@@ -207,8 +192,6 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
           builder: (context) => const SafetyGuideScreen(),
         ),
       );
-    } else {
-      _showNotReady(context, name);
     }
   }
 

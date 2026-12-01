@@ -90,10 +90,12 @@ void main() {
         expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
         expect(find.text('1'), findsNothing);
 
-        // Tap notification bell on Home -> opens NotificationsScreen
+        // Tap notification bell on Home -> opens NotificationsScreen without placeholder SnackBar
         await tester.tap(find.byIcon(Icons.notifications_outlined));
         await tester.pumpAndSettle();
 
+        expect(find.text('Notifications screen is not connected yet.'), findsNothing);
+        expect(find.byType(SnackBar), findsNothing);
         expect(find.byType(NotificationsScreen), findsOneWidget);
         expect(find.text('Notifications'), findsOneWidget);
         expect(find.text('All'), findsOneWidget);
@@ -363,5 +365,40 @@ void main() {
         expect(tester.takeException(), isNull);
       }
     });
+
+    testWidgets(
+      'Bell navigation works cleanly on desktop viewport (1280x800) and back returns to Home',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        RescueNotificationRepository.instance.setNotifications(
+          buildTestNotifications(),
+        );
+
+        await tester.pumpWidget(
+          const MaterialApp(home: RescueLinkHomeScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.notifications_outlined));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(SnackBar), findsNothing);
+        expect(find.byType(NotificationsScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NotificationsScreen), findsNothing);
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }

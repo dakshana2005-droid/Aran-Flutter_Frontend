@@ -284,7 +284,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
-                      onTap: () => Navigator.of(context).pop(),
+                      onTap: () => _navigateToTab(context, 0),
                       child: Container(
                         width: 40,
                         height: 40,
