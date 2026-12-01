@@ -19,7 +19,7 @@ import 'qr_save_helper.dart';
 // ============================================================================
 
 /// Full-page secondary screen presenting prepared SOS request details,
-/// dynamic QR verification code popup, 4-box backup verification code entry, and confirmation workflow.
+/// dynamic QR verification code popup, 6-box backup verification code entry, and confirmation workflow.
 ///
 /// Must NEVER display the bottom navigation bar.
 class RequestDetailsScreen extends StatefulWidget {
@@ -35,12 +35,14 @@ class RequestDetailsScreen extends StatefulWidget {
 }
 
 class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
+  static const int _codeLength = RescueRequestModel.verificationCodeLength;
+
   late final List<TextEditingController> _codeControllers;
   late final List<FocusNode> _codeFocusNodes;
 
   RescueRequestModel get request => widget.request;
 
-  /// Combined 4-digit code value for verification logic.
+  /// Combined 6-digit code value for verification logic.
   String get combinedVerificationCode =>
       _codeControllers.map((c) => c.text).join();
 
@@ -51,16 +53,16 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     // Boxes must be initially empty by default.
     // Do not prefill verification digits from the request model.
     _codeControllers = List.generate(
-      4,
+      _codeLength,
       (i) => TextEditingController(text: ''),
     );
 
     _codeFocusNodes = List.generate(
-      4,
+      _codeLength,
       (i) => FocusNode(),
     );
 
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < _codeLength; i++) {
       final index = i;
 
       // Listen for focus changes to update active border highlight
@@ -76,6 +78,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
             _codeControllers[index - 1].clear();
             _codeFocusNodes[index - 1].requestFocus();
             setState(() {});
+            _syncVerificationCode();
             return KeyEventResult.handled;
           }
         }
@@ -101,10 +104,15 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
   void _syncVerificationCode() {
     final code = combinedVerificationCode.trim();
-    final updated = widget.request.copyWith(
-      verificationCode: code.isNotEmpty ? code : null,
-    );
-    RescueRequestRepository.instance.updateRequest(updated);
+    if (RescueRequestModel.isCompleteSixDigitCode(code)) {
+      RescueRequestRepository.instance.updateRequest(
+        widget.request.copyWith(verificationCode: code),
+      );
+    } else {
+      RescueRequestRepository.instance.updateRequest(
+        widget.request.copyWith(clearVerificationCode: true),
+      );
+    }
   }
 
   Future<void> _handleContinue(BuildContext context) async {
@@ -834,15 +842,35 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // 4 Separate Editable OTP-style boxes matching the reference image
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(4, (index) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: _buildOtpBox(index),
+          // 6 Separate Editable OTP-style boxes matching the reference design
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final maxWidth = constraints.maxWidth;
+              final gap = maxWidth < 290 ? 4.0 : 6.0;
+              final boxWidth =
+                  ((maxWidth - gap * (_codeLength - 1)) / _codeLength)
+                      .floorToDouble()
+                      .clamp(34.0, 48.0);
+              final boxHeight = boxWidth < 40 ? 46.0 : 54.0;
+              final fontSize = boxWidth < 40 ? 19.0 : 21.0;
+
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(_codeLength, (index) {
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      right: index < _codeLength - 1 ? gap : 0,
+                    ),
+                    child: _buildOtpBox(
+                      index,
+                      width: boxWidth,
+                      height: boxHeight,
+                      fontSize: fontSize,
+                    ),
+                  );
+                }),
               );
-            }),
+            },
           ),
         ],
       ),
@@ -853,12 +881,17 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   // OTP BOX (1 DIGIT PER BOX, LIGHT TEAL BACKGROUND, TEAL BORDER, NAVY DIGIT)
   // ==========================================================================
 
-  Widget _buildOtpBox(int index) {
+  Widget _buildOtpBox(
+    int index, {
+    required double width,
+    required double height,
+    required double fontSize,
+  }) {
     final hasFocus = _codeFocusNodes[index].hasFocus;
 
     return Container(
-      width: 52,
-      height: 56,
+      width: width,
+      height: height,
       decoration: BoxDecoration(
         color: const Color(0xFFD5F3EE),
         borderRadius: BorderRadius.circular(12),
@@ -873,10 +906,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
           focusNode: _codeFocusNodes[index],
           keyboardType: TextInputType.number,
           textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 22,
+          style: TextStyle(
+            fontSize: fontSize,
             fontWeight: FontWeight.w900,
-            color: Color(0xFF071B4D),
+            color: const Color(0xFF071B4D),
           ),
           cursorColor: RescueLinkColors.darkTeal,
           decoration: const InputDecoration(
@@ -890,12 +923,14 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
           onChanged: (value) {
             final digits = value.replaceAll(RegExp(r'\D'), '');
 
-            if (digits.length >= 4) {
-              // Pasted 4-digit code: distribute across all 4 boxes
-              for (int i = 0; i < 4; i++) {
+            if (digits.length >= _codeLength) {
+              // Pasted 6-digit code: distribute across all 6 boxes
+              for (int i = 0; i < _codeLength; i++) {
                 _codeControllers[i].text = digits[i];
+                _codeControllers[i].selection =
+                    const TextSelection.collapsed(offset: 1);
               }
-              _codeFocusNodes[3].requestFocus();
+              _codeFocusNodes[_codeLength - 1].requestFocus();
               setState(() {});
               _syncVerificationCode();
               return;
@@ -905,7 +940,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
               // Typed a replacement digit over existing
               final latest = digits[digits.length - 1];
               _codeControllers[index].text = latest;
-              if (index < 3) {
+              _codeControllers[index].selection =
+                  const TextSelection.collapsed(offset: 1);
+              if (index < _codeLength - 1) {
                 _codeFocusNodes[index + 1].requestFocus();
               }
               setState(() {});
@@ -915,7 +952,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
             if (digits.isNotEmpty) {
               // Single digit typed: advance focus to next box
-              if (index < 3) {
+              if (index < _codeLength - 1) {
                 _codeFocusNodes[index + 1].requestFocus();
               }
             } else {

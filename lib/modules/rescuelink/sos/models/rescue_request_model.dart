@@ -50,8 +50,27 @@ class RescueRequestModel {
   /// Standards-compliant QR payload issued by the backend (null if unsent/unavailable).
   final String? qrPayload;
 
-  /// Dynamic 4-digit backup verification code issued by backend (null if unsent/unavailable).
+  /// Standard backup verification code length for new requests (6 digits).
+  static const int verificationCodeLength = 6;
+
+  /// Legacy backup verification code length supported for backward compatibility.
+  static const int legacyVerificationCodeLength = 4;
+
+  /// Backup verification code (6-digit numeric string, or legacy 4-digit string; null if unset).
+  /// Stored as a string to preserve leading zeros (e.g. '001234').
   final String? verificationCode;
+
+  /// Validates an optional backup verification code string.
+  /// Empty or null is valid because the code is optional.
+  /// Accepts 6-digit numeric strings and preserves legacy 4-digit numeric strings.
+  static bool isValidVerificationCode(String? code) {
+    if (code == null || code.isEmpty) return true;
+    return RegExp(r'^\d{6}$').hasMatch(code) || RegExp(r'^\d{4}$').hasMatch(code);
+  }
+
+  /// Returns true when [code] is a complete 6-digit numeric string.
+  static bool isCompleteSixDigitCode(String? code) =>
+      code != null && RegExp(r'^\d{6}$').hasMatch(code);
 
   /// Server acknowledgment timestamp.
   final DateTime? acknowledgedAt;
@@ -170,6 +189,7 @@ class RescueRequestModel {
     String? transmissionStatus,
     String? qrPayload,
     String? verificationCode,
+    bool clearVerificationCode = false,
     DateTime? acknowledgedAt,
     String? demoBackupReferenceCode,
   }) {
@@ -189,7 +209,9 @@ class RescueRequestModel {
       createdAt: createdAt ?? this.createdAt,
       transmissionStatus: transmissionStatus ?? this.transmissionStatus,
       qrPayload: qrPayload ?? this.qrPayload,
-      verificationCode: verificationCode ?? this.verificationCode,
+      verificationCode: clearVerificationCode
+          ? null
+          : (verificationCode ?? this.verificationCode),
       acknowledgedAt: acknowledgedAt ?? this.acknowledgedAt,
       demoBackupReferenceCode:
           demoBackupReferenceCode ?? this.demoBackupReferenceCode,

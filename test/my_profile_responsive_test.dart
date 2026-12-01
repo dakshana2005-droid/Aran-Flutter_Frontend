@@ -5,6 +5,7 @@ import 'package:aran/l10n/rescuelink_localizations.dart';
 import 'package:aran/modules/rescuelink/home/models/rescue_user_profile_model.dart';
 import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'package:aran/modules/rescuelink/home/screens/my_profile_screen.dart';
+import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 
 void main() {
   setUp(() {
@@ -85,15 +86,72 @@ void main() {
     testWidgets('Uses consistent mint background #D0F0F0', (tester) async {
       await tester.pumpWidget(
         const MaterialApp(
-          home: Scaffold(body: MyProfileScreen()),
+          home: MyProfileScreen(),
         ),
       );
       await tester.pumpAndSettle();
 
-      final containerFinder = find.byType(Container).first;
-      final container = tester.widget<Container>(containerFinder);
-      expect(container.color, const Color(0xFFD0F0F0));
+      final scaffoldFinder = find.descendant(
+        of: find.byType(MyProfileScreen),
+        matching: find.byType(Scaffold),
+      );
+      final scaffold = tester.widget<Scaffold>(scaffoldFinder);
+      expect(scaffold.backgroundColor, const Color(0xFFD0F0F0));
     });
+
+    testWidgets(
+      'MyProfileScreen is top-aligned matching MyRequestsScreen header position inside RescueLinkHomeScreen at 393x852',
+      (tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        // 1. Measure MyRequestsScreen header, heading, and subtitle top y inside RescueLinkHomeScreen
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: RescueLinkHomeScreen(
+              key: ValueKey('requests_tab'),
+              initialIndex: 1,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final requestsBrandingTop =
+            tester.getTopLeft(find.textContaining('RescueLink').first).dy;
+        final requestsHeadingTop =
+            tester.getTopLeft(find.text('My Requests').first).dy;
+        final requestsSubtitleTop = tester
+            .getTopLeft(find.text('Track your submitted help request.'))
+            .dy;
+
+        // 2. Measure MyProfileScreen header, heading, and subtitle top y inside RescueLinkHomeScreen
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: RescueLinkHomeScreen(
+              key: ValueKey('profile_tab'),
+              initialIndex: 2,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final profileBrandingTop =
+            tester.getTopLeft(find.textContaining('RescueLink').first).dy;
+        final profileHeadingTop = tester.getTopLeft(find.text('My Profile')).dy;
+        final profileSubtitleTop = tester
+            .getTopLeft(find.text('Manage your details and preferences.'))
+            .dy;
+
+        // Branding, heading, and subtitle must sit at identical vertical positions
+        expect(profileBrandingTop, closeTo(requestsBrandingTop, 0.5));
+        expect(profileHeadingTop, closeTo(requestsHeadingTop, 0.5));
+        expect(profileSubtitleTop, closeTo(requestsSubtitleTop, 0.5));
+        expect(profileBrandingTop, lessThan(40.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 
   group('MyProfileScreen Responsive Viewports and Multilingual Tests', () {

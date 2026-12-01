@@ -70,6 +70,37 @@ class RescueRequestRepository {
     }
   }
 
+  /// Retrieves the stored verification code string (preserving leading zeros)
+  /// strictly for the specified [requestId], or null if unset/not found.
+  String? getVerificationCode(String requestId) {
+    for (final r in _requests) {
+      if (r.localReferenceId == requestId || r.serverRequestId == requestId) {
+        return r.effectiveVerificationCode;
+      }
+    }
+    return null;
+  }
+
+  /// Validates and stores the optional verification [code] (6-digit numeric string,
+  /// or legacy 4-digit numeric string, or null/empty to clear) strictly on the
+  /// matching request. Returns true if updated or unchanged validly, false if rejected.
+  bool updateVerificationCode(String requestId, String? code) {
+    if (!RescueRequestModel.isValidVerificationCode(code)) {
+      return false;
+    }
+    final idx = _requests.indexWhere((r) =>
+        r.localReferenceId == requestId || r.serverRequestId == requestId);
+    if (idx == -1) return false;
+
+    final current = _requests[idx];
+    final next = (code == null || code.isEmpty)
+        ? current.copyWith(clearVerificationCode: true)
+        : current.copyWith(verificationCode: code);
+    _requests[idx] = next;
+    requestsNotifier.value = List.unmodifiable(_requests);
+    return true;
+  }
+
   /// Clears all requests (e.g. for testing or session reset).
   void clear() {
     _requests.clear();
