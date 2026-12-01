@@ -10,6 +10,7 @@ import '../../home/repositories/rescue_profile_repository.dart';
 import '../../home/screens/rescuelink_home_screen.dart'
     show RescueLinkColors, RescueLinkAssets, RescueLinkHomeScreen;
 import '../models/rescue_request_model.dart';
+import '../repositories/rescue_request_repository.dart';
 import '../widgets/request_confirmation_sheet.dart';
 import 'qr_save_helper.dart';
 
@@ -98,7 +99,16 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   // NAVIGATION ACTIONS
   // ==========================================================================
 
+  void _syncVerificationCode() {
+    final code = combinedVerificationCode.trim();
+    final updated = widget.request.copyWith(
+      verificationCode: code.isNotEmpty ? code : null,
+    );
+    RescueRequestRepository.instance.updateRequest(updated);
+  }
+
   Future<void> _handleContinue(BuildContext context) async {
+    _syncVerificationCode();
     // Open animated Thank You bottom sheet passing dynamic transmission status
     final result = await showRescueConfirmationSheet(
       context,
@@ -887,6 +897,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
               }
               _codeFocusNodes[3].requestFocus();
               setState(() {});
+              _syncVerificationCode();
               return;
             }
 
@@ -898,6 +909,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                 _codeFocusNodes[index + 1].requestFocus();
               }
               setState(() {});
+              _syncVerificationCode();
               return;
             }
 
@@ -913,6 +925,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
               }
             }
             setState(() {});
+            _syncVerificationCode();
           },
         ),
       ),

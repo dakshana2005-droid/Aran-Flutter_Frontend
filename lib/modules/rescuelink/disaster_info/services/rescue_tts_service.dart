@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -8,7 +9,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 /// handles unsupported device voices gracefully, and exposes testing hooks.
 class RescueTtsService {
   RescueTtsService({FlutterTts? ttsInstance})
-      : _tts = ttsInstance ?? FlutterTts() {
+    : _tts = ttsInstance ?? FlutterTts() {
     _initHandlers();
   }
 
@@ -23,7 +24,7 @@ class RescueTtsService {
   /// Default speech rate for reading instructions.
   /// 0.55 provides a natural, comfortable, and clear reading cadence
   /// (slightly faster than 0.50 to prevent sounding sluggish while avoiding rushed delivery).
-  static const double defaultSpeechRate = 0.55;
+  static const double defaultSpeechRate = 1.0;
 
   /// Whether speech playback is active.
   bool get isSpeaking => isSpeakingNotifier.value;
@@ -33,7 +34,8 @@ class RescueTtsService {
   static Future<bool> Function({
     required String text,
     required String langCode,
-  })? speakOverride;
+  })?
+  speakOverride;
   static Future<void> Function()? stopOverride;
 
   void _initHandlers() {
@@ -133,10 +135,7 @@ class RescueTtsService {
     }
 
     if (speakOverride != null) {
-      final success = await speakOverride!(
-        text: text,
-        langCode: localeTag,
-      );
+      final success = await speakOverride!(text: text, langCode: localeTag);
       if (success) {
         currentlySpokenId = instructionId;
         isSpeakingNotifier.value = true;

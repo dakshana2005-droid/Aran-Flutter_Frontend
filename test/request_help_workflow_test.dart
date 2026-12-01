@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:aran/modules/rescuelink/disaster_info/screens/disaster_updates_screen.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
+import 'package:aran/modules/rescuelink/home/repositories/rescue_notification_repository.dart';
 import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'package:aran/modules/rescuelink/home/screens/edit_rescue_profile_screen.dart';
 import 'package:aran/modules/rescuelink/home/screens/my_profile_screen.dart';
@@ -78,6 +79,7 @@ void main() {
 
   group('Requirement 1: Bottom Navigation Bar Restriction', () {
     testWidgets('1. Bottom nav is displayed on RescueLink Home screen, and header shows notification bell with badge 3', (tester) async {
+      RescueNotificationRepository.instance.setUnreadCount(3);
       await tester.pumpWidget(
         const MaterialApp(home: RescueLinkHomeScreen(initialIndex: 0)),
       );
@@ -462,9 +464,21 @@ void main() {
     });
   });
 
-  group('My Requests Screen & Tracking Timeline Tests (Reference Image 2)', () {
+  group('My Requests Screen & QR Code Tests (Reference Image 1)', () {
     setUp(() {
       RescueRequestRepository.instance.clear();
+    });
+
+    test('generateLocalReferenceId produces RL-YYYYMMDD-XXXX formatted IDs', () {
+      final now = DateTime(2026, 11, 30, 10, 0);
+      final id1 = RescueRequestRepository.generateLocalReferenceId(now);
+      expect(id1, 'RL-20261130-0001');
+
+      final req = createSampleRequest().copyWith(localReferenceId: id1);
+      RescueRequestRepository.instance.addRequest(req);
+
+      final id2 = RescueRequestRepository.generateLocalReferenceId(now);
+      expect(id2, 'RL-20261130-0002');
     });
 
     testWidgets('Empty state displays when no requests exist', (tester) async {
@@ -479,7 +493,7 @@ void main() {
       expect(find.text('Request Help'), findsOneWidget);
     });
 
-    testWidgets('Displays request info card and 4-stage tracking timeline for unsent request', (tester) async {
+    testWidgets('Displays request info card and Request QR Code card for unsent request', (tester) async {
       final request = createSampleRequest(
         category: 'Rescue / Evacuation',
         location: 'Kinniya, Trincomalee, Sri Lanka',
@@ -492,9 +506,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Info card fields matching reference image 2
+      // Info card fields matching reference image 1
       expect(find.text('Request ID'), findsOneWidget);
-      expect(find.text('RL-DEMO-4829'), findsOneWidget);
+      expect(find.text('RL-DEMO-4829'), findsWidgets);
       expect(find.text('Help Type'), findsOneWidget);
       expect(find.text('Rescue / Evacuation'), findsOneWidget);
       expect(find.text('Location'), findsOneWidget);
@@ -503,27 +517,29 @@ void main() {
       expect(find.text('Current Status'), findsOneWidget);
       expect(find.text('Not sent'), findsOneWidget);
 
-      // Request Tracking 4 stages
-      expect(find.text('Request Tracking'), findsOneWidget);
-      expect(find.text('Request Submitted'), findsOneWidget);
-      expect(find.text('Your request details are ready — not sent yet.'), findsOneWidget);
-      expect(find.text('Under Review'), findsOneWidget);
-      expect(find.text('Awaiting review.'), findsOneWidget);
-      expect(find.text('In Progress'), findsOneWidget);
-      expect(find.text('Awaiting assignment.'), findsOneWidget);
-      expect(find.text('Completed'), findsOneWidget);
-      expect(find.text('Not completed.'), findsOneWidget);
+      // Request QR Code card replaces Request Tracking
+      expect(find.text('Request QR Code'), findsOneWidget);
+      expect(find.text('Show this QR code to emergency responders to verify your request.'), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
 
-      // Unsent request does NOT have a green checkmark
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      // Tracking timeline is completely removed
+      expect(find.text('Request Tracking'), findsNothing);
+      expect(find.text('Under Review'), findsNothing);
+      expect(find.text('In Progress'), findsNothing);
+      expect(find.text('Completed'), findsNothing);
+
+      // Strictly NO buttons like Download, Share, OTP, or Continue
+      expect(find.text('Download QR Code'), findsNothing);
+      expect(find.text('Share'), findsNothing);
+      expect(find.text('Continue'), findsNothing);
     });
 
-    testWidgets('Server acknowledged request marks Request Submitted with green checkmark', (tester) async {
+    testWidgets('Server acknowledged request marks status as Request Submitted and renders QR Code', (tester) async {
       final request = createSampleRequest(
         category: 'Flood',
         location: 'Kelaniya River Road',
       ).copyWith(
-        serverRequestId: 'RLK-20261114-0047',
+        serverRequestId: 'RL-20261114-0047',
         transmissionStatus: 'Received',
         acknowledgedAt: DateTime(2026, 11, 14, 10, 24),
       );
@@ -534,22 +550,25 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('RLK-20261114-0047'), findsOneWidget);
-      expect(find.text('Request Submitted'), findsNWidgets(2)); // Badge and Stage 1 title
-      expect(find.text('Your request was received by the server.'), findsOneWidget);
+      expect(find.text('RL-20261114-0047'), findsWidgets);
+      expect(find.text('Request Submitted'), findsOneWidget);
+      expect(find.text('Request QR Code'), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
 
-      // Green checkmark is displayed for completed Request Submitted stage
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      // Tracking timeline remains absent
+      expect(find.text('Request Tracking'), findsNothing);
     });
 
-    testWidgets('Multi-request selection lets user switch active request', (tester) async {
+    testWidgets('Multi-request selection lets user switch active request and updates details & QR', (tester) async {
       final req1 = createSampleRequest().copyWith(
-        localReferenceId: 'REF-001',
+        localReferenceId: 'RL-20261130-0001',
         serverRequestId: 'REQ-ALPHA',
+        location: 'Location Alpha',
       );
       final req2 = createSampleRequest().copyWith(
-        localReferenceId: 'REF-002',
+        localReferenceId: 'RL-20261130-0002',
         serverRequestId: 'REQ-BETA',
+        location: 'Location Beta',
       );
       RescueRequestRepository.instance.addRequest(req1);
       RescueRequestRepository.instance.addRequest(req2);
@@ -563,9 +582,137 @@ void main() {
       expect(find.text('REQ-BETA'), findsWidgets);
       expect(find.text('REQ-ALPHA'), findsWidgets);
 
+      // First request (REQ-BETA) initially active
+      expect(find.text('Location Beta'), findsOneWidget);
+
       // Tap on REQ-ALPHA
       await tester.tap(find.widgetWithText(ChoiceChip, 'REQ-ALPHA'));
       await tester.pumpAndSettle();
+
+      // Location Alpha is now shown
+      expect(find.text('Location Alpha'), findsOneWidget);
+      expect(find.text('Request QR Code'), findsOneWidget);
+    });
+
+    testWidgets('Displays previously entered 4-digit code in 4 read-only boxes and preserves leading zeros', (tester) async {
+      final req = createSampleRequest(demoCode: '0042').copyWith(
+        localReferenceId: 'RL-20261130-0001',
+        verificationCode: '0042',
+      );
+      RescueRequestRepository.instance.addRequest(req);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      // Heading and subtitle for backup code
+      expect(find.text('Backup Verification Code'), findsOneWidget);
+      expect(find.text('Responder can verify this 4-digit code manually.'), findsOneWidget);
+
+      // Verify 4 read-only digit boxes preserving leading zeros ('0', '0', '4', '2')
+      expect(find.text('0'), findsNWidgets(2));
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+    });
+
+    testWidgets('Displays localized fallback notice when request has no verification code without generating dummy code', (tester) async {
+      final req = createSampleRequest(demoCode: null).copyWith(
+        localReferenceId: 'RL-20261130-0003',
+        verificationCode: null,
+      );
+      RescueRequestRepository.instance.addRequest(req);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Backup Verification Code'), findsOneWidget);
+      expect(find.text('No verification code provided'), findsOneWidget);
+      // Ensure no 4 boxes rendered when code is missing
+      expect(find.text('0'), findsNothing);
+      expect(find.text('4'), findsNothing);
+    });
+
+    testWidgets('Switching request IDs updates both QR code and the 4-digit verification code', (tester) async {
+      final req1 = createSampleRequest(demoCode: '1357').copyWith(
+        localReferenceId: 'RL-20261130-0001',
+        serverRequestId: 'REQ-1',
+        verificationCode: '1357',
+      );
+      final req2 = createSampleRequest(demoCode: '0892').copyWith(
+        localReferenceId: 'RL-20261130-0002',
+        serverRequestId: 'REQ-2',
+        verificationCode: '0892',
+      );
+      RescueRequestRepository.instance.addRequest(req1);
+      RescueRequestRepository.instance.addRequest(req2);
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      // Initial active is REQ-2 (latest)
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+
+      // Switch to REQ-1
+      await tester.tap(find.widgetWithText(ChoiceChip, 'REQ-1'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+    });
+
+    testWidgets('Entering verification code in RequestDetailsScreen syncs to RescueRequestRepository and appears in MyRequestsScreen', (tester) async {
+      final initialReq = createSampleRequest().copyWith(
+        localReferenceId: 'RL-20261130-0099',
+        verificationCode: null,
+        demoBackupReferenceCode: null,
+      );
+      RescueRequestRepository.instance.addRequest(initialReq);
+
+      // Render RequestDetailsScreen
+      await tester.pumpWidget(
+        MaterialApp(home: RequestDetailsScreen(request: initialReq)),
+      );
+      await tester.pumpAndSettle();
+
+      // Enter 4 digits into the 4 input fields: 9, 0, 1, 5
+      final textFields = find.byType(TextField);
+      expect(textFields, findsNWidgets(4));
+
+      await tester.enterText(textFields.at(0), '9');
+      await tester.pumpAndSettle();
+      await tester.enterText(textFields.at(1), '0');
+      await tester.pumpAndSettle();
+      await tester.enterText(textFields.at(2), '1');
+      await tester.pumpAndSettle();
+      await tester.enterText(textFields.at(3), '5');
+      await tester.pumpAndSettle();
+
+      // Check repository was synced
+      final storedReq = RescueRequestRepository.instance.requests.firstWhere(
+        (r) => r.localReferenceId == 'RL-20261130-0099',
+      );
+      expect(storedReq.verificationCode, '9015');
+
+      // Now open MyRequestsScreen and verify 9015 appears in the 4 digit boxes
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MyRequestsScreen())),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('9'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('1'), findsOneWidget);
+      expect(find.text('5'), findsOneWidget);
     });
   });
 
@@ -907,7 +1054,7 @@ void main() {
       expect(find.text('சுயவிவரம்'), findsOneWidget);
       expect(find.text('உதவி கோருக'), findsOneWidget);
       expect(find.text('பேரிடர் தகவல்கள்'), findsOneWidget);
-      expect(find.text('தங்குமிடங்களைக் கண்டறிக'), findsOneWidget);
+      expect(find.text('தங்குமிடங்கள்'), findsOneWidget);
       expect(find.text('பாதுகாப்பு வழிகாட்டி'), findsOneWidget);
 
       // 2. My Requests in Tamil
@@ -943,6 +1090,45 @@ void main() {
       expect(find.text('கோரிக்கை QR குறியீடு'), findsOneWidget);
       expect(find.text('காப்பு சரிபார்ப்புக் குறியீடு'), findsOneWidget);
       expect(find.text('தொடரவும்'), findsOneWidget);
+
+      // 6. Find Shelters in Tamil
+      await tester.pumpWidget(const MaterialApp(home: FindSheltersScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('தங்குமிடங்களைக் கண்டறிக'), findsOneWidget);
+      expect(find.text('உங்களுக்கு அருகிலுள்ள பாதுகாப்பான பகுதிகளைக் கண்டறியவும்.'), findsOneWidget);
+      expect(find.text('தங்குமிட இடங்கள் (3)'), findsOneWidget);
+      expect(find.text('யாழ் நகரத்திலிருந்து குறிப்பு தூரங்கள். செயல்பாட்டு நிலை சரிபார்க்கப்படவில்லை.'), findsOneWidget);
+      expect(find.text('தற்காலிக தங்குமிடம்'), findsOneWidget);
+      expect(find.text('10 கி.மீ தொலைவில்'), findsOneWidget);
+      // Official shelter names remain untranslated
+      expect(find.text('St. Antony’s Church'), findsOneWidget);
+
+      // 7. My Requests with active submitted request in Tamil
+      final activeReq = createSampleRequest(
+        category: 'Custom Medicine Need',
+        location: 'Jaffna Town',
+        demoCode: '0042',
+      ).copyWith(
+        localReferenceId: 'RL-20261130-0042',
+        verificationCode: '0042',
+      );
+      RescueRequestRepository.instance.addRequest(activeReq);
+
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: MyRequestsScreen())));
+      await tester.pumpAndSettle();
+      expect(find.text('கோரிக்கை எண்'), findsOneWidget);
+      expect(find.text('உதவி வகை'), findsOneWidget);
+      expect(find.text('இடம்'), findsOneWidget);
+      expect(find.text('சமர்ப்பிக்கப்பட்ட நேரம்'), findsOneWidget);
+      expect(find.text('தற்போதைய நிலை'), findsOneWidget);
+      expect(find.text('கோரிக்கை QR குறியீடு'), findsOneWidget);
+      expect(find.text('காப்பு சரிபார்ப்புக் குறியீடு'), findsOneWidget);
+      // User entered custom category is preserved as-is
+      expect(find.text('Custom Medicine Need'), findsOneWidget);
+      // 4-digit code preserved
+      expect(find.text('0'), findsNWidgets(2));
+      expect(find.text('4'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
     });
 
     testWidgets('Switching to Sinhala localizes Home, My Requests, My Profile, Request Help, and Request Details', (tester) async {
@@ -957,7 +1143,7 @@ void main() {
       expect(find.text('පැතිකඩ'), findsOneWidget);
       expect(find.text('උදව් ඉල්ලන්න'), findsOneWidget);
       expect(find.text('ආපදා යාවත්කාලීන'), findsOneWidget);
-      expect(find.text('ආරක්ෂිත ස්ථාන සොයන්න'), findsOneWidget);
+      expect(find.text('ආරක්ෂිත ස්ථාන'), findsOneWidget);
       expect(find.text('ආරක්ෂිත මාර්ගෝපදේශය'), findsOneWidget);
 
       // 2. My Requests in Sinhala
@@ -993,6 +1179,42 @@ void main() {
       expect(find.text('ඉල්ලීම් QR කේතය'), findsOneWidget);
       expect(find.text('අතිරේක තහවුරු කිරීමේ කේතය'), findsOneWidget);
       expect(find.text('ඉදිරියට යන්න'), findsOneWidget);
+
+      // 6. Find Shelters in Sinhala
+      await tester.pumpWidget(const MaterialApp(home: FindSheltersScreen()));
+      await tester.pumpAndSettle();
+      expect(find.text('ආරක්ෂිත ස්ථාන සොයන්න'), findsOneWidget);
+      expect(find.text('ඔබට ආසන්න ක්‍රියාකාරී ආරක්ෂිත ස්ථාන සොයන්න.'), findsOneWidget);
+      expect(find.text('ආරක්ෂිත ස්ථාන (3)'), findsOneWidget);
+      expect(find.text('තාවකාලික නවාතැන'), findsOneWidget);
+      expect(find.text('10 කි.මී. දුරින්'), findsOneWidget);
+      expect(find.text('St. Antony’s Church'), findsOneWidget);
+
+      // 7. My Requests with active submitted request in Sinhala
+      final activeReq = createSampleRequest(
+        category: 'Custom Medicine Need',
+        location: 'Kandy Road',
+        demoCode: '0789',
+      ).copyWith(
+        localReferenceId: 'RL-20261130-0789',
+        verificationCode: '0789',
+      );
+      RescueRequestRepository.instance.addRequest(activeReq);
+
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: MyRequestsScreen())));
+      await tester.pumpAndSettle();
+      expect(find.text('ඉල්ලීම් අංකය'), findsOneWidget);
+      expect(find.text('උපකාර වර්ගය'), findsOneWidget);
+      expect(find.text('ස්ථානය'), findsOneWidget);
+      expect(find.text('ඉදිරිපත් කළ වේලාව'), findsOneWidget);
+      expect(find.text('වත්මන් තත්ත්වය'), findsOneWidget);
+      expect(find.text('ඉල්ලීම් QR කේතය'), findsOneWidget);
+      expect(find.text('අතිරේක තහවුරු කිරීමේ කේතය'), findsOneWidget);
+      expect(find.text('Custom Medicine Need'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('7'), findsOneWidget);
+      expect(find.text('8'), findsOneWidget);
+      expect(find.text('9'), findsOneWidget);
     });
 
     testWidgets('Requirement: 4 Emergency Types and Other Custom Input Field Behavior', (tester) async {

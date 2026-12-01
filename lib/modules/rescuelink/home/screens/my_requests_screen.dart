@@ -2,317 +2,358 @@ import 'package:flutter/material.dart';
 import 'package:qr/qr.dart';
 
 import '../../../../l10n/rescuelink_localizations.dart';
-import '../repositories/rescue_profile_repository.dart';
-import '../../sos/models/rescue_request.dart';
+import '../../home/models/rescue_user_profile_model.dart';
+import '../../home/repositories/rescue_profile_repository.dart';
+import '../../sos/models/rescue_request_model.dart';
 import '../../sos/repositories/rescue_request_repository.dart';
 import '../../sos/screens/request_help_screen.dart';
+import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 
-/// Screen displaying the affected user's submitted SOS requests.
-/// Matches the reference UI:
-/// - Centered logo and header at top (no back button, no notification bell).
-/// - Request ID chips with teal highlight and checkmark.
-/// - Request details card (Request ID, Help Type, Location, Submitted At, Current Status).
-/// - Request QR Code card (quiet zone padding, centered QR code, no action buttons).
+/// Corrected My Requests screen for affected users in RescueLink LK.
+///
+/// Features:
+/// - Top-centered RescueLink LK logo and branding.
+/// - Top-positioned header whether requests exist or not (no vertical centering of screen).
+/// - No back button and no notification icon.
+/// - Horizontally scrollable Request ID chips with teal highlight and checkmark.
+/// - White rounded Request Information Card (Request ID, Help Type, Location, Submitted At, Current Status).
+/// - White rounded Request QR Code Card (centered QR code with quiet zone, reactive to selected request).
+/// - No tracking timeline and no action buttons (Download, Share, OTP, Continue) on this screen.
 /// - Clean empty state when no requests exist.
+/// - Full trilingual localization support (English, Tamil, Sinhala).
 class MyRequestsScreen extends StatefulWidget {
+  final VoidCallback? onBack;
+
   const MyRequestsScreen({
     super.key,
-    this.requestsRepository,
-    this.profileRepository,
-    this.initialSelectedRequestId,
+    this.onBack,
   });
-
-  final RescueRequestRepository? requestsRepository;
-  final RescueProfileRepository? profileRepository;
-  final String? initialSelectedRequestId;
 
   @override
   State<MyRequestsScreen> createState() => _MyRequestsScreenState();
 }
 
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
-  static const Color _primaryTeal = Color(0xFF0F766E);
-  static const Color _accentTeal = Color(0xFF14B8A6);
-  static const Color _darkNavy = Color(0xFF0F172A);
-  static const Color _cardBackground = Colors.white;
-  static const Color _pageBackground = Color(0xFFEFFBF8);
-  static const Color _lightMint = Color(0xFFD6F5EC);
-  static const Color _borderGrey = Color(0xFFCBD5E1);
-  static const Color _mutedGrey = Color(0xFF64748B);
-
-  late final RescueRequestRepository _requestsRepo;
-  late final RescueProfileRepository _profileRepo;
-
-  List<RescueRequest> _requests = const [];
-  String? _selectedRequestId;
-  bool _loading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _requestsRepo = widget.requestsRepository ?? RescueRequestRepository.instance;
-    _profileRepo = widget.profileRepository ?? RescueProfileRepository.instance;
-    _selectedRequestId = widget.initialSelectedRequestId;
-    _loadRequests();
-  }
-
-  Future<void> _loadRequests() async {
-    final list = await _requestsRepo.getRequests();
-    if (!mounted) return;
-    setState(() {
-      _requests = list;
-      if (_requests.isNotEmpty) {
-        final matchesInitial = _requests.any((r) => r.id == _selectedRequestId);
-        if (!matchesInitial) {
-          _selectedRequestId = _requests.first.id;
-        }
-      } else {
-        _selectedRequestId = null;
-      }
-      _loading = false;
-    });
-  }
-
-  RescueRequest? get _selectedRequest {
-    if (_requests.isEmpty) return null;
-    try {
-      return _requests.firstWhere((r) => r.id == _selectedRequestId);
-    } catch (_) {
-      return _requests.first;
-    }
-  }
+  int _selectedRequestIndex = 0;
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _profileRepo,
-      builder: (context, _) {
-        final languageCode = _profileRepo.profile.preferredLanguage;
-        final loc = RescueLinkLocalizations(languageCode);
+    return ValueListenableBuilder<RescueUserProfileModel>(
+      valueListenable: RescueProfileRepository.instance.profileNotifier,
+      builder: (context, profile, _) {
+        final l10n = RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
-        return Scaffold(
-          backgroundColor: _pageBackground,
-          body: SafeArea(
-            top: true,
-            bottom: false,
-            child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(_primaryTeal),
-                    ),
-                  )
-                : RefreshIndicator(
-                    color: _primaryTeal,
-                    onRefresh: _loadRequests,
-                    child: SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          _buildHeader(loc),
-                          const SizedBox(height: 20),
-                          if (_requests.isEmpty)
-                            _buildEmptyState(loc)
-                          else ...[
-                            _buildRequestSelector(_requests),
-                            const SizedBox(height: 16),
-                            if (_selectedRequest != null) ...[
-                              _buildRequestInfoCard(_selectedRequest!, loc),
-                              const SizedBox(height: 16),
-                              _buildQrCodeCard(_selectedRequest!, loc),
-                              const SizedBox(height: 24),
-                            ],
-                          ],
+        return ValueListenableBuilder<List<RescueRequestModel>>(
+          valueListenable: RescueRequestRepository.instance.requestsNotifier,
+          builder: (context, requests, _) {
+            if (_selectedRequestIndex >= requests.length && requests.isNotEmpty) {
+              _selectedRequestIndex = 0;
+            }
+
+            final selectedRequest = requests.isNotEmpty
+                ? requests[_selectedRequestIndex]
+                : null;
+
+            return Scaffold(
+              backgroundColor: RescueLinkColors.background,
+              body: SafeArea(
+                top: true,
+                bottom: false,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(context),
+                      const SizedBox(height: 10),
+                      _buildTitle(l10n),
+                      const SizedBox(height: 16),
+                      if (requests.isEmpty)
+                        _buildEmptyState(context, l10n)
+                      else ...[
+                        _buildRequestSelector(requests),
+                        const SizedBox(height: 16),
+                        if (selectedRequest != null) ...[
+                          _buildRequestInfoCard(selectedRequest, l10n),
+                          const SizedBox(height: 16),
+                          _buildQrCodeCard(selectedRequest, l10n),
+                          const SizedBox(height: 32),
                         ],
-                      ),
-                    ),
+                      ],
+                    ],
                   ),
-          ),
+                ),
+              ),
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildHeader(RescueLinkLocalizations loc) {
-    return Column(
-      children: [
-        Row(
+  // ==========================================================================
+  // HEADER (Top-centered logo and branding; NO back button, NO notification)
+  // ==========================================================================
+
+  Widget _buildHeader(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: Center(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Image.asset(
-              'assets/images/logo.png',
-              width: 38,
-              height: 38,
-              errorBuilder: (_, __, ___) => Container(
-                width: 38,
-                height: 38,
-                decoration: const BoxDecoration(
-                  color: _primaryTeal,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.health_and_safety, color: Colors.white, size: 22),
-              ),
+              RescueLinkAssets.logo,
+              width: 36,
+              height: 36,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(
+                  Icons.health_and_safety_rounded,
+                  size: 32,
+                  color: RescueLinkColors.darkTeal,
+                );
+              },
             ),
-            const SizedBox(width: 10),
-            RichText(
-              text: const TextSpan(
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.3,
+            const SizedBox(width: 8),
+            const Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'RescueLink ',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                          color: RescueLinkColors.navy,
+                        ),
+                      ),
+                      TextSpan(
+                        text: 'LK',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: -0.4,
+                          color: RescueLinkColors.brightTeal,
+                        ),
+                      ),
+                    ],
+                  ),
+                  maxLines: 1,
                 ),
-                children: [
-                  TextSpan(
-                    text: 'RescueLink',
-                    style: TextStyle(color: _darkNavy),
-                  ),
-                  TextSpan(
-                    text: ' LK',
-                    style: TextStyle(color: _accentTeal),
-                  ),
-                ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 14),
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // TITLE AND SUBTITLE
+  // ==========================================================================
+
+  Widget _buildTitle(RescueLinkLocalizations l10n) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
         Text(
-          loc.myRequestsTitle,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
-            color: _darkNavy,
-          ),
+          l10n.myRequestsTitle,
           textAlign: TextAlign.center,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            color: RescueLinkColors.navy,
+            letterSpacing: -0.4,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
-          loc.myRequestsSubtitle,
+          l10n.myRequestsSubtitle,
+          textAlign: TextAlign.center,
           style: const TextStyle(
             fontSize: 13,
-            color: _mutedGrey,
-            fontWeight: FontWeight.w400,
+            color: Color(0xFF526579),
+            fontWeight: FontWeight.w500,
           ),
-          textAlign: TextAlign.center,
         ),
       ],
     );
   }
 
-  Widget _buildRequestSelector(List<RescueRequest> requests) {
-    return SizedBox(
-      height: 44,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        itemCount: requests.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final req = requests[index];
-          final isSelected = req.id == _selectedRequestId;
+  // ==========================================================================
+  // REQUEST ID CHIPS SELECTOR
+  // ==========================================================================
 
-          return ChoiceChip(
-            label: Text(
-              req.displayRequestId,
-              style: TextStyle(
-                fontSize: 13,
+  Widget _buildRequestSelector(List<RescueRequestModel> requests) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        children: List.generate(requests.length, (index) {
+          final req = requests[index];
+          final isSelected = _selectedRequestIndex == index;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              showCheckmark: true,
+              checkmarkColor: Colors.white,
+              label: Text(req.displayRequestId),
+              selected: isSelected,
+              onSelected: (selected) {
+                if (selected) {
+                  setState(() {
+                    _selectedRequestIndex = index;
+                  });
+                }
+              },
+              selectedColor: RescueLinkColors.darkTeal,
+              backgroundColor: Colors.white,
+              labelStyle: TextStyle(
+                color: isSelected ? Colors.white : RescueLinkColors.navy,
                 fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                color: isSelected ? Colors.white : _darkNavy,
+                fontSize: 13,
               ),
-            ),
-            selected: isSelected,
-            selectedColor: _primaryTeal,
-            backgroundColor: _cardBackground,
-            showCheckmark: true,
-            checkmarkColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(22),
-              side: BorderSide(
-                color: isSelected ? _primaryTeal : _borderGrey,
-                width: 1.2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(
+                  color: isSelected
+                      ? RescueLinkColors.darkTeal
+                      : const Color(0xFFCBD5E1),
+                  width: 1.2,
+                ),
               ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             ),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            onSelected: (selected) {
-              if (selected) {
-                setState(() => _selectedRequestId = req.id);
-              }
-            },
           );
-        },
+        }),
       ),
     );
   }
 
-  Widget _buildRequestInfoCard(RescueRequest request, RescueLinkLocalizations loc) {
-    final statusText = _resolveStatusText(request, loc);
-    final isOnlineSynced = request.syncStatus == RequestSyncStatus.synced;
+  // ==========================================================================
+  // REQUEST INFORMATION CARD
+  // ==========================================================================
+
+  Widget _buildRequestInfoCard(
+    RescueRequestModel request,
+    RescueLinkLocalizations l10n,
+  ) {
+    IconData categoryIcon;
+    switch (request.emergencyCategory.toLowerCase()) {
+      case 'flood':
+        categoryIcon = Icons.waves_rounded;
+        break;
+      case 'landslide':
+        categoryIcon = Icons.terrain_rounded;
+        break;
+      case 'fire':
+        categoryIcon = Icons.local_fire_department_rounded;
+        break;
+      case 'medical':
+        categoryIcon = Icons.medical_services_outlined;
+        break;
+      case 'food & water':
+        categoryIcon = Icons.restaurant_rounded;
+        break;
+      case 'disaster':
+        categoryIcon = Icons.warning_amber_rounded;
+        break;
+      default:
+        categoryIcon = Icons.emergency_rounded;
+    }
 
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: _cardBackground,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
+        border: Border.all(color: const Color(0xFFE2E9F0)),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0C0F172A),
+            color: RescueLinkColors.navy.withValues(alpha: 0.05),
             blurRadius: 10,
-            offset: Offset(0, 3),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
-      padding: const EdgeInsets.all(18),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Row 1: Request ID
           _buildInfoRow(
-            label: loc.requestIdLabel,
-            value: request.displayRequestId,
-            isBold: true,
-          ),
-          const Divider(height: 20, color: Color(0xFFF1F5F9)),
-          _buildInfoRow(
-            label: loc.helpTypeLabel,
-            value: _localizeEmergencyType(request.emergencyType, loc),
-          ),
-          const Divider(height: 20, color: Color(0xFFF1F5F9)),
-          _buildInfoRow(
-            label: loc.locationLabel,
-            value: request.location.isNotEmpty ? request.location : loc.notSpecifiedLabel,
-          ),
-          const Divider(height: 20, color: Color(0xFFF1F5F9)),
-          _buildInfoRow(
-            label: loc.submittedAtLabel,
-            value: _formatTimestamp(request.createdAt),
-          ),
-          const Divider(height: 20, color: Color(0xFFF1F5F9)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                loc.currentStatusLabel,
-                style: const TextStyle(
-                  fontSize: 13,
-                  color: _mutedGrey,
-                  fontWeight: FontWeight.w500,
-                ),
+            icon: Icons.assignment_outlined,
+            label: l10n.requestIdLabel,
+            child: Text(
+              request.displayRequestId,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: RescueLinkColors.navy,
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: isOnlineSynced ? _lightMint : const Color(0xFFFEE2E2),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  statusText,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: isOnlineSynced ? _primaryTeal : const Color(0xFFDC2626),
-                  ),
-                ),
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+
+          // Row 2: Help Type
+          _buildInfoRow(
+            icon: categoryIcon,
+            label: l10n.helpTypeLabel,
+            child: Text(
+              l10n.emergencyCategory(request.emergencyCategory),
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: RescueLinkColors.navy,
               ),
-            ],
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+
+          // Row 3: Location
+          _buildInfoRow(
+            icon: Icons.location_on_outlined,
+            label: l10n.locationLabel,
+            child: Text(
+              request.location.trim().isNotEmpty
+                  ? request.location.trim()
+                  : l10n.notProvided,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: RescueLinkColors.navy,
+              ),
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+
+          // Row 4: Submitted At
+          _buildInfoRow(
+            icon: Icons.calendar_month_outlined,
+            label: l10n.submittedAtLabel,
+            child: Text(
+              request.formattedDate,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: RescueLinkColors.navy,
+              ),
+            ),
+          ),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF1F5F9)),
+
+          // Row 5: Current Status
+          _buildInfoRow(
+            icon: Icons.layers_outlined,
+            label: l10n.currentStatusLabel,
+            isLast: true,
+            child: _buildStatusBadge(request, l10n),
           ),
         ],
       ),
@@ -320,180 +361,366 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   }
 
   Widget _buildInfoRow({
+    required IconData icon,
     required String label,
-    required String value,
-    bool isBold = false,
+    required Widget child,
+    bool isLast = false,
   }) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: const TextStyle(
-            fontSize: 13,
-            color: _mutedGrey,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: isBold ? FontWeight.w700 : FontWeight.w600,
-              color: _darkNavy,
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 9),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 20, color: RescueLinkColors.darkTeal),
+          const SizedBox(width: 8),
+          Flexible(
+            flex: 3,
+            fit: FlexFit.tight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Color(0xFF66758D),
+                ),
+              ),
             ),
           ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildQrCodeCard(RescueRequest request, RescueLinkLocalizations loc) {
-    final qrData = request.toQrPayload() ??
-        'RESCUELINK:${request.displayRequestId}:${request.createdAt.millisecondsSinceEpoch}';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: _cardBackground,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0C0F172A),
-            blurRadius: 10,
-            offset: Offset(0, 3),
+          const SizedBox(width: 6),
+          Container(
+            width: 1.2,
+            height: 22,
+            color: const Color(0xFFE2E9F0),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 4,
+            child: child,
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildStatusBadge(
+    RescueRequestModel request,
+    RescueLinkLocalizations l10n,
+  ) {
+    final bool isReceived = request.isReceived;
+    final String statusText;
+    final Color bgColor;
+    final Color borderColor;
+    final Color textColor;
+    final IconData icon;
+
+    if (isReceived) {
+      statusText = l10n.statusSubmitted;
+      bgColor = const Color(0xFFD5F3EE);
+      borderColor = const Color(0xFF80CBC4);
+      textColor = const Color(0xFF007B82);
+      icon = Icons.access_time_rounded;
+    } else {
+      statusText = l10n.statusNotSent;
+      bgColor = const Color(0xFFFFF4E5);
+      borderColor = const Color(0xFFFFCC80);
+      textColor = const Color(0xFFB76E00);
+      icon = Icons.cloud_off_rounded;
+    }
+
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: borderColor, width: 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 14, color: textColor),
+              const SizedBox(width: 5),
+              Text(
+                statusText,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // REQUEST QR CODE CARD (Quiet-zone padding, centered QR code, no buttons)
+  // ==========================================================================
+
+  Widget _buildQrCodeCard(
+    RescueRequestModel request,
+    RescueLinkLocalizations l10n,
+  ) {
+    final String qrData = (request.toQrPayload() != null &&
+            request.toQrPayload()!.trim().isNotEmpty)
+        ? request.toQrPayload()!
+        : 'RESCUELINK:${request.displayRequestId}:${request.emergencyCategory}';
+
+    QrImage? qrImage;
+    try {
+      final payload = QrPayload.fromString(qrData);
+      final qrCode = QrCode(
+        payload: payload,
+        errorCorrectLevel: QrErrorCorrectLevel.medium,
+      );
+      qrImage = QrImage(qrCode);
+    } catch (_) {
+      qrImage = null;
+    }
+
+    return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E9F0)),
+        boxShadow: [
+          BoxShadow(
+            color: RescueLinkColors.navy.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Text(
-            loc.requestQrCodeTitle,
-            style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: _darkNavy,
-            ),
+            l10n.requestQrCodeHeading,
             textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 18),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: RescueLinkColors.navy,
             ),
-            child: _buildQrImage(qrData, 190),
           ),
+          const SizedBox(height: 6),
+          Text(
+            l10n.requestQrCodeInstruction,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF66758D),
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 20),
+          Center(
+            child: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFFE2E9F0), width: 1.2),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A0F172A),
+                    blurRadius: 8,
+                    offset: Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: qrImage != null
+                  ? CustomPaint(
+                      size: const Size(180, 180),
+                      painter: _RescueQrCodePainter(
+                        qrImage: qrImage,
+                        color: RescueLinkColors.navy,
+                      ),
+                    )
+                  : const SizedBox(
+                      width: 180,
+                      height: 180,
+                      child: Center(
+                        child: Icon(
+                          Icons.qr_code_2_rounded,
+                          size: 72,
+                          color: RescueLinkColors.darkTeal,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFEEF2F6)),
+          const SizedBox(height: 16),
+          Text(
+            l10n.backupVerificationCodeHeading,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+              color: RescueLinkColors.navy,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.backupCodeSubtitle,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Color(0xFF66758D),
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 14),
+          _buildVerificationCodeDisplay(request, l10n),
         ],
       ),
     );
   }
 
-  Widget _buildQrImage(String data, double size) {
-    try {
-      final qr = QrCode(4, QrErrorCorrectLevel.M)..addData(data);
-      final qrImage = QrImage(qr);
-      return CustomPaint(
-        size: Size(size, size),
-        painter: _RescueQrCodePainter(qrImage: qrImage, color: _darkNavy),
+  Widget _buildVerificationCodeDisplay(
+    RescueRequestModel request,
+    RescueLinkLocalizations l10n,
+  ) {
+    final code = request.effectiveVerificationCode?.trim();
+    if (code != null && code.isNotEmpty) {
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: List.generate(4, (index) {
+          final digit = index < code.length ? code[index] : '';
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 5),
+            child: Container(
+              width: 50,
+              height: 54,
+              decoration: BoxDecoration(
+                color: const Color(0xFFD5F3EE),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFF80CBC4),
+                  width: 1.2,
+                ),
+              ),
+              child: Center(
+                child: Text(
+                  digit,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF071B4D),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
       );
-    } catch (_) {
-      try {
-        final payload = QrPayload.fromString(data);
-        final qr = QrCode(payload.typeNumber, QrErrorCorrectLevel.M)..addData(data);
-        final qrImage = QrImage(qr);
-        return CustomPaint(
-          size: Size(size, size),
-          painter: _RescueQrCodePainter(qrImage: qrImage, color: _darkNavy),
-        );
-      } catch (_) {
-        return Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          color: Colors.grey.shade100,
-          child: const Icon(Icons.qr_code_2_rounded, size: 80, color: _mutedGrey),
-        );
-      }
     }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        l10n.noVerificationCodeProvided,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 12.5,
+          color: Color(0xFF64748B),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
   }
 
-  Widget _buildEmptyState(RescueLinkLocalizations loc) {
+  // ==========================================================================
+  // EMPTY STATE
+  // ==========================================================================
+
+  Widget _buildEmptyState(BuildContext context, RescueLinkLocalizations l10n) {
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 32),
       decoration: BoxDecoration(
-        color: _cardBackground,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const [
+        border: Border.all(color: const Color(0xFFE2E9F0)),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0C0F172A),
+            color: RescueLinkColors.navy.withValues(alpha: 0.05),
             blurRadius: 10,
-            offset: Offset(0, 3),
+            offset: const Offset(0, 3),
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
       child: Column(
         children: [
           Container(
-            width: 72,
-            height: 72,
+            width: 64,
+            height: 64,
             decoration: const BoxDecoration(
-              color: _lightMint,
+              color: RescueLinkColors.aquaMint,
               shape: BoxShape.circle,
             ),
             child: const Icon(
               Icons.assignment_outlined,
-              size: 36,
-              color: _primaryTeal,
+              color: RescueLinkColors.darkTeal,
+              size: 32,
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Text(
-            loc.noRequestsFoundTitle,
+            l10n.noActiveRequestsTitle,
+            textAlign: TextAlign.center,
             style: const TextStyle(
               fontSize: 17,
-              fontWeight: FontWeight.w700,
-              color: _darkNavy,
+              fontWeight: FontWeight.w800,
+              color: RescueLinkColors.navy,
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
-            loc.noRequestsFoundSubtitle,
+            l10n.noActiveRequestsDesc,
+            textAlign: TextAlign.center,
             style: const TextStyle(
-              fontSize: 13,
-              color: _mutedGrey,
+              fontSize: 12.5,
+              color: Color(0xFF66758D),
               height: 1.4,
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
-            height: 46,
+            height: 48,
             child: ElevatedButton.icon(
               onPressed: () {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const RequestHelpScreen()),
+                  MaterialPageRoute<void>(
+                    settings: const RouteSettings(name: '/request-help'),
+                    builder: (context) => const RequestHelpScreen(),
+                  ),
                 );
               },
-              icon: const Icon(Icons.sos_rounded, color: Colors.white, size: 20),
+              icon: const Icon(Icons.add_rounded, size: 20),
               label: Text(
-                loc.requestHelpButton,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.white,
-                ),
+                l10n.requestHelpHeading,
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
               style: ElevatedButton.styleFrom(
-                backgroundColor: _primaryTeal,
+                backgroundColor: RescueLinkColors.darkTeal,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -505,55 +732,20 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       ),
     );
   }
-
-  String _resolveStatusText(RescueRequest req, RescueLinkLocalizations loc) {
-    if (req.syncStatus != RequestSyncStatus.synced) {
-      return loc.statusNotSent;
-    }
-    switch (req.status) {
-      case RequestStatus.underReview:
-        return loc.statusUnderReview;
-      case RequestStatus.inProgress:
-        return loc.statusInProgress;
-      case RequestStatus.completed:
-        return loc.statusCompleted;
-      case RequestStatus.submitted:
-      default:
-        return loc.statusSubmitted;
-    }
-  }
-
-  String _localizeEmergencyType(EmergencyType type, RescueLinkLocalizations loc) {
-    switch (type) {
-      case EmergencyType.disaster:
-      case EmergencyType.flood:
-      case EmergencyType.landslide:
-      case EmergencyType.fire:
-        return loc.emergencyTypeDisaster;
-      case EmergencyType.foodWater:
-        return loc.emergencyTypeFoodWater;
-      case EmergencyType.medical:
-        return loc.emergencyTypeMedical;
-      case EmergencyType.other:
-        return loc.emergencyTypeOther;
-    }
-  }
-
-  String _formatTimestamp(DateTime dt) {
-    final year = dt.year.toString().padLeft(4, '0');
-    final month = dt.month.toString().padLeft(2, '0');
-    final day = dt.day.toString().padLeft(2, '0');
-    final hour = dt.hour.toString().padLeft(2, '0');
-    final minute = dt.minute.toString().padLeft(2, '0');
-    return '$year-$month-$day $hour:$minute';
-  }
 }
 
-class _RescueQrCodePainter extends CustomPainter {
-  const _RescueQrCodePainter({required this.qrImage, required this.color});
+// ============================================================================
+// RESCUE QR CODE PAINTER
+// ============================================================================
 
+class _RescueQrCodePainter extends CustomPainter {
   final QrImage qrImage;
   final Color color;
+
+  const _RescueQrCodePainter({
+    required this.qrImage,
+    this.color = RescueLinkColors.navy,
+  });
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -564,11 +756,16 @@ class _RescueQrCodePainter extends CustomPainter {
     final moduleCount = qrImage.moduleCount;
     final pixelSize = size.width / moduleCount;
 
-    for (var x = 0; x < moduleCount; x++) {
-      for (var y = 0; y < moduleCount; y++) {
-        if (qrImage.isDark(y, x)) {
+    for (int row = 0; row < moduleCount; row++) {
+      for (int col = 0; col < moduleCount; col++) {
+        if (qrImage.isDark(row, col)) {
           canvas.drawRect(
-            Rect.fromLTWH(x * pixelSize, y * pixelSize, pixelSize, pixelSize),
+            Rect.fromLTWH(
+              col * pixelSize,
+              row * pixelSize,
+              pixelSize,
+              pixelSize,
+            ),
             paint,
           );
         }

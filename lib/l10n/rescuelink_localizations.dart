@@ -33,6 +33,33 @@ class RescueLinkLocalizations {
   bool get isSinhala => language == 'Sinhala';
   bool get isEnglish => !isTamil && !isSinhala;
 
+  /// Locale-appropriate font fallbacks for crisp Tamil and Sinhala glyph rendering.
+  List<String>? get fontFamilyFallback {
+    if (isTamil) {
+      return const ['NearFixNotoTamil', 'Noto Sans Tamil', 'Latha', 'Nirmala UI'];
+    }
+    if (isSinhala) {
+      return const ['Noto Sans Sinhala', 'Iskoola Pota', 'Nirmala UI'];
+    }
+    return null;
+  }
+
+  /// Applies normal letter spacing and localized font fallbacks for Tamil/Sinhala
+  /// while preserving exact English typography.
+  TextStyle applyLocalizedStyle(
+    TextStyle style, {
+    double? englishLetterSpacing,
+  }) {
+    final fallback = fontFamilyFallback;
+    return style.copyWith(
+      letterSpacing:
+          isEnglish ? (englishLetterSpacing ?? style.letterSpacing) : 0.0,
+      fontFamilyFallback: fallback != null
+          ? [...fallback, ...?style.fontFamilyFallback]
+          : style.fontFamilyFallback,
+    );
+  }
+
   // ==========================================================================
   // COMMON STRINGS
   // ==========================================================================
@@ -85,6 +112,12 @@ class RescueLinkLocalizations {
   // HOME SCREEN
   // ==========================================================================
 
+  String get homeGreetingHeading => isTamil
+      ? 'வணக்கம்! என்ன உதவி வேண்டும்?'
+      : (isSinhala
+          ? 'ආයුබෝවන්! අපි ඔබට කෙසේ උදව් කරමුද?'
+          : 'Hello! How Can We Help?');
+
   String get emergencyAssistance =>
       isTamil ? 'அவசர உதவி' : (isSinhala ? 'හදිසි ආධාර' : 'Emergency Assistance');
 
@@ -98,11 +131,13 @@ class RescueLinkLocalizations {
           ? 'ශ්‍රී ලංකාව පුරා හදිසි අවස්ථාවලදී ප්‍රජාවන් සම්බන්ධ කිරීම.'
           : 'Connecting communities during emergencies across Sri Lanka.');
 
-  String get stayInformedStaySafe => isTamil
-      ? 'விழிப்புடன் இருங்கள்,\nபாதுகாப்பாக இருங்கள்'
+  String get stayAlertStayPrepared => isTamil
+      ? 'விழிப்புடன் இருங்கள்,\nதயாராக இருங்கள்'
       : (isSinhala
-          ? 'දැනුවත්ව සිටින්න,\nආරක්ෂිතව සිටින්න'
-          : 'Stay Informed,\nStay Safe');
+          ? 'අවධානයෙන් සිටින්න,\nසූදානම්ව සිටින්න'
+          : 'Stay Alert,\nStay Prepared');
+
+  String get stayInformedStaySafe => stayAlertStayPrepared;
 
   String get severeFloodWarning => isTamil
       ? 'கடுமையான வெள்ள அபாய எச்சரிக்கை'
@@ -124,9 +159,9 @@ class RescueLinkLocalizations {
       isTamil ? 'உதவி கோருக' : (isSinhala ? 'උදව් ඉල්ලන්න' : 'Request\nHelp');
 
   String get requestHelpCardDesc => isTamil
-      ? 'அருகிலுள்ள மீட்புக் குழுவிற்கு GPS இடத்துடன் உடனடி SOS அனுப்பவும்.'
+      ? 'உங்கள் உதவித் தேவையைப் பதிவு செய்யுங்கள்.'
       : (isSinhala
-          ? 'ළඟම ඇති මුදාගැනීමේ කණ්ඩායමට GPS ස්ථානය සහිත ක්ෂණික SOS යවන්න.'
+          ? 'ඔබේ අවශ්‍යතාව දන්වා සහාය ලබාගන්න.'
           : 'Report your need and get support.');
 
   String get disasterUpdatesCardTitle => isTamil
@@ -134,29 +169,138 @@ class RescueLinkLocalizations {
       : (isSinhala ? 'ආපදා යාවත්කාලීන' : 'Disaster\nUpdates');
 
   String get disasterUpdatesCardDesc => isTamil
-      ? 'இலங்கை முழுவதிலும் நேரலை வெள்ளம், மண்சரிவு மற்றும் வானிலை எச்சரிக்கைகள்.'
+      ? 'சமீபத்திய பேரிடர் எச்சரிக்கைகள்.'
       : (isSinhala
-          ? 'ශ්‍රී ලංකාව පුරා සජීවී ගංවතුර, නායයෑම් සහ කාලගුණ අනතුරු ඇඟවීම්.'
+          ? 'නවතම අනතුරු ඇඟවීම් සහ නිල තොරතුරු.'
           : 'Latest alerts and official information.');
 
   String get findSheltersCardTitle => isTamil
-      ? 'தங்குமிடங்களைக் கண்டறிக'
-      : (isSinhala ? 'ආරක්ෂිත ස්ථාන සොයන්න' : 'Find\nShelters');
+      ? 'தங்குமிடங்கள்'
+      : (isSinhala ? 'ආරක්ෂිත ස්ථාන' : 'Find\nShelters');
 
   String get findSheltersCardDesc => isTamil
-      ? 'பாதுகாப்பான வெளியேற்ற மையங்கள், மருத்துவ முகாம்கள் மற்றும் நிவாரண நிலையங்களைக் கண்டறியவும்.'
+      ? 'அருகிலுள்ள தங்குமிடங்களைக் கண்டறியுங்கள்.'
       : (isSinhala
-          ? 'ආරක්ෂිත ඉවත් කිරීමේ මධ්‍යස්ථාන, වෛද්‍ය කඳවුරු සහ සහන ස්ථාන සොයන්න.'
+          ? 'ඔබ අසල ආරක්ෂිත ස්ථාන සොයන්න.'
           : 'Locate shelter details near you.');
+
+  // ==========================================================================
+  // FIND SHELTERS SCREEN
+  // ==========================================================================
+
+  String get findSheltersTitle => isTamil
+      ? 'தங்குமிடங்களைக் கண்டறிக'
+      : (isSinhala ? 'ආරක්ෂිත ස්ථාන සොයන්න' : 'Find Shelters');
+
+  String get findSheltersSubtitle => isTamil
+      ? 'உங்களுக்கு அருகிலுள்ள பாதுகாப்பான பகுதிகளைக் கண்டறியவும்.'
+      : (isSinhala
+          ? 'ඔබට ආසන්න ක්‍රියාකාරී ආරක්ෂිත ස්ථාන සොයන්න.'
+          : 'Locate active safe zones near you.');
+
+  String get shelterSearchPlaceholder => isTamil
+      ? 'இடம் அல்லது தங்குமிடப் பெயரைத் தேடுக'
+      : (isSinhala
+          ? 'ස්ථානය හෝ ආරක්ෂිත ස්ථානයේ නම අනුව සොයන්න'
+          : 'Search by location or shelter name');
+
+  String shelterLocationsHeading(int count) => isTamil
+      ? 'தங்குமிட இடங்கள் ($count)'
+      : (isSinhala ? 'ආරක්ෂිත ස්ථාන ($count)' : 'Shelter Locations ($count)');
+
+  String get shelterReferenceDistanceNotice => isTamil
+      ? 'யாழ் நகரத்திலிருந்து குறிப்பு தூரங்கள். செயல்பாட்டு நிலை சரிபார்க்கப்படவில்லை.'
+      : (isSinhala
+          ? 'යාපනය නගරයේ සිට ආසන්න දුර. ක්‍රියාකාරී තත්ත්වය තහවුරු කර නොමැත.'
+          : 'Reference distances from Jaffna Town. Operational status unverified.');
+
+  String shelterCategory(String category) {
+    final cat = category.trim().toLowerCase();
+    if (cat.contains('temporary stay') || cat == 'temporary') {
+      return isTamil
+          ? 'தற்காலிக தங்குமிடம்'
+          : (isSinhala ? 'තාවකාලික නවාතැන' : 'Temporary Stay');
+    }
+    if (cat.contains('relief center') || cat == 'relief') {
+      return isTamil
+          ? 'நிவாரண மையம்'
+          : (isSinhala ? 'සහන මධ්‍යස්ථානය' : 'Relief Center');
+    }
+    if (cat.contains('evacuation center') || cat == 'evacuation') {
+      return isTamil
+          ? 'வெளியேற்ற மையம்'
+          : (isSinhala ? 'ඉවත් කිරීමේ මධ්‍යස්ථානය' : 'Evacuation Center');
+    }
+    return category;
+  }
+
+  String shelterDistance(double distanceKm, [String fallback = '']) {
+    final d = distanceKm % 1 == 0 ? distanceKm.toInt().toString() : distanceKm.toStringAsFixed(1);
+    if (isTamil) return '$d கி.மீ தொலைவில்';
+    if (isSinhala) return '$d කි.මී. දුරින්';
+    return fallback.isNotEmpty ? fallback : '$d km away';
+  }
+
+  String shelterPhotoDescription(String desc, bool isVerified) {
+    final d = desc.trim().toLowerCase();
+    if (isVerified || d.contains('verified')) {
+      return isTamil
+          ? 'சரிபார்க்கப்பட்ட இடப் புகைப்படம்'
+          : (isSinhala ? 'තහවුරු කරන ලද ස්ථාන ඡායාරූපය' : 'Verified location photograph');
+    }
+    if (d.contains('church')) {
+      return isTamil
+          ? 'பிரதிநிதித்துவ தேவாலய கட்டடப் படம்'
+          : (isSinhala ? 'නියෝජිත පල්ලි ගොඩනැගිලි ඡායාරූපය' : 'Representative church building imagery');
+    }
+    if (d.contains('college')) {
+      return isTamil
+          ? 'பிரதிநிதித்துவ கல்லூரி கட்டடப் படம்'
+          : (isSinhala ? 'නියෝජිත විද්‍යාල ගොඩනැගිලි ඡායාරූපය' : 'Representative college building imagery');
+    }
+    return desc;
+  }
+
+  String get closeButton =>
+      isTamil ? 'மூடுக' : (isSinhala ? 'වසන්න' : 'Close');
+
+  String get directionsButton =>
+      isTamil ? 'வழிகாட்டல்' : (isSinhala ? 'දිශාවන්' : 'Directions');
+
+  String openingDirections(String name) => isTamil
+      ? '$name இற்கான வழிகாட்டலைத் திறக்கிறது...'
+      : (isSinhala ? '$name වෙත දිශාවන් විවෘත වේ...' : 'Opening directions to $name...');
+
+  String get shelterLocationsMapTitle => isTamil
+      ? 'தங்குமிட வரைபடம்'
+      : (isSinhala ? 'ආරක්ෂිත ස්ථාන සිතියම' : 'Shelter Locations Map');
+
+  String get safeZoneMarkerLegend => isTamil
+      ? 'பாதுகாப்பு மண்டல அடையாளம்'
+      : (isSinhala ? 'ආරක්ෂිත කලාප සලකුණ' : 'Safe Zone Marker');
+
+  String get yourLocationLegend => isTamil
+      ? 'உங்கள் இடம்'
+      : (isSinhala ? 'ඔබගේ ස්ථානය' : 'Your Location');
+
+  String noSheltersFound(String query) => isTamil
+      ? '"$query" இற்கு தங்குமிடங்கள் எதுவும் கிடைக்கவில்லை'
+      : (isSinhala ? '"$query" සඳහා ආරක්ෂිත ස්ථාන හමු නොවීය' : 'No shelter locations found for "$query"');
+
+  String get shelterSearchHelpHint => isTamil
+      ? '"St. Antony", "Vaddukoddai" அல்லது "Vadamarachchi" எனத் தேடிப் பார்க்கவும்.'
+      : (isSinhala
+          ? '"St. Antony", "Vaddukoddai", හෝ "Vadamarachchi" සොයා බලන්න.'
+          : 'Try searching for "St. Antony", "Vaddukoddai", or "Vadamarachchi".');
 
   String get safetyGuideCardTitle => isTamil
       ? 'பாதுகாப்பு வழிகாட்டி'
       : (isSinhala ? 'ආරක්ෂිත මාර්ගෝපදේශය' : 'Safety\nGuide');
 
   String get safetyGuideCardDesc => isTamil
-      ? 'வெள்ளம், மண்சரிவு, சூறாவளி மற்றும் தீ விபத்துகளுக்கான அவசர பாதுகாப்பு வழிகாட்டிகள்.'
+      ? 'பேரிடர் பாதுகாப்பு வழிமுறைகள்.'
       : (isSinhala
-          ? 'ගංවතුර, නායයෑම්, සුළි සුළං සහ ගිනි සඳහා හදිසි පැවැත්මේ මාර්ගෝපදේශ.'
+          ? 'ආපදා පෙර, අතරතුර සහ පසු උපදෙස්.'
           : 'Learn what to do before, during and after disasters.');
 
   // ==========================================================================
@@ -506,6 +650,12 @@ class RescueLinkLocalizations {
           ? 'මුදාගැනීමේ කණ්ඩායමට මෙම ඉලක්කම් 4 කේතය අතින් තහවුරු කළ හැක.'
           : 'Responder can verify this 4-digit code manually.');
 
+  String get noVerificationCodeProvided => isTamil
+      ? 'சரிபார்ப்புக் குறியீடு எதுவும் வழங்கப்படவில்லை'
+      : (isSinhala
+          ? 'තහවුරු කිරීමේ කේතයක් ලබා දී නැත'
+          : 'No verification code provided');
+
   String get descriptionLabel =>
       isTamil ? 'விவரம்' : (isSinhala ? 'විස්තරය' : 'Description');
 
@@ -601,7 +751,7 @@ class RescueLinkLocalizations {
     if (cat == 'other') {
       return isTamil ? 'மற்றவை' : (isSinhala ? 'වෙනත්' : 'Other');
     }
-    return isEnglish ? category : (isTamil ? 'மற்றவை' : (isSinhala ? 'වෙනත්' : category));
+    return category;
   }
 
   // ==========================================================================
@@ -625,4 +775,232 @@ class RescueLinkLocalizations {
   String get stopReadingTooltip => isTamil
       ? 'வாசிப்பதை நிறுத்து'
       : (isSinhala ? 'නැවතීම' : 'Stop reading');
+
+  // ==========================================================================
+  // SAFETY GUIDE SCREEN
+  // ==========================================================================
+
+  String get safetyGuideTitleFirst =>
+      isTamil ? 'பாதுகாப்பு ' : (isSinhala ? 'ආරක්ෂිත ' : 'Safety ');
+
+  String get safetyGuideTitleSecond =>
+      isTamil ? 'வழிகாட்டி' : (isSinhala ? 'මාර්ගෝපදේශය' : 'Guide');
+
+  String get safetyGuideSubtitle => isTamil
+      ? 'பேரிடருக்கு முன்னும், போதும், பின்னும் செய்ய வேண்டியவற்றை அறிந்து கொள்ளுங்கள்.'
+      : (isSinhala
+          ? 'ආපදාවකට පෙර, අතරතුර සහ පසු කළ යුතු දේ ඉගෙන ගන්න.'
+          : 'Learn what to do before, during and after a disaster.');
+
+  String get chooseDisasterType => isTamil
+      ? 'பேரிடர் வகையைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala ? 'ආපදා වර්ගය තෝරන්න' : 'Choose a Disaster Type');
+
+  String disasterTypeName(String key) {
+    switch (key.trim().toLowerCase()) {
+      case 'flood':
+        return isTamil ? 'வெள்ளம்' : (isSinhala ? 'ගංවතුර' : 'Flood');
+      case 'cyclone':
+        return isTamil ? 'சூறாவளி' : (isSinhala ? 'සුළි කුණාටු' : 'Cyclone');
+      case 'earthquake':
+        return isTamil ? 'நிலநடுக்கம்' : (isSinhala ? 'භූමිකම්පා' : 'Earthquake');
+      case 'fire':
+        return isTamil ? 'தீ' : (isSinhala ? 'ගිනි' : 'Fire');
+      case 'landslide':
+        return isTamil ? 'மண்சரிவு' : (isSinhala ? 'නායයෑම්' : 'Landslide');
+      default:
+        return key;
+    }
+  }
+
+  String disasterGuideTitle(String key) {
+    switch (key.trim().toLowerCase()) {
+      case 'flood':
+        return isTamil
+            ? 'வெள்ள பாதுகாப்பு வழிகாட்டி'
+            : (isSinhala ? 'ගංවතුර ආරක්ෂිත මාර්ගෝපදේශය' : 'Flood Safety Guide');
+      case 'cyclone':
+        return isTamil
+            ? 'சூறாவளி பாதுகாப்பு வழிகாட்டி'
+            : (isSinhala ? 'සුළි කුණාටු ආරක්ෂිත මාර්ගෝපදේශය' : 'Cyclone Safety Guide');
+      case 'earthquake':
+        return isTamil
+            ? 'நிலநடுக்க பாதுகாப்பு வழிகாட்டி'
+            : (isSinhala ? 'භූමිකම්පා ආරක්ෂිත මාර්ගෝපදේශය' : 'Earthquake Safety Guide');
+      case 'fire':
+        return isTamil
+            ? 'தீ பாதுகாப்பு வழிகாட்டி'
+            : (isSinhala ? 'ගිනි ආරක්ෂිත මාර්ගෝපදේශය' : 'Fire Safety Guide');
+      case 'landslide':
+        return isTamil
+            ? 'மண்சரிவு பாதுகாப்பு வழிகாட்டி'
+            : (isSinhala ? 'නායයෑම් ආරක්ෂිත මාර්ගෝපදේශය' : 'Landslide Safety Guide');
+      default:
+        return '${disasterTypeName(key)} Safety Guide';
+    }
+  }
+
+  String disasterGuideSubtitle(String key) {
+    switch (key.trim().toLowerCase()) {
+      case 'flood':
+        return isTamil
+            ? 'வெள்ளத்தின் போது பாதுகாப்பாக இருந்து ஆபத்துகளைக் குறைக்கவும்.'
+            : (isSinhala
+                ? 'ගංවතුරකදී ආරක්ෂිතව සිට අවදානම් අවම කරගන්න.'
+                : 'Stay safe and reduce risks during a flood.');
+      case 'cyclone':
+        return isTamil
+            ? 'சூறாவளிக்கு முன்னும், போதும், பின்னும் பாதுகாப்பாக இருங்கள்.'
+            : (isSinhala
+                ? 'සුළි කුණාටුවකට පෙර, අතරතුර සහ පසු ආරක්ෂිතව සිටින්න.'
+                : 'Stay safe before, during and after a cyclone.');
+      case 'earthquake':
+        return isTamil
+            ? 'நிலநடுக்கத்தின் போது தயாராக இருந்து உங்களைப் பாதுகாத்துக்கொள்ளுங்கள்.'
+            : (isSinhala
+                ? 'භූමිකම්පාවකදී සූදානම්ව සිට ඔබව ආරක්ෂා කරගන්න.'
+                : 'Stay prepared and protect yourself during an earthquake.');
+      case 'fire':
+        return isTamil
+            ? 'தீ விபத்துகளைத் தடுக்கும் மற்றும் பாதுகாப்பாகத் தப்பிக்கும் முறைகளை அறியவும்.'
+            : (isSinhala
+                ? 'ගිනි ගැනීම් වළක්වා ගැනීමට සහ ආරක්ෂිතව පිටවීමට දැනගන්න.'
+                : 'Know how to prevent fires and escape safely.');
+      case 'landslide':
+        return isTamil
+            ? 'எச்சரிக்கை அறிகுறிகளை அடையாளம் கண்டு பாதுகாப்பான இடத்திற்குச் செல்லுங்கள்.'
+            : (isSinhala
+                ? 'අනතුරු ඇඟවීමේ සලකුණු හඳුනාගෙන ආරක්ෂිත ස්ථානයකට යන්න.'
+                : 'Recognize warning signs and move to safety.');
+      default:
+        return '';
+    }
+  }
+
+  String stageLabel(String key) {
+    switch (key.trim().toLowerCase()) {
+      case 'before':
+        return isTamil ? 'முன்னர்' : (isSinhala ? 'පෙර' : 'Before');
+      case 'during':
+        return isTamil ? 'போது' : (isSinhala ? 'අතරතුර' : 'During');
+      case 'after':
+        return isTamil ? 'பின்னர்' : (isSinhala ? 'පසු' : 'After');
+      default:
+        return key;
+    }
+  }
+
+  String safetyPopupSubtitle(String disasterKey, String stageKey) {
+    final d = disasterTypeName(disasterKey);
+    final s = stageLabel(stageKey);
+    if (isTamil) return '$d பாதுகாப்பு • $s';
+    if (isSinhala) return '$d ආරක්ෂාව • $s';
+    return '$d Safety • $s';
+  }
+
+  String get quickResources =>
+      isTamil ? 'விரைவு வளங்கள்' : (isSinhala ? 'ඉක්මන් සම්පත්' : 'Quick Resources');
+
+  String get emergencyContacts => isTamil
+      ? 'அவசர தொடர்புகள்'
+      : (isSinhala ? 'හදිසි සම්බන්ධතා' : 'Emergency Contacts');
+
+  String get guidanceComingSoon => isTamil
+      ? 'வழிகாட்டல் விரைவில் வரும்'
+      : (isSinhala ? 'මාර්ගෝපදේශ ළඟදීම' : 'Guidance coming soon');
+
+  String disasterSafetyGuidanceTitle(String disasterKey) {
+    final d = disasterTypeName(disasterKey);
+    if (isTamil) return '$d பாதுகாப்பு வழிகாட்டல்';
+    if (isSinhala) return '$d ආරක්ෂිත මාර්ගෝපදේශ';
+    return '$d Safety Guidance';
+  }
+
+  String disasterComingSoonDesc(String disasterKey) {
+    final d = disasterTypeName(disasterKey);
+    if (isTamil) {
+      return 'இலங்கையில் $d பேரிடர்களுக்கான அதிகாரப்பூர்வ வழிகாட்டல் விரைவில் கிடைக்கும்.';
+    }
+    if (isSinhala) {
+      return 'ශ්‍රී ලංකාවේ $d ආපදා සඳහා නිල මාර්ගෝපදේශ ළඟදීම ලැබෙනු ඇත.';
+    }
+    return 'Official verified guidance for ${d.toLowerCase()} disasters in Sri Lanka is currently being reviewed with disaster authorities and will be available soon.';
+  }
+
+  // ==========================================================================
+  // DISASTER UPDATES / EMERGENCY CONTACTS SCREEN
+  // ==========================================================================
+
+  String get disasterUpdatesBannerTitle => isTamil
+      ? 'பேரிடர்\nதகவல்கள்'
+      : (isSinhala ? 'ආපදා\nයාවත්කාලීන' : 'Disaster\nUpdates');
+
+  String get officialDisasterContacts => isTamil
+      ? 'அதிகாரப்பூர்வ பேரிடர் தொடர்புகள்'
+      : (isSinhala ? 'නිල ආපදා සම්බන්ධතා' : 'Official Disaster Contacts');
+
+  String get callButton =>
+      isTamil ? 'அழை' : (isSinhala ? 'අමතන්න' : 'Call');
+
+  String get openOfficialWebsite => isTamil
+      ? 'அதிகாரப்பூர்வ தளம்'
+      : (isSinhala ? 'නිල වෙබ් අඩවිය' : 'Open Official Website');
+
+  String disasterContactName(String index, String defaultName) {
+    if (index == '1.') {
+      return isTamil
+          ? 'பேரிடர் முகாமைத்துவ நிலையம் (DMC)'
+          : (isSinhala ? 'ආපදා කළමනාකරණ මධ්‍යස්ථානය (DMC)' : defaultName);
+    }
+    if (index == '2.') {
+      return isTamil
+          ? 'வளிமண்டலவியல் திணைக்களம்'
+          : (isSinhala ? 'කාලගුණ විද්‍යා දෙපාර්තමේන්තුව' : defaultName);
+    }
+    if (index == '3.') {
+      return isTamil
+          ? 'நீர்ப்பாசனத் திணைக்களம்'
+          : (isSinhala ? 'වාරිමාර්ග දෙපාර්තමේන්තුව' : defaultName);
+    }
+    return defaultName;
+  }
+
+  String disasterContactDesc(String index, String defaultDesc) {
+    if (index == '1.') {
+      return isTamil
+          ? 'அவசர ஒருங்கிணைப்பு மற்றும் பேரிடர் மீட்பு.'
+          : (isSinhala ? 'හදිසි සම්බන්ධීකරණය සහ ආපදා ප්‍රතිචාර.' : defaultDesc);
+    }
+    if (index == '2.') {
+      return isTamil
+          ? 'வானிலை முன்னறிவிப்புகள், எச்சரிக்கைகள் மற்றும் அறிவுறுத்தல்கள்.'
+          : (isSinhala ? 'කාලගුණ අනාවැකි, අනතුරු ඇඟවීම් සහ උපදෙස්.' : defaultDesc);
+    }
+    if (index == '3.') {
+      return isTamil
+          ? 'வெள்ளத் தகவல்கள் மற்றும் நீர்த்தேக்க நீர்மட்டங்கள்.'
+          : (isSinhala ? 'ගංවතුර යාවත්කාලීන සහ ජලාශ ජල මට්ටම්.' : defaultDesc);
+    }
+    return defaultDesc;
+  }
+
+  String couldNotLaunchDialer(String phoneNumber) => isTamil
+      ? 'தொலைபேசி டயலரைத் திறக்க முடியவில்லை. தயவுசெய்து $phoneNumber ஐ நேரடியாக அழைக்கவும்.'
+      : (isSinhala
+          ? 'දුරකථන ඇමතුම් තිරය විවෘත කිරීමට නොහැකි විය. කරුණාකර $phoneNumber අතින් අමතන්න.'
+          : 'Could not launch phone dialer. Please dial $phoneNumber manually.');
+
+  String dialerUnavailable(String phoneNumber) => isTamil
+      ? 'இந்த சாதனத்தில் தொலைபேசி டயலர் கிடைக்கவில்லை. தயவுசெய்து $phoneNumber ஐ நேரடியாக அழைக்கவும்.'
+      : (isSinhala
+          ? 'මෙම උපාංගයේ දුරකථන ඇමතුම් පහසුකම නොමැත. කරුණාකර $phoneNumber අතින් අමතන්න.'
+          : 'Phone dialer unavailable on this platform. Please dial $phoneNumber manually.');
+
+  String couldNotOpenWebsite(String url) => isTamil
+      ? 'இணையதளத்தைத் திறக்க முடியவில்லை: $url'
+      : (isSinhala ? 'වෙබ් අඩවිය විවෘත කිරීමට නොහැකි විය: $url' : 'Could not open website: $url');
+
+  String unableToOpenLink(String url) => isTamil
+      ? 'இணைப்பைத் திறக்க இயலவில்லை: $url'
+      : (isSinhala ? 'සබැඳිය විවෘත කළ නොහැක: $url' : 'Unable to open link: $url');
 }
