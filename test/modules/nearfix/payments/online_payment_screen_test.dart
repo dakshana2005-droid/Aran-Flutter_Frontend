@@ -296,6 +296,7 @@ void main() {
         isQuoteApproved: false,
         isWorkFinished: false,
       );
+      BookingRepository.updateBooking(unapprovedQuoteBooking);
 
       await tester.pumpWidget(
           buildTestOnlinePaymentApp(initialBooking: unapprovedQuoteBooking));
@@ -336,6 +337,7 @@ void main() {
         isQuoteApproved: true,
         isWorkFinished: false,
       );
+      BookingRepository.updateBooking(unacceptedBooking);
 
       await tester.pumpWidget(
           buildTestOnlinePaymentApp(initialBooking: unacceptedBooking));
@@ -363,6 +365,7 @@ void main() {
         isQuoteApproved: true,
         isWorkFinished: false,
       );
+      BookingRepository.updateBooking(cancelledBooking);
 
       await tester.pumpWidget(
           buildTestOnlinePaymentApp(initialBooking: cancelledBooking));
@@ -376,7 +379,7 @@ void main() {
     });
 
     testWidgets(
-        'Pay Now prevents duplicate taps, simulates card payment, and opens Booking Bill screen',
+        'Pay Now uses the saved finished booking over a stale route snapshot',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -385,10 +388,13 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(buildTestOnlinePaymentApp());
+      await tester.pumpWidget(buildTestOnlinePaymentApp(
+        initialBooking: testBooking.copyWith(isWorkFinished: false),
+      ));
       await tester.pumpAndSettle();
 
       // Tap Pay Now
+      await tester.tap(find.byKey(const ValueKey('pay_now_button')));
       await tester.tap(find.byKey(const ValueKey('pay_now_button')));
       await tester.pump(const Duration(milliseconds: 100));
 

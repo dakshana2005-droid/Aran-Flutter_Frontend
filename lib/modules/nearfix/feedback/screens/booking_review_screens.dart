@@ -8,7 +8,6 @@ import '../../bookings/models/customer_chat.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/screens/my_bookings_screen.dart';
 import '../../home/screens/nearfix_home_screen.dart';
-import '../../home/widgets/nearfix_brand.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_review.dart';
@@ -75,7 +74,7 @@ class ServiceCompletedScreen extends StatelessWidget {
         return _reviewPage(
           context,
           title: 'Service Completed',
-          branded: true,
+          highlightTitle: true,
           onBack: () => _back(context),
           children: [
             if (booking == null)
@@ -602,7 +601,7 @@ Widget _reviewPage(
   required String title,
   required VoidCallback onBack,
   required List<Widget> children,
-  bool branded = false,
+  bool highlightTitle = false,
 }) => Scaffold(
   backgroundColor: const Color(0xFFF1F5F9),
   body: Center(
@@ -615,50 +614,42 @@ Widget _reviewPage(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 8, 14, 4),
-                child: Column(
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        const SizedBox(width: double.infinity, height: 48),
-                        if (branded)
-                          const NearFixBrand()
-                        else
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 52),
-                            child: _Heading(title),
-                          ),
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: IconButton(
-                            tooltip: MaterialLocalizations.of(context)
-                                .backButtonTooltip,
-                            onPressed: onBack,
-                            style: IconButton.styleFrom(
-                              backgroundColor: const Color(0xFFFFEDD5),
-                              minimumSize: const Size.square(48),
-                            ),
-                            icon: const Icon(
-                              Icons.arrow_back_rounded,
-                              color: AppTheme.darkNavy,
-                            ),
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: double.infinity, height: 48),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 52),
+                      child: highlightTitle
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFEDD5),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: _Heading(title),
+                            )
+                          : _Heading(title),
                     ),
-                    if (branded)
-                      Container(
-                        margin: const EdgeInsets.only(top: 6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        tooltip: MaterialLocalizations.of(context)
+                            .backButtonTooltip,
+                        onPressed: onBack,
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFFFEDD5),
+                          minimumSize: const Size.square(48),
                         ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFEDD5),
-                          borderRadius: BorderRadius.circular(12),
+                        icon: const Icon(
+                          Icons.arrow_back_rounded,
+                          color: AppTheme.darkNavy,
                         ),
-                        child: _Heading(title),
                       ),
+                    ),
                   ],
                 ),
               ),
@@ -688,6 +679,7 @@ class _Heading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => NearFixCustomerText(
     label,
+    textAlign: TextAlign.center,
     style: const TextStyle(
       fontSize: 17,
       fontWeight: FontWeight.w800,

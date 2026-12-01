@@ -1,9 +1,11 @@
 import 'package:aran/modules/nearfix/feedback/screens/booking_review_screens.dart';
+import 'package:aran/modules/nearfix/feedback/screens/report_service_concern_screen.dart';
 import 'package:aran/modules/nearfix/earnings/services/demo_earnings_store.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:aran/app/theme/app_theme.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/booking_summary_screen.dart';
@@ -272,6 +274,18 @@ void main() {
           ),
         ),
         GoRoute(
+          path: '/nearfix/bookings/concern',
+          builder: (context, state) {
+            final bookingId = state.uri.queryParameters['id']!;
+            final details = state.extra as ({String customerId, String providerId});
+            return ReportServiceConcernScreen(
+              bookingId: bookingId,
+              customerId: details.customerId,
+              providerId: details.providerId,
+            );
+          },
+        ),
+        GoRoute(
           path: '/nearfix/services/choose',
           builder: (context, state) => const Scaffold(
             body: Text('Mock Choose Service Screen'),
@@ -285,6 +299,111 @@ void main() {
       routerConfig: router,
     );
   }
+
+  testWidgets('Active workflow demos show localized status without method names',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 1800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final locale = NearFixCustomerLocale();
+    addTearDown(locale.dispose);
+    await BookingRepository.resetWorkflowDemoFixtures();
+    final demos = BookingRepository.getBookingsForTab('active');
+    await tester.pumpWidget(NearFixCustomerLocaleScope(
+      locale: locale,
+      child: buildTestApp(initialLocation: '/nearfix/bookings?tab=active'),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Final Amount'), findsNWidgets(3));
+    expect(find.text('Unpaid'), findsNWidgets(3));
+    expect(find.text('LKR 4,800'), findsNWidgets(3));
+    expect(find.text('Paid Amount'), findsNothing);
+    expect(demos.every((booking) => booking.selectedPaymentMethod == null), isTrue);
+
+    final cash = demos.singleWhere((booking) => booking.id.contains('-CASH-'));
+    final online = demos.singleWhere((booking) => booking.id.contains('-ONLINE-'));
+    BookingRepository.updateBooking(cash.copyWith(selectedPaymentMethod: 'Cash Payment'));
+    BookingRepository.updateBooking(online.copyWith(selectedPaymentMethod: 'Online Payment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unpaid'), findsNWidgets(3));
+    expect(find.textContaining('Cash Payment'), findsNothing);
+    expect(find.textContaining('Online Payment'), findsNothing);
+
+    expect(
+      BookingRepository.confirmDemoPayment(
+        online.id,
+        method: 'Mobile Wallet (Demo)',
+        allowBeforeCustomerConfirmation: true,
+      )?.hasActualPayment,
+      isTrue,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Paid Amount'), findsOneWidget);
+    expect(find.text('Paid (Demo)'), findsOneWidget);
+    expect(find.textContaining('Mobile Wallet'), findsNothing);
+
+    await BookingRepository.resetWorkflowDemoFixtures();
+    await tester.pumpAndSettle();
+    expect(find.text('Final Amount'), findsNWidgets(3));
+    expect(find.text('Unpaid'), findsNWidgets(3));
+    expect(find.text('Paid Amount'), findsNothing);
+    expect(find.text('Paid (Demo)'), findsNothing);
+
+    locale.value = const Locale('ta');
+    await tester.pumpAndSettle();
+    expect(find.text('இறுதித் தொகை'), findsNWidgets(3));
+    expect(find.text('செலுத்தப்படவில்லை'), findsNWidgets(3));
+  });
+
+  testWidgets('Cash workflow demo opens its summary, concern and completion',
+      (tester) async {
+    tester.view.physicalSize = const Size(412, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await BookingRepository.resetWorkflowDemoFixtures();
+    final cash = BookingRepository.getBookingsForTab('active').singleWhere(
+      (booking) => booking.id.contains('-CASH-'),
+    );
+
+    await tester.pumpWidget(buildTestApp(initialLocation: '/nearfix/bookings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Demo · AC Service'), findsWidgets);
+    expect(find.text('Unpaid'), findsWidgets);
+    expect(find.textContaining('Cash Payment'), findsNothing);
+
+    Future<void> tap(Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.byKey(ValueKey('view_summary_button_${cash.id}')));
+    expect(tester.widget<BookingSummaryScreen>(
+      find.byType(BookingSummaryScreen),
+    ).bookingId, cash.id);
+    await tap(find.byKey(const ValueKey('choose_payment_method_button')));
+    final apply = find.byKey(const ValueKey('confirm_payment_method_button'));
+    expect(tester.widget<ElevatedButton>(apply).onPressed, isNull);
+    expect(BookingRepository.getBookingById(cash.id)!.selectedPaymentMethod,
+        isNull);
+    await tap(find.byKey(const ValueKey('payment_tile_Cash Payment')));
+    await tap(apply);
+    await tap(find.byKey(const ValueKey('proceed_to_completion_button')));
+    await tap(find.text('Report a Concern'));
+    expect(tester.widget<ReportServiceConcernScreen>(
+      find.byType(ReportServiceConcernScreen),
+    ).bookingId, cash.id);
+    GoRouter.of(tester.element(find.byType(ReportServiceConcernScreen))).pop();
+    await tester.pumpAndSettle();
+    await tap(find.byKey(const ValueKey('confirm_completion_button')));
+    expect(BookingRepository.getBookingsForTab('active'), hasLength(2));
+    final completed = BookingRepository.getBookingsForTab('completed').single;
+    expect(completed.id, cash.id);
+    expect(completed.isNotPaid, isTrue);
+  });
 
   test('Demo provider shortcut requires an approved simulated booking', () {
     for (final blocked in [
@@ -323,7 +442,7 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Home'), findsNothing);
     });
 
-    testWidgets('Cash bill unlocks after the demo provider finishes work',
+    testWidgets('Cash bill unlocks after the provider finishes work',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 900 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -356,8 +475,8 @@ void main() {
               'Service completion is locked until the quote is approved and work is marked finished.'),
           findsOneWidget);
       final simulate = find.byKey(const ValueKey('simulate_provider_work_finished'));
-      await tester.ensureVisible(simulate);
-      await tester.tap(simulate);
+      expect(simulate, findsNothing);
+      expect(BookingRepository.simulateWorkFinished(testUnfinishedBooking.id), isTrue);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('completion_disabled_explanation')), findsNothing);
       expect(simulate, findsNothing);
@@ -991,7 +1110,7 @@ void main() {
     });
 
     testWidgets(
-        'View Summary opens saved Booking Bill when available, back returns to Active tab',
+        'View Summary opens Booking Summary for a paid active booking',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 900 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -1016,10 +1135,11 @@ void main() {
         estimatedTotal: 4800,
         approvedQuoteAmount: 4800,
         isQuoteApproved: true,
-        isWorkFinished: false,
-        serviceProgress: 'Work in Progress',
+        isWorkFinished: true,
+        serviceProgress: 'Work Finished',
         selectedPaymentMethod: 'Credit / Debit Card (Demo)',
         paymentStatus: 'Paid (Demo)',
+        demoPaymentConfirmedAt: DateTime(2026, 11, 24),
         hasSavedBill: true,
         billReference: '#INV-88241',
         isSimulated: true,
@@ -1104,7 +1224,7 @@ void main() {
     });
 
     testWidgets(
-        'Active booking without payment displays Quoted Amount and Unpaid; View Summary displays Not Paid and Not Selected',
+        'Active booking without payment displays Quoted Amount and Unpaid; View Summary hides the payment section',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 900 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -1166,11 +1286,9 @@ void main() {
       // Opens Booking Summary screen
       expect(find.text('Booking Summary'), findsOneWidget);
 
-      // 4. Payment Method is Not Selected (NOT automatically Cash Payment)
-      expect(find.text('Not Selected'), findsOneWidget);
-
-      // 5. Payment Status is Not Paid
-      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Payment Method'), findsNothing);
+      expect(find.byKey(const ValueKey('booking_summary_payment_status')),
+          findsNothing);
 
       // 6. Payment method button is enabled (orange gradient button, not locked container)
       expect(find.text('Payment Locked (Work Not Finished)'), findsNothing);
@@ -1203,8 +1321,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.text('Online Payment'), findsWidgets);
-      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Online Payment'), findsNothing);
+      expect(find.text('Unpaid'), findsNothing);
 
       // 8. Reopen sheet, choose Cash Payment and verify navigation to Cash Payment / Bill Screen
       await tester.ensureVisible(find.byKey(const ValueKey('choose_payment_method_button')));
@@ -1231,8 +1349,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.text('Cash Payment'), findsWidgets);
-      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Cash Payment'), findsNothing);
+      expect(find.text('Unpaid'), findsNothing);
 
       // 9. Back returns to Active tab preserving Quoted Amount and Unpaid
       await tester.tap(find.byKey(const ValueKey('booking_summary_back_button')));
@@ -1275,8 +1393,7 @@ void main() {
         transportFee: 800,
         approvedBillItems: const {'Labour': 3000, 'Replacement part': 1000, 'Transport Fee': 800},
         isQuoteApproved: true,
-        isWorkFinished: false,
-        serviceProgress: 'Work in Progress',
+        isWorkFinished: true,
         selectedPaymentMethod: null,
         paymentStatus: 'Not Paid',
         hasSavedBill: false,
@@ -1293,7 +1410,7 @@ void main() {
 
       // 1. Booking Summary
       expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Unpaid'), findsNothing);
       expect(find.text('Quoted Amount'), findsOneWidget);
       expect(find.byKey(const ValueKey('choose_payment_method_button')), findsOneWidget);
 
@@ -1322,15 +1439,12 @@ void main() {
       expect(find.byKey(const ValueKey('pay_now_button')), findsOneWidget);
 
       final simulate = find.byKey(const ValueKey('simulate_provider_work_finished'));
-      await tester.ensureVisible(simulate);
-      await tester.tap(simulate);
-      await tester.pumpAndSettle();
+      expect(simulate, findsNothing);
       final ready = BookingRepository.getBookingById(eligibleBooking.id)!;
       expect(ready.isWorkFinished, isTrue);
       expect(ready.status, BookingStatus.inProgress);
       expect(ready.hasActualPayment, isFalse);
       expect(ready.canConfirmCustomerCompletion, isFalse);
-      expect(simulate, findsNothing);
 
       // 5. Click Pay Now
       await tester.tap(find.byKey(const ValueKey('pay_now_button')));

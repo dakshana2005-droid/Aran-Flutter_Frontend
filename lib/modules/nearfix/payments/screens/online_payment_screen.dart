@@ -8,8 +8,6 @@ import '../../earnings/services/demo_earnings_store.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import 'cash_on_delivery_bill_screen.dart';
 
-import '../widgets/demo_finish_work_button.dart';
-
 /// Screen 11: NearFix Customer Online Payment (Demo) Screen.
 /// Provides a realistic, simulated customer payment experience:
 /// - Green informational banner clearly stating Demo Payment (no real charges)
@@ -37,6 +35,7 @@ class OnlinePaymentScreen extends StatefulWidget {
 
 class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   late BookingModel _booking;
+  bool _bookingUnavailable = false;
   String _selectedPaymentOption = 'card'; // 'card' or 'wallet'
   bool _isProcessing = false;
   bool _demoCardFilled = true;
@@ -44,8 +43,13 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   @override
   void initState() {
     super.initState();
+    final booking = _resolveBooking();
+    if (booking == null) {
+      _bookingUnavailable = true;
+      return;
+    }
+    _booking = booking;
     BookingRepository.repositoryRevision.addListener(_onRepositoryUpdated);
-    _booking = _resolveBooking();
     _syncSelectedOptionWithBooking();
 
     // Reopen existing bill if already successfully paid
@@ -123,37 +127,11 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     }
   }
 
-  BookingModel _resolveBooking() {
-    if (widget.booking != null) {
-      return widget.booking!;
-    }
-    if (widget.bookingId != null) {
-      final found = BookingRepository.getBookingById(widget.bookingId!);
-      if (found != null) return found;
-    }
-    final all = BookingRepository.getAllBookings();
-    if (all.isNotEmpty) return all.first;
-
-    // Resilient fallback for direct isolated route access
-    return BookingModel(
-      id: widget.bookingId ?? 'NF-88241',
-      providerId: 'ravi_ac_01',
-      providerName: 'Ravi AC Service',
-      providerAvatar: 'assets/images/nearfix/provider_avatar.png',
-      serviceNames: const ['AC Repair'],
-      category: 'AC Repair',
-      location: 'No. 42, Galle Road, Colombo 03',
-      locationLabel: 'Home',
-      scheduledDate: DateTime.now(),
-      timeSlot: '10:00 AM – 12:00 PM',
-      status: BookingStatus.completed,
-      createdAt: DateTime.now(),
-      estimatedTotal: 4800,
-      approvedQuoteAmount: 4800,
-      isQuoteApproved: true,
-      isWorkFinished: true,
-      isSimulated: true,
-    );
+  BookingModel? _resolveBooking() {
+    final id = widget.bookingId ?? widget.booking?.id;
+    if (id == null) return null;
+    return BookingRepository.getBookingById(id) ??
+        (widget.booking?.id == id ? widget.booking : null);
   }
 
   bool get _isQuoteApproved => _booking.isQuoteApproved;
@@ -162,6 +140,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       _selectedPaymentOption == 'card' || _selectedPaymentOption == 'wallet';
 
   String? _getPaymentIneligibilityReason() {
+    if (!BookingRepository.isDemoMode) {
+      return 'Payment is unavailable for this booking.';
+    }
     if (_booking.hasActualPayment) {
       return 'Payment has already been completed for this booking.';
     }
@@ -174,8 +155,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     if (!_isQuoteApproved) {
       return 'Payment is locked until the itemized quote is approved.';
     }
-    if (!_booking.isFinalAmountConfirmed &&
-        !_booking.isCustomerConfirmationPending) {
+    if (!_booking.isWorkFinished) {
       return 'Payment is unavailable until the provider marks the work finished.';
     }
     if (!_booking.isOnlinePaymentEligible) {
@@ -208,6 +188,8 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   }
 
   Future<void> _onPayNowTapped() async {
+    if (_isProcessing) return;
+    _booking = BookingRepository.getBookingById(_booking.id) ?? _booking;
     // If already paid, reopen existing bill rather than generating another payment record
     if (_booking.hasActualPayment) {
       _openBillScreen();
@@ -228,8 +210,6 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       }
       return;
     }
-
-    if (_isProcessing) return; // Prevent duplicate taps
 
     setState(() {
       _isProcessing = true;
@@ -282,15 +262,14 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     }
   }
 
-  bool get _canSimulateFinishingWork {
-    final requestedId = widget.bookingId ?? widget.booking?.id ?? _booking.id;
-    final stored = BookingRepository.getBookingById(requestedId);
-    return stored?.id == _booking.id &&
-        BookingRepository.canSimulateProviderFinishingWork(_booking);
-  }
-
   @override
   Widget build(BuildContext context) {
+    if (_bookingUnavailable) {
+      return Scaffold(
+        appBar: AppBar(title: const NearFixCustomerText('Online Payment')),
+        body: const Center(child: NearFixCustomerText('Booking unavailable.')),
+      );
+    }
     final primaryService = _booking.serviceNames.isNotEmpty
         ? _booking.serviceNames.first
         : _booking.category;
@@ -337,10 +316,6 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
                           // Amount Due Card (Resolved from approved quote)
                           _buildAmountDueCard(),
-                          if (_canSimulateFinishingWork) ...[
-                            const SizedBox(height: 8),
-                            DemoFinishWorkButton(booking: _booking),
-                          ],
 
                           const SizedBox(height: 18),
 

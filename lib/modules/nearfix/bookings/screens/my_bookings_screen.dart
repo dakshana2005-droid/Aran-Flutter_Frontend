@@ -59,6 +59,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     super.initState();
     _selectedTab = widget.initialTab;
     _loadBookings();
+    BookingRepository.repositoryRevision.addListener(_loadBookings);
 
     _responseSubscription = BookingRepository.responseStream.listen((event) {
       if (!mounted) return;
@@ -82,6 +83,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   @override
   void dispose() {
+    BookingRepository.repositoryRevision.removeListener(_loadBookings);
     _responseSubscription?.cancel();
     super.dispose();
   }
@@ -137,38 +139,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     });
   }
 
-  bool _isServiceScheduled(BookingModel b) {
-    if (b.status == BookingStatus.inProgress ||
-        b.status == BookingStatus.completed ||
-        b.status == BookingStatus.cancelled) {
-      return false;
-    }
-    return b.status == BookingStatus.confirmed && !b.isWorkFinished;
-  }
+  int get _pendingCount => _bookings.where((b) => b.isPending).length;
 
-  bool _isPendingBooking(BookingModel b) {
-    if (b.status == BookingStatus.completed ||
-        b.status == BookingStatus.cancelled ||
-        b.status == BookingStatus.inProgress) {
-      return false;
-    }
-    if (b.status == BookingStatus.pendingConfirmation) return true;
-    if (_isServiceScheduled(b)) return true;
-    return false;
-  }
-
-  bool _isActiveBooking(BookingModel b) {
-    if (b.status == BookingStatus.completed ||
-        b.status == BookingStatus.cancelled) {
-      return false;
-    }
-    if (_isPendingBooking(b)) return false;
-    return b.status == BookingStatus.inProgress;
-  }
-
-  int get _pendingCount => _bookings.where(_isPendingBooking).length;
-
-  int get _activeCount => _bookings.where(_isActiveBooking).length;
+  int get _activeCount => _bookings.where((b) => b.isActive).length;
 
   int get _completedCount =>
       _bookings.where((b) => b.status == BookingStatus.completed).length;
@@ -179,9 +152,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   List<BookingModel> get _filteredBookings {
     switch (_selectedTab) {
       case BookingFilterTab.pending:
-        return _bookings.where(_isPendingBooking).toList();
+        return _bookings.where((b) => b.isPending).toList();
       case BookingFilterTab.active:
-        return _bookings.where(_isActiveBooking).toList();
+        return _bookings.where((b) => b.isActive).toList();
       case BookingFilterTab.completed:
         return _bookings
             .where((b) => b.status == BookingStatus.completed)
@@ -1370,7 +1343,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  primaryService,
+                                  booking.isWorkflowDemo
+                                      ? '${context.customerLabel('Demo')} · $primaryService'
+                                      : primaryService,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
@@ -1502,7 +1477,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                           Expanded(
                             child: Text.rich(
                               TextSpan(
-                                text: 'Current status: ',
+                                text: context.customerLabel('Current status: '),
                                 style: const TextStyle(
                                   color: Color(0xFF334155),
                                   fontSize: 12.5,
@@ -1510,7 +1485,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                                 ),
                                 children: [
                                   TextSpan(
-                                    text: progressTitle,
+                                    text: context.customerLabel(progressTitle),
                                     style: const TextStyle(
                                       color: Color(0xFF15803D),
                                       fontWeight: FontWeight.w700,
@@ -1609,7 +1584,11 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           NearFixCustomerText(
-                            booking.amountLabel,
+                            booking.isWorkflowDemo &&
+                                    booking.isQuoteApproved &&
+                                    !booking.hasActualPayment
+                                ? 'Final Amount'
+                                : booking.amountLabel,
                             key: ValueKey('active_card_amount_label_${booking.id}'),
                             style: const TextStyle(
                               color: Color(0xFF475569),
@@ -1620,7 +1599,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                           const SizedBox(height: 2),
                           NearFixCustomerText(
                             booking.displayPaymentStatus,
-                            key: ValueKey('active_card_payment_supporting_text'),
+                            key: const ValueKey('active_card_payment_supporting_text'),
                             style: const TextStyle(
                               color: Color(0xFF94A3B8),
                               fontSize: 11,
@@ -1674,14 +1653,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
               height: 40,
               child: OutlinedButton(
                 key: ValueKey('view_summary_button_${booking.id}'),
-                onPressed: () {
-                  if (booking.isCustomerConfirmationPending &&
-                      booking.hasActualPayment) {
-                    _openBill(booking, fromTab: 'active');
-                  } else {
-                    _openSummary(booking, fromTab: 'active');
-                  }
-                },
+                onPressed: () => _openSummary(booking, fromTab: 'active'),
                 style: OutlinedButton.styleFrom(
                   backgroundColor: Colors.white,
                   side: const BorderSide(color: Color(0xFFEA900B), width: 1.2),
@@ -1714,7 +1686,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   // ---------------------------------------------------------------------------
   Widget _buildPendingBookingCard(BookingModel booking) {
     final isExpanded = _expandedPendingBookingId == booking.id;
-    final isScheduled = _isServiceScheduled(booking);
+    final isScheduled = booking.isScheduled;
     final hasBill = booking.hasSavedBill || booking.billReference != null;
     final primaryService = booking.serviceNames.isNotEmpty
         ? booking.serviceNames.first
@@ -2464,7 +2436,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  primaryService,
+                                  booking.isWorkflowDemo
+                                      ? '${context.customerLabel('Demo')} · $primaryService'
+                                      : primaryService,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(

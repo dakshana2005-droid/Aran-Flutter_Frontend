@@ -9,6 +9,152 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  List<BookingModel> activeWorkflowDemos() =>
+      BookingRepository.getBookingsForTab('active')
+          .where((booking) => booking.isWorkflowDemo)
+          .toList();
+
+  test(
+    'Fresh startup supplies three workflow demos alongside existing samples',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      await LocalBookingStorage.initialize();
+      addTearDown(BookingRepository.clear);
+      BookingRepository.forceReload();
+      expect(BookingRepository.getBookingsForTab('active'), isNotEmpty);
+
+      await BookingRepository.resetWorkflowDemoFixtures();
+
+      expect(activeWorkflowDemos(), hasLength(3));
+      for (final booking in activeWorkflowDemos()) {
+        expect(booking.paymentStatus, 'Unpaid');
+        expect(booking.selectedPaymentMethod, isNull);
+        expect(booking.demoPaymentConfirmedAt, isNull);
+        expect(booking.hasActualPayment, isFalse);
+      }
+      expect(
+        LocalBookingStorage.loadBookings().where((b) => b.isWorkflowDemo),
+        hasLength(3),
+      );
+    },
+  );
+
+  test('Startup replaces workflow fixtures and archives only confirmed payments',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    await LocalBookingStorage.initialize();
+    await LocalBookingStorage.clear();
+    BookingRepository.clear();
+    addTearDown(BookingRepository.clear);
+    await BookingRepository.resetWorkflowDemoFixtures();
+
+    final initial = activeWorkflowDemos();
+    final progress = initial[0];
+    final cash = initial[1];
+    final online = initial[2];
+    final archivedPayment = online.copyWith(
+      paymentStatus: 'Paid (Simulated)',
+      selectedPaymentMethod: 'Mobile Wallet (Demo)',
+      demoPaymentConfirmedAt: DateTime(2026, 11, 24),
+      hasSavedBill: true,
+      billReference: '#PAID-ONLINE',
+    );
+    final completed = cash.copyWith(
+      id: '${BookingModel.workflowDemoIdPrefix}CASH',
+      status: BookingStatus.completed,
+      paymentStatus: 'Paid (Demo)',
+      billReference: '#PAID-CASH',
+      hasSavedBill: true,
+    );
+    final unrelated = archivedPayment.copyWith(id: 'unrelated-active');
+    final realPaid = completed.copyWith(id: 'real-completed', isSimulated: false);
+    await LocalBookingStorage.saveBookings([
+      progress.copyWith(
+        paymentStatus: 'Paid (Demo)',
+        selectedPaymentMethod: 'Credit / Debit Card (Demo)',
+        hasSavedBill: true,
+        billReference: '#INVALID',
+      ),
+      cash.copyWith(
+        selectedPaymentMethod: 'Cash Payment',
+        hasSavedBill: true,
+        billReference: '#PENDING-CASH',
+      ),
+      online.copyWith(id: '${online.id}0'),
+      archivedPayment,
+      completed,
+      unrelated,
+      realPaid,
+    ]);
+
+    Future<List<BookingModel>> refresh() async {
+      BookingRepository.forceReload();
+      await BookingRepository.resetWorkflowDemoFixtures();
+      final active = activeWorkflowDemos();
+      expect(active, hasLength(3));
+      expect(active.map((b) => b.isWorkFinished), [false, true, true]);
+      expect(active.map((b) => b.serviceProgress),
+          ['Work in Progress', 'Work Finished', 'Work Finished']);
+      for (final booking in active) {
+        expect(booking.isQuoteApproved, isTrue);
+        expect(booking.paymentStatus, 'Unpaid');
+        expect(booking.effectiveAmount, 4800);
+        expect(booking.selectedPaymentMethod, isNull);
+        expect(booking.demoPaymentConfirmedAt, isNull);
+        expect(booking.hasActualPayment, isFalse);
+        expect(booking.hasSavedBill, isFalse);
+        expect(booking.billReference, isNull);
+      }
+      for (final preserved in [completed, unrelated, realPaid]) {
+        expect(BookingRepository.getBookingById(preserved.id)!.toJson(),
+            preserved.toJson());
+      }
+      return active;
+    }
+
+    final fresh = await refresh();
+    expect(fresh.last.id, isNot(online.id));
+    expect(BookingRepository.getBookingById(online.id), isNull);
+    expect(LocalBookingStorage.loadWorkflowPaymentArchive().single.toJson(),
+        archivedPayment.toJson());
+    expect(fresh.first.isOnlinePaymentEligible, isFalse);
+    expect(fresh.last.isOnlinePaymentEligible, isTrue);
+
+    BookingRepository.updateBooking(
+      fresh.last.copyWith(selectedPaymentMethod: 'Online Payment'),
+    );
+    expect(BookingRepository.confirmCustomerCompletion(fresh.last.id, ''), isNull);
+    final paid = BookingRepository.confirmDemoPayment(
+      fresh.last.id,
+      method: 'Credit / Debit Card (Demo)',
+      allowBeforeCustomerConfirmation: true,
+    )!;
+    expect(paid.displayPaymentStatus, 'Paid (Demo)');
+
+    final cashCompleted = BookingRepository.confirmCustomerCompletion(
+      fresh[1].id,
+      '',
+    )!;
+    expect(cashCompleted.isNotPaid, isTrue);
+    expect(activeWorkflowDemos(), hasLength(2));
+
+    final next = await refresh();
+    expect(next.last.id, isNot(paid.id));
+    expect(next[1].id, isNot(cashCompleted.id));
+    expect(BookingRepository.getBookingById(paid.id), isNull);
+    expect(BookingRepository.getBookingById(cashCompleted.id)!.toJson(),
+        cashCompleted.toJson());
+    final archived = [archivedPayment.toJson(), paid.toJson()];
+    expect(LocalBookingStorage.loadWorkflowPaymentArchive().map((b) => b.toJson()),
+        archived);
+    for (var i = 0; i < 2; i++) {
+      final current = await refresh();
+      expect(current.map((b) => b.id), next.map((b) => b.id));
+      expect(LocalBookingStorage.loadWorkflowPaymentArchive().map((b) => b.toJson()),
+          archived);
+    }
+  });
+
   test(
     'Native booking storage preserves the response deadline after reload',
     () async {

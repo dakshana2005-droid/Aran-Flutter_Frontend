@@ -145,7 +145,7 @@ class BookingModel {
         // Old demo data could contain a paid label before job completion.
         // Preserve completed and post-acceptance cancellation history.
         if ((isSimulated && demoPaymentConfirmedAt != null &&
-                status == BookingStatus.inProgress && isWorkFinished) ||
+                isActive && isWorkFinished) ||
             status == BookingStatus.completed ||
             (status == BookingStatus.cancelled &&
                 requestStatus == BookingRequestStatus.accepted)) {
@@ -200,7 +200,7 @@ class BookingModel {
       status == BookingStatus.completed && isWorkFinished && isQuoteApproved;
 
   bool get isCustomerConfirmationPending =>
-      status == BookingStatus.inProgress && isWorkFinished && isQuoteApproved;
+      isActive && isWorkFinished && isQuoteApproved;
 
   bool get usesOnlinePayment {
     final method = selectedPaymentMethod?.toLowerCase() ?? '';
@@ -302,9 +302,18 @@ class BookingModel {
 
   /// Returns true if booking has been accepted and scheduled for service (before work starts).
   bool get isScheduled =>
-      status == BookingStatus.confirmed &&
-      !isWorkFinished &&
-      status != BookingStatus.cancelled;
+      status == BookingStatus.confirmed && !isWorkFinished;
+
+  bool get isPending => status == BookingStatus.pendingConfirmation || isScheduled;
+
+  bool get isActive =>
+      !isCancelledDeclinedOrExpired &&
+      (status == BookingStatus.inProgress ||
+          (status == BookingStatus.confirmed && isWorkFinished));
+
+  static const workflowDemoIdPrefix = 'NF-DEMO-WORKFLOW-';
+
+  bool get isWorkflowDemo => isSimulated && id.startsWith(workflowDemoIdPrefix);
 
   /// Returns true if the booking was cancelled by the customer.
   bool get isCancelledByCustomer =>
