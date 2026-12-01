@@ -360,6 +360,7 @@ void main() {
     expect(find.text('Paid (Demo)'), findsNothing);
 
     locale.value = const Locale('ta');
+    tester.view.physicalSize = const Size(412, 2300);
     await tester.pumpAndSettle();
     expect(find.text('இறுதித் தொகை'), findsNWidgets(3));
     expect(find.text('செலுத்தப்படவில்லை'), findsNWidgets(3));
@@ -367,7 +368,7 @@ void main() {
 
   testWidgets('Cash workflow demo opens its summary, concern and completion',
       (tester) async {
-    tester.view.physicalSize = const Size(412, 1400);
+    tester.view.physicalSize = const Size(412, 2000);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -384,11 +385,18 @@ void main() {
 
     Future<void> tap(Finder finder) async {
       await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
       await tester.tap(finder);
       await tester.pumpAndSettle();
     }
 
-    await tap(find.byKey(ValueKey('view_summary_button_${cash.id}')));
+    final cashSummary = find.byKey(ValueKey('view_summary_button_${cash.id}'));
+    await tester.scrollUntilVisible(
+      cashSummary,
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tap(cashSummary);
     expect(tester.widget<BookingSummaryScreen>(
       find.byType(BookingSummaryScreen),
     ).bookingId, cash.id);

@@ -247,7 +247,8 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
         );
       case TransportFeeType.distanceBased:
         final distance = _request.distanceKm;
-        if (distance != null && distance.isFinite && distance >= 0) {
+        final rate = settings.chargePerKm;
+        if (distance != null && distance.isFinite && distance >= 0 && rate > 0) {
           final fee = settings.calculateFee(distance);
           final distStr = distance % 1 == 0
               ? distance.toInt().toString()
@@ -257,8 +258,14 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
             subtitle: 'Distance & transport ($distStr km)',
             requiresManualEntry: false,
           );
+        } else if (rate <= 0) {
+          return (
+            amount: null,
+            subtitle: 'Transport rate unavailable • Rate not configured',
+            requiresManualEntry: false,
+          );
         } else {
-          // Missing or invalid distance: require explicit manual entry
+          // Missing distance
           return (
             amount: null,
             subtitle: 'Distance unavailable • Enter fee manually',

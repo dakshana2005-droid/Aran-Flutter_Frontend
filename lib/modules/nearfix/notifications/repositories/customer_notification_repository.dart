@@ -1,3 +1,5 @@
+import '../../provider_application/provider_application_repository.dart';
+import '../../provider_application/provider_application_screen.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -17,6 +19,10 @@ class CustomerNotificationRepository {
     _initDefaultNotifications();
     BookingRepository.repositoryRevision.addListener(_syncLifecycle);
     _loadLifecycleReads();
+    ProviderApplicationRepository.instance.addListener(_syncProviderApplications);
+    if (ProviderApplicationRepository.instance.history.isNotEmpty) {
+      _syncProviderApplications();
+    }
   }
 
   static final CustomerNotificationRepository instance =
@@ -172,6 +178,10 @@ class CustomerNotificationRepository {
       (notification) => notification.primaryCategory == NotificationFilter.messages,
     );
     _notifications.insertAll(0, _demoMessageNotifications());
+    if (_notifications.any((n) => n.id.startsWith(_providerApplicationPrefix))) {
+      _syncProviderApplications();
+      return;
+    }
     _notify();
   }
 
@@ -221,7 +231,7 @@ class CustomerNotificationRepository {
     final state = booking.customerLifecycle!;
     final id = Uri.encodeComponent(booking.id);
     final summary = '/nearfix/bookings/summary?id=$id';
-    final isActive = booking.isActive && !state.cancellationPending;
+    final isActive = booking.isActive && !booking.isCancellationPending;
     final quote = DemoQuoteStore.getDraft(booking.id);
     final events = <(String, DateTime?, String, String, String)>[
       if (booking.isRequestAccepted)
@@ -297,6 +307,40 @@ class CustomerNotificationRepository {
     return '/nearfix/bookings/summary?id=${Uri.encodeComponent(booking.id)}';
   }
 
+  static const _providerApplicationPrefix = 'provider-application:';
+
+  void _syncProviderApplications() {
+    _notifications.removeWhere((item) => item.id.startsWith(_providerApplicationPrefix));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    for (final application in ProviderApplicationRepository.instance.history) {
+      final decision = application.decidedAt?.toLocal();
+      if (decision == null) continue;
+      final approved = application.status == ProviderApplicationStatus.approved;
+      _notifications.insert(0, CustomerNotification(
+        id: '$_providerApplicationPrefix${application.id}',
+        title: approved ? 'Provider Application Approved' : 'Provider Application Not Approved',
+        description: approved
+            ? 'Congratulations! Your provider application has been approved.'
+            : 'Please review the feedback and update your application.',
+        time: DateFormat.jm().format(decision),
+        dateGroup: !decision.isBefore(today) ? NotificationDateGroup.today
+            : !decision.isBefore(today.subtract(const Duration(days: 1)))
+                ? NotificationDateGroup.yesterday : NotificationDateGroup.earlier,
+        primaryCategory: NotificationFilter.updates,
+        applicableCategories: const {NotificationFilter.updates},
+        isRead: application.decisionRead,
+        isDemoMessage: true,
+        icon: approved ? Icons.verified_outlined : Icons.warning_amber,
+        iconColor: approved ? const Color(0xFF15803D) : const Color(0xFFB91C1C),
+        iconBackgroundColor: approved ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+        messageTimestamp: decision,
+        targetRoute: Uri(path: providerApplicationPath, queryParameters: {'id': application.id}).toString(),
+      ));
+    }
+    _notify();
+  }
+
   void _notify() {
     void update() {
       unreadCountNotifier.value = unreadCount;
@@ -338,6 +382,11 @@ class CustomerNotificationRepository {
   }
 
   void markAsRead(String id) {
+    if (id.startsWith(_providerApplicationPrefix)) {
+      ProviderApplicationRepository.instance
+          .markDecisionRead(id.substring(_providerApplicationPrefix.length)).ignore();
+      return;
+    }
     final index = _notifications.indexWhere((n) => n.id == id);
     if (index != -1 && !_notifications[index].isRead) {
       _notifications[index] = _notifications[index].copyWith(isRead: true);
@@ -448,6 +497,9 @@ class CustomerNotificationRepository {
   }
 
   void markAllAsRead() {
+    if (_notifications.any((n) => !n.isRead && n.id.startsWith(_providerApplicationPrefix))) {
+      ProviderApplicationRepository.instance.markDecisionRead(null).ignore();
+    }
     bool changed = false;
     for (int i = 0; i < _notifications.length; i++) {
       if (!_notifications[i].isRead) {

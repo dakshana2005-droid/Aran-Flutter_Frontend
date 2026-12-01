@@ -1,3 +1,4 @@
+import '../../modules/nearfix/provider_application/provider_application_screen.dart';
 import '../../modules/nearfix/bookings/screens/customer_booking_workflow_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -343,6 +344,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             isGenuineReset: session.isCompleted && !session.isDebugPreview,
           );
         },
+      ),
+      GoRoute(
+        path: providerApplicationPath,
+        builder: (context, state) => ProviderApplicationScreen(
+          applicationId: state.uri.queryParameters['id'],
+        ),
       ),
       GoRoute(
         path: '/nearfix/home',

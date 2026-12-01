@@ -1,3 +1,9 @@
+import 'customer_booking_chat_screen.dart';
+import '../../providers/repositories/provider_repository.dart';
+import '../models/customer_chat.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../widgets/customer_lifecycle_ui.dart';
+import '../repositories/customer_booking_workflow.dart';
 import 'package:intl/intl.dart';
 import '../../payments/screens/cash_on_delivery_bill_screen.dart';
 import 'customer_booking_workflow_screen.dart';
@@ -1297,6 +1303,11 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         : booking.category;
 
     final progressTitle = booking.progressTitle;
+    final showWorkProgress = booking.customerLifecycle != null &&
+        booking.status == BookingStatus.inProgress &&
+        !booking.isWorkFinished && !booking.isCancellationPending &&
+        progressTitle == 'Work in Progress';
+
     final progressDesc = booking.progressDescription;
 
     return Container(
@@ -1590,7 +1601,45 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                   child: Divider(color: Color(0xFFF1F5F9), height: 1),
                 ),
 
+                if (showWorkProgress) ...[
+                  LifecyclePanel(
+                    tint: const Color(0xFFFFF7ED),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      const Icon(Icons.handyman_outlined, color: AppTheme.primaryOrange),
+                      const SizedBox(height: 6),
+                      const NearFixCustomerText('Your service provider is currently working on your service.'),
+                      const SizedBox(height: 8),
+                      for (final (label, done) in [
+                        ('Provider Confirmed', booking.isProviderAccepted),
+                        ('Arrival Confirmed', booking.customerLifecycle!.arrivalConfirmedAt != null),
+                        ('Work in Progress', false),
+                        ('Work Finished', false),
+                      ])
+                        ListTile(
+                          dense: true, contentPadding: EdgeInsets.zero,
+                          leading: Icon(done ? Icons.check_circle : Icons.radio_button_unchecked,
+                            color: done ? Colors.green : label == 'Work in Progress' ? AppTheme.primaryOrange : Colors.grey),
+                          title: NearFixCustomerText(label),
+                        ),
+                    ]),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 // Amount & Payment Status Row
+                if (showWorkProgress)
+                  LifecyclePanel(
+                    tint: const Color(0xFFFFFBEB),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      NearFixCustomerText(booking.isWorkflowDemo && booking.isQuoteApproved && !booking.hasActualPayment
+                          ? 'Final Amount' : booking.amountLabel),
+                      if (booking.isQuoteApproved) const NearFixCustomerText('Approved'),
+                      Text('LKR ${_formatCurrency(booking.effectiveAmount)}', style: const TextStyle(
+                        color: AppTheme.primaryOrange, fontSize: 25, fontWeight: FontWeight.w800,
+                      )),
+                      NearFixCustomerText(booking.displayPaymentStatus),
+                    ]),
+                  )
+                else
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.center,
@@ -1652,10 +1701,12 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                     ),
                   ],
                 ),
+
               ],
             ),
           ),
 
+          if (showWorkProgress) _workProgressActions(booking),
           // Bottom Action Bar: Full-width View Summary Button (Chat button removed, no gaps)
           Container(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
@@ -1702,6 +1753,38 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   // ---------------------------------------------------------------------------
   // Pending Booking Card: Expandable with Sub-State Detail & Action Buttons
   // ---------------------------------------------------------------------------
+  Widget _workProgressActions(BookingModel booking) {
+    final provider = ProviderRepository.allProviders.where((item) => item.id == booking.providerId).firstOrNull;
+    final phone = provider?.phone;
+    final canChat = mayOpenCustomerChat(booking);
+    final canCall = booking.isContactAuthorized && phone != null && phone.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+      child: Column(children: [
+        LifecycleAction(label: 'Track Booking',
+          onPressed: () => openBookingWorkflow(context, booking.id, 'track')),
+        if (canChat || canCall) ...[
+          const SizedBox(height: 10),
+          IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (canChat)
+              Expanded(child: LifecycleAction(label: 'Chat with Provider', outlined: true,
+                onPressed: () => CustomerBookingChatScreen.open(context, booking.id))),
+            if (canChat && canCall)
+              const SizedBox(width: 10),
+            if (canCall)
+              Expanded(child: LifecycleAction(label: 'Call Provider', outlined: true,
+                onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)))),
+          ])),
+        ],
+        if (CustomerBookingWorkflow.cancellationOption(booking) != null) ...[
+          const SizedBox(height: 10),
+          LifecycleAction(label: 'Cancel Booking', outlined: true, destructive: true,
+            onPressed: () => openBookingWorkflow(context, booking.id, 'cancel')),
+        ],
+      ]),
+    );
+  }
+
   Widget _buildPendingBookingCard(BookingModel booking) {
     final isExpanded = booking.customerLifecycle != null ||
         _expandedPendingBookingId == booking.id;

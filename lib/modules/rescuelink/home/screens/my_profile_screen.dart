@@ -6,7 +6,7 @@ import '../repositories/rescue_profile_repository.dart';
 import 'edit_rescue_profile_screen.dart';
 import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 
-/// Full implementation of My Profile screen matching the reference design.
+/// Full implementation of My Profile screen matching the simplified reference design.
 /// Binds to [RescueProfileRepository] and adheres to all color and styling tokens.
 class MyProfileScreen extends StatelessWidget {
   final VoidCallback? onBack;
@@ -17,6 +17,7 @@ class MyProfileScreen extends StatelessWidget {
   });
 
   static const Color redLogout = Color(0xFFDC2626);
+  static const Color mintBackground = Color(0xFFD0F0F0);
 
   void _showLanguageSelector(
     BuildContext context,
@@ -102,24 +103,29 @@ class MyProfileScreen extends StatelessWidget {
         final l10n =
             RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(context),
-              const SizedBox(height: 12),
-              _buildTitle(l10n),
-              const SizedBox(height: 16),
-              _buildBannerAndAvatar(l10n),
-              const SizedBox(height: 14),
-              _buildPersonalDetailsCard(context, profile, l10n),
-              const SizedBox(height: 18),
-              _buildEditProfileButton(context, l10n),
-              const SizedBox(height: 12),
-              _buildLogoutButton(context, l10n),
-            ],
+        return Container(
+          color: mintBackground,
+          child: SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildHeader(context),
+                const SizedBox(height: 10),
+                _buildTitle(l10n),
+                const SizedBox(height: 18),
+                _buildAvatar(),
+                const SizedBox(height: 10),
+                _buildYourProfileLabel(l10n),
+                const SizedBox(height: 16),
+                _buildPersonalDetailsCard(context, profile, l10n),
+                const SizedBox(height: 18),
+                _buildEditProfileButton(context, l10n),
+                const SizedBox(height: 12),
+                _buildLogoutButton(context, l10n),
+              ],
+            ),
           ),
         );
       },
@@ -127,12 +133,12 @@ class MyProfileScreen extends StatelessWidget {
   }
 
   // ==========================================================================
-  // HEADER (Primary page: Centered logo, strictly NO notification bell, NO back arrow)
+  // HEADER (Centered logo & branding, no back button, no notification bell)
   // ==========================================================================
 
   Widget _buildHeader(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: 48,
       child: Center(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -161,7 +167,7 @@ class MyProfileScreen extends StatelessWidget {
                       TextSpan(
                         text: 'RescueLink ',
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 21,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.4,
                           color: RescueLinkColors.navy,
@@ -170,7 +176,7 @@ class MyProfileScreen extends StatelessWidget {
                       TextSpan(
                         text: 'LK',
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 21,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.4,
                           color: RescueLinkColors.brightTeal,
@@ -221,166 +227,54 @@ class MyProfileScreen extends StatelessWidget {
   }
 
   // ==========================================================================
-  // BANNER AND OVERLAPPING AVATAR SECTION
+  // SIMPLIFIED PROFILE AVATAR (Centered, no camera button, no banner)
   // ==========================================================================
 
-  Widget _buildBannerAndAvatar(RescueLinkLocalizations l10n) {
-    const bannerHeight = 155.0;
-    const avatarDiameter = 100.0;
-    const halfAvatar = avatarDiameter / 2;
-
-    return Column(
-      children: [
-        SizedBox(
-          height: bannerHeight + halfAvatar,
-          child: Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.topCenter,
-            children: [
-              // 1. Mountain landscape banner with curved teal wave styling
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: bannerHeight,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(20),
-                    boxShadow: [
-                      BoxShadow(
-                        color: RescueLinkColors.navy.withValues(alpha: 0.08),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        // Approved mountain landscape banner art
-                        Image.asset(
-                          RescueLinkAssets.flood,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
-                          errorBuilder: (context, error, stackTrace) {
-                            return Image.asset(
-                              RescueLinkAssets.relief,
-                              fit: BoxFit.cover,
-                              alignment: Alignment.topCenter,
-                            );
-                          },
-                        ),
-                        // Teal wavy curve accent gradient along the bottom of the banner
-                        Positioned(
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          height: 38,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [
-                                  Colors.transparent,
-                                  const Color(0xFF00A0A0).withValues(alpha: 0.35),
-                                  const Color(0xFF00C0B0).withValues(alpha: 0.65),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // 2. Large circular avatar centered over bottom edge of banner with camera button
-              Positioned(
-                top: bannerHeight - halfAvatar,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    // Outer white circular frame ring
-                    Container(
-                      width: avatarDiameter,
-                      height: avatarDiameter,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: RescueLinkColors.navy.withValues(alpha: 0.14),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      alignment: Alignment.center,
-                      child: Container(
-                        width: avatarDiameter - 8,
-                        height: avatarDiameter - 8,
-                        decoration: const BoxDecoration(
-                          color: RescueLinkColors.darkTeal,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.person_rounded,
-                          color: Colors.white,
-                          size: 52,
-                        ),
-                      ),
-                    ),
-
-                    // Small camera button attached to bottom-right side of the avatar
-                    Positioned(
-                      bottom: 2,
-                      right: 2,
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          color: RescueLinkColors.navy,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white, width: 2),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
-                              blurRadius: 4,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.camera_alt_rounded,
-                          size: 14,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+  Widget _buildAvatar() {
+    const avatarDiameter = 96.0;
+    return Center(
+      child: Container(
+        width: avatarDiameter,
+        height: avatarDiameter,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: RescueLinkColors.navy.withValues(alpha: 0.10),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Container(
+          width: avatarDiameter - 8,
+          height: avatarDiameter - 8,
+          decoration: const BoxDecoration(
+            color: RescueLinkColors.darkTeal,
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.person_rounded,
+            color: Colors.white,
+            size: 52,
           ),
         ),
+      ),
+    );
+  }
 
-        const SizedBox(height: 10),
-
-        // Centered "Your Profile" heading
-        Text(
-          l10n.yourProfile,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w900,
-            color: RescueLinkColors.navy,
-          ),
-        ),
-      ],
+  Widget _buildYourProfileLabel(RescueLinkLocalizations l10n) {
+    return Text(
+      l10n.yourProfile,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+        color: RescueLinkColors.navy,
+        letterSpacing: -0.2,
+      ),
     );
   }
 
@@ -540,7 +434,7 @@ class MyProfileScreen extends StatelessWidget {
     RescueLinkLocalizations l10n,
   ) {
     return SizedBox(
-      height: 52,
+      height: 50,
       width: double.infinity,
       child: ElevatedButton.icon(
         onPressed: () {
@@ -579,7 +473,7 @@ class MyProfileScreen extends StatelessWidget {
     RescueLinkLocalizations l10n,
   ) {
     return SizedBox(
-      height: 52,
+      height: 50,
       width: double.infinity,
       child: OutlinedButton.icon(
         onPressed: () => _handleLogout(context, l10n),

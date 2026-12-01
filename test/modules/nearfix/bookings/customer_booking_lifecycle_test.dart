@@ -48,6 +48,34 @@ void main() {
 
   BookingModel current(String id) => BookingRepository.getBookingById(id)!;
 
+  testWidgets('free cancellation displays a real countdown only after acceptance',
+      (tester) async {
+    final booking = await request();
+    tester.view.physicalSize = const Size(360, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      home: CustomerBookingWorkflowScreen(bookingId: booking.id, stage: 'cancel'),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Cancel Your Booking?'), findsOneWidget);
+    expect(find.text('You can cancel this booking without charges.'), findsOneWidget);
+    expect(find.text('02:00:00'), findsNothing);
+
+    expect(BookingRepository.simulateProviderAcceptance(booking.id), isTrue);
+    BookingClock.setCustomTime(base.add(const Duration(minutes: 24, seconds: 36)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('01:35:24'), findsOneWidget);
+    final confirm = find.widgetWithText(ElevatedButton, 'Confirm Cancellation');
+    final keep = find.widgetWithText(OutlinedButton, 'Keep Booking');
+    await tester.scrollUntilVisible(keep, 150, scrollable: find.byType(Scrollable).first);
+    expect(tester.getSize(confirm).width, tester.getSize(keep).width);
+    expect(tester.getSize(confirm).height, inInclusiveRange(52, 56));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   DemoQuoteDraft quote(String id, DateTime savedAt) => DemoQuoteDraft(
     requestId: id,
     providerId: providerId,
@@ -114,7 +142,7 @@ void main() {
       CustomerBookingWorkflow.requestCancellation(booking.id, 'Duplicate'),
       isFalse,
     );
-    expect(BookingRepository.startJob(booking.id), isFalse);
+    expect(BookingRepository.requestArrivalConfirmation(booking.id), isFalse);
     final requestedAt = current(booking.id)
         .customerLifecycle!
         .cancellationRequestedAt!;
@@ -142,7 +170,7 @@ void main() {
       CustomerBookingWorkflow.receiveDemoEnRoute(id, providerId: providerId),
       isTrue,
     );
-    expect(BookingRepository.startJob(id, providerId: providerId), isTrue);
+    expect(BookingRepository.requestArrivalConfirmation(id, providerId: providerId), isTrue);
     expect(current(id).status, BookingStatus.confirmed);
     final first = current(id).customerLifecycle!.startRequestedAt!;
     final startNotice = notifications.notifications.singleWhere(
@@ -166,7 +194,7 @@ void main() {
       CustomerBookingWorkflow.cancellationOption(current(id)),
       CustomerCancellationOption.arrivalReview,
     );
-    expect(BookingRepository.startJob(id, providerId: providerId), isTrue);
+    expect(BookingRepository.requestArrivalConfirmation(id, providerId: providerId), isTrue);
     final latest = current(id).customerLifecycle!.startRequestedAt!;
     expect(
       CustomerBookingWorkflow.respondToStart(id, first, arrived: true),
@@ -201,7 +229,7 @@ void main() {
     () async {
       final id = (await request()).id;
       BookingRepository.simulateProviderAcceptance(id);
-      BookingRepository.startJob(id, providerId: providerId);
+      BookingRepository.requestArrivalConfirmation(id, providerId: providerId);
       final event = current(id).customerLifecycle!.startRequestedAt!;
       expect(
         CustomerBookingWorkflow.respondToStart(id, event, arrived: true),
@@ -283,7 +311,7 @@ void main() {
         ),
         isTrue,
       );
-      expect(BookingRepository.completeJob(id, providerId: providerId), isTrue);
+      expect(BookingRepository.requestCompletionConfirmation(id, providerId: providerId), isTrue);
       final latest = current(id).customerLifecycle!.completionRequestedAt!;
       expect(latest.isAfter(first), isTrue);
       expect(
@@ -350,6 +378,11 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Free Cancellation Period Ended'), findsOneWidget);
         expect(find.text('Request Admin Permission'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Provide a Valid Reason'),
+          160,
+          scrollable: find.byType(Scrollable).first,
+        );
         expect(find.text('Provide a Valid Reason'), findsOneWidget);
         expect(find.text('Confirm Cancellation'), findsNothing);
         expect(tester.takeException(), isNull);
@@ -358,11 +391,18 @@ void main() {
       await tester.tap(find.text('Request Admin Permission'));
       await tester.pumpAndSettle();
       final submit = find.widgetWithText(ElevatedButton, 'Submit Request');
+      await tester.scrollUntilVisible(
+        submit,
+        160,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(tester.widget<ElevatedButton>(submit).onPressed, isNull);
       await tester.enterText(
         find.byType(TextField),
         'A family emergency requires cancellation.',
       );
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(submit);
       await tester.pumpAndSettle();
       await tester.tap(submit);
       await tester.pumpAndSettle();

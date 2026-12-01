@@ -1,3 +1,5 @@
+import '../../provider_application/provider_application_screen.dart';
+import '../../provider_application/provider_application_repository.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +37,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   void initState() {
     super.initState();
     _profile = widget.initialProfile;
+    ProviderApplicationRepository.instance.load().ignore();
   }
 
   void _updateProfile(CustomerDemoProfile profile) {
@@ -285,6 +288,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                             ),
                           ),
                         ),
+                        ProviderApplicationAccountCard(profile: _profile),
                         const SizedBox(height: 14),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -396,6 +400,14 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                   ),
                 ),
                 const SizedBox(height: 3),
+                ListenableBuilder(
+                  listenable: ProviderApplicationRepository.instance,
+                  builder: (context, _) =>
+                      ProviderApplicationRepository.instance.current?.status ==
+                              ProviderApplicationStatus.approved
+                          ? const NearFixCustomerText('Approved Provider')
+                          : const SizedBox.shrink(),
+                ),
                 Text(
                   _profile.email,
                   key: const ValueKey('customer_account_email'),

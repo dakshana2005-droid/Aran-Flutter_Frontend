@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
+import '../models/customer_chat.dart';
 import '../repositories/booking_repository.dart';
 import '../widgets/booking_response_dialogs.dart';
 import '../../payments/screens/cash_on_delivery_bill_screen.dart';
@@ -416,19 +417,12 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
 
                           const SizedBox(height: 14),
 
-                          // 3. Orange Choose Payment Method Button
                           if (booking.customerLifecycle == null)
                             _buildPaymentMethodButton()
                           else
                             ..._lifecycleActions(booking),
 
-                          const SizedBox(height: 14),
-
-                          // 4. Two Bottom Buttons: Chat with Provider & Service Details
-                          if (booking.customerLifecycle == null ||
-                              (booking.status != BookingStatus.completed &&
-                                  booking.status != BookingStatus.cancelled))
-                            _buildBottomActionButtons(),
+                          _buildBottomActions(booking),
 
                           const SizedBox(height: 12),
                         ],
@@ -671,52 +665,39 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Card Header: Title + ID Badge
-          LayoutBuilder(
-            builder: (context, constraints) => Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Flexible(
-                  child: NearFixCustomerText(
-                    'Booking Information',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppTheme.darkNavy,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
-                    ),
+          Wrap(
+            key: const ValueKey('booking_information_header'),
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              const NearFixCustomerText(
+                'Booking Information',
+                style: TextStyle(
+                  color: AppTheme.darkNavy,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Container(
+                key: const ValueKey('booking_id_badge'),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7ED),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFFFED7AA)),
+                ),
+                child: Text(
+                  idBadgeText,
+                  style: const TextStyle(
+                    color: Color(0xFFC2410C),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(width: 8),
-                Container(
-                  key: const ValueKey('booking_id_badge'),
-                  constraints: BoxConstraints(
-                    maxWidth: constraints.maxWidth * 0.65,
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7ED),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFED7AA)),
-                  ),
-                  child: Text(
-                    idBadgeText,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFFC2410C),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
 
           const Padding(
@@ -749,7 +730,10 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         NearFixCustomerText(
                           booking.category,
@@ -759,16 +743,6 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                             fontWeight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Container(
-                          width: 4,
-                          height: 4,
-                          decoration: const BoxDecoration(
-                            color: Color(0xFF94A3B8),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
                         const Icon(
                           Icons.verified_rounded,
                           color: Color(0xFF0284C7),
@@ -861,6 +835,20 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                         );
                       }).toList(),
                     ),
+                    if (booking.customerLifecycle == null ||
+                        (booking.status != BookingStatus.completed &&
+                            booking.status != BookingStatus.cancelled))
+                      TextButton(
+                        key: const ValueKey('service_details_button'),
+                        onPressed: _onServiceDetailsTapped,
+                        style: TextButton.styleFrom(
+                          alignment: Alignment.centerLeft,
+                          padding: EdgeInsets.zero,
+                          foregroundColor: AppTheme.primaryOrange,
+                        ),
+                        child: const NearFixCustomerText('Service Details'),
+                      ),
+
                   ],
                 ),
               ),
@@ -1115,6 +1103,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                         children: [
                           NearFixCustomerText(
                             booking.isActive &&
+                                    !booking.isFinalAmountConfirmed &&
                                     !booking.hasActualPayment &&
                                     booking.isQuoteApproved
                                 ? 'Quoted Amount'
@@ -1163,7 +1152,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           color: booking.isQuoteApproved
                               ? AppTheme.primaryOrange
                               : const Color(0xFF92400E),
-                          fontSize: booking.isQuoteApproved ? 20 : 16.5,
+                          fontSize: 24,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.3,
                         ),
@@ -1324,115 +1313,136 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // 4. Two Bottom Buttons: Chat with Provider & Service Details
-  // ---------------------------------------------------------------------------
-  Widget _buildBottomActionButtons() {
-    return Row(
+  Widget _buildBottomActions(BookingModel booking) {
+    final managed = booking.customerLifecycle != null;
+    final ongoing = booking.status != BookingStatus.completed &&
+        booking.status != BookingStatus.cancelled;
+    final provider = ProviderRepository.allProviders
+        .where((provider) => provider.id == booking.providerId).firstOrNull;
+    final phone = provider?.phone;
+    final canCall = managed && booking.isActive && phone != null && phone.isNotEmpty;
+    final canChat = (!managed || ongoing) && mayOpenCustomerChat(booking);
+    final cancellation =
+        managed ? CustomerBookingWorkflow.cancellationOption(booking) : null;
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
+
+    return Column(
+      key: const ValueKey('booking_summary_bottom_actions'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Chat with Provider Button
-        Expanded(
-          child: OutlinedButton(
-            key: const ValueKey('chat_with_provider_button'),
-            onPressed: _onChatWithProviderTapped,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.2),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              elevation: 0,
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.chat_bubble_outline_rounded,
-                  color: AppTheme.darkNavy,
-                  size: 17,
+        if (managed && ongoing) ...[
+          const SizedBox(height: 12),
+          Material(
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: Ink(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFFE5800), Color(0xFFF59E0B)],
                 ),
-                SizedBox(width: 6),
-                Flexible(
-                  child: NearFixCustomerText(
-                    'Chat with Provider',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppTheme.darkNavy,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
+              ),
+              child: TextButton(
+                key: const ValueKey('track_booking_button'),
+                onPressed: () => openBookingWorkflow(context, booking.id, 'track'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(0, 54),
+                  foregroundColor: Colors.white,
+                  textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                  shape: shape,
+                ),
+                child: const NearFixCustomerText('Track Booking', textAlign: TextAlign.center),
+              ),
+            ),
+          ),
+        ],
+        if (canChat || canCall) ...[
+          const SizedBox(height: 12),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (canChat)
+                  Expanded(
+                    child: _contactAction(
+                      key: const ValueKey('chat_with_provider_button'),
+                      label: 'Chat with Provider',
+                      icon: Icons.chat_bubble_outline_rounded,
+                      onPressed: _onChatWithProviderTapped,
                     ),
                   ),
-                ),
+                if (canChat && canCall) const SizedBox(width: 12),
+                if (canCall)
+                  Expanded(
+                    child: _contactAction(
+                      key: const ValueKey('call_provider_button'),
+                      label: 'Call Provider',
+                      icon: Icons.call_outlined,
+                      onPressed: () => launchUrl(Uri(scheme: 'tel', path: phone)),
+                    ),
+                  ),
               ],
             ),
           ),
-        ),
-
-        const SizedBox(width: 12),
-
-        // Service Details Button
-        Expanded(
-          child: OutlinedButton(
-            key: const ValueKey('service_details_button'),
-            onPressed: _onServiceDetailsTapped,
+        ],
+        if (cancellation != null) ...[
+          const SizedBox(height: 12),
+          OutlinedButton(
+            key: const ValueKey('cancel_booking_button'),
             style: OutlinedButton.styleFrom(
-              backgroundColor: Colors.white,
-              side: const BorderSide(color: AppTheme.primaryOrange, width: 1.5),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              padding: const EdgeInsets.symmetric(vertical: 13),
-              elevation: 0,
+              minimumSize: const Size(0, 54),
+              foregroundColor: Colors.red.shade700,
+              side: BorderSide(color: Colors.red.shade700),
+              shape: shape,
+              textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
             ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.description_outlined,
-                  color: AppTheme.primaryOrange,
-                  size: 17,
-                ),
-                SizedBox(width: 6),
-                Flexible(
-                  child: NearFixCustomerText(
-                    'Service Details',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppTheme.primaryOrange,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+            onPressed: () => openBookingWorkflow(context, booking.id, 'cancel'),
+            child: NearFixCustomerText(
+              booking.isCancellationPending ? 'Cancellation Under Review' : 'Cancel Booking',
+              textAlign: TextAlign.center,
             ),
           ),
-        ),
+        ],
       ],
     );
   }
 
+  Widget _contactAction({
+    required Key key,
+    required String label,
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) => OutlinedButton(
+    key: key,
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      backgroundColor: Colors.white,
+      foregroundColor: AppTheme.darkNavy,
+      side: const BorderSide(color: Color(0xFFFED7AA)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      minimumSize: const Size(0, 70),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      textStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: AppTheme.primaryOrange, size: 21),
+        const SizedBox(height: 5),
+        NearFixCustomerText(label, textAlign: TextAlign.center),
+      ],
+    ),
+  );
+
   List<Widget> _lifecycleActions(BookingModel booking) {
     final lifecycle = booking.customerLifecycle!;
     final id = Uri.encodeComponent(booking.id);
-    final cancellation = CustomerBookingWorkflow.cancellationOption(booking);
-    final provider = ProviderRepository.allProviders
-        .where((provider) => provider.id == booking.providerId).firstOrNull;
     return [
-      if (booking.status != BookingStatus.completed && booking.status != BookingStatus.cancelled)
-        OutlinedButton(
-          onPressed: () => openBookingWorkflow(context, booking.id, 'track'),
-          child: const NearFixCustomerText('Track Booking'),
-        ),
-      if (lifecycle.awaitingStart && booking.isActive && !lifecycle.cancellationPending)
+      if (lifecycle.awaitingStart && booking.isActive && !booking.isCancellationPending)
         OutlinedButton(
           onPressed: () => openBookingWorkflow(context, booking.id, 'arrival'),
           child: const NearFixCustomerText('Confirm Provider Arrival'),
         ),
-      if (booking.isActive && !booking.isQuoteApproved && !lifecycle.cancellationPending)
+      if (booking.isActive && !booking.isQuoteApproved && !booking.isCancellationPending)
         OutlinedButton(
           onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
           child: const NearFixCustomerText('Review Quotation'),
@@ -1446,19 +1456,6 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         ElevatedButton(
           onPressed: () => resumeCustomerPayment(context, booking.id),
           child: const NearFixCustomerText('Choose Payment Method'),
-        ),
-      if (booking.isActive && provider != null && provider.phone.isNotEmpty)
-        OutlinedButton(
-          onPressed: () => launchUrl(Uri(scheme: 'tel', path: provider.phone)),
-          child: const NearFixCustomerText('Call Provider'),
-        ),
-      if (cancellation != null)
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
-          onPressed: () => openBookingWorkflow(context, booking.id, 'cancel'),
-          child: NearFixCustomerText(
-            lifecycle.cancellationPending ? 'Cancellation Under Review' : 'Cancel Booking',
-          ),
         ),
     ];
   }

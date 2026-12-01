@@ -1,3 +1,6 @@
+import '../../bookings/repositories/booking_repository.dart';
+import '../../provider_application/provider_application_repository.dart';
+import '../../provider_application/provider_application_screen.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -76,6 +79,13 @@ class _CustomerNotificationsScreenState
     if (notification.id.startsWith('customer-lifecycle:')) {
       final route = CustomerNotificationRepository.instance.currentLifecycleRoute(notification);
       if (route != null) _navigateToRoute(route);
+      return;
+    }
+    if (notification.id.startsWith('provider-application:')) {
+      final id = notification.id.substring('provider-application:'.length);
+      if (ProviderApplicationRepository.instance.find(id) != null) {
+        openProviderApplication(context, applicationId: id);
+      }
       return;
     }
     // 2. Booking Notification
@@ -365,6 +375,21 @@ class _CustomerNotificationsScreenState
   }
 
   Widget _buildNotificationCard(CustomerNotification notification) {
+    final lifecycle = notification.id.startsWith('customer-lifecycle:');
+    final start = lifecycle && notification.id.contains(':start:');
+    final completion = lifecycle && notification.id.contains(':completion:');
+    final milestone = start || completion;
+    final booking = milestone
+        ? BookingRepository.getBookingById(notification.bookingId ?? '')
+        : null;
+    final title = start ? 'Provider Has Arrived'
+        : completion ? 'Service Completion Requested' : notification.title;
+    final description = start
+        ? 'Your service provider has requested to start the job. Please confirm that the provider has arrived at your service location.'
+        : completion
+          ? 'Your service provider has marked the work as finished. Please review the completed service and confirm whether the work is satisfactory.'
+          : notification.description;
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -400,13 +425,13 @@ class _CustomerNotificationsScreenState
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: notification.iconBackgroundColor,
+                    color: milestone ? const Color(0xFFFFEDD5) : notification.iconBackgroundColor,
                     shape: BoxShape.circle,
                   ),
                   child: Center(
                     child: Icon(
-                      notification.icon,
-                      color: notification.iconColor,
+                      start ? Icons.location_on_outlined : completion ? Icons.assignment_turned_in_outlined : notification.icon,
+                      color: milestone ? AppTheme.primaryOrange : notification.iconColor,
                       size: 22,
                     ),
                   ),
@@ -424,8 +449,8 @@ class _CustomerNotificationsScreenState
                           Expanded(
                             child: Text(
                               notification.primaryCategory == NotificationFilter.messages
-                                  ? notification.title
-                                  : context.customerLabel(notification.title),
+                                  ? title
+                                  : context.customerLabel(title),
                               style: TextStyle(
                                 color: AppTheme.darkNavy,
                                 fontSize: 14.5,
@@ -462,9 +487,9 @@ class _CustomerNotificationsScreenState
                       const SizedBox(height: 4),
                       Text(
                         notification.primaryCategory == NotificationFilter.messages
-                            ? notification.description
-                            : context.customerLabel(notification.description),
-                        maxLines: 2,
+                            ? description
+                            : context.customerLabel(description),
+                        maxLines: milestone ? null : 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: notification.isRead
@@ -484,11 +509,20 @@ class _CustomerNotificationsScreenState
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                         ),
+                      if (booking != null) Text(booking.serviceNames.join(', ')),
+                      if (milestone)
+                        TextButton(
+                          onPressed: () => _onNotificationTap(notification),
+                          child: const NearFixCustomerText('View Details'),
+                        ),
+                      if (notification.id.startsWith('provider-application:'))
+                        const NearFixCustomerText('View Details'),
                       if (notification.isDemoMessage)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
                           child: NearFixCustomerText(
-                            'Demo message',
+                            notification.id.startsWith('provider-application:')
+                                ? 'Demo Provider Application' : 'Demo message',
                             style: TextStyle(
                               color: Color(0xFF9A3412),
                               fontSize: 11,

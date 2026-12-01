@@ -14,7 +14,6 @@ import 'provider_profile_screen.dart';
 /// Interactive tabs for the schedule jobs screen.
 enum ScheduleTab {
   schedule,
-  upcoming,
   history,
 }
 
@@ -38,11 +37,13 @@ enum ScheduleTab {
 class ProviderScheduleJobsScreen extends StatefulWidget {
   final bool showBottomNav;
   final String providerId;
+  final ScheduleTab initialTab;
 
   const ProviderScheduleJobsScreen({
     super.key,
     this.showBottomNav = true,
     this.providerId = 'ravi_ac_01',
+    this.initialTab = ScheduleTab.schedule,
   });
 
   @override
@@ -55,7 +56,7 @@ class _ProviderScheduleJobsScreenState
   final TextEditingController _searchController = TextEditingController();
   late DateTime _currentWeekAnchor;
   late DateTime _selectedDate;
-  ScheduleTab _selectedTab = ScheduleTab.schedule;
+  late ScheduleTab _selectedTab;
   String _searchQuery = '';
 
   @override
@@ -64,6 +65,7 @@ class _ProviderScheduleJobsScreenState
     final slNow = BookingRepository.getSriLankaNow();
     _currentWeekAnchor = slNow;
     _selectedDate = DateTime(slNow.year, slNow.month, slNow.day);
+    _selectedTab = widget.initialTab;
   }
 
   @override
@@ -149,7 +151,6 @@ class _ProviderScheduleJobsScreenState
 
   List<BookingModel> _getJobsForTab(ScheduleTab tab, DateTime slNow) {
     final distinct = _getDistinctBookings();
-    final today = DateTime(slNow.year, slNow.month, slNow.day);
 
     switch (tab) {
       case ScheduleTab.schedule:
@@ -160,29 +161,28 @@ class _ProviderScheduleJobsScreenState
                 _isSameDate(b.scheduledDate, _selectedDate))
             .toList();
 
-      case ScheduleTab.upcoming:
-        // Active future jobs scheduled after today
-        final upcoming = distinct.where((b) {
-          final isFutureDate = DateTime(
-            b.scheduledDate.year,
-            b.scheduledDate.month,
-            b.scheduledDate.day,
-          ).isAfter(today);
-          final isActive = b.status == BookingStatus.confirmed ||
-              b.status == BookingStatus.inProgress;
-          return isFutureDate && isActive;
-        }).toList();
-        upcoming.sort((a, b) => a.scheduledDate.compareTo(b.scheduledDate));
-        return upcoming;
-
       case ScheduleTab.history:
-        // Completed and cancelled jobs ordered by date (most recent first)
+        // Completed and cancelled jobs ordered by completion/cancellation timestamp (newest first)
         final history = distinct
             .where((b) =>
                 b.status == BookingStatus.completed ||
                 b.status == BookingStatus.cancelled)
             .toList();
-        history.sort((a, b) => b.scheduledDate.compareTo(a.scheduledDate));
+        history.sort((a, b) {
+          final timeA = a.status == BookingStatus.completed
+              ? (a.completionDateTime ?? a.scheduledDate)
+              : (a.cancellationDateTime ?? a.scheduledDate);
+          final timeB = b.status == BookingStatus.completed
+              ? (b.completionDateTime ?? b.scheduledDate)
+              : (b.cancellationDateTime ?? b.scheduledDate);
+          final primaryCmp = timeB.compareTo(timeA);
+          if (primaryCmp != 0) return primaryCmp;
+          final schedCmp = b.scheduledDate.compareTo(a.scheduledDate);
+          if (schedCmp != 0) return schedCmp;
+          final createdCmp = b.createdAt.compareTo(a.createdAt);
+          if (createdCmp != 0) return createdCmp;
+          return b.id.compareTo(a.id);
+        });
         return history;
     }
   }
@@ -353,7 +353,6 @@ class _ProviderScheduleJobsScreenState
 
               // Counts for tabs
               final scheduleList = _getJobsForTab(ScheduleTab.schedule, slNow);
-              final upcomingList = _getJobsForTab(ScheduleTab.upcoming, slNow);
               final historyList = _getJobsForTab(ScheduleTab.history, slNow);
 
               final currentTabList = _getJobsForTab(_selectedTab, slNow);
@@ -385,10 +384,9 @@ class _ProviderScheduleJobsScreenState
                           _buildWeeklyCalendar(activeBookings, slNow, l10n),
                           const SizedBox(height: 20),
 
-                          // 5. Schedule, Upcoming, and History Tabs
+                          // 5. Schedule and History Tabs
                           _buildScheduleTabs(
                             scheduleCount: scheduleList.length,
-                            upcomingCount: upcomingList.length,
                             historyCount: historyList.length,
                             l10n: l10n,
                           ),
@@ -735,10 +733,9 @@ class _ProviderScheduleJobsScreenState
     );
   }
 
-  // 5. Schedule Tabs (Schedule, Upcoming, History)
+  // 5. Schedule Tabs (Schedule, History)
   Widget _buildScheduleTabs({
     required int scheduleCount,
-    required int upcomingCount,
     required int historyCount,
     required NearFixLocalizations l10n,
   }) {
@@ -756,14 +753,6 @@ class _ProviderScheduleJobsScreenState
               title: l10n.tabSchedule,
               count: scheduleCount,
               isSelected: _selectedTab == ScheduleTab.schedule,
-            ),
-          ),
-          Expanded(
-            child: _buildTabItem(
-              tab: ScheduleTab.upcoming,
-              title: l10n.tabUpcoming,
-              count: upcomingCount,
-              isSelected: _selectedTab == ScheduleTab.upcoming,
             ),
           ),
           Expanded(
@@ -863,8 +852,6 @@ class _ProviderScheduleJobsScreenState
       } else {
         sectionTitle = '${_selectedDate.day} ${_getMonthYearHeader(_selectedDate, l10n)}';
       }
-    } else if (_selectedTab == ScheduleTab.upcoming) {
-      sectionTitle = l10n.tabUpcoming;
     } else {
       sectionTitle = l10n.tabHistory;
     }
@@ -1183,9 +1170,6 @@ class _ProviderScheduleJobsScreenState
       switch (_selectedTab) {
         case ScheduleTab.schedule:
           message = 'No scheduled jobs';
-          break;
-        case ScheduleTab.upcoming:
-          message = 'No upcoming jobs';
           break;
         case ScheduleTab.history:
           message = l10n.noJobHistory;

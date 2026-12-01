@@ -13,7 +13,7 @@ enum CustomerCancellationOption { free, options, arrivalReview, underReview }
 /// incoming events and apply these checks on the server.
 class CustomerBookingWorkflow {
   static DateTime? freeCancellationDeadline(BookingModel booking) =>
-      booking.providerResponseTimestamp?.add(const Duration(hours: 2));
+      booking.directCancellationDeadline;
 
   static CustomerCancellationOption? cancellationOption(
     BookingModel booking, {
@@ -27,7 +27,7 @@ class CustomerBookingWorkflow {
         booking.hasActualPayment) {
       return null;
     }
-    if (lifecycle.cancellationPending) {
+    if (booking.isCancellationPending) {
       return CustomerCancellationOption.underReview;
     }
     if (lifecycle.arrivalConfirmedAt != null ||
@@ -140,7 +140,7 @@ class CustomerBookingWorkflow {
         booking == null ||
         !booking.isSimulated ||
         lifecycle == null ||
-        !lifecycle.cancellationPending ||
+        !booking.isCancellationPending ||
         lifecycle.cancellationRequestedAt != requestAt ||
         !transport.isFinite ||
         transport < 0 ||
@@ -202,7 +202,7 @@ class CustomerBookingWorkflow {
         booking.status != BookingStatus.confirmed ||
         booking.providerId != providerId ||
         lifecycle == null ||
-        lifecycle.cancellationPending ||
+        booking.isCancellationPending ||
         lifecycle.arrivalConfirmedAt != null ||
         lifecycle.enRouteAt != null ||
         lifecycle.awaitingStart) {
@@ -279,7 +279,7 @@ class CustomerBookingWorkflow {
         !booking.isActive ||
         lifecycle == null ||
         !lifecycle.awaitingStart ||
-        lifecycle.cancellationPending ||
+        booking.isCancellationPending ||
         lifecycle.startRequestedAt != requestAt) {
       return false;
     }
@@ -289,6 +289,12 @@ class CustomerBookingWorkflow {
     BookingRepository.updateBooking(
       booking.copyWith(
         status: startsWork ? BookingStatus.inProgress : BookingStatus.confirmed,
+        arrivalConfirmationStatus: arrived
+            ? ArrivalConfirmationStatus.confirmed
+            : ArrivalConfirmationStatus.rejected,
+        jobStartTimestamp: startsWork ? responseAt : null,
+        clearArrivalRejectionMessage: arrived,
+        arrivalRejectionMessage: arrived ? null : 'Provider Has Not Arrived',
         serviceProgress: startsWork
             ? 'Work in Progress'
             : arrived
@@ -335,6 +341,8 @@ class CustomerBookingWorkflow {
       booking.copyWith(
         isWorkFinished: false,
         serviceProgress: 'Completion Rejected',
+        completionConfirmationStatus: CompletionConfirmationStatus.rejected,
+        completionRejectionMessage: '$category: $detail',
         customerLifecycle: lifecycle!.withChanges({
           'completionRejectedAt': responseAt.toIso8601String(),
           'completionRejectionReason': '$category — $detail',

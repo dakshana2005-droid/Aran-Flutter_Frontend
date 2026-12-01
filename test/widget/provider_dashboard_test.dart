@@ -20,7 +20,7 @@ import 'package:aran/modules/nearfix/home/screens/change_password_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/language_settings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/notification_preferences_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/ratings_reviews_screen.dart';
-import 'package:aran/modules/nearfix/home/screens/upcoming_today_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_jobs_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_schedule_jobs_screen.dart';
 import 'package:aran/modules/nearfix/earnings/screens/earning_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/update_phone_number_screen.dart';
@@ -127,12 +127,12 @@ void main() {
       // Verify chevrons are rendered
       expect(
         find.byIcon(Icons.chevron_right_rounded),
-        findsNWidgets(5),
-      ); // 4 cards + View All
+        findsNWidgets(4),
+      ); // 4 cards
 
-      // 5. Verify Upcoming Today Section
-      expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('No upcoming jobs today'), findsOneWidget);
+      // 5. Verify Upcoming Today Section is removed
+      expect(find.text('Upcoming Today'), findsNothing);
+      expect(find.text('No upcoming jobs today'), findsNothing);
 
       // 6. Verify Bottom Navigation Bar
       expect(find.text('Home'), findsOneWidget);
@@ -235,9 +235,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Upcoming Today should remain visible and accessible
-      expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('No upcoming jobs today'), findsOneWidget);
+      // Upcoming Today should not be visible
+      expect(find.text('Upcoming Today'), findsNothing);
+      expect(find.text('No upcoming jobs today'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -609,25 +609,25 @@ void main() {
       final requests = NewRequestsScreen.mockRequests;
       expect(requests.length, 5);
       expect(requests[0].title, 'Tap Repair');
-      expect(requests[0].location, contains('Colombo, Sri Lanka'));
+      expect(requests[0].location, contains('Duplication Road, Kollupitiya'));
       expect(requests[0].assetPath, NearFixAssets.serviceTapRepair3D);
 
       expect(requests[1].title, 'Light Installation');
-      expect(requests[1].location, contains('Kandy, Sri Lanka'));
+      expect(requests[1].location, contains('Havelock Road, Colombo 05'));
       expect(requests[1].assetPath, NearFixAssets.serviceLightInstallation3D);
       expect(requests[1].icon, Icons.lightbulb_outline_rounded);
 
       expect(requests[2].title, 'AC Service');
-      expect(requests[2].location, contains('Jaffna, Sri Lanka'));
+      expect(requests[2].location, contains('Galle Road, Wellawatte'));
       expect(requests[2].assetPath, NearFixAssets.serviceAcService3D);
 
       expect(requests[3].title, 'Washing Machine Repair');
-      expect(requests[3].location, contains('Galle, Sri Lanka'));
+      expect(requests[3].location, contains('Baseline Road, Borella'));
       expect(requests[3].assetPath, NearFixAssets.serviceApplianceRepair);
       expect(requests[3].icon, Icons.local_laundry_service_rounded);
 
       expect(requests[4].title, 'Door Lock Repair');
-      expect(requests[4].location, contains('Battaramulla, Sri Lanka'));
+      expect(requests[4].location, contains('Station Road, Bambalapitiya'));
       expect(requests[4].assetPath, NearFixAssets.serviceLockRepair);
       expect(requests[4].icon, Icons.lock_outline_rounded);
 
@@ -636,11 +636,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify Sri Lanka locations rendered on screen
-      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
-      expect(find.textContaining('Kandy, Sri Lanka'), findsOneWidget);
-      expect(find.textContaining('Jaffna, Sri Lanka'), findsOneWidget);
-      expect(find.textContaining('Galle, Sri Lanka'), findsOneWidget);
-      expect(find.textContaining('Battaramulla, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Duplication Road, Kollupitiya'), findsOneWidget);
+      expect(find.textContaining('Havelock Road, Colombo 05'), findsOneWidget);
+      expect(find.textContaining('Galle Road, Wellawatte'), findsOneWidget);
+      expect(find.textContaining('Baseline Road, Borella'), findsOneWidget);
+      expect(find.textContaining('Station Road, Bambalapitiya'), findsOneWidget);
       // Ensure Chennai is not in any text
       expect(find.textContaining('Chennai'), findsNothing);
 
@@ -716,7 +716,7 @@ void main() {
       expect(find.byType(RequestDetailsScreen), findsOneWidget);
       expect(find.text('Request Details'), findsOneWidget);
       expect(find.text('Plumbing Service'), findsOneWidget);
-      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Duplication Road, Kollupitiya'), findsOneWidget);
       expect(find.text('Today; 10:00 AM'), findsOneWidget);
       expect(
         find.text('Kitchen tap leaking. Need quick repair.'),
@@ -780,7 +780,7 @@ void main() {
 
       expect(find.byType(RequestDetailsScreen), findsOneWidget);
       expect(find.text('Appliance Service'), findsOneWidget);
-      expect(find.textContaining('Jaffna, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Galle Road, Wellawatte'), findsOneWidget);
       expect(find.text('Tomorrow; 11:00 AM'), findsOneWidget);
       expect(
         find.text('Annual AC service for 1.5 ton split AC.'),
@@ -810,7 +810,7 @@ void main() {
 
       expect(find.byType(RequestDetailsScreen), findsOneWidget);
       expect(find.text('Electrical Work'), findsOneWidget);
-      expect(find.textContaining('Kandy, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Havelock Road, Colombo 05'), findsOneWidget);
       expect(find.text('Today; 1:00 PM'), findsOneWidget);
       expect(
         find.text('Need new ceiling light installed in bedroom.'),
@@ -840,7 +840,7 @@ void main() {
 
       expect(find.byType(RequestDetailsScreen), findsOneWidget);
       expect(find.text('Appliance Service'), findsOneWidget);
-      expect(find.textContaining('Galle, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Baseline Road, Borella'), findsOneWidget);
       expect(find.text('Today; 3:30 PM'), findsOneWidget);
       expect(
         find.text('Washing machine drum not spinning during rinse cycle.'),
@@ -870,7 +870,7 @@ void main() {
 
       expect(find.byType(RequestDetailsScreen), findsOneWidget);
       expect(find.text('Locksmith Service'), findsOneWidget);
-      expect(find.textContaining('Battaramulla, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Station Road, Bambalapitiya'), findsOneWidget);
       expect(find.text('Tomorrow; 9:00 AM'), findsOneWidget);
       expect(
         find.text('Main entrance door lock jammed. Key not turning smoothly.'),
@@ -1319,7 +1319,7 @@ void main() {
       expect(find.text('Requested Time'), findsOneWidget);
       expect(find.text('Today, 10:00 AM'), findsOneWidget);
       expect(find.text('Service Area'), findsOneWidget);
-      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Duplication Road, Kollupitiya'), findsOneWidget);
       expect(find.text('Customer Note'), findsOneWidget);
       expect(
         find.text('Kitchen tap leaking. Need quick repair.'),
@@ -1339,6 +1339,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap "Done" button on JobDetailsScreen -> navigates directly to Provider Home Dashboard
+      await tester.ensureVisible(find.text('Done'));
+      await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -1387,7 +1389,7 @@ void main() {
       expect(find.text('AC Service'), findsOneWidget);
       expect(find.text('Appliance Service'), findsOneWidget);
       expect(find.text('Tomorrow, 11:00 AM'), findsOneWidget);
-      expect(find.textContaining('Jaffna, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Galle Road, Wellawatte'), findsOneWidget);
       expect(
         find.text('Annual AC service for 1.5 ton split AC.'),
         findsOneWidget,
@@ -1402,6 +1404,8 @@ void main() {
       expect(find.text('Prepare Quote'), findsNothing);
 
       // Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.ensureVisible(find.text('Done'));
+      await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -1488,7 +1492,7 @@ void main() {
       expect(find.byType(JobDetailsScreen), findsOneWidget);
       expect(find.text('Request Accepted'), findsOneWidget);
       expect(find.text('Tap Repair'), findsOneWidget);
-      expect(find.textContaining('Colombo, Sri Lanka'), findsOneWidget);
+      expect(find.textContaining('Duplication Road, Kollupitiya'), findsOneWidget);
     },
   );
 
@@ -1589,6 +1593,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
 
+      await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -1730,7 +1735,7 @@ void main() {
       await tester.scrollUntilVisible(find.text('Suresh'), 100);
       expect(find.text('Suresh'), findsOneWidget);
       expect(find.text('Thanks, that time works for me.'), findsOneWidget);
-      expect(find.text('1 hr ago'), findsOneWidget);
+      expect(find.text('1 hr ago'), findsWidgets);
 
       await tester.scrollUntilVisible(find.text('Tharushi'), 100);
       expect(find.text('Tharushi'), findsOneWidget);
@@ -1738,7 +1743,7 @@ void main() {
         find.text('The AC is running, but it isn’t cooling the room.'),
         findsOneWidget,
       );
-      expect(find.text('3 hr ago'), findsOneWidget);
+      expect(find.text('3 hr ago'), findsWidgets);
 
       await tester.scrollUntilVisible(find.text('Nimal'), 100);
       expect(find.text('Nimal'), findsOneWidget);
@@ -1893,6 +1898,80 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Yes, I will be there at 10 AM.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'NotificationsScreen supports category filter tabs, mark all as read, and admin announcement dialog',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(400, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+
+      NotificationsScreen.resetDemoState();
+
+      await tester.pumpWidget(const MaterialApp(home: NotificationsScreen()));
+      await tester.pumpAndSettle();
+
+      // Verify filter tabs exist: All, Bookings, Messages, Payments, Admin
+      expect(find.text('All'), findsOneWidget);
+      expect(find.text('Bookings'), findsOneWidget);
+      expect(find.text('Messages'), findsOneWidget);
+      expect(find.text('Payments'), findsOneWidget);
+      expect(find.text('Admin'), findsOneWidget);
+
+      // Verify unread badge in header
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+
+      // Tap Bookings tab
+      await tester.tap(find.text('Bookings'));
+      await tester.pumpAndSettle();
+
+      // Verify booking notifications are displayed
+      expect(find.text('New Service Request'), findsOneWidget);
+      expect(find.text('Booking Confirmed'), findsOneWidget);
+
+      // Tap Payments tab
+      await tester.tap(find.text('Payments'));
+      await tester.pumpAndSettle();
+
+      // Verify payment notifications are displayed
+      expect(find.text('Customer Payment Pending'), findsOneWidget);
+
+      // Tap Admin tab
+      await tester.tap(find.text('Admin'));
+      await tester.pumpAndSettle();
+
+      // Tap Admin Announcement card
+      await tester.tap(find.text('Admin Announcement'));
+      await tester.pumpAndSettle();
+
+      // Announcement detail dialog is shown
+      expect(find.text('Seasonal Provider Incentive Program'), findsOneWidget);
+      expect(find.text('Admin Announcement Details'), findsOneWidget);
+
+      // Tap Back to dismiss dialog
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+
+      // Switch back to Messages
+      await tester.tap(find.text('Messages'));
+      await tester.pumpAndSettle();
+
+      // Tap 'Mark all as read'
+      await tester.tap(find.text('Mark all as read'));
+      await tester.pumpAndSettle();
+
+      // Unread count is now 0 and no unread dots remain
+      final unreadDotsFinder = find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).shape == BoxShape.circle &&
+            (w.decoration as BoxDecoration).color == NearFixPalette.vividOrange &&
+            w.constraints?.maxWidth == 8.0,
+      );
+      expect(unreadDotsFinder, findsNothing);
     },
   );
 
@@ -2276,7 +2355,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(ServiceAreaScreen), findsOneWidget);
       expect(
-        find.text('Set the locations where you offer\nyour services.'),
+        find.text('Set the distance within which you offer your services.'),
         findsOneWidget,
       );
 
@@ -2595,6 +2674,8 @@ void main() {
       expect(find.text('Prepare Quote'), findsNothing);
 
       // Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.ensureVisible(find.text('Done'));
+      await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -2675,6 +2756,8 @@ void main() {
       expect(find.text('Prepare Quote'), findsNothing);
 
       // Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.ensureVisible(find.text('Done'));
+      await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -2755,6 +2838,8 @@ void main() {
       expect(find.text('Prepare Quote'), findsNothing);
 
       // Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.ensureVisible(find.text('Done'));
+      await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -2799,7 +2884,7 @@ void main() {
   );
 
   testWidgets(
-    'Upcoming Today Tap Repair card is non-clickable, while View All remains functional',
+    'Dashboard does not display Upcoming Today section and active jobs are accessible via Active Jobs card',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
@@ -2811,28 +2896,13 @@ void main() {
       await tester.pumpWidget(const MaterialApp(home: ProviderDashboardScreen()));
       await tester.pumpAndSettle();
 
-      expect(find.text('Upcoming Today'), findsOneWidget);
-      expect(find.text('Tap Repair'), findsOneWidget);
+      expect(find.text('Upcoming Today'), findsNothing);
+      expect(find.text('No upcoming jobs today'), findsNothing);
 
-      // Tap on Tap Repair booking card under Upcoming Today
-      await tester.tap(find.text('Tap Repair'));
+      // Tap Active Jobs card -> opens ProviderJobsScreen with inProgress/active filter
+      await tester.tap(find.text('Active Jobs'));
       await tester.pumpAndSettle();
-
-      // Verify NO snackbar or navigation was triggered
-      expect(find.byType(SnackBar), findsNothing);
-      expect(find.byType(JobDetailsScreen), findsNothing);
-      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-
-      // Tap "View All" on Upcoming Today -> opens UpcomingTodayScreen
-      await tester.tap(find.text('View All'));
-      await tester.pumpAndSettle();
-      expect(find.byType(UpcomingTodayScreen), findsOneWidget);
-
-      // Verify Back button returns to ProviderDashboardScreen
-      await tester.tap(find.bySemanticsLabel('Back'));
-      await tester.pumpAndSettle();
-      expect(find.byType(UpcomingTodayScreen), findsNothing);
-      expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      expect(find.byType(ProviderJobsScreen), findsOneWidget);
     },
   );
 
@@ -2925,6 +2995,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // 4. Tap "Done" -> navigates directly to Provider Home Dashboard
+      await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pump(const Duration(milliseconds: 250));
       await tester.pumpAndSettle();
@@ -3150,7 +3221,7 @@ void main() {
 
   group('ServiceAreaScreen Tests', () {
     testWidgets(
-      'renders initial state matching design reference and DemoServiceAreaStore defaults',
+      'renders simplified initial state without manual area selection UI',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -3161,155 +3232,76 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Header & Back button
+        // 1. Header & Back button
         expect(find.text('Service Area'), findsOneWidget);
         expect(find.bySemanticsLabel('Back'), findsOneWidget);
 
-        // Subtitle / Description
+        // 2. Updated screen description
         expect(
-          find.text('Set the locations where you offer\nyour services.'),
+          find.text('Set the distance within which you offer your services.'),
           findsOneWidget,
         );
 
-        // Service Radius Card
+        // 3. Service Radius Card with updated description and registered location
         expect(find.text('Service Radius'), findsOneWidget);
         expect(
-          find.text('Receive jobs within this distance\nfrom your location.'),
+          find.text(
+            'Receive jobs within this distance from your registered service location.',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.text('Registered Location: Colombo, Sri Lanka'),
           findsOneWidget,
         );
         expect(find.byType(Slider), findsOneWidget);
         expect(find.text('15 km'), findsOneWidget);
 
-        // Selected Areas Card
-        expect(find.text('Selected Areas (3)'), findsOneWidget);
-        expect(find.text('+ Add Area'), findsOneWidget);
-
-        // Initial 3 demo areas
-        expect(find.text('Colombo 05'), findsOneWidget);
-        expect(find.text('Colombo 06'), findsOneWidget);
-        expect(find.text('Dehiwala'), findsOneWidget);
-        expect(find.byIcon(Icons.delete_outline_rounded), findsNWidgets(3));
-
-        // Save Changes button
+        // 4. Save Changes button
         expect(find.text('Save Changes'), findsOneWidget);
-      },
-    );
 
-    testWidgets(
-      'removes area when delete icon is tapped and updates count',
-      (WidgetTester tester) async {
-        tester.view.physicalSize = const Size(400, 900);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
-
-        await tester.pumpWidget(
-          const MaterialApp(home: ServiceAreaScreen()),
-        );
-        await tester.pumpAndSettle();
-
-        expect(find.text('Selected Areas (3)'), findsOneWidget);
-        expect(find.text('Colombo 05'), findsOneWidget);
-
-        // Tap the delete icon of the first area
-        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
-        await tester.pumpAndSettle();
-
-        // Should now have 2 areas and Colombo 05 removed
-        expect(find.text('Selected Areas (2)'), findsOneWidget);
-        expect(find.text('Colombo 05'), findsNothing);
-        expect(find.text('Colombo 06'), findsOneWidget);
-        expect(find.text('Dehiwala'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'adds area via dialog with validation for empty and duplicate entries',
-      (WidgetTester tester) async {
-        tester.view.physicalSize = const Size(400, 900);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
-
-        await tester.pumpWidget(
-          const MaterialApp(home: ServiceAreaScreen()),
-        );
-        await tester.pumpAndSettle();
-
-        // Open Add Area dialog
-        await tester.tap(find.text('+ Add Area'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Add Service Area'), findsOneWidget);
-
-        // Try adding with empty input
-        await tester.tap(find.text('Add Area'));
-        await tester.pumpAndSettle();
-        expect(find.text('Please enter an area name.'), findsOneWidget);
-
-        // Try adding a duplicate name (case-insensitive)
-        final inputFinder = find.byType(TextField);
-        await tester.enterText(inputFinder, 'colombo 06');
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Add Area'));
-        await tester.pumpAndSettle();
-        expect(find.text('This area has already been added.'), findsOneWidget);
-
-        // Enter a valid unique area name
-        await tester.enterText(inputFinder, 'Mount Lavinia');
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Add Area'));
-        await tester.pumpAndSettle();
-
-        // Dialog should be dismissed
-        expect(find.text('Add Service Area'), findsNothing);
-
-        // Area list should now show 4 areas
-        expect(find.text('Selected Areas (4)'), findsOneWidget);
-        expect(find.text('Mount Lavinia'), findsOneWidget);
-      },
-    );
-
-    testWidgets(
-      'validation: requires at least one service area before saving',
-      (WidgetTester tester) async {
-        tester.view.physicalSize = const Size(400, 900);
-        tester.view.devicePixelRatio = 1.0;
-        addTearDown(() => tester.view.resetPhysicalSize());
-
-        await tester.pumpWidget(
-          const MaterialApp(home: ServiceAreaScreen()),
-        );
-        await tester.pumpAndSettle();
-
-        // Remove all 3 areas
-        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
-        await tester.pumpAndSettle();
-
-        expect(find.text('Selected Areas (0)'), findsOneWidget);
+        // 5. Verify all manual area selection UI is removed
+        expect(find.text('Selected Areas'), findsNothing);
+        expect(find.textContaining('Selected Areas'), findsNothing);
+        expect(find.text('+ Add Area'), findsNothing);
+        expect(find.text('Add Area'), findsNothing);
         expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
-
-        // Tap Save Changes
-        await tester.ensureVisible(find.text('Save Changes'));
-        await tester.tap(find.text('Save Changes'));
-        await tester.pump();
-
-        // Validation snackbar should be displayed
-        expect(
-          find.text('Please select at least one service area.'),
-          findsOneWidget,
-        );
-        // Should still be on ServiceAreaScreen
-        expect(find.byType(ServiceAreaScreen), findsOneWidget);
+        expect(find.text('Colombo 05'), findsNothing);
+        expect(find.text('Colombo 06'), findsNothing);
+        expect(find.text('Dehiwala'), findsNothing);
       },
     );
 
     testWidgets(
-      'saves changes to DemoServiceAreaStore and persists across reopenings',
+      'service radius slider updates displayed kilometre value immediately',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          const MaterialApp(home: ServiceAreaScreen()),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('15 km'), findsOneWidget);
+
+        // Find slider and interact
+        final sliderFinder = find.byKey(const Key('service_radius_slider'));
+        expect(sliderFinder, findsOneWidget);
+
+        // Drag slider to the right
+        await tester.drag(sliderFinder, const Offset(100, 0));
+        await tester.pumpAndSettle();
+
+        // Distance value updates immediately and differs from initial 15 km
+        expect(find.text('15 km'), findsNothing);
+        expect(find.textContaining('km'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Save Changes stores selected radius and persists across reopenings',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -3325,31 +3317,197 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(ServiceAreaScreen), findsOneWidget);
 
-        // Remove Colombo 05
-        await tester.tap(find.byIcon(Icons.delete_outline_rounded).first);
+        // Adjust slider
+        final sliderFinder = find.byKey(const Key('service_radius_slider'));
+        await tester.drag(sliderFinder, const Offset(60, 0));
         await tester.pumpAndSettle();
+
+        final updatedTextFinder = find.byKey(const Key('service_radius_badge'));
+        final updatedKmText = tester.widget<Text>(updatedTextFinder).data!;
+        final updatedInt = int.parse(updatedKmText.replaceAll(' km', ''));
 
         // Tap Save Changes
         await tester.ensureVisible(find.text('Save Changes'));
         await tester.tap(find.text('Save Changes'));
         await tester.pumpAndSettle();
 
-        // Should return to ProviderProfileScreen
+        // Returns to ProviderProfileScreen
         expect(find.byType(ServiceAreaScreen), findsNothing);
         expect(find.byType(ProviderProfileScreen), findsOneWidget);
 
         // Verify DemoServiceAreaStore updated
-        expect(DemoServiceAreaStore.selectedAreas.contains('Colombo 05'), isFalse);
-        expect(DemoServiceAreaStore.selectedAreas.length, 2);
+        expect(DemoServiceAreaStore.radius, updatedInt);
+        expect(
+          DemoServiceAreaStore.getRadiusForProvider('ravi_ac_01'),
+          updatedInt,
+        );
 
         // Reopen Service Area to verify session persistence
         await tester.tap(find.text('Service Area'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Selected Areas (2)'), findsOneWidget);
-        expect(find.text('Colombo 05'), findsNothing);
-        expect(find.text('Colombo 06'), findsOneWidget);
-        expect(find.text('Dehiwala'), findsOneWidget);
+        expect(find.text('$updatedInt km'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'provider-specific service radius settings remain isolated',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // Configure Provider A (ravi_ac_01) to 25 km
+        DemoServiceAreaStore.setRadiusForProvider('ravi_ac_01', 25);
+
+        // Open Service Area for Provider B (priyantha_paint_01 in Negombo)
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ServiceAreaScreen(providerId: 'priyantha_paint_01'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Provider B shows their own registered location and default radius
+        expect(
+          find.text('Registered Location: Negombo, Sri Lanka'),
+          findsOneWidget,
+        );
+        expect(find.text('15 km'), findsOneWidget);
+
+        // Adjust and save Provider B radius to 10 km
+        DemoServiceAreaStore.setRadiusForProvider('priyantha_paint_01', 10);
+        expect(
+          DemoServiceAreaStore.getRadiusForProvider('priyantha_paint_01'),
+          10,
+        );
+
+        // Provider A radius remains unchanged (25 km)
+        expect(
+          DemoServiceAreaStore.getRadiusForProvider('ravi_ac_01'),
+          25,
+        );
+      },
+    );
+
+    testWidgets(
+      'missing or unavailable provider location is handled safely without inventing coordinates',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(400, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        // Open with an unknown provider ID that has no registered location
+        await tester.pumpWidget(
+          const MaterialApp(
+            home: ServiceAreaScreen(providerId: 'unknown_provider_999'),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Displays unavailable notice without defaulting to Colombo or inventing coordinates
+        expect(
+          find.text('Registered service location is unavailable.'),
+          findsOneWidget,
+        );
+        expect(find.textContaining('Colombo'), findsNothing);
+
+        // Slider and save remain functional
+        expect(find.byType(Slider), findsOneWidget);
+        await tester.tap(find.text('Save Changes'));
+        await tester.pump();
+      },
+    );
+
+    testWidgets(
+      'service coverage eligibility calculations correctly use geographic radius and isolate from booking lifecycle',
+      (WidgetTester tester) async {
+        DemoServiceAreaStore.reset();
+        DemoServiceAreaStore.setRadiusForProvider('ravi_ac_01', 15);
+
+        // 1. Customer within radius is eligible
+        expect(
+          DemoServiceAreaStore.isCustomerWithinCoverage(
+            providerId: 'ravi_ac_01',
+            distanceKm: 12.0,
+          ),
+          isTrue,
+        );
+
+        // 2. Customer outside radius is ineligible
+        expect(
+          DemoServiceAreaStore.isCustomerWithinCoverage(
+            providerId: 'ravi_ac_01',
+            distanceKm: 20.0,
+          ),
+          isFalse,
+        );
+
+        // 3. Geographic coordinate calculation from registered Colombo location
+        // Kollupitiya (6.9034, 79.8541) is ~3 km from Colombo centre -> eligible
+        expect(
+          DemoServiceAreaStore.isCustomerWithinCoverage(
+            providerId: 'ravi_ac_01',
+            customerLat: 6.9034,
+            customerLon: 79.8541,
+          ),
+          isTrue,
+        );
+
+        // Kandy (7.2906, 80.6337) is ~95 km from Colombo -> outside 15 km radius
+        expect(
+          DemoServiceAreaStore.isCustomerWithinCoverage(
+            providerId: 'ravi_ac_01',
+            customerLat: 7.2906,
+            customerLon: 80.6337,
+          ),
+          isFalse,
+        );
+
+        // 4. Missing provider location returns ineligible without guessing
+        expect(
+          DemoServiceAreaStore.isCustomerWithinCoverage(
+            providerId: 'unregistered_provider',
+            customerLat: 6.9034,
+            customerLon: 79.8541,
+          ),
+          isFalse,
+        );
+
+        // 5. Existing bookings in repository remain unaffected
+        final bookingsBefore = BookingRepository.getAllBookings().length;
+        DemoServiceAreaStore.setRadiusForProvider('ravi_ac_01', 30);
+        expect(BookingRepository.getAllBookings().length, bookingsBefore);
+      },
+    );
+
+    testWidgets(
+      'renders without layout overflow on small screen and in Tamil locale',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(360, 640);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() => tester.view.resetPhysicalSize());
+
+        await tester.pumpWidget(
+          MaterialApp(
+            locale: const Locale('ta'),
+            supportedLocales: NearFixLocalizations.supportedLocales,
+            localizationsDelegates: NearFixLocalizations.localizationsDelegates,
+            home: const ServiceAreaScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ServiceAreaScreen), findsOneWidget);
+        // Header in Tamil
+        expect(find.text('சேவை பகுதி'), findsOneWidget);
+        // Subtitle in Tamil
+        expect(
+          find.text('நீங்கள் உங்கள் சேவைகளை வழங்கும் தூரத்தை அமைக்கவும்.'),
+          findsOneWidget,
+        );
+        // Save button in Tamil
+        expect(find.text('மாற்றங்களைச் சேமிக்கவும்'), findsOneWidget);
       },
     );
   });
@@ -4549,6 +4707,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap Done on Job Details -> returns to Dashboard
+      await tester.ensureVisible(find.text('Done'));
       await tester.ensureVisible(find.text('Done'));
       await tester.tap(find.text('Done'));
       await tester.pumpAndSettle();

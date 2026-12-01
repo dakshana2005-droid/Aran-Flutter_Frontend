@@ -1,33 +1,174 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
-/// In-memory store for provider service area preview state.
+/// In-memory store for provider service area and radius preview state.
 ///
-/// Keeps radius and selected areas local to the current session,
+/// Keeps radius and service coverage settings isolated per provider,
 /// persisting changes across screen transitions and reopenings.
 class DemoServiceAreaStore {
-  static int radius = 15;
+  // Provider-scoped radius configurations
+  static final Map<String, int> _providerRadii = {
+    'ravi_ac_01': 15,
+  };
 
+  // Provider-scoped registered service locations (Sri Lanka)
+  static final Map<String, String> _registeredLocations = {
+    'ravi_ac_01': 'Colombo, Sri Lanka',
+    'priyantha_paint_01': 'Negombo, Sri Lanka',
+    'kandy_cool_01': 'Kandy, Sri Lanka',
+    'jaffna_craft_01': 'Jaffna, Sri Lanka',
+    'galle_green_01': 'Galle, Sri Lanka',
+    'default_provider': 'Colombo, Sri Lanka',
+  };
+
+  // Provider-scoped geographic coordinates
+  static final Map<String, ({double lat, double lon})> _registeredCoordinates = {
+    'ravi_ac_01': (lat: 6.9271, lon: 79.8612),
+    'priyantha_paint_01': (lat: 7.2088, lon: 79.8358),
+    'kandy_cool_01': (lat: 7.2906, lon: 80.6337),
+    'jaffna_craft_01': (lat: 9.6615, lon: 80.0255),
+    'galle_green_01': (lat: 6.0270, lon: 80.2170),
+    'default_provider': (lat: 6.9271, lon: 79.8612),
+  };
+
+  // Preserved historical / shared selected areas for backwards compatibility
   static List<String> selectedAreas = [
     'Colombo 05',
     'Colombo 06',
     'Dehiwala',
   ];
 
+  /// Get the radius for a specific provider.
+  static int getRadiusForProvider(String providerId) {
+    return _providerRadii[providerId] ?? 15;
+  }
+
+  /// Set the radius for a specific provider.
+  static void setRadiusForProvider(String providerId, int newRadius) {
+    _providerRadii[providerId] = newRadius.clamp(1, 30);
+  }
+
+  /// Get registered location string for a provider.
+  static String? getRegisteredLocation(String providerId) {
+    return _registeredLocations[providerId];
+  }
+
+  /// Set or update registered location for a provider (e.g. for testing missing location).
+  static void setRegisteredLocation(String providerId, String? location) {
+    if (location == null) {
+      _registeredLocations.remove(providerId);
+    } else {
+      _registeredLocations[providerId] = location;
+    }
+  }
+
+  /// Get registered coordinates for a provider.
+  static ({double lat, double lon})? getRegisteredCoordinates(String providerId) {
+    return _registeredCoordinates[providerId];
+  }
+
+  /// Set registered coordinates for a provider.
+  static void setRegisteredCoordinates(String providerId, double? lat, double? lon) {
+    if (lat == null || lon == null) {
+      _registeredCoordinates.remove(providerId);
+    } else {
+      _registeredCoordinates[providerId] = (lat: lat, lon: lon);
+    }
+  }
+
+  /// Calculates geographic radius distance in km using the standard Haversine formula.
+  static double calculateGeographicDistanceKm({
+    required double lat1,
+    required double lon1,
+    required double lat2,
+    required double lon2,
+  }) {
+    const double earthRadiusKm = 6371.0;
+    final dLat = (lat2 - lat1) * math.pi / 180.0;
+    final dLon = (lon2 - lon1) * math.pi / 180.0;
+    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+        math.cos(lat1 * math.pi / 180.0) *
+            math.cos(lat2 * math.pi / 180.0) *
+            math.sin(dLon / 2) *
+            math.sin(dLon / 2);
+    final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+    return earthRadiusKm * c;
+  }
+
+  /// Evaluates whether a customer is within the provider's active service coverage radius.
+  ///
+  /// - Returns false if the provider's registered location/coordinates are unavailable.
+  /// - Uses geographic distance from registered location as centre.
+  /// - Separate from actual travel distance used for transport fee calculations.
+  static bool isCustomerWithinCoverage({
+    required String providerId,
+    double? distanceKm,
+    double? customerLat,
+    double? customerLon,
+  }) {
+    final radius = getRadiusForProvider(providerId);
+    if (distanceKm != null && distanceKm.isFinite) {
+      return distanceKm <= radius;
+    }
+    if (customerLat != null && customerLon != null) {
+      final coords = getRegisteredCoordinates(providerId);
+      if (coords == null) {
+        return false; // Do not invent coordinates or default to unrelated location
+      }
+      final geoDist = calculateGeographicDistanceKm(
+        lat1: coords.lat,
+        lon1: coords.lon,
+        lat2: customerLat,
+        lon2: customerLon,
+      );
+      return geoDist <= radius;
+    }
+    return false;
+  }
+
+  /// Backwards-compatible getter for default provider radius.
+  static int get radius => getRadiusForProvider('ravi_ac_01');
+
+  /// Backwards-compatible setter for default provider radius.
+  static set radius(int val) => setRadiusForProvider('ravi_ac_01', val);
+
   /// Update the session state with new radius and service areas.
   static void update({
     required int newRadius,
-    required List<String> newAreas,
+    List<String>? newAreas,
+    String providerId = 'ravi_ac_01',
   }) {
-    radius = newRadius;
-    selectedAreas = List<String>.from(newAreas);
+    setRadiusForProvider(providerId, newRadius);
+    if (newAreas != null) {
+      selectedAreas = List<String>.from(newAreas);
+    }
   }
 
   /// Reset the service area state to initial preview defaults.
   static void reset() {
-    radius = 15;
+    _providerRadii.clear();
+    _providerRadii['ravi_ac_01'] = 15;
+    _registeredLocations.clear();
+    _registeredLocations.addAll({
+      'ravi_ac_01': 'Colombo, Sri Lanka',
+      'priyantha_paint_01': 'Negombo, Sri Lanka',
+      'kandy_cool_01': 'Kandy, Sri Lanka',
+      'jaffna_craft_01': 'Jaffna, Sri Lanka',
+      'galle_green_01': 'Galle, Sri Lanka',
+      'default_provider': 'Colombo, Sri Lanka',
+    });
+    _registeredCoordinates.clear();
+    _registeredCoordinates.addAll({
+      'ravi_ac_01': (lat: 6.9271, lon: 79.8612),
+      'priyantha_paint_01': (lat: 7.2088, lon: 79.8358),
+      'kandy_cool_01': (lat: 7.2906, lon: 80.6337),
+      'jaffna_craft_01': (lat: 9.6615, lon: 80.0255),
+      'galle_green_01': (lat: 6.0270, lon: 80.2170),
+      'default_provider': (lat: 6.9271, lon: 79.8612),
+    });
     selectedAreas = [
       'Colombo 05',
       'Colombo 06',
@@ -89,16 +230,19 @@ class _DonutSliderThumbShape extends SliderComponentShape {
 
 /// Screen: Service Area (Provider Preview)
 ///
-/// Closely matches the reference design:
-/// - Circular back button returning to Provider Profile screen
-/// - Centered/left header title "Service Area" with decorative top-right corner wave
-/// - Description text "Set the locations where you offer your services."
-/// - Service Radius card with location icon, description, interactive 1–30 km slider, and km badge
-/// - Selected Areas card with count, "+ Add Area" button, and area rows with delete trash buttons
-/// - Add Area dialog with empty and duplicate validation
-/// - Full-width "✓ Save Changes" gradient button with validation requiring at least one area
+/// Simplified Service Area screen matching the updated NearFix requirements:
+/// - Circular back button returning to previous screen
+/// - Header title "Service Area" with decorative top-right corner wave
+/// - Description text "Set the distance within which you offer your services."
+/// - Service Radius card with registered location, description, interactive 1–30 km slider, and km badge
+/// - Full-width "✓ Save Changes" gradient button saving radius for the assigned provider
 class ServiceAreaScreen extends StatefulWidget {
-  const ServiceAreaScreen({super.key});
+  final String providerId;
+
+  const ServiceAreaScreen({
+    super.key,
+    this.providerId = 'ravi_ac_01',
+  });
 
   @override
   State<ServiceAreaScreen> createState() => _ServiceAreaScreenState();
@@ -112,240 +256,18 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
   static const Color _slateGrey = Color(0xFF64748B);
 
   late int _radius;
-  late List<String> _selectedAreas;
 
   @override
   void initState() {
     super.initState();
-    _radius = DemoServiceAreaStore.radius;
-    _selectedAreas = List<String>.from(DemoServiceAreaStore.selectedAreas);
-  }
-
-  void _removeArea(int index) {
-    setState(() {
-      _selectedAreas.removeAt(index);
-    });
-  }
-
-  Future<void> _showAddAreaDialog() async {
-    final l10n = NearFixLocalizations.of(context);
-    final textController = TextEditingController();
-    String? errorMessage;
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            void handleAdd() {
-              final raw = textController.text.trim();
-              if (raw.isEmpty) {
-                setDialogState(() {
-                  errorMessage = l10n.errAreaNameEmpty;
-                });
-                return;
-              }
-
-              final isDuplicate = _selectedAreas.any(
-                (area) => area.trim().toLowerCase() == raw.toLowerCase(),
-              );
-
-              if (isDuplicate) {
-                setDialogState(() {
-                  errorMessage = l10n.errAreaDuplicate;
-                });
-                return;
-              }
-
-              setState(() {
-                _selectedAreas.add(raw);
-              });
-              Navigator.of(dialogContext).pop();
-            }
-
-            return Dialog(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF5EB),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: const Icon(
-                            Icons.add_location_alt_rounded,
-                            color: _primaryOrange,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            l10n.addServiceAreaDialogTitle,
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
-                              color: _darkNavy,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      l10n.enterAreaNameDescription,
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w500,
-                        color: _slateGrey,
-                        height: 1.35,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: textController,
-                      autofocus: true,
-                      textCapitalization: TextCapitalization.words,
-                      decoration: InputDecoration(
-                        hintText: l10n.areaNameExampleHint,
-                        hintStyle: const TextStyle(
-                          fontSize: 14,
-                          color: Color(0xFF94A3B8),
-                          fontWeight: FontWeight.w500,
-                        ),
-                        errorText: errorMessage,
-                        filled: true,
-                        fillColor: const Color(0xFFF8FAFC),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: const BorderSide(
-                            color: _primaryOrange,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                      onChanged: (_) {
-                        if (errorMessage != null) {
-                          setDialogState(() {
-                            errorMessage = null;
-                          });
-                        }
-                      },
-                      onSubmitted: (_) => handleAdd(),
-                    ),
-                    const SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        TextButton(
-                          onPressed: () => Navigator.of(dialogContext).pop(),
-                          child: Text(
-                            l10n.cancel,
-                            style: const TextStyle(
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w600,
-                              color: _slateGrey,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        NearFixTapSpotlightTarget(
-                          borderRadius: 12,
-                          isNavigation: false,
-                          onTap: handleAdd,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                colors: [_primaryOrange, _goldenYellow],
-                              ),
-                              borderRadius: BorderRadius.circular(12),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: _primaryOrange.withValues(alpha: 0.3),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: Text(
-                              l10n.addArea,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
+    _radius = DemoServiceAreaStore.getRadiusForProvider(widget.providerId);
   }
 
   void _handleSave() {
     final l10n = NearFixLocalizations.of(context);
-    if (_selectedAreas.isEmpty) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _darkNavy,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          content: Text(
-            l10n.errSelectAtLeastOneArea,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
-          duration: const Duration(seconds: 2),
-        ),
-      );
-      return;
-    }
-
-    DemoServiceAreaStore.update(
-      newRadius: _radius,
-      newAreas: _selectedAreas,
-    );
+    DemoServiceAreaStore.setRadiusForProvider(widget.providerId, _radius);
+    // Keep backwards-compatible property in sync
+    DemoServiceAreaStore.radius = _radius;
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -415,8 +337,6 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                               _buildDescription(l10n),
                               const SizedBox(height: 18),
                               _buildServiceRadiusCard(l10n),
-                              const SizedBox(height: 18),
-                              _buildSelectedAreasCard(l10n),
                               const SizedBox(height: 28),
                               _buildSaveButton(context, l10n),
                             ],
@@ -493,6 +413,11 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
   }
 
   Widget _buildServiceRadiusCard(NearFixLocalizations l10n) {
+    final registeredLocation =
+        DemoServiceAreaStore.getRegisteredLocation(widget.providerId);
+    final hasLocation =
+        registeredLocation != null && registeredLocation.trim().isNotEmpty;
+
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -558,6 +483,67 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 14),
+          // Registered Service Location or Unavailable Notice
+          if (hasLocation)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.pin_drop_rounded,
+                    size: 16,
+                    color: _primaryOrange,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${l10n.registeredServiceLocation}: $registeredLocation',
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: _darkNavy,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF7ED),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFED7AA)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.location_off_outlined,
+                    size: 16,
+                    color: Color(0xFFEA580C),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      l10n.providerLocationUnavailable,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFFEA580C),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           const SizedBox(height: 18),
           Row(
             children: [
@@ -573,6 +559,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                     overlayShape: const RoundSliderOverlayShape(overlayRadius: 20.0),
                   ),
                   child: Slider(
+                    key: const Key('service_radius_slider'),
                     value: _radius.toDouble(),
                     min: 1.0,
                     max: 30.0,
@@ -594,6 +581,7 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                 ),
                 child: Text(
                   '$_radius km',
+                  key: const Key('service_radius_badge'),
                   style: const TextStyle(
                     fontSize: 14.5,
                     fontWeight: FontWeight.w800,
@@ -602,158 +590,6 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSelectedAreasCard(NearFixLocalizations l10n) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFF1F5F9)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x0A161B35),
-            blurRadius: 16,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.location_on_outlined,
-                      color: _primaryOrange,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        '${l10n.selectedAreas} (${_selectedAreas.length})',
-                        style: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: _darkNavy,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              NearFixTapSpotlightTarget(
-                borderRadius: 16,
-                isNavigation: false,
-                onTap: _showAddAreaDialog,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3E5),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Text(
-                    '+ ${l10n.addArea}',
-                    style: const TextStyle(
-                      color: _primaryOrange,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          if (_selectedAreas.isEmpty)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              alignment: Alignment.center,
-              child: Text(
-                l10n.noAreasSelected,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w500,
-                  color: _slateGrey,
-                  height: 1.4,
-                ),
-              ),
-            )
-          else
-            ...List.generate(_selectedAreas.length, (index) {
-              final area = _selectedAreas[index];
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: index < _selectedAreas.length - 1 ? 10 : 0,
-                ),
-                child: _buildAreaRow(area, index),
-              );
-            }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildAreaRow(String areaName, int index) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFC),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFF5EB),
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.location_on_outlined,
-                color: _primaryOrange,
-                size: 18,
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              areaName,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: _darkNavy,
-                letterSpacing: -0.2,
-              ),
-            ),
-          ),
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _removeArea(index),
-            child: Container(
-              padding: const EdgeInsets.all(6),
-              child: const Icon(
-                Icons.delete_outline_rounded,
-                color: Color(0xFFEF4444),
-                size: 22,
-              ),
-            ),
           ),
         ],
       ),
@@ -781,26 +617,33 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
             ),
           ],
         ),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.check_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                l10n.saveChanges,
-                style: const TextStyle(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.check_rounded,
                   color: Colors.white,
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.3,
+                  size: 20,
                 ),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    l10n.saveChanges,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

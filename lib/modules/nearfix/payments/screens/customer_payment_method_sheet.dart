@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../bookings/repositories/booking_repository.dart';
+import '../../earnings/services/demo_earnings_store.dart';
 import 'cash_on_delivery_bill_screen.dart';
 import 'online_payment_screen.dart';
 
@@ -266,7 +267,7 @@ Future<void> resumeCustomerPayment(BuildContext context, String id) async {
   var booking = BookingRepository.getBookingById(id);
   if (booking == null ||
       !booking.isFinalAmountConfirmed ||
-      booking.customerLifecycle?.cancellationPending == true) {
+      booking.isCancellationPending) {
     return;
   }
   // An existing paid booking resumes directly at its bill.
@@ -277,7 +278,7 @@ Future<void> resumeCustomerPayment(BuildContext context, String id) async {
   booking = BookingRepository.getBookingById(id);
   if (booking == null ||
       !booking.isFinalAmountConfirmed ||
-      booking.customerLifecycle?.cancellationPending == true) {
+      booking.isCancellationPending) {
     return;
   }
   if (!booking.hasActualPayment) {
@@ -286,6 +287,9 @@ Future<void> resumeCustomerPayment(BuildContext context, String id) async {
       paymentStatus: 'Unpaid',
     );
     BookingRepository.updateBooking(booking);
+    if (method == 'Cash Payment') {
+      DemoEarningsStore.recordCompletedService(booking);
+    }
   }
   final online = method == 'Online Payment' && !booking.hasActualPayment;
   final target = online ? '/nearfix/payments/online' : '/nearfix/bookings/bill';
