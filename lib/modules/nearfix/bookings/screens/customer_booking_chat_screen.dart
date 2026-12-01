@@ -1,47 +1,75 @@
-import 'package:aran/l10n/nearfix_localizations.dart';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../l10n/nearfix_localizations.dart';
+import '../../home/widgets/customer_information_page.dart';
+import '../../providers/repositories/provider_repository.dart';
+import '../../providers/screens/provider_profile_screen.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
-import '../repositories/booking_repository.dart';
-import '../../notifications/repositories/customer_notification_repository.dart';
+import '../models/customer_chat.dart';
+import '../repositories/customer_chat_repository.dart';
+import 'booking_summary_screen.dart';
 
-/// Model representing a single message in the customer-to-provider chat thread.
-class ChatMessageItem {
-  const ChatMessageItem({
-    required this.id,
-    required this.text,
-    required this.isCustomer,
-    required this.timeString,
-    this.isDemo = false,
-  });
-
-  final String id;
-  final String text;
-  final bool isCustomer;
-  final String timeString;
-  final bool isDemo;
+String customerChatDate(
+  BuildContext context,
+  DateTime timestamp, {
+  bool showTimeToday = false,
+}) {
+  final date = DateUtils.dateOnly(timestamp.toLocal());
+  final now = DateTime.now();
+  if (DateUtils.isSameDay(date, now)) {
+    return showTimeToday
+        ? _messageTime(context, timestamp)
+        : context.customerLabel('Today');
+  }
+  if (DateUtils.isSameDay(date, DateTime(now.year, now.month, now.day - 1))) {
+    return context.customerLabel('Yesterday');
+  }
+  return MaterialLocalizations.of(context).formatShortDate(date);
 }
 
-/// Customer-side Booking Chat Screen (Image 1 reference).
-/// Tied to the specific active booking request.
-/// Displays:
-/// - Provider photo and name with call icon
-/// - Service label and "PROVIDER EN ROUTE" status badge
-/// - ETA strip: "Estimated arrival in 12 mins"
-/// - "Today" divider with realistic message bubbles
-/// - Quick reply chips (e.g. "Ring the second bell", "Park in visitor slot")
-/// - Message input field and send button
+String _messageTime(BuildContext context, DateTime timestamp) =>
+    MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(timestamp.toLocal()));
+
+enum _ChatAction { profile, booking }
+
 class CustomerBookingChatScreen extends StatefulWidget {
   const CustomerBookingChatScreen({
     super.key,
     this.booking,
     this.bookingId,
+    this.maxAttachmentBytes = 5 * 1024 * 1024,
   });
 
   final BookingModel? booking;
   final String? bookingId;
+  final int maxAttachmentBytes;
+
+  static Future<void> open(BuildContext context, String bookingId) async {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      await router.push<void>(
+        Uri(
+          path: AppRoutes.bookingChat,
+          queryParameters: {'bookingId': bookingId},
+        ).toString(),
+      );
+    } else {
+      await openCustomerPage<void>(
+        context,
+        CustomerBookingChatScreen(bookingId: bookingId),
+      );
+    }
+  }
 
   @override
   State<CustomerBookingChatScreen> createState() =>
@@ -49,743 +77,531 @@ class CustomerBookingChatScreen extends StatefulWidget {
 }
 
 class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
-  late final BookingModel _booking;
-  final TextEditingController _textController = TextEditingController();
-  final ScrollController _scrollController = ScrollController();
-
-  late final List<ChatMessageItem> _messages;
-
-  static const List<String> _quickReplies = [
-    'Ring the second bell',
-    'Park in visitor slot',
-    'I am waiting outside',
-    'Need help finding the gate?',
-    'Take your time, no rush',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _booking = _resolveBooking();
-    _initializeSampleMessages();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      CustomerNotificationRepository.instance.markConversationAsRead(_booking.id);
-    });
-  }
+  final _repository = CustomerChatRepository.instance;
+  final _session = CustomerChatSession.id;
+  final _composer = TextEditingController();
+  final _scroll = ScrollController();
+  Uint8List? _attachment;
+  bool _picking = false;
 
   @override
   void dispose() {
-    _textController.dispose();
-    _scrollController.dispose();
+    _composer.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  BookingModel _resolveBooking() {
-    if (widget.booking != null) return widget.booking!;
-    if (widget.bookingId != null) {
-      final found = BookingRepository.getBookingById(widget.bookingId!);
-      if (found != null) return found;
+  bool get _canAdd =>
+      !_picking && (_composer.text.trim().isNotEmpty || _attachment != null);
+
+  void _add(CustomerChatConversation chat) {
+    if (!_canAdd ||
+        !_repository.addLocalMessage(chat, _composer.text, _attachment)) {
+      return;
     }
-    final all = BookingRepository.getAllBookings();
-    if (all.isNotEmpty) return all.first;
-
-    // Resilient fallback if opened in isolation
-    return BookingModel(
-      id: widget.bookingId ?? 'NF-88241',
-      providerId: 'ravi_ac_01',
-      providerName: 'Ravi AC Service',
-      providerAvatar: 'assets/images/nearfix/provider_avatar.png',
-      serviceNames: const ['AC Repair', 'AC Gas Refill'],
-      category: 'AC Repair',
-      location: 'No. 42, Galle Road, Colombo 03',
-      locationLabel: 'Home',
-      scheduledDate: DateTime.now(),
-      timeSlot: '10:00 AM – 12:00 PM',
-      status: BookingStatus.inProgress,
-      createdAt: DateTime.now(),
-      estimatedTotal: 4800,
-      isSimulated: true,
-    );
-  }
-
-  void _initializeSampleMessages() {
-    final service = _booking.serviceNames.isNotEmpty
-        ? _booking.serviceNames.first
-        : _booking.category;
-
-    _messages = [
-      for (final notification in CustomerNotificationRepository.instance
-          .demoMessagesForBooking(_booking))
-        ChatMessageItem(
-          id: notification.id,
-          text: notification.description,
-          isCustomer: false,
-          timeString: notification.time,
-          isDemo: true,
-        ),
-      ChatMessageItem(
-        id: 'msg_01',
-        text:
-            'Hello! I have confirmed your booking for $service. I am gathering the necessary equipment and replacement parts.',
-        isCustomer: false,
-        timeString: '10:14 AM',
-      ),
-      ChatMessageItem(
-        id: 'msg_02',
-        text:
-            'I am on my way to your location (${_booking.locationLabel} • ${_booking.location}). Estimated arrival is around 12 minutes.',
-        isCustomer: false,
-        timeString: '10:18 AM',
-      ),
-      const ChatMessageItem(
-        id: 'msg_03',
-        text: 'Thank you! Please call me when you reach the main gate.',
-        isCustomer: true,
-        timeString: '10:20 AM',
-      ),
-      const ChatMessageItem(
-        id: 'msg_04',
-        text: 'Sure, will do! See you shortly.',
-        isCustomer: false,
-        timeString: '10:21 AM',
-      ),
-    ];
-  }
-
-  void _sendMessage(String text) {
-    final clean = text.trim();
-    if (clean.isEmpty) return;
-
-    final now = DateTime.now();
-    final hour = now.hour > 12
-        ? now.hour - 12
-        : (now.hour == 0 ? 12 : now.hour);
-    final minute = now.minute.toString().padLeft(2, '0');
-    final ampm = now.hour >= 12 ? 'PM' : 'AM';
-    final timeStr = '$hour:$minute $ampm';
-
     setState(() {
-      _messages.add(
-        ChatMessageItem(
-          id: 'msg_${DateTime.now().millisecondsSinceEpoch}',
-          text: clean,
-          isCustomer: true,
-          timeString: timeStr,
-        ),
-      );
+      _composer.clear();
+      _attachment = null;
     });
-
-    _textController.clear();
-
-    // Scroll to bottom after new message
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOut,
-        );
-      }
-    });
-  }
-
-  void _onBackTapped() {
-    if (context.canPop()) {
-      context.pop();
-    } else {
-      context.go(
-        '/nearfix/bookings/summary',
-        extra: _booking,
+    if (_scroll.hasClients) {
+      _scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOut,
       );
     }
   }
 
-  void _onCallTapped() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Row(
-          children: [
-            const Icon(Icons.phone_rounded, color: Colors.white, size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Calling ${_booking.providerName}... (Demo Call)',
+  Future<void> _chooseAttachment() async {
+    if (_picking) return;
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: const NearFixCustomerText('Take Photo'),
+                onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
               ),
-            ),
-          ],
+              ListTile(
+                leading: const Icon(Icons.photo_library_outlined),
+                title: const NearFixCustomerText('Choose from Gallery'),
+                onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(sheetContext),
+                child: const NearFixCustomerText('Cancel'),
+              ),
+            ],
+          ),
         ),
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 2),
       ),
     );
+    if (source == null || !mounted) return;
+    setState(() => _picking = true);
+    try {
+      final picker = ImagePicker();
+      final file = await picker.pickImage(
+        source: picker.supportsImageSource(source)
+            ? source
+            : ImageSource.gallery,
+        requestFullMetadata: false,
+      );
+      if (file == null || !mounted) return;
+      if (await file.length() > widget.maxAttachmentBytes) {
+        _notify('The attachment exceeds the size limit.');
+        return;
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.length > widget.maxAttachmentBytes) {
+        _notify('The attachment exceeds the size limit.');
+        return;
+      }
+      final jpeg =
+          bytes.length >= 3 &&
+          bytes[0] == 0xff &&
+          bytes[1] == 0xd8 &&
+          bytes[2] == 0xff;
+      const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+      final isPng =
+          bytes.length >= png.length &&
+          listEquals(bytes.sublist(0, png.length), png);
+      if (!jpeg && !isPng) {
+        _notify('Choose a JPG, JPEG or PNG photo.');
+        return;
+      }
+      final codec = await ui.instantiateImageCodec(bytes, targetWidth: 1);
+      try {
+        final frame = await codec.getNextFrame();
+        frame.image.dispose();
+      } finally {
+        codec.dispose();
+      }
+      if (mounted) setState(() => _attachment = bytes);
+    } on PlatformException {
+      _notify(
+        'Photo access is unavailable. Check your device or browser permissions.',
+      );
+    } catch (_) {
+      _notify('Unable to load the photo. Choose a valid JPG or PNG image.');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
+
+  void _notify(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: NearFixCustomerText(message)));
+  }
+
+  void _back() {
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      GoRouter.maybeOf(context)?.go(AppRoutes.chats);
+    }
+  }
+
+  void _profile(BookingModel booking) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push<void>(
+        '/nearfix/providers/${Uri.encodeComponent(booking.providerId)}',
+      );
+    } else {
+      openCustomerPage<void>(
+        context,
+        ProviderProfileScreen(providerId: booking.providerId),
+      );
+    }
+  }
+
+  void _bookingDetails(BookingModel booking) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push<void>(
+        Uri(
+          path: AppRoutes.bookingSummary,
+          queryParameters: {'bookingId': booking.id},
+        ).toString(),
+      );
+    } else {
+      openCustomerPage<void>(
+        context,
+        BookingSummaryScreen(bookingId: booking.id),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final primaryService = _booking.serviceNames.isNotEmpty
-        ? _booking.serviceNames.first
-        : _booking.category;
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9), // Desktop preview frame
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 430),
-          child: Container(
-            decoration: const BoxDecoration(
-              color: AppTheme.scaffoldBg,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x12000000),
-                  blurRadius: 24,
-                  offset: Offset(0, 4),
+    final isCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    return ListenableBuilder(
+      listenable: _repository.changes,
+      builder: (context, _) {
+        final chat = _session == CustomerChatSession.id
+            ? _repository.conversationForBooking(widget.bookingId ?? widget.booking?.id)
+            : null;
+        if (chat == null) {
+          return CustomerInformationPage(
+            title: 'Chats',
+            onBack: _back,
+            children: const [
+              CustomerInfoCard(
+                child: NearFixCustomerText(
+                  'You are not authorized to access this conversation.',
                 ),
-              ],
-            ),
-            child: SafeArea(
-              child: Column(
-                children: [
-                  // 1. Top App Bar (Back, Avatar, Name, Online status, Call Icon)
-                  _buildHeader(),
-
-                  // 2. Booking Context & ETA Banner
-                  _buildEtaBanner(primaryService),
-
-                  // 3. Message Thread Area
-                  Expanded(
-                    child: ListView(
-                      controller: _scrollController,
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
+              ),
+            ],
+          );
+        }
+        if (isCurrent && chat.unreadCount > 0) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+              _repository.markRead(chat.booking.id);
+            }
+          });
+        }
+        return Scaffold(
+          backgroundColor: const Color(0xFFF8F6F2),
+          body: SafeArea(
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 540),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxHeight < 340;
+                    final details = [_bookingCard(chat.booking), _demoNotice];
+                    return Column(
                       children: [
-                        // "Today" Divider
-                        _buildDateDivider(),
-
-                        const SizedBox(height: 12),
-
-                        // Message Bubbles
-                        for (final msg in _messages) ...[
-                          _buildChatBubble(msg),
-                          const SizedBox(height: 10),
-                        ],
+                        _header(chat.booking),
+                        if (!compact) ...details,
+                        Expanded(
+                          child: _history(
+                            chat,
+                            top: compact ? details : const [],
+                          ),
+                        ),
+                        _input(chat, compact: compact),
                       ],
-                    ),
-                  ),
-
-                  // 4. Quick Reply Chips
-                  _buildQuickRepliesBar(),
-
-                  // 5. Message Input Bar
-                  _buildMessageInputBar(),
-                ],
+                    );
+                  },
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // 1. Header (Provider info + Call icon)
-  // ---------------------------------------------------------------------------
-  Widget _buildHeader() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFF1F5F9)),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x060F172A),
-            blurRadius: 10,
-            offset: Offset(0, 2),
-          ),
-        ],
-      ),
+  Widget _header(BookingModel booking) {
+    final hasProfile = ProviderRepository.allProviders.any(
+      (provider) => provider.id == booking.providerId,
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
       child: Row(
         children: [
-          // Back button
-          InkWell(
+          IconButton(
             key: const ValueKey('chat_back_button'),
-            onTap: _onBackTapped,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  color: AppTheme.darkNavy,
-                  size: 20,
-                ),
-              ),
-            ),
+            tooltip: context.customerLabel('Back'),
+            onPressed: _back,
+            icon: const CustomerInfoIcon(Icons.arrow_back_rounded, radius: 16),
           ),
-          const SizedBox(width: 12),
-
-          // Provider Avatar
-          NearFixProviderAvatar(
-            providerId: _booking.providerId,
-            providerName: _booking.providerName,
-            avatarAsset: _booking.providerAvatar,
-            size: 40,
-            borderWidth: 1.5,
-          ),
-          const SizedBox(width: 10),
-
-          // Name and Online status
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  _booking.providerName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppTheme.darkNavy,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF16A34A),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      const NearFixCustomerText(
-                        'Online • Verified Pro',
-                        style: TextStyle(
-                          color: Color(0xFF16A34A),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Call button
-          InkWell(
-            key: const ValueKey('chat_call_button'),
-            onTap: _onCallTapped,
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF7ED),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFFED7AA)),
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.phone_rounded,
-                  color: AppTheme.primaryOrange,
-                  size: 19,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 2. Booking Context & ETA Banner
-  // ---------------------------------------------------------------------------
-  Widget _buildEtaBanner(String primaryService) {
-    return Container(
-      key: const ValueKey('chat_eta_banner'),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      child: Column(
-        children: [
-          // Service label and PROVIDER EN ROUTE status badge
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
+            child: InkWell(
+              onTap: hasProfile ? () => _profile(booking) : null,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.build_circle_rounded,
-                      size: 15,
-                      color: AppTheme.primaryOrange,
+                    NearFixProviderAvatar(
+                      providerId: booking.providerId,
+                      providerName: booking.providerName,
+                      avatarAsset: booking.providerAvatar,
+                      size: 38,
                     ),
-                    const SizedBox(width: 5),
-                    Flexible(
-                      child: Text(
-                        primaryService,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF475569),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                        ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            booking.providerName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppTheme.darkNavy,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          NearFixCustomerText(
+                            booking.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7ED),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: const Color(0xFFFED7AA)),
-                  ),
-                  child: const NearFixCustomerText(
-                    'PROVIDER EN ROUTE',
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Color(0xFFC2410C),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
+            ),
+          ),
+          PopupMenuButton<_ChatAction>(
+            tooltip: context.customerLabel('Chat options'),
+            onSelected: (action) => switch (action) {
+              _ChatAction.profile => _profile(booking),
+              _ChatAction.booking => _bookingDetails(booking),
+            },
+            itemBuilder: (_) => [
+              if (hasProfile)
+                const PopupMenuItem(
+                  value: _ChatAction.profile,
+                  child: NearFixCustomerText('View Provider Profile'),
                 ),
+              const PopupMenuItem(
+                value: _ChatAction.booking,
+                child: NearFixCustomerText('View Booking Details'),
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
 
-          const SizedBox(height: 8),
+  Widget _bookingCard(BookingModel booking) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12),
+    child: CustomerInfoCard(
+      padding: EdgeInsets.zero,
+      child: ListTile(
+        key: const ValueKey('chat_booking_card'),
+        dense: true,
+        leading: const CustomerInfoIcon(Icons.event_note_outlined, radius: 15),
+        title: Text(
+          booking.serviceNames.isEmpty
+              ? booking.category
+              : booking.serviceNames.first,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        subtitle: Text('${context.customerLabel('Booking ID')}: ${booking.id}'),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => _bookingDetails(booking),
+      ),
+    ),
+  );
 
-          // ETA Strip: "Estimated arrival in 12 mins"
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF8FAFC),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFE2E8F0)),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.directions_car_rounded,
-                  size: 17,
-                  color: AppTheme.primaryOrange,
+  static const _demoNotice = Padding(
+    padding: EdgeInsets.fromLTRB(12, 4, 12, 4),
+    child: NearFixCustomerText(
+      'Demo chat — messages are stored locally and are not sent to service providers.',
+      textAlign: TextAlign.center,
+      style: TextStyle(fontSize: 12, color: AppTheme.darkNavy),
+    ),
+  );
+
+  Widget _history(CustomerChatConversation chat, {required List<Widget> top}) {
+    if (chat.messages.isEmpty && top.isEmpty) {
+      return const Center(child: NearFixCustomerText('No messages yet.'));
+    }
+    return ListView.builder(
+      controller: _scroll,
+      reverse: true,
+      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+      itemCount: chat.messages.length + (top.isEmpty ? 0 : 1),
+      itemBuilder: (context, index) {
+        if (index == chat.messages.length) {
+          return Column(
+            children: [
+              ...top,
+              if (chat.messages.isEmpty)
+                const NearFixCustomerText('No messages yet.'),
+            ],
+          );
+        }
+        final position = chat.messages.length - 1 - index;
+        final message = chat.messages[position];
+        final startsDay =
+            position == 0 ||
+            !DateUtils.isSameDay(
+              chat.messages[position - 1].timestamp,
+              message.timestamp,
+            );
+        return Column(
+          key: ValueKey(message.id),
+          children: [
+            if (startsDay)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(customerChatDate(context, message.timestamp)),
+              ),
+            _bubble(message),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _bubble(CustomerChatMessage message) => Align(
+    alignment: message.isCustomer
+        ? Alignment.centerRight
+        : Alignment.centerLeft,
+    child: FractionallySizedBox(
+      widthFactor: 0.78,
+      alignment: message.isCustomer
+          ? Alignment.centerRight
+          : Alignment.centerLeft,
+      child: Align(
+        alignment: message.isCustomer
+            ? Alignment.centerRight
+            : Alignment.centerLeft,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: message.isCustomer ? const Color(0xFFFFCA9D) : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: const [
+              BoxShadow(color: Color(0x140F172A), blurRadius: 5),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (message.attachment case final bytes?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 5),
+                  child: _photo(bytes, 140),
                 ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: NearFixCustomerText(
-                    'Estimated arrival in 12 mins',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: AppTheme.darkNavy,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
+              if (message.text.isNotEmpty)
+                Text(
+                  message.text,
+                  style: const TextStyle(color: AppTheme.darkNavy),
+                ),
+              const SizedBox(height: 4),
+              Text(
+                [
+                  if (message.isSample) context.customerLabel('Demo message'),
+                  if (message.isCustomer) context.customerLabel('Not Sent'),
+                  _messageTime(context, message.timestamp),
+                ].join(' · '),
+                style: const TextStyle(fontSize: 11, color: Color(0xFF455064)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _photo(Uint8List bytes, double height) => ClipRRect(
+    borderRadius: BorderRadius.circular(8),
+    child: Image.memory(
+      bytes,
+      height: height,
+      fit: BoxFit.contain,
+      errorBuilder: (_, _, _) =>
+          const NearFixCustomerText('Photo preview unavailable.'),
+    ),
+  );
+
+  Widget _input(CustomerChatConversation chat, {required bool compact}) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+        child: Column(
+          children: [
+            if (_attachment case final bytes?)
+              CustomerInfoCard(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  children: [
+                    SizedBox(width: 56, child: _photo(bytes, 40)),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: NearFixCustomerText(
+                        'Local attachment · Not uploaded or sent',
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: context.customerLabel('Remove attachment'),
+                      onPressed: () => setState(() => _attachment = null),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                IconButton(
+                  key: const ValueKey('chat_attach_button'),
+                  tooltip: context.customerLabel('Attach photo'),
+                  color: AppTheme.primaryOrange,
+                  onPressed: _picking ? null : _chooseAttachment,
+                  icon: const Icon(Icons.attach_file_rounded),
+                ),
+                Expanded(
+                  child: CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(
+                        LogicalKeyboardKey.enter,
+                        control: true,
+                      ): () =>
+                          _add(chat),
+                      const SingleActivator(
+                        LogicalKeyboardKey.enter,
+                        meta: true,
+                      ): () =>
+                          _add(chat),
+                    },
+                    child: TextField(
+                      key: const ValueKey('chat_input_field'),
+                      controller: _composer,
+                      minLines: 1,
+                      maxLines: compact ? 2 : 3,
+                      keyboardType: TextInputType.multiline,
+                      textInputAction: TextInputAction.newline,
+                      onChanged: (_) => setState(() {}),
+                      decoration: InputDecoration(
+                        hintText: context.customerLabel('Type a message...'),
+                        filled: true,
+                        fillColor: Colors.white,
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 6),
-                Text(
-                  '#${_booking.id.replaceAll('REQ-', '')}',
-                  style: const TextStyle(
-                    color: Color(0xFF64748B),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: _canAdd ? AppColors.orangeGoldGradient : null,
+                    color: _canAdd ? null : const Color(0xFFE8E4E0),
+                  ),
+                  child: IconButton(
+                    key: const ValueKey('chat_send_button'),
+                    tooltip: context.customerLabel('Add local message'),
+                    onPressed: _canAdd ? () => _add(chat) : null,
+                    color: AppTheme.darkNavy,
+                    icon: const Icon(Icons.send_rounded),
                   ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 3. Message Thread Divider & Bubbles
-  // ---------------------------------------------------------------------------
-  Widget _buildDateDivider() {
-    return const Row(
-      children: [
-        Expanded(child: Divider(color: Color(0xFFE2E8F0), height: 1)),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12),
-          child: NearFixCustomerText(
-            'Today',
-            style: TextStyle(
-              color: Color(0xFF94A3B8),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-        Expanded(child: Divider(color: Color(0xFFE2E8F0), height: 1)),
-      ],
-    );
-  }
-
-  Widget _buildChatBubble(ChatMessageItem message) {
-    final isCustomer = message.isCustomer;
-
-    return Align(
-      alignment: isCustomer ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 290),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: isCustomer ? const Color(0xFFFFF7ED) : Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isCustomer ? 16 : 4),
-            bottomRight: Radius.circular(isCustomer ? 4 : 16),
-          ),
-          border: Border.all(
-            color: isCustomer
-                ? const Color(0xFFFED7AA)
-                : const Color(0xFFE2E8F0),
-            width: 1.0,
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x060F172A),
-              blurRadius: 6,
-              offset: Offset(0, 2),
-            ),
           ],
         ),
-        child: Column(
-          crossAxisAlignment:
-              isCustomer ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-          children: [
-            Text(
-              message.text,
-              style: const TextStyle(
-                color: AppTheme.darkNavy,
-                fontSize: 14,
-                height: 1.35,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  message.isDemo
-                      ? 'Demo message · ${message.timeString}'
-                      : message.timeString,
-                  style: TextStyle(
-                    color: isCustomer
-                        ? const Color(0xFFC2410C).withAlpha(180)
-                        : const Color(0xFF94A3B8),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                if (isCustomer) ...[
-                  const SizedBox(width: 4),
-                  const Icon(
-                    Icons.done_all_rounded,
-                    size: 13,
-                    color: AppTheme.primaryOrange,
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 4. Quick Reply Chips
-  // ---------------------------------------------------------------------------
-  Widget _buildQuickRepliesBar() {
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _quickReplies.length,
-        separatorBuilder: (_, index) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final reply = _quickReplies[index];
-          return ActionChip(
-            key: ValueKey('quick_reply_$reply'),
-            onPressed: () => _sendMessage(reply),
-            label: Text(
-              reply,
-              style: const TextStyle(
-                color: Color(0xFF334155),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            backgroundColor: Colors.white,
-            side: const BorderSide(color: Color(0xFFCBD5E1), width: 1.0),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-          );
-        },
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // 5. Message Input Field & Send Button
-  // ---------------------------------------------------------------------------
-  Widget _buildMessageInputBar() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 14, 10),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(color: Color(0xFFF1F5F9)),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Camera / Attachment Icon (Decorative)
-          InkWell(
-            key: const ValueKey('chat_attach_button'),
-            onTap: () {
-              ScaffoldMessenger.of(context).hideCurrentSnackBar();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: NearFixCustomerText('Photo attachment simulated (Demo)'),
-                  behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 1),
-                ),
-              );
-            },
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                shape: BoxShape.circle,
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: const Icon(
-                Icons.camera_alt_outlined,
-                color: Color(0xFF64748B),
-                size: 20,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // Text Input Field
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: TextField(
-                key: const ValueKey('chat_input_field'),
-                controller: _textController,
-                textInputAction: TextInputAction.send,
-                onSubmitted: _sendMessage,
-                style: const TextStyle(
-                  color: AppTheme.darkNavy,
-                  fontSize: 14,
-                ),
-                decoration: InputDecoration(
-                  hintText: context.customerLabel('Type your message...'),
-                  hintStyle: const TextStyle(
-                    color: Color(0xFF94A3B8),
-                    fontSize: 13.5,
-                  ),
-                  border: InputBorder.none,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-
-          // Send Button
-          InkWell(
-            key: const ValueKey('chat_send_button'),
-            onTap: () => _sendMessage(_textController.text),
-            borderRadius: BorderRadius.circular(22),
-            child: Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFE5800), Color(0xFFF59E0B)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.primaryOrange.withAlpha(80),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-              child: const Center(
-                child: Icon(
-                  Icons.send_rounded,
-                  color: Colors.white,
-                  size: 19,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+      );
 }

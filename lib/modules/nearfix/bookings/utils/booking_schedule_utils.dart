@@ -1,4 +1,7 @@
-/// Clock abstraction to allow deterministic testing of 24-hour response
+/// Maximum response time for NearFix provider booking requests.
+const bookingResponseTimeout = Duration(hours: 1);
+
+/// Clock abstraction to allow deterministic testing of booking response
 /// deadlines and simulated time advancement without waiting.
 class BookingClock {
   static DateTime Function() _nowProvider = DateTime.now;
@@ -22,10 +25,7 @@ class BookingClock {
   }
 }
 
-/// Utilities for parsing scheduled booking start times and calculating
-/// 24-hour response deadlines based on whichever occurs first:
-/// - Request creation time + 24 hours
-/// - Scheduled service start time
+/// Utilities for parsing and validating scheduled booking start times.
 class BookingScheduleUtils {
   BookingScheduleUtils._();
 
@@ -81,18 +81,5 @@ class BookingScheduleUtils {
     final current = now ?? BookingClock.now();
     final start = parseScheduledStartTime(scheduledDate, timeSlot);
     return start.isAfter(current);
-  }
-
-  /// Calculates the request expiry deadline using whichever occurs first:
-  /// - Request creation time plus 24 hours.
-  /// - Scheduled service start time.
-  static DateTime calculateExpiryDeadline(
-    DateTime createdAt,
-    DateTime scheduledDate,
-    String timeSlot,
-  ) {
-    final scheduledStart = parseScheduledStartTime(scheduledDate, timeSlot);
-    final deadline24h = createdAt.add(const Duration(hours: 24));
-    return scheduledStart.isBefore(deadline24h) ? scheduledStart : deadline24h;
   }
 }

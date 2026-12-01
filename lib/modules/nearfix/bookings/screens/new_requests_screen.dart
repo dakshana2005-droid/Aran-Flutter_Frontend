@@ -392,6 +392,12 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
         throw Exception('Simulated cancellation failure');
       }
 
+      final booking = BookingRepository.getBookingById(request.effectiveId);
+      if (booking != null &&
+          !BookingRepository.simulateProviderDecline(booking.id, reason: reason)) {
+        throw StateError(booking.outcomeDescription);
+      }
+
       // Record decline and cancellation details in demo state
       NewRequestsScreen.declinedRequestIds.add(request.effectiveId);
       NewRequestsScreen.cancellationRecords.add(

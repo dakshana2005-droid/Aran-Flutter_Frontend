@@ -6,11 +6,13 @@ import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/phone_login_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
+import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 
 void main() {
   Widget buildTestablePhoneLoginScreen({
     VoidCallback? onBackPressed,
     VoidCallback? onEmailPhonePressed,
+    VoidCallback? onGuestPressed,
     void Function(String normalizedPhoneNumber)? onSendOtp,
     void Function(String provider)? onSocialLogin,
   }) {
@@ -18,6 +20,7 @@ void main() {
       home: PhoneLoginScreen(
         onBackPressed: onBackPressed,
         onEmailPhonePressed: onEmailPhonePressed,
+        onGuestPressed: onGuestPressed,
         onSendOtp: onSendOtp,
         onSocialLogin: onSocialLogin,
       ),
@@ -226,29 +229,12 @@ void main() {
       expect(emailPhoneTapped, isTrue);
     });
 
-    testWidgets('navigates through GoRouter routes cleanly', (tester) async {
+    testWidgets('obsolete AppRoutes.phoneLogin redirects to LoginScreen', (tester) async {
       await tester.pumpWidget(buildRoutedApp());
       await tester.pumpAndSettle();
 
-      expect(find.byType(PhoneLoginScreen), findsOneWidget);
-
-      // Tap Email / Phone tab to return to Login Screen
-      await tester.tap(find.text('Email / Phone'));
-      await tester.pumpAndSettle();
-
       expect(find.byType(LoginScreen), findsOneWidget);
-
-      // Navigate back to Phone OTP from Login Screen
-      await tester.tap(find.text('Phone OTP'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(PhoneLoginScreen), findsOneWidget);
-
-      // Tap Back button to return to Login Screen
-      await tester.tap(find.byTooltip('Back'));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(find.byType(PhoneLoginScreen), findsNothing);
     });
 
     testWidgets('handles social login button taps with pending feedback', (
@@ -361,6 +347,68 @@ void main() {
           expect(find.byType(ConstrainedBox), findsWidgets);
           expect(find.text('Welcome Back!'), findsOneWidget);
           expect(find.text('Send OTP'), findsOneWidget);
+        },
+      );
+    });
+
+    group('Continue as Guest Tests', () {
+      testWidgets(
+        'renders Continue as Guest button below Google/Apple',
+        (tester) async {
+          await tester.pumpWidget(buildTestablePhoneLoginScreen());
+          await tester.pumpAndSettle();
+
+          final guestFinder =
+              find.byKey(const Key('login_continue_as_guest_button'));
+          expect(guestFinder, findsOneWidget);
+          expect(find.text('Continue as Guest'), findsOneWidget);
+          expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
+
+          final googleRect = tester.getRect(find.text('Google'));
+          final appleRect = tester.getRect(find.text('Apple'));
+          final guestRect = tester.getRect(guestFinder);
+
+          expect(guestRect.top, greaterThan(googleRect.bottom));
+          expect(guestRect.top, greaterThan(appleRect.bottom));
+        },
+      );
+
+      testWidgets('triggers onGuestPressed callback when tapped', (tester) async {
+        bool guestTapped = false;
+        await tester.pumpWidget(
+          buildTestablePhoneLoginScreen(
+            onGuestPressed: () => guestTapped = true,
+          ),
+        );
+
+        final guestButton =
+            find.byKey(const Key('login_continue_as_guest_button'));
+        await tester.ensureVisible(guestButton);
+        await tester.tap(guestButton);
+        await tester.pump();
+
+        expect(guestTapped, isTrue);
+      });
+
+      testWidgets(
+        'navigates to AranHomeScreen in guest mode without creating fake identity',
+        (tester) async {
+          await tester.pumpWidget(
+            buildRoutedApp(initialLocation: AppRoutes.phoneLogin),
+          );
+          await tester.pumpAndSettle();
+
+          final guestButton =
+              find.byKey(const Key('login_continue_as_guest_button'));
+          await tester.ensureVisible(guestButton);
+          await tester.tap(guestButton);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AranHomeScreen), findsOneWidget);
+          final homeWidget =
+              tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
+          expect(homeWidget.isGuest, isTrue);
+          expect(homeWidget.draft, isNull);
         },
       );
     });

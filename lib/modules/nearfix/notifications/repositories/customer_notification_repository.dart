@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import '../../bookings/models/booking_model.dart';
+import '../../bookings/models/customer_chat.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../models/customer_notification.dart';
 
@@ -143,8 +143,7 @@ class CustomerNotificationRepository {
     for (final sample in samples) {
       final booking = BookingRepository.getBookingById(sample.bookingId);
       if (booking == null ||
-          !booking.isSimulated ||
-          !booking.isContactAuthorized ||
+          !mayOpenCustomerChat(booking) ||
           booking.providerId != sample.providerId) {
         continue;
       }
@@ -159,14 +158,12 @@ class CustomerNotificationRepository {
     }
   }
 
-  Iterable<CustomerNotification> demoMessagesForBooking(BookingModel booking) {
-    if (!booking.isSimulated || !booking.isContactAuthorized) {
-      return const [];
-    }
-    return _notifications.where(
-      (notification) =>
-          notification.isDemoMessage && notification.bookingId == booking.id,
+  void clearCustomerMessageSession() {
+    _notifications.removeWhere(
+      (notification) => notification.primaryCategory == NotificationFilter.messages,
     );
+    _notifications.insertAll(0, _demoMessageNotifications());
+    _notify();
   }
 
   void _notify() {
@@ -262,7 +259,7 @@ class CustomerNotificationRepository {
 
     // 2. Authorization check: customer can only access authorized conversations
     final booking = BookingRepository.getBookingById(bookingId);
-    if (booking == null || !booking.isContactAuthorized) {
+    if (booking == null || !mayOpenCustomerChat(booking)) {
       return null;
     }
 
@@ -308,6 +305,7 @@ class CustomerNotificationRepository {
       bookingId: bookingId,
       conversationId: bookingId,
       messageId: messageId,
+      messageTimestamp: CustomerNotification.parseMessageTime(time, dateGroup),
       providerName: providerName,
       targetRoute: '/nearfix/bookings/chat',
     );

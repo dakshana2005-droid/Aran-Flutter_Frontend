@@ -15,7 +15,6 @@ enum CustomerDrawerAction {
   messages,
   notifications,
   savedAddresses,
-  paymentHistory,
   language,
   settings,
   helpSupport,
@@ -136,12 +135,6 @@ class CustomerNavigationDrawer extends StatelessWidget {
                     action: CustomerDrawerAction.savedAddresses,
                     label: 'Saved Addresses',
                     icon: Icons.location_on_outlined,
-                  ),
-                  _item(
-                    context,
-                    action: CustomerDrawerAction.paymentHistory,
-                    label: 'Payment History',
-                    icon: Icons.receipt_long_outlined,
                   ),
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 10),

@@ -506,9 +506,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Info card fields matching reference image 1
+      // Request ID appears in both the ChoiceChip selector and Info Card
+      expect(find.text('RL-DEMO-4829'), findsNWidgets(2));
+
+      // Info card fields
       expect(find.text('Request ID'), findsOneWidget);
-      expect(find.text('RL-DEMO-4829'), findsWidgets);
       expect(find.text('Help Type'), findsOneWidget);
       expect(find.text('Rescue / Evacuation'), findsOneWidget);
       expect(find.text('Location'), findsOneWidget);
@@ -522,6 +524,9 @@ void main() {
       expect(find.text('Show this QR code to emergency responders to verify your request.'), findsOneWidget);
       expect(find.byType(CustomPaint), findsWidgets);
 
+      // Offline request must not fabricate server receipt
+      expect(find.text('Received'), findsNothing);
+
       // Tracking timeline is completely removed
       expect(find.text('Request Tracking'), findsNothing);
       expect(find.text('Under Review'), findsNothing);
@@ -534,7 +539,7 @@ void main() {
       expect(find.text('Continue'), findsNothing);
     });
 
-    testWidgets('Server acknowledged request marks status as Request Submitted and renders QR Code', (tester) async {
+    testWidgets('Server acknowledged request displays Received badge without equating receipt to rescue dispatch', (tester) async {
       final request = createSampleRequest(
         category: 'Flood',
         location: 'Kelaniya River Road',
@@ -550,13 +555,18 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('RL-20261114-0047'), findsWidgets);
-      expect(find.text('Request Submitted'), findsOneWidget);
+      // Request ID appears in both ChoiceChip selector and Info Card
+      expect(find.text('RL-20261114-0047'), findsNWidgets(2));
+      expect(find.text('Received'), findsOneWidget);
+      expect(find.text('Not sent'), findsNothing);
       expect(find.text('Request QR Code'), findsOneWidget);
-      expect(find.byType(CustomPaint), findsWidgets);
 
-      // Tracking timeline remains absent
+      expect(find.byType(CustomPaint), findsWidgets);
       expect(find.text('Request Tracking'), findsNothing);
+
+      // Server receipt is not equated to dispatch or completion
+      expect(find.text('In Progress'), findsNothing);
+      expect(find.text('Completed'), findsNothing);
     });
 
     testWidgets('Multi-request selection lets user switch active request and updates details & QR', (tester) async {

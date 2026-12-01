@@ -18,7 +18,7 @@ class SosSwipeControl extends StatefulWidget {
     super.key,
     this.onSosTriggered,
     this.onReset,
-    this.height = 60.0,
+    this.height = 66.0,
     this.completionThreshold = 0.90,
     this.isEnabled = true,
   });
@@ -37,9 +37,9 @@ class SosSwipeControlState extends State<SosSwipeControl>
   bool _isProcessing = false;
   bool _hasKeyboardFocus = false;
 
-  static const Color _deepRed = Color(0xFFB90012);
-  static const Color _darkRed = Color(0xFFA80012);
-  static const Color _brightRed = Color(0xFFDC1830);
+  static const Color _deepRed = Color(0xFF9F0010);
+  static const Color _midRed = Color(0xFFC80A1A);
+  static const Color _brightRed = Color(0xFFE52232);
 
   @override
   void initState() {
@@ -191,56 +191,95 @@ class SosSwipeControlState extends State<SosSwipeControl>
               height: trackHeight,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [_deepRed, _darkRed],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
+                  colors: [_brightRed, _midRed, _deepRed],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                 ),
                 borderRadius: BorderRadius.circular(trackHeight / 2),
                 border: Border.all(
-                  color: _hasKeyboardFocus ? Colors.white : _brightRed,
+                  color: _hasKeyboardFocus
+                      ? Colors.white
+                      : const Color(0x55FFFFFF),
                   width: borderWidth,
                 ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x33B90012),
-                    blurRadius: 10,
-                    offset: Offset(0, 4),
+                    color: Color(0x42A80012),
+                    blurRadius: 14,
+                    offset: Offset(0, 6),
                   ),
                 ],
               ),
               child: Stack(
                 alignment: Alignment.centerLeft,
                 children: [
-                  // Reserve the handle's width, then constrain the label and arrows.
+                  // Subtle top inner highlight
                   Positioned(
-                    left: trackPadding + handleSize + 4,
-                    right: 8,
+                    left: 16,
+                    right: 16,
+                    top: 1.5,
+                    height: 1.5,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(2),
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0x00FFFFFF),
+                              Color(0x4DFFFFFF),
+                              Color(0x00FFFFFF),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Reserve the handle's width, then constrain separator, label, and chevrons.
+                  Positioned(
+                    left: trackPadding + handleSize + 8,
+                    right: 14,
                     top: 0,
                     bottom: 0,
                     child: IgnorePointer(
                       child: Opacity(
                         opacity: trackTextOpacity,
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Flexible(
+                            // White vertical separator in resting state
+                            Container(
+                              key: const Key('sos_swipe_separator'),
+                              width: 1.5,
+                              height: trackHeight * 0.48,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.72),
+                                borderRadius: BorderRadius.circular(1),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
                               child: Text(
                                 'Swipe for SOS',
                                 textAlign: TextAlign.center,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: Colors.white,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
                                   letterSpacing: 0.3,
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 4),
+                            const SizedBox(width: 6),
                             for (var i = 0; i < 3; i++)
                               Icon(
                                 Icons.chevron_right_rounded,
-                                color: i == 0 ? Colors.white70 : Colors.white,
-                                size: totalWidth < 320 ? 14 : 18,
+                                color: i == 0
+                                    ? Colors.white.withValues(alpha: 0.65)
+                                    : i == 1
+                                        ? Colors.white.withValues(alpha: 0.85)
+                                        : Colors.white,
+                                size: totalWidth < 320 ? 15 : 20,
                               ),
                           ],
                         ),

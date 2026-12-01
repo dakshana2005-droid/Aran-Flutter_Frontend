@@ -6,6 +6,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
+import '../widgets/booking_response_dialogs.dart';
 import '../../payments/screens/cash_on_delivery_bill_screen.dart';
 import '../../payments/screens/online_payment_screen.dart';
 import 'customer_booking_chat_screen.dart';
@@ -88,7 +89,10 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     if (all.isNotEmpty) return all.first;
 
     // Resilient demo fallback if screen is accessed in isolation or direct route
-    return BookingModel(
+    return _fallbackBooking;
+  }
+
+  late final BookingModel _fallbackBooking = BookingModel(
       id: widget.bookingId ?? 'NF-88241',
       providerId: 'ravi_ac_01',
       providerName: 'Ravi AC Service',
@@ -103,8 +107,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       createdAt: DateTime.now(),
       estimatedTotal: 4800,
       isSimulated: true,
-    );
-  }
+  );
 
   String _formatCurrency(num amount) {
     final whole = amount.toInt();
@@ -162,14 +165,12 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         fromParam = state.uri.queryParameters['from'];
       } catch (_) {}
 
-      if (fromParam == 'active' ||
-          _effectiveBooking.status == BookingStatus.inProgress) {
+      if (fromParam == 'active' || _effectiveBooking.isActive) {
         context.go('/nearfix/bookings?tab=active');
-      } else if (fromParam == 'pending' ||
-          _effectiveBooking.status == BookingStatus.pendingConfirmation ||
-          (_effectiveBooking.status == BookingStatus.confirmed &&
-              !_effectiveBooking.isWorkFinished)) {
+      } else if (fromParam == 'pending' || _effectiveBooking.isPending) {
         context.go('/nearfix/bookings?tab=pending');
+      } else if (_effectiveBooking.status == BookingStatus.completed) {
+        context.go('/nearfix/bookings?tab=completed');
       } else {
         context.go('/nearfix/bookings/confirmation');
       }
@@ -209,6 +210,15 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   }
 
   Future<void> _onChoosePaymentMethodTapped() async {
+    final booking = _effectiveBooking;
+    if (booking.hasActualPayment) {
+      context.push(
+        '/nearfix/bookings/bill?id=${Uri.encodeComponent(booking.id)}',
+        extra: booking,
+      );
+      return;
+    }
+
     if (!_effectiveBooking.isQuoteApproved) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -243,6 +253,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setSheetState) {
+            final canApply = paymentMethods.any(
+              (method) => method['title'] == tempSelected,
+            );
             return Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 430),
@@ -402,48 +415,55 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                   const SizedBox(height: 12),
                   SizedBox(
                     width: double.infinity,
+                    height: 48,
                     child: ElevatedButton(
                       key: const ValueKey('confirm_payment_method_button'),
-                      onPressed: () {
-                        final selected = tempSelected;
-                        if (selected.isEmpty || selected == 'Not Selected') {
-                          Navigator.of(sheetContext).pop();
-                          return;
-                        }
-                        Navigator.of(sheetContext).pop(selected);
-                      },
+                      onPressed: canApply
+                          ? () => Navigator.of(sheetContext).pop(tempSelected)
+                          : null,
                       style: ElevatedButton.styleFrom(
                         padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         elevation: 0,
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
                       ),
-                      child: Ink(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFFFE5800), Color(0xFFF59E0B)],
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
+                      child: SizedBox(
+                        height: 38,
+                        width: double.infinity,
+                        child: Ink(
+                          decoration: BoxDecoration(
+                            color: canApply ? null : const Color(0xFF64748B),
+                            gradient: canApply
+                                ? const LinearGradient(
+                                    colors: [
+                                      Color(0xFFFE5800),
+                                      Color(0xFFF59E0B),
+                                    ],
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                  )
+                                : null,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: [
+                              if (canApply)
+                                BoxShadow(
+                                  color: const Color(0xFFFE5800).withAlpha(80),
+                                  blurRadius: 10,
+                                  offset: const Offset(0, 3),
+                                ),
+                            ],
                           ),
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFFFE5800).withAlpha(80),
-                              blurRadius: 10,
-                              offset: const Offset(0, 3),
-                            ),
-                          ],
-                        ),
-                        child: const Center(
-                          child: NearFixCustomerText(
-                            'Apply Payment Method',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                          child: const Center(
+                            child: NearFixCustomerText(
+                              'Apply Payment Method',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
@@ -460,7 +480,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       },
     );
 
-    if (chosenMethod == null || !mounted) return;
+    if (chosenMethod == null || !mounted || _effectiveBooking.hasActualPayment) {
+      return;
+    }
 
     setState(() {
       _selectedPaymentMethod = chosenMethod;
@@ -472,16 +494,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     final updatedBooking = _effectiveBooking.copyWith(
       selectedPaymentMethod:
           isCash ? 'Cash Payment' : chosenMethod,
-      paymentStatus: _effectiveBooking.hasActualPayment
-          ? _effectiveBooking.paymentStatus
-          : (isCash
-              ? (_effectiveBooking.isWorkFinished ? 'Pending' : 'Not Paid')
-              : 'Not Paid'),
-      hasSavedBill: isCash ? true : _effectiveBooking.hasSavedBill,
-      billReference: isCash
-          ? (_effectiveBooking.billReference ??
-              '#INV-${_effectiveBooking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}')
-          : _effectiveBooking.billReference,
+      paymentStatus: isCash && _effectiveBooking.isPaymentPending
+          ? 'Unpaid'
+          : null,
     );
     BookingRepository.updateBooking(updatedBooking);
 
@@ -577,7 +592,33 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // 1. Top Progress Tracker
-                          _buildProgressTracker(activeStep),
+                          if (booking.isRequestExpired)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: NearFixCustomerText(booking.outcomeTitle),
+                              subtitle:
+                                  NearFixCustomerText(booking.outcomeDescription),
+                              trailing: IconButton(
+                                tooltip: context.customerLabel(
+                                  'Choose Another Provider',
+                                ),
+                                icon: const Icon(Icons.arrow_forward),
+                                onPressed: () => context.push(
+                                  '/nearfix/providers/top?category=${Uri.encodeComponent(booking.category)}&location=${Uri.encodeComponent(booking.location)}',
+                                ),
+                              ),
+                            )
+                          else
+                            _buildProgressTracker(activeStep),
+                          if (booking.isAwaitingAcceptance ||
+                              booking.isRequestExpired)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: BookingCountdownWidget(
+                                booking: booking,
+                                compact: true,
+                              ),
+                            ),
 
                           const SizedBox(height: 14),
 
@@ -864,45 +905,51 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // Card Header: Title + ID Badge
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Flexible(
-                child: NearFixCustomerText(
-                  'Booking Information',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: AppTheme.darkNavy,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
+          LayoutBuilder(
+            builder: (context, constraints) => Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Flexible(
+                  child: NearFixCustomerText(
+                    'Booking Information',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppTheme.darkNavy,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                key: const ValueKey('booking_id_badge'),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF7ED),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0xFFFED7AA)),
-                ),
-                child: Text(
-                  idBadgeText,
-                  style: const TextStyle(
-                    color: Color(0xFFC2410C),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.4,
+                const SizedBox(width: 8),
+                Container(
+                  key: const ValueKey('booking_id_badge'),
+                  constraints: BoxConstraints(
+                    maxWidth: constraints.maxWidth * 0.65,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFED7AA)),
+                  ),
+                  child: Text(
+                    idBadgeText,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Color(0xFFC2410C),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.4,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
 
           const Padding(
@@ -1158,118 +1205,116 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             ],
           ),
 
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Divider(color: Color(0xFFF1F5F9), height: 1),
-          ),
+          if (!booking.isActive || booking.hasActualPayment) ...[
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Divider(color: Color(0xFFF1F5F9), height: 1),
+            ),
 
-          // Payment Method Section
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFF7ED),
-                  borderRadius: BorderRadius.circular(10),
+            // Payment Method Section
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF7ED),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.payments_rounded,
+                    color: AppTheme.primaryOrange,
+                    size: 18,
+                  ),
                 ),
-                child: const Icon(
-                  Icons.payments_rounded,
-                  color: AppTheme.primaryOrange,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const NearFixCustomerText(
-                      'Payment Method',
-                      style: TextStyle(
-                        color: Color(0xFF64748B),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: NearFixCustomerText(
-                            _currentPaymentMethod,
-                            key: const ValueKey(
-                              'booking_summary_payment_method',
-                            ),
-                            style: const TextStyle(
-                              color: AppTheme.darkNavy,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const NearFixCustomerText(
+                        'Payment Method',
+                        style: TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
                         ),
-                        const SizedBox(width: 8),
-                        if (_currentPaymentMethod != 'Not Selected')
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1.5,
-                            ),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFFFF7ED),
-                              borderRadius: BorderRadius.circular(4),
-                              border: Border.all(color: const Color(0xFFFED7AA)),
-                            ),
-                            child: const NearFixCustomerText(
-                              'Demo',
-                              style: TextStyle(
-                                color: Color(0xFFC2410C),
-                                fontSize: 10,
+                      ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: NearFixCustomerText(
+                              _currentPaymentMethod,
+                              key: const ValueKey(
+                                'booking_summary_payment_method',
+                              ),
+                              style: const TextStyle(
+                                color: AppTheme.darkNavy,
+                                fontSize: 14,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        const NearFixCustomerText(
-                          'Payment Status: ',
-                          style: TextStyle(
-                            color: Color(0xFF64748B),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
+                          const SizedBox(width: 8),
+                          if (_currentPaymentMethod != 'Not Selected')
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF7ED),
+                                borderRadius: BorderRadius.circular(4),
+                                border: Border.all(color: const Color(0xFFFED7AA)),
+                              ),
+                              child: const NearFixCustomerText(
+                                'Demo',
+                                style: TextStyle(
+                                  color: Color(0xFFC2410C),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const NearFixCustomerText(
+                            'Payment Status: ',
+                            style: TextStyle(
+                              color: Color(0xFF64748B),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
-                        ),
-                        Text(
-                          booking.hasActualPayment
-                              ? 'Paid (Demo)'
-                              : (booking.isPaymentPending
-                                  ? 'Payment Pending'
-                                  : 'Not Paid'),
-                          key: const ValueKey(
-                            'booking_summary_payment_status',
+                          NearFixCustomerText(
+                            booking.displayPaymentStatus,
+                            key: const ValueKey(
+                              'booking_summary_payment_status',
+                            ),
+                            style: TextStyle(
+                              color: booking.hasActualPayment
+                                  ? const Color(0xFF16A34A)
+                                  : (booking.isPaymentPending
+                                      ? const Color(0xFFD97706)
+                                      : const Color(0xFF64748B)),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                          style: TextStyle(
-                            color: booking.hasActualPayment
-                                ? const Color(0xFF16A34A)
-                                : (booking.isPaymentPending
-                                    ? const Color(0xFFD97706)
-                                    : const Color(0xFF64748B)),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
+          ],
 
           const SizedBox(height: 16),
 
@@ -1295,10 +1340,12 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                         spacing: 6,
                         runSpacing: 4,
                         children: [
-                          Text(
-                            booking.isQuoteApproved
-                                ? 'Total Amount'
-                                : 'Estimated Amount',
+                          NearFixCustomerText(
+                            booking.isActive &&
+                                    !booking.hasActualPayment &&
+                                    booking.isQuoteApproved
+                                ? 'Quoted Amount'
+                                : booking.amountLabel,
                             style: const TextStyle(
                               color: Color(0xFF475569),
                               fontSize: 13,
@@ -1485,14 +1532,12 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           children: [
             const Icon(Icons.payment_rounded, color: Colors.white, size: 20),
             const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                _currentPaymentMethod == 'Not Selected'
-                    ? 'Choose Payment Method'
-                    : 'Choose Payment Method ($_currentPaymentMethod)',
+            const Flexible(
+              child: NearFixCustomerText(
+                'Choose Payment Method',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   color: Colors.white,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,

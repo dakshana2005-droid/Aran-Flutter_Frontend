@@ -1,8 +1,10 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../bookings/models/booking_model.dart';
+import '../../earnings/services/demo_earnings_store.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import 'cash_on_delivery_bill_screen.dart';
 
@@ -33,6 +35,7 @@ class OnlinePaymentScreen extends StatefulWidget {
 
 class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   late BookingModel _booking;
+  bool _bookingUnavailable = false;
   String _selectedPaymentOption = 'card'; // 'card' or 'wallet'
   bool _isProcessing = false;
   bool _demoCardFilled = true;
@@ -40,8 +43,13 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   @override
   void initState() {
     super.initState();
+    final booking = _resolveBooking();
+    if (booking == null) {
+      _bookingUnavailable = true;
+      return;
+    }
+    _booking = booking;
     BookingRepository.repositoryRevision.addListener(_onRepositoryUpdated);
-    _booking = _resolveBooking();
     _syncSelectedOptionWithBooking();
 
     // Reopen existing bill if already successfully paid
@@ -74,7 +82,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() {
-          _booking = _resolveBooking();
+          _booking = BookingRepository.getBookingById(_booking.id) ?? _booking;
           _syncSelectedOptionWithBooking();
         });
       }
@@ -119,46 +127,22 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     }
   }
 
-  BookingModel _resolveBooking() {
-    if (widget.booking != null) {
-      return widget.booking!;
-    }
-    if (widget.bookingId != null) {
-      final found = BookingRepository.getBookingById(widget.bookingId!);
-      if (found != null) return found;
-    }
-    final all = BookingRepository.getAllBookings();
-    if (all.isNotEmpty) return all.first;
-
-    // Resilient fallback for direct isolated route access
-    return BookingModel(
-      id: widget.bookingId ?? 'NF-88241',
-      providerId: 'ravi_ac_01',
-      providerName: 'Ravi AC Service',
-      providerAvatar: 'assets/images/nearfix/provider_avatar.png',
-      serviceNames: const ['AC Repair'],
-      category: 'AC Repair',
-      location: 'No. 42, Galle Road, Colombo 03',
-      locationLabel: 'Home',
-      scheduledDate: DateTime.now(),
-      timeSlot: '10:00 AM – 12:00 PM',
-      status: BookingStatus.completed,
-      createdAt: DateTime.now(),
-      estimatedTotal: 4800,
-      approvedQuoteAmount: 4800,
-      isQuoteApproved: true,
-      isWorkFinished: true,
-      isSimulated: true,
-    );
+  BookingModel? _resolveBooking() {
+    final id = widget.bookingId ?? widget.booking?.id;
+    if (id == null) return null;
+    return BookingRepository.getBookingById(id) ??
+        (widget.booking?.id == id ? widget.booking : null);
   }
 
   bool get _isQuoteApproved => _booking.isQuoteApproved;
-  bool get _isWorkFinished => _booking.isWorkFinished;
 
   bool get _isValidPaymentOption =>
       _selectedPaymentOption == 'card' || _selectedPaymentOption == 'wallet';
 
   String? _getPaymentIneligibilityReason() {
+    if (!BookingRepository.isDemoMode) {
+      return 'Payment is unavailable for this booking.';
+    }
     if (_booking.hasActualPayment) {
       return 'Payment has already been completed for this booking.';
     }
@@ -171,6 +155,12 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     if (!_isQuoteApproved) {
       return 'Payment is locked until the itemized quote is approved.';
     }
+    if (!_booking.isWorkFinished) {
+      return 'Payment is unavailable until the provider marks the work finished.';
+    }
+    if (!_booking.isOnlinePaymentEligible) {
+      return 'Payment is unavailable for this booking.';
+    }
     if (!_isValidPaymentOption) {
       return 'Please select a valid demo payment method.';
     }
@@ -181,12 +171,10 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
   num get _approvedAmount => _booking.effectiveAmount;
 
-  String _formatCurrency(num amount) {
-    final whole = amount.toInt();
-    final s = whole.toString();
-    final reg = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
-    return s.replaceAllMapped(reg, (Match m) => '${m[1]},');
-  }
+  String _formatCurrency(num amount) => NumberFormat.decimalPatternDigits(
+    locale: 'en',
+    decimalDigits: amount % 1 == 0 ? 0 : 2,
+  ).format(amount);
 
   void _onBackTapped() {
     if (context.canPop()) {
@@ -200,6 +188,8 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
   }
 
   Future<void> _onPayNowTapped() async {
+    if (_isProcessing) return;
+    _booking = BookingRepository.getBookingById(_booking.id) ?? _booking;
     // If already paid, reopen existing bill rather than generating another payment record
     if (_booking.hasActualPayment) {
       _openBillScreen();
@@ -221,8 +211,6 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       return;
     }
 
-    if (_isProcessing) return; // Prevent duplicate taps
-
     setState(() {
       _isProcessing = true;
     });
@@ -237,15 +225,19 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
           ? 'Mobile Wallet (Demo)'
           : 'Credit / Debit Card (Demo)';
 
-      // Record simulated payment result
-      final updated = _booking.copyWith(
-        paymentStatus: 'Paid (Simulated)',
-        selectedPaymentMethod: chosenMethod,
-        hasSavedBill: true,
-        billReference: '#INV-${_booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}',
-        isWorkFinished: _isWorkFinished,
+      final updated = BookingRepository.confirmDemoPayment(
+        _booking.id,
+        method: chosenMethod,
+        allowBeforeCustomerConfirmation: true,
       );
-      BookingRepository.updateBooking(updated);
+      if (updated == null) {
+        throw StateError('This booking is no longer eligible for payment.');
+      }
+
+      if (updated.isFinalAmountConfirmed) {
+        DemoEarningsStore.recordCompletedService(updated);
+        DemoEarningsStore.recordCustomerPayment(updated.id, method: chosenMethod);
+      }
 
       setState(() {
         _booking = updated;
@@ -254,7 +246,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
       // Open Booking Bill for that same booking
       _openBillScreen(updated);
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isProcessing = false;
@@ -262,7 +254,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Payment simulation failed: $error'),
+          content: const NearFixCustomerText('Payment simulation failed. No payment was recorded.'),
           backgroundColor: const Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
         ),
@@ -272,6 +264,12 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_bookingUnavailable) {
+      return Scaffold(
+        appBar: AppBar(title: const NearFixCustomerText('Online Payment')),
+        body: const Center(child: NearFixCustomerText('Booking unavailable.')),
+      );
+    }
     final primaryService = _booking.serviceNames.isNotEmpty
         ? _booking.serviceNames.first
         : _booking.category;
