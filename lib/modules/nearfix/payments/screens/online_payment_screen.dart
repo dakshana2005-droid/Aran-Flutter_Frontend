@@ -1,3 +1,5 @@
+import '../../bookings/repositories/customer_booking_workflow.dart';
+import '../../bookings/screens/customer_booking_workflow_screen.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -24,10 +26,12 @@ class OnlinePaymentScreen extends StatefulWidget {
     super.key,
     this.booking,
     this.bookingId,
+    this.cancellationMode = false,
   });
 
   final BookingModel? booking;
   final String? bookingId;
+  final bool cancellationMode;
 
   @override
   State<OnlinePaymentScreen> createState() => _OnlinePaymentScreenState();
@@ -53,7 +57,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     _syncSelectedOptionWithBooking();
 
     // Reopen existing bill if already successfully paid
-    if (_booking.hasActualPayment) {
+    if (_paymentRecorded) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           _openBillScreen();
@@ -91,6 +95,19 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
   void _openBillScreen([BookingModel? target, bool fromOnlinePayment = false]) {
     final toOpen = target ?? _booking;
+    if (widget.cancellationMode) {
+      if (GoRouter.maybeOf(context) != null) {
+        context.pushReplacement(bookingWorkflowRoute(toOpen.id, 'receipt'));
+      } else {
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          builder: (_) => CustomerBookingWorkflowScreen(
+            bookingId: toOpen.id, stage: 'receipt',
+          ),
+        ));
+      }
+      return;
+    }
+
     final fromParam = fromOnlinePayment ? '&from=online' : '';
     if (GoRouter.maybeOf(context) != null) {
       if (fromOnlinePayment) {
@@ -143,6 +160,14 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     if (!BookingRepository.isDemoMode) {
       return 'Payment is unavailable for this booking.';
     }
+    if (widget.cancellationMode) {
+      final state = _booking.customerLifecycle;
+      return _booking.isSimulated &&
+              _booking.status == BookingStatus.cancelled &&
+              state != null && state.cancellationTotal > 0 &&
+              state.cancellationPaidAt == null && _isValidPaymentOption
+          ? null : 'Payment is unavailable for this booking.';
+    }
     if (_booking.hasActualPayment) {
       return 'Payment has already been completed for this booking.';
     }
@@ -158,6 +183,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     if (!_booking.isWorkFinished) {
       return 'Payment is unavailable until the provider marks the work finished.';
     }
+    if (_booking.customerLifecycle != null && !_booking.usesOnlinePayment) {
+      return 'Choose Online Payment from Booking Summary to continue.';
+    }
     if (!_booking.isOnlinePaymentEligible) {
       return 'Payment is unavailable for this booking.';
     }
@@ -169,7 +197,13 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
   bool get _isPaymentEligible => _getPaymentIneligibilityReason() == null;
 
-  num get _approvedAmount => _booking.effectiveAmount;
+  bool get _paymentRecorded => widget.cancellationMode
+      ? _booking.customerLifecycle?.cancellationPaidAt != null
+      : _booking.hasActualPayment;
+
+  num get _approvedAmount => widget.cancellationMode
+      ? _booking.customerLifecycle?.cancellationTotal ?? 0
+      : _booking.effectiveAmount;
 
   String _formatCurrency(num amount) => NumberFormat.decimalPatternDigits(
     locale: 'en',
@@ -191,7 +225,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     if (_isProcessing) return;
     _booking = BookingRepository.getBookingById(_booking.id) ?? _booking;
     // If already paid, reopen existing bill rather than generating another payment record
-    if (_booking.hasActualPayment) {
+    if (_paymentRecorded) {
       _openBillScreen();
       return;
     }
@@ -220,6 +254,14 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       await Future<void>.delayed(const Duration(milliseconds: 650));
 
       if (!mounted) return;
+
+      if (widget.cancellationMode) {
+        if (!CustomerBookingWorkflow.payDemoCancellation(_booking.id)) {
+          throw StateError('This cancellation is no longer eligible for payment.');
+        }
+        _openBillScreen();
+        return;
+      }
 
       final chosenMethod = _selectedPaymentOption == 'wallet'
           ? 'Mobile Wallet (Demo)'
@@ -502,14 +544,19 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '#${_booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}',
-                      style: const TextStyle(
-                        color: Color(0xFF64748B),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
+                    Expanded(
+                      child: Text(
+                        '#${_booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF64748B),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 1.5),

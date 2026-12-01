@@ -1,3 +1,10 @@
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../../bookings/models/booking_model.dart';
+import '../../bookings/models/customer_booking_lifecycle.dart';
+import '../../bookings/screens/customer_booking_workflow_screen.dart';
+import '../../quotations/models/demo_quote.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import '../../bookings/models/customer_chat.dart';
@@ -8,6 +15,8 @@ import '../models/customer_notification.dart';
 class CustomerNotificationRepository {
   CustomerNotificationRepository._() {
     _initDefaultNotifications();
+    BookingRepository.repositoryRevision.addListener(_syncLifecycle);
+    _loadLifecycleReads();
   }
 
   static final CustomerNotificationRepository instance =
@@ -166,6 +175,128 @@ class CustomerNotificationRepository {
     _notify();
   }
 
+  static const _lifecycleReadKey = 'nearfix_customer_lifecycle_notification_reads';
+  final _lifecycleReads = <String>{};
+
+  Future<void> _loadLifecycleReads() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      _lifecycleReads.addAll(preferences.getStringList(_lifecycleReadKey) ?? []);
+    } catch (_) {
+      // Lifecycle notifications can still be displayed for this session.
+    }
+    _syncLifecycle();
+  }
+
+  Future<void> _saveLifecycleReads() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.setStringList(_lifecycleReadKey, _lifecycleReads.toList());
+    } catch (_) {
+      // Keep in-memory read state if preference storage is unavailable.
+    }
+  }
+
+  void _syncLifecycle() {
+    final previous = _notifications.where((notification) =>
+        notification.id.startsWith('customer-lifecycle:')).toList();
+    final next = BookingRepository.getAllBookings()
+        .where((booking) => booking.customerLifecycle != null &&
+            (booking.customerId == null || booking.customerId == CustomerChatSession.id))
+        .expand(_lifecycleNotifications)
+        .toList()
+      ..sort((a, b) => b.messageTimestamp!.compareTo(a.messageTimestamp!));
+    if (previous.length == next.length &&
+        previous.asMap().entries.every((entry) =>
+            entry.value.id == next[entry.key].id &&
+            entry.value.isRead == next[entry.key].isRead)) {
+      return;
+    }
+    _notifications.removeWhere((item) => item.id.startsWith('customer-lifecycle:'));
+    _notifications.insertAll(0, next);
+    _notify();
+  }
+
+  Iterable<CustomerNotification> _lifecycleNotifications(BookingModel booking) sync* {
+    final state = booking.customerLifecycle!;
+    final id = Uri.encodeComponent(booking.id);
+    final summary = '/nearfix/bookings/summary?id=$id';
+    final isActive = booking.isActive && !state.cancellationPending;
+    final quote = DemoQuoteStore.getDraft(booking.id);
+    final events = <(String, DateTime?, String, String, String)>[
+      if (booking.isRequestAccepted)
+        ('accepted', booking.providerResponseTimestamp, 'Booking Accepted',
+          'Your provider has accepted your booking request.',
+          booking.isActive ? '/nearfix/bookings?tab=active&highlight=$id' : summary),
+      if (isActive && state.awaitingStart)
+        ('start', state.startRequestedAt, 'Job Start Confirmation Required',
+          'Your provider has requested to start your service. Please confirm that your provider has arrived.',
+          bookingWorkflowRoute(booking.id, 'arrival')),
+      if (isActive && quote?.quoteStatus == DemoQuoteStatus.awaitingApproval)
+        ('quote', quote?.savedAt, 'Quotation Received',
+          'Review the latest quotation for your booking.',
+          bookingWorkflowRoute(booking.id, 'quote')),
+      if (isActive && booking.canConfirmCustomerCompletion)
+        ('completion', state.completionRequestedAt, 'Job Completion Confirmation',
+          'Your provider has marked your service as finished. Please verify and confirm the completed work.',
+          '/nearfix/bookings/completion?id=$id'),
+      if (state.cancellationState == CustomerCancellationState.approved)
+        ('cancellation', state.cancellationDecidedAt,
+          state.cancellationTotal > 0 ? 'Cancellation Charges Assigned' : 'Cancellation Approved',
+          'Your cancellation request has been approved.',
+          bookingWorkflowRoute(booking.id, 'cancel')),
+      if (state.cancellationState == CustomerCancellationState.rejected)
+        ('cancellation', state.cancellationDecidedAt, 'Cancellation Rejected',
+          state.cancellationDecisionReason ?? '', summary),
+      if (isActive && state.issueReviewAt != null)
+        ('issue', state.issueReviewAt, 'Service Issue Under Review',
+          'Your unresolved service issue is under review.',
+          bookingWorkflowRoute(booking.id, 'track')),
+      if (booking.hasActualPayment && !booking.usesOnlinePayment)
+        ('cash', booking.demoPaymentConfirmedAt, 'Cash Receipt Confirmed',
+          'Cash receipt has been confirmed for your booking.',
+          '/nearfix/bookings/bill?id=$id'),
+    ];
+    for (final (type, timestamp, title, description, route) in events) {
+      if (timestamp == null) continue;
+      final eventId = 'customer-lifecycle:${booking.id}:$type:${timestamp.toIso8601String()}';
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final localTime = timestamp.toLocal();
+      yield CustomerNotification(
+        id: eventId,
+        title: title,
+        description: description,
+        time: DateFormat.jm().format(localTime),
+        dateGroup: !localTime.isBefore(today) ? NotificationDateGroup.today
+            : !localTime.isBefore(today.subtract(const Duration(days: 1)))
+                ? NotificationDateGroup.yesterday : NotificationDateGroup.earlier,
+        primaryCategory: NotificationFilter.bookings,
+        applicableCategories: const {NotificationFilter.bookings},
+        isRead: _lifecycleReads.contains(eventId),
+        icon: Icons.event_available_outlined,
+        iconColor: const Color(0xFF15803D),
+        iconBackgroundColor: const Color(0xFFDCFCE7),
+        bookingId: booking.id,
+        providerName: booking.providerName,
+        messageTimestamp: timestamp,
+        targetRoute: route,
+      );
+    }
+  }
+
+  String? currentLifecycleRoute(CustomerNotification notification) {
+    final booking = BookingRepository.getBookingById(notification.bookingId ?? '');
+    if (booking == null || booking.customerLifecycle == null ||
+        (booking.customerId != null && booking.customerId != CustomerChatSession.id)) {
+      return null;
+    }
+    for (final current in _lifecycleNotifications(booking)) {
+      if (current.id == notification.id) return current.targetRoute;
+    }
+    return '/nearfix/bookings/summary?id=${Uri.encodeComponent(booking.id)}';
+  }
+
   void _notify() {
     void update() {
       unreadCountNotifier.value = unreadCount;
@@ -210,6 +341,10 @@ class CustomerNotificationRepository {
     final index = _notifications.indexWhere((n) => n.id == id);
     if (index != -1 && !_notifications[index].isRead) {
       _notifications[index] = _notifications[index].copyWith(isRead: true);
+      if (id.startsWith('customer-lifecycle:')) {
+        _lifecycleReads.add(id);
+        _saveLifecycleReads();
+      }
       _notify();
     }
   }
@@ -316,11 +451,14 @@ class CustomerNotificationRepository {
     bool changed = false;
     for (int i = 0; i < _notifications.length; i++) {
       if (!_notifications[i].isRead) {
+        final id = _notifications[i].id;
+        if (id.startsWith('customer-lifecycle:')) _lifecycleReads.add(id);
         _notifications[i] = _notifications[i].copyWith(isRead: true);
         changed = true;
       }
     }
     if (changed) {
+      _saveLifecycleReads();
       _notify();
     }
   }

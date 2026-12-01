@@ -1,3 +1,5 @@
+import '../../payments/screens/customer_payment_method_sheet.dart';
+import 'customer_booking_workflow_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -53,19 +55,22 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
         context.go('/nearfix/bookings');
       } else {
         context.go(
-          '/nearfix/bookings/bill?id=${Uri.encodeComponent(booking.id)}',
+          booking.customerLifecycle == null
+              ? '/nearfix/bookings/bill?id=${Uri.encodeComponent(booking.id)}'
+              : '/nearfix/bookings/summary?id=${Uri.encodeComponent(booking.id)}',
           extra: booking,
         );
       }
     }
   }
 
-  void _confirm(BookingModel booking) {
+  Future<void> _confirm(BookingModel booking) async {
     if (_submitting) return;
     setState(() => _submitting = true);
     final completed = BookingRepository.confirmCustomerCompletion(
       booking.id,
       _notes.text,
+      expectedRequestAt: booking.customerLifecycle?.completionRequestedAt,
     );
     if (completed == null) {
       setState(() {
@@ -79,6 +84,13 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
           ),
         ),
       );
+      return;
+    }
+
+    if (completed.customerLifecycle != null) {
+      setState(() => _booking = completed);
+      await resumeCustomerPayment(context, completed.id);
+      if (mounted) setState(() => _submitting = false);
       return;
     }
 
@@ -265,6 +277,14 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                               ),
                             ),
                           ),
+                          if (booking.customerLifecycle != null)
+                            OutlinedButton(
+                              style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
+                              onPressed: booking.canConfirmCustomerCompletion
+                                  ? () => openBookingWorkflow(context, booking.id, 'reject')
+                                  : null,
+                              child: const NearFixCustomerText('Reject Completion'),
+                            ),
                           const SizedBox(height: 6),
                           SizedBox(
                             height: 48,
@@ -463,7 +483,9 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
             ),
           ],
         ),
-        if (!booking.usesOnlinePayment)
+        if (booking.customerLifecycle != null)
+          NearFixCustomerText(booking.progressTitle),
+        if (booking.customerLifecycle == null && !booking.usesOnlinePayment)
           const NearFixCustomerText('Cash Payment'),
         if (!booking.hasActualPayment)
           NearFixCustomerText(booking.displayPaymentStatus),

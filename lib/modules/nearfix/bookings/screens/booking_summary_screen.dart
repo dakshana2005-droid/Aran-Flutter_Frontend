@@ -1,3 +1,8 @@
+import 'package:url_launcher/url_launcher.dart';
+import '../../payments/screens/customer_payment_method_sheet.dart';
+import '../repositories/customer_booking_workflow.dart';
+import '../../providers/repositories/provider_repository.dart';
+import 'customer_booking_workflow_screen.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -231,253 +236,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       return;
     }
 
-    final paymentMethods = [
-      {
-        'title': 'Cash Payment',
-        'subtitle': 'Pay in cash after service completion',
-        'icon': Icons.payments_rounded,
-      },
-      {
-        'title': 'Online Payment',
-        'subtitle': 'Pay online (Demo only)',
-        'icon': Icons.credit_card_rounded,
-      },
-    ];
-
-    String tempSelected = _currentPaymentMethod;
-
-    final chosenMethod = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            final canApply = paymentMethods.any(
-              (method) => method['title'] == tempSelected,
-            );
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
-                child: Container(
-                  key: const ValueKey('payment_method_sheet'),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(26)),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(22, 16, 22, 28),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Center(
-                    child: Container(
-                      width: 44,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFCBD5E1),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            NearFixCustomerText(
-                              'Choose Payment Method',
-                              style: TextStyle(
-                                color: AppTheme.darkNavy,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            SizedBox(height: 4),
-                            NearFixCustomerText(
-                              'Choose how you would like to pay for this service.',
-                              style: TextStyle(
-                                color: Color(0xFF64748B),
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        key: const ValueKey('close_payment_sheet_button'),
-                        onPressed: () => Navigator.of(sheetContext).pop(),
-                        icon: const Icon(
-                          Icons.close_rounded,
-                          color: Color(0xFF94A3B8),
-                        ),
-                        splashRadius: 20,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  ...paymentMethods.map((method) {
-                    final title = method['title'] as String;
-                    final subtitle = method['subtitle'] as String;
-                    final icon = method['icon'] as IconData;
-                    final isSelected = tempSelected == title;
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: InkWell(
-                        key: ValueKey('payment_tile_$title'),
-                        onTap: () {
-                          setSheetState(() {
-                            tempSelected = title;
-                          });
-                        },
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFFFFF7ED)
-                                : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppTheme.primaryOrange
-                                  : const Color(0xFFE2E8F0),
-                              width: isSelected ? 1.6 : 1.0,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppTheme.primaryOrange.withAlpha(25)
-                                      : Colors.white,
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: Icon(
-                                  icon,
-                                  color: isSelected
-                                      ? AppTheme.primaryOrange
-                                      : AppTheme.darkNavy,
-                                  size: 20,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    NearFixCustomerText(
-                                      title,
-                                      style: TextStyle(
-                                        color: isSelected
-                                            ? AppTheme.primaryOrange
-                                            : AppTheme.darkNavy,
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    NearFixCustomerText(
-                                      subtitle,
-                                      style: const TextStyle(
-                                        color: Color(0xFF64748B),
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Icon(
-                                isSelected
-                                    ? Icons.radio_button_checked_rounded
-                                    : Icons.radio_button_off_rounded,
-                                color: isSelected
-                                    ? AppTheme.primaryOrange
-                                    : const Color(0xFF94A3B8),
-                                size: 20,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: ElevatedButton(
-                      key: const ValueKey('confirm_payment_method_button'),
-                      onPressed: canApply
-                          ? () => Navigator.of(sheetContext).pop(tempSelected)
-                          : null,
-                      style: ElevatedButton.styleFrom(
-                        padding: EdgeInsets.zero,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        elevation: 0,
-                        backgroundColor: Colors.transparent,
-                        shadowColor: Colors.transparent,
-                      ),
-                      child: SizedBox(
-                        height: 38,
-                        width: double.infinity,
-                        child: Ink(
-                          decoration: BoxDecoration(
-                            color: canApply ? null : const Color(0xFF64748B),
-                            gradient: canApply
-                                ? const LinearGradient(
-                                    colors: [
-                                      Color(0xFFFE5800),
-                                      Color(0xFFF59E0B),
-                                    ],
-                                    begin: Alignment.centerLeft,
-                                    end: Alignment.centerRight,
-                                  )
-                                : null,
-                            borderRadius: BorderRadius.circular(12),
-                            boxShadow: [
-                              if (canApply)
-                                BoxShadow(
-                                  color: const Color(0xFFFE5800).withAlpha(80),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                            ],
-                          ),
-                          child: const Center(
-                            child: NearFixCustomerText(
-                              'Apply Payment Method',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-          },
-        );
-      },
+    final chosenMethod = await showCustomerPaymentMethod(
+      context,
+      initialMethod: _currentPaymentMethod,
     );
 
     if (chosenMethod == null || !mounted || _effectiveBooking.hasActualPayment) {
@@ -656,12 +417,18 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                           const SizedBox(height: 14),
 
                           // 3. Orange Choose Payment Method Button
-                          _buildPaymentMethodButton(),
+                          if (booking.customerLifecycle == null)
+                            _buildPaymentMethodButton()
+                          else
+                            ..._lifecycleActions(booking),
 
                           const SizedBox(height: 14),
 
                           // 4. Two Bottom Buttons: Chat with Provider & Service Details
-                          _buildBottomActionButtons(),
+                          if (booking.customerLifecycle == null ||
+                              (booking.status != BookingStatus.completed &&
+                                  booking.status != BookingStatus.cancelled))
+                            _buildBottomActionButtons(),
 
                           const SizedBox(height: 12),
                         ],
@@ -1205,7 +972,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             ],
           ),
 
-          if (!booking.isActive || booking.hasActualPayment) ...[
+          if (booking.customerLifecycle == null && (!booking.isActive || booking.hasActualPayment)) ...[
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 14),
               child: Divider(color: Color(0xFFF1F5F9), height: 1),
@@ -1317,6 +1084,12 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           ],
 
           const SizedBox(height: 16),
+
+          if (booking.customerLifecycle != null) ...[
+            NearFixCustomerText(booking.progressTitle),
+            NearFixCustomerText(booking.displayPaymentStatus),
+            const SizedBox(height: 12),
+          ],
 
           // Total Amount (Approved / Awaiting Quote) Box
           Container(
@@ -1640,5 +1413,53 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         ),
       ],
     );
+  }
+
+  List<Widget> _lifecycleActions(BookingModel booking) {
+    final lifecycle = booking.customerLifecycle!;
+    final id = Uri.encodeComponent(booking.id);
+    final cancellation = CustomerBookingWorkflow.cancellationOption(booking);
+    final provider = ProviderRepository.allProviders
+        .where((provider) => provider.id == booking.providerId).firstOrNull;
+    return [
+      if (booking.status != BookingStatus.completed && booking.status != BookingStatus.cancelled)
+        OutlinedButton(
+          onPressed: () => openBookingWorkflow(context, booking.id, 'track'),
+          child: const NearFixCustomerText('Track Booking'),
+        ),
+      if (lifecycle.awaitingStart && booking.isActive && !lifecycle.cancellationPending)
+        OutlinedButton(
+          onPressed: () => openBookingWorkflow(context, booking.id, 'arrival'),
+          child: const NearFixCustomerText('Confirm Provider Arrival'),
+        ),
+      if (booking.isActive && !booking.isQuoteApproved && !lifecycle.cancellationPending)
+        OutlinedButton(
+          onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
+          child: const NearFixCustomerText('Review Quotation'),
+        ),
+      if (booking.canConfirmCustomerCompletion)
+        ElevatedButton(
+          onPressed: () => context.push('/nearfix/bookings/completion?id=$id'),
+          child: const NearFixCustomerText('Confirm Completion'),
+        ),
+      if (booking.isFinalAmountConfirmed && booking.isActive)
+        ElevatedButton(
+          onPressed: () => resumeCustomerPayment(context, booking.id),
+          child: const NearFixCustomerText('Choose Payment Method'),
+        ),
+      if (booking.isActive && provider != null && provider.phone.isNotEmpty)
+        OutlinedButton(
+          onPressed: () => launchUrl(Uri(scheme: 'tel', path: provider.phone)),
+          child: const NearFixCustomerText('Call Provider'),
+        ),
+      if (cancellation != null)
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
+          onPressed: () => openBookingWorkflow(context, booking.id, 'cancel'),
+          child: NearFixCustomerText(
+            lifecycle.cancellationPending ? 'Cancellation Under Review' : 'Cancel Booking',
+          ),
+        ),
+    ];
   }
 }

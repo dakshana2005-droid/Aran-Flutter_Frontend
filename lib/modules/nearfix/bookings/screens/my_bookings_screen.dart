@@ -1,3 +1,6 @@
+import 'package:intl/intl.dart';
+import '../../payments/screens/cash_on_delivery_bill_screen.dart';
+import 'customer_booking_workflow_screen.dart';
 import '../../feedback/screens/booking_review_screens.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'dart:async';
@@ -40,9 +43,11 @@ class MyBookingsScreen extends StatefulWidget {
   const MyBookingsScreen({
     super.key,
     this.initialTab = BookingFilterTab.active,
+    this.highlightBookingId,
   });
 
   final BookingFilterTab initialTab;
+  final String? highlightBookingId;
 
   @override
   State<MyBookingsScreen> createState() => _MyBookingsScreenState();
@@ -154,7 +159,10 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       case BookingFilterTab.pending:
         return _bookings.where((b) => b.isPending).toList();
       case BookingFilterTab.active:
-        return _bookings.where((b) => b.isActive).toList();
+        final active = _bookings.where((b) => b.isActive).toList();
+        final highlighted = active.indexWhere((booking) => booking.id == widget.highlightBookingId);
+        if (highlighted > 0) active.insert(0, active.removeAt(highlighted));
+        return active;
       case BookingFilterTab.completed:
         return _bookings
             .where((b) => b.status == BookingStatus.completed)
@@ -193,6 +201,10 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   }
 
   void _openCancellationDetails(BookingModel booking) {
+    if (booking.customerLifecycle != null) {
+      openBookingWorkflow(context, booking.id, 'cancel');
+      return;
+    }
     if (GoRouter.maybeOf(context) != null) {
       context.push(
         '/nearfix/bookings/cancellation-details?id=${Uri.encodeComponent(booking.id)}',
@@ -217,6 +229,10 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   }
 
   Future<void> _showCancelDialog(BookingModel booking) async {
+    if (booking.customerLifecycle != null) {
+      openBookingWorkflow(context, booking.id, 'cancel');
+      return;
+    }
     if (booking.status == BookingStatus.completed ||
         booking.status == BookingStatus.cancelled) {
       return;
@@ -1289,7 +1305,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFFE2E8F0),
+          color: booking.id == widget.highlightBookingId
+              ? AppTheme.primaryOrange
+              : const Color(0xFFE2E8F0),
           width: 1.0,
         ),
         boxShadow: const [
@@ -1685,7 +1703,8 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   // Pending Booking Card: Expandable with Sub-State Detail & Action Buttons
   // ---------------------------------------------------------------------------
   Widget _buildPendingBookingCard(BookingModel booking) {
-    final isExpanded = _expandedPendingBookingId == booking.id;
+    final isExpanded = booking.customerLifecycle != null ||
+        _expandedPendingBookingId == booking.id;
     final isScheduled = booking.isScheduled;
     final hasBill = booking.hasSavedBill || booking.billReference != null;
     final primaryService = booking.serviceNames.isNotEmpty
@@ -2273,7 +2292,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                               padding: const EdgeInsets.symmetric(horizontal: 4),
                               child: Text(
                                 booking.isAwaitingAcceptance
-                                    ? 'Cancel Request'
+                                    ? booking.customerLifecycle != null ? 'Cancel Booking' : 'Cancel Request'
                                     : 'Cancel',
                                 key: ValueKey('cancel_text_${booking.id}'),
                                 style: const TextStyle(
@@ -2334,7 +2353,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                                     isScheduled && hasBill
                                         ? 'View Bill'
                                         : (booking.isAwaitingAcceptance
-                                            ? 'View Details'
+                                            ? booking.customerLifecycle != null ? 'View Summary' : 'View Details'
                                             : 'View Summary'),
                                     key: ValueKey('view_action_text_${booking.id}'),
                                     style: const TextStyle(
@@ -2629,6 +2648,21 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           ),
 
           // Action Buttons Bar at bottom of card
+          if (booking.customerLifecycle != null &&
+              booking.status == BookingStatus.completed)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (booking.completionDateTime case final date?)
+                    Text('${context.customerLabel('Completed')} · ${DateFormat.yMMMd().format(date)}'),
+                  if (booking.customerReview != null)
+                    const NearFixCustomerText('Review Saved (Demo)'),
+                ],
+              ),
+            ),
+
           Container(
             padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
             decoration: const BoxDecoration(
@@ -2676,12 +2710,22 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                   const SizedBox(width: 10),
                 ],
 
-                if (BookingRepository.canReview(booking)) ...[
+                if (booking.customerLifecycle == null && BookingRepository.canReview(booking)) ...[
                   Expanded(
                     child: OutlinedButton(
                       key: ValueKey('rate_booking_${booking.id}'),
                       onPressed: () => openCompletedBooking(context, booking.id),
                       child: const NearFixCustomerText('Rate & Review'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                if (booking.customerLifecycle != null &&
+                    booking.status == BookingStatus.completed && hasBill) ...[
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => downloadCustomerBookingBill(context, booking),
+                      child: const NearFixCustomerText('Download Bill (Demo)'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -2694,14 +2738,14 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                       key: ValueKey(
                         booking.status == BookingStatus.cancelled
                             ? 'view_cancellation_details_button_${booking.id}'
-                            : (hasBill
+                            : (hasBill && booking.customerLifecycle == null
                                 ? 'view_bill_button_${booking.id}'
                                 : 'view_summary_button_${booking.id}'),
                       ),
                       onPressed: () {
                         if (booking.status == BookingStatus.cancelled) {
                           _openCancellationDetails(booking);
-                        } else if (hasBill) {
+                        } else if (hasBill && booking.customerLifecycle == null) {
                           _openBill(booking);
                         } else {
                           _openSummary(booking);
@@ -2735,7 +2779,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                               Text(
                                 booking.status == BookingStatus.cancelled
                                     ? 'View Cancellation Details'
-                                    : (hasBill ? 'View Bill' : 'View Summary'),
+                                    : (hasBill && booking.customerLifecycle == null ? 'View Bill' : 'View Summary'),
                                 style: const TextStyle(
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,

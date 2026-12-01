@@ -73,6 +73,11 @@ class _CustomerNotificationsScreenState
     }
 
     CustomerNotificationRepository.instance.markAsRead(notification.id);
+    if (notification.id.startsWith('customer-lifecycle:')) {
+      final route = CustomerNotificationRepository.instance.currentLifecycleRoute(notification);
+      if (route != null) _navigateToRoute(route);
+      return;
+    }
     // 2. Booking Notification
     if (notification.bookingId != null) {
       _navigateToBooking(notification.bookingId!);
@@ -472,6 +477,13 @@ class _CustomerNotificationsScreenState
                               : FontWeight.w500,
                         ),
                       ),
+                      if (notification.id.startsWith('customer-lifecycle:'))
+                        Text(
+                          '${notification.bookingId} · ${notification.providerName}',
+                          style: const TextStyle(color: Color(0xFF475569), fontSize: 12),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       if (notification.isDemoMessage)
                         const Padding(
                           padding: EdgeInsets.only(top: 4),
