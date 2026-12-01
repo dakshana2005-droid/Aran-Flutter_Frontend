@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/routes/app_router.dart' show AppRoutes;
 import '../../../../l10n/rescuelink_localizations.dart';
+import '../../../aran/home/screens/aran_home_screen.dart' show AranHomeScreen;
 import '../../disaster_info/screens/disaster_updates_screen.dart';
 import '../../disaster_info/screens/safety_guide_screen.dart';
 import '../../shelters/screens/find_shelters_screen.dart';
@@ -163,6 +166,40 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   }
 
   // ======================================
+  // BACK TO ARAN HOME
+  // ======================================
+
+  void _handleBackToAranHome(BuildContext context) {
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      if (router.canPop()) {
+        router.pop();
+        return;
+      }
+
+      final isGuest =
+          GoRouterState.of(context).uri.queryParameters['guest'] == 'true';
+      router.go(
+        isGuest ? '${AppRoutes.aranHome}?guest=true' : AppRoutes.aranHome,
+      );
+      return;
+    }
+
+    final navigator = Navigator.of(context);
+    if (navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: AppRoutes.aranHome),
+        builder: (context) => const AranHomeScreen(),
+      ),
+    );
+  }
+
+  // ======================================
   // FEATURE NAVIGATION
   // ======================================
 
@@ -261,8 +298,8 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Header with logo and profile
-              _buildHeader(context),
+              // Header with back arrow, logo, notification bell, and profile
+              _buildHeader(context, l10n),
 
               const SizedBox(height: 8),
 
@@ -319,15 +356,18 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   }
 
   // ======================================
-  // CENTER HEADER - BALANCED BRANDING & PROFILE
+  // CENTER HEADER - BACK ARROW, BRANDING & ACTIONS
   // ======================================
 
-  Widget _buildHeader(BuildContext context) {
+  Widget _buildHeader(BuildContext context, RescueLinkLocalizations l10n) {
     return SizedBox(
       height: 52,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
+          _buildBackButton(context, l10n),
+          const SizedBox(width: 8),
+
           // RescueLink LK branding (logo + brand title)
           Expanded(
             child: Row(
@@ -389,6 +429,54 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildBackButton(
+    BuildContext context,
+    RescueLinkLocalizations l10n,
+  ) {
+    return Semantics(
+      button: true,
+      label: l10n.back,
+      child: Tooltip(
+        message: l10n.back,
+        child: Material(
+          color: Colors.white,
+          shape: const CircleBorder(),
+          elevation: 0,
+          child: InkWell(
+            key: const Key('rescuelink_home_back_button'),
+            customBorder: const CircleBorder(),
+            onTap: () => _handleBackToAranHome(context),
+            child: Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: const Color(0xFFE2E9F0),
+                  width: 1,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: RescueLinkColors.navy.withValues(alpha: 0.08),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: const Center(
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  size: 20,
+                  color: RescueLinkColors.navy,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

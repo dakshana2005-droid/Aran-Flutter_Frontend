@@ -1152,9 +1152,16 @@ void main() {
       expect(find.text('My Profile'), findsOneWidget);
     });
 
-    testWidgets('RescueLinkHomeScreen main tabs have NO back arrow button', (tester) async {
-      for (int i = 0; i < 3; i++) {
-        await tester.pumpWidget(MaterialApp(home: RescueLinkHomeScreen(initialIndex: i)));
+    testWidgets('RescueLinkHomeScreen shows ARAN back button on Home tab only; My Requests and Profile tabs have NO back arrow', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: RescueLinkHomeScreen(initialIndex: 0)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('rescuelink_home_back_button')), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+
+      for (int i = 1; i < 3; i++) {
+        await tester.pumpWidget(
+          MaterialApp(home: RescueLinkHomeScreen(key: ValueKey(i), initialIndex: i)),
+        );
         await tester.pumpAndSettle();
         expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
       }
