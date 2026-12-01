@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app/app.dart';
+import 'core/storage/local_booking_storage.dart';
+import 'modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'l10n/nearfix_localizations.dart';
 import 'modules/rescuelink/donations/donor_home_screen.dart';
 import 'modules/rescuelink/home/screens/rescuelink_home_screen.dart';
@@ -14,6 +16,9 @@ Future<void> main() async {
     runApp(const MyApp());
   } else {
     await NearFixCustomerLocale.instance.load();
+    await LocalBookingStorage.initialize();
+    await BookingRepository.resetWorkflowDemoFixtures();
+    BookingRepository.startExpiryMonitoring();
     runApp(const ProviderScope(child: AranApp()));
   }
 }

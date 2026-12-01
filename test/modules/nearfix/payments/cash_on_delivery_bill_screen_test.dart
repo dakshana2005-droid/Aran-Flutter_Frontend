@@ -29,6 +29,8 @@ void main() {
       createdAt: DateTime.now(),
       estimatedTotal: 4800,
       approvedQuoteAmount: 4800,
+      serviceCharge: 4000,
+      transportFee: 800,
       isQuoteApproved: true,
       isWorkFinished: true,
       selectedPaymentMethod: 'Cash on Delivery',
@@ -40,6 +42,7 @@ void main() {
 
   Widget buildTestBillApp({
     BookingModel? initialBooking,
+    Future<String> Function(String, String)? saveBill,
   }) {
     final effective = initialBooking ?? testBooking;
 
@@ -52,6 +55,7 @@ void main() {
             return CashOnDeliveryBillScreen(
               booking: effective,
               bookingId: effective.id,
+              saveBill: saveBill ?? (_, _) async => throw StateError('Unexpected download'),
             );
           },
         ),
@@ -111,7 +115,7 @@ void main() {
       expect(find.byKey(const ValueKey('bill_card')), findsOneWidget);
       expect(find.text('NEARFIX INVOICE'), findsOneWidget);
       expect(find.text('#INV-88241'), findsOneWidget);
-      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Unpaid'), findsWidgets);
 
       // Provider and location details
       expect(find.textContaining('Ravi AC Service (Verified)'), findsOneWidget);
@@ -144,7 +148,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('proceed_to_completion_button')),
           findsOneWidget);
-      expect(find.text('Proceed to Service Completion'), findsOneWidget);
+      expect(find.text('Service Completion'), findsOneWidget);
 
       // SAFETY: Booking is NOT marked as paid or completed
       final booking = BookingRepository.getBookingById('NF-88241');
@@ -152,30 +156,34 @@ void main() {
       expect(booking.status, equals(BookingStatus.inProgress));
     });
 
-    testWidgets('Download Bill shows simulation feedback without creating a file',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
-      tester.view.devicePixelRatio = 2.5;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      await tester.pumpWidget(buildTestBillApp());
+    testWidgets('Download exports the paid demo bill for the displayed booking', (tester) async {
+      final paid = testBooking.copyWith(
+        status: BookingStatus.completed,
+        selectedPaymentMethod: 'Online Payment',
+        paymentStatus: 'Paid (Simulated)',
+        billReference: '#DEMO-TEST-INVOICE',
+      );
+      BookingRepository.updateBooking(paid);
+      String? filename;
+      String? bill;
+      await tester.pumpWidget(buildTestBillApp(
+        initialBooking: paid,
+        saveBill: (name, content) async {
+          filename = name;
+          bill = content;
+          return name;
+        },
+      ));
+      final download = find.byKey(const ValueKey('download_bill_button'));
+      await tester.ensureVisible(download);
+      await tester.tap(download);
       await tester.pumpAndSettle();
-
-      // Tap Download Bill
-      await tester.ensureVisible(find.byKey(const ValueKey('download_bill_button')));
-      await tester.tap(find.byKey(const ValueKey('download_bill_button')));
-      await tester.pump(const Duration(milliseconds: 100));
-
-      // Complete simulated download delay
-      await tester.pump(const Duration(milliseconds: 700));
-      await tester.pumpAndSettle();
-
-      // Download simulation notice shown
-      expect(find.text('Download is simulated; no file was created'),
-          findsOneWidget);
+      expect(filename, 'NearFix-NF-88241-demo.txt');
+      expect(bill, contains('#DEMO-TEST-INVOICE'));
+      expect(bill, contains('Ravi AC Service'));
+      expect(bill, contains('LKR 4,800'));
+      expect(bill, contains('Paid (Demo)'));
+      expect(bill, contains('No real money was charged.'));
     });
 
     testWidgets('Renders dynamic Online Payment Bill with Paid (Demo) and simulated amount',
@@ -188,6 +196,7 @@ void main() {
       });
 
       final onlinePaidBooking = testBooking.copyWith(
+        status: BookingStatus.completed,
         paymentStatus: 'Paid (Simulated)',
         selectedPaymentMethod: 'Credit / Debit Card (Demo)',
       );
@@ -197,7 +206,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Reference banner for online payment
-      expect(find.text('Demo payment successful'), findsOneWidget);
+      expect(find.text('Payment Successful (Demo)'), findsOneWidget);
       expect(find.textContaining('No real money was charged.'), findsOneWidget);
 
       // Header and Strip Badges
@@ -209,15 +218,10 @@ void main() {
       expect(find.text('To be settled in cash'), findsNothing);
 
       // Method strip
-      expect(find.text('Payment Method: Credit / Debit Card (Demo)'), findsOneWidget);
+      expect(find.text('Payment Method: Online Payment'), findsOneWidget);
 
-      // Proceed to Service Completion with Online Payment
-      await tester.tap(find.byKey(const ValueKey('proceed_to_completion_button')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Service Completion'), findsOneWidget);
-      expect(find.text('Credit / Debit Card (Demo)'), findsWidgets);
-      expect(find.text('Paid (Demo)'), findsWidgets);
+      expect(find.byKey(const ValueKey('proceed_to_completion_button')),
+          findsNothing);
     });
 
     testWidgets('Proceed to Service Completion opens Screen 12 preserving booking data and pending status',
@@ -239,11 +243,11 @@ void main() {
       // Screen 12 (Service Completion) is now open
       expect(find.text('Service Completion'), findsOneWidget);
       expect(find.byKey(const ValueKey('completion_booking_card')), findsOneWidget);
-      expect(find.text('#88241'), findsOneWidget);
+      expect(find.text('#NF-88241'), findsOneWidget);
       expect(find.text('Ravi AC Service'), findsOneWidget);
-      expect(find.text('AC Repair • AC Gas Refill'), findsOneWidget);
+      expect(find.text('AC Repair / AC Gas Refill'), findsOneWidget);
       expect(find.text('Cash Payment'), findsWidgets);
-      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Unpaid'), findsWidgets);
 
       // Confirm payment is STILL pending and not automatically completed
       final booking = BookingRepository.getBookingById('NF-88241');

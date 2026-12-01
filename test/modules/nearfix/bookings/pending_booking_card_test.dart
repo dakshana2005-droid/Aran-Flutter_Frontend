@@ -34,7 +34,6 @@ void main() {
       status: BookingStatus.pendingConfirmation,
       requestStatus: BookingRequestStatus.pendingAcceptance,
       createdAt: DateTime.now(),
-      requestExpiryTimestamp: DateTime.now().add(const Duration(hours: 24)),
       estimatedTotal: 3180,
       isQuoteApproved: false,
       isWorkFinished: false,
@@ -140,7 +139,7 @@ void main() {
       expect(find.text('Subject to final quotation'), findsOneWidget);
       expect(find.text('LKR 3,180'), findsOneWidget);
 
-      // 4. Req: Preserve the 24-hour countdown widget in the card
+      // 4. Req: Preserve the response countdown widget in the card
       expect(find.byType(BookingCountdownWidget), findsWidgets);
 
       // 5. Req: Preserve Details dropdown and toggle expansion

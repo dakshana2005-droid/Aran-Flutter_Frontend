@@ -301,13 +301,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
   // ======================================
 
   Widget _buildMyRequestsContent(BuildContext context) {
-    return MyRequestsScreen(
-      onBack: () {
-        setState(() {
-          _currentIndex = 0;
-        });
-      },
-    );
+    return const MyRequestsScreen();
   }
 
   // ======================================

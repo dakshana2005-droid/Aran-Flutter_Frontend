@@ -57,6 +57,56 @@ class ProviderServiceCatalog {
     ),
   ];
 
+  /// Nine primary specialization categories for ARAN Service Provider registration,
+  /// aligned with NearFix Customer service categories in ChooseServiceScreen.
+  static const List<ProviderServiceOption> specializationOptions = [
+    ProviderServiceOption(
+      id: 'electrical',
+      title: 'Electrical',
+      nearfixCategory: 'Electrical',
+    ),
+    ProviderServiceOption(
+      id: 'plumbing',
+      title: 'Plumbing',
+      nearfixCategory: 'Plumbing',
+    ),
+    ProviderServiceOption(
+      id: 'vehicle_service',
+      title: 'Vehicle Service',
+      nearfixCategory: 'Vehicle Service',
+    ),
+    ProviderServiceOption(
+      id: 'ac_repair',
+      title: 'AC Repair',
+      nearfixCategory: 'AC Repair',
+    ),
+    ProviderServiceOption(
+      id: 'painting',
+      title: 'Painting',
+      nearfixCategory: 'Painting',
+    ),
+    ProviderServiceOption(
+      id: 'appliance_repair',
+      title: 'Appliance Repair',
+      nearfixCategory: 'Appliance Repair',
+    ),
+    ProviderServiceOption(
+      id: 'cleaning_service',
+      title: 'Cleaning Service',
+      nearfixCategory: 'Cleaning Service',
+    ),
+    ProviderServiceOption(
+      id: 'pest_control',
+      title: 'Pest Control',
+      nearfixCategory: 'Pest Control',
+    ),
+    ProviderServiceOption(
+      id: 'locksmith',
+      title: 'Locksmith',
+      nearfixCategory: 'Locksmith',
+    ),
+  ];
+
   static const List<String> experienceRanges = [
     'Less than 1 year',
     '1–2 years',

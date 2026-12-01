@@ -3,7 +3,7 @@ import 'package:qr/qr.dart';
 
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../../home/models/rescue_user_profile_model.dart';
-import '../../home/repositories/rescue_profile_repository.dart';
+import '../repositories/rescue_profile_repository.dart';
 import '../../sos/models/rescue_request_model.dart';
 import '../../sos/repositories/rescue_request_repository.dart';
 import '../../sos/screens/request_help_screen.dart';
@@ -23,10 +23,16 @@ import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 /// - Full trilingual localization support (English, Tamil, Sinhala).
 class MyRequestsScreen extends StatefulWidget {
   final VoidCallback? onBack;
+  final RescueRequestRepository? requestsRepository;
+  final RescueProfileRepository? profileRepository;
+  final String? initialSelectedRequestId;
 
   const MyRequestsScreen({
     super.key,
     this.onBack,
+    this.requestsRepository,
+    this.profileRepository,
+    this.initialSelectedRequestId,
   });
 
   @override
@@ -34,33 +40,58 @@ class MyRequestsScreen extends StatefulWidget {
 }
 
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
-  int _selectedRequestIndex = 0;
+  late final RescueRequestRepository _requestsRepo;
+  late final RescueProfileRepository _profileRepo;
+  String? _selectedRequestId;
+
+  @override
+  void initState() {
+    super.initState();
+    _requestsRepo = widget.requestsRepository ?? RescueRequestRepository.instance;
+    _profileRepo = widget.profileRepository ?? RescueProfileRepository.instance;
+    _selectedRequestId = widget.initialSelectedRequestId;
+  }
+
+  RescueRequestModel? _resolveSelectedRequest(List<RescueRequestModel> requests) {
+    if (requests.isEmpty) return null;
+    for (final request in requests) {
+      if (request.displayRequestId == _selectedRequestId ||
+          request.localReferenceId == _selectedRequestId) {
+        return request;
+      }
+    }
+    return requests.first;
+  }
+
+  Future<void> _loadRequests() async {
+    if (!mounted) return;
+    setState(() {
+      _selectedRequestId = _resolveSelectedRequest(_requestsRepo.requests)?.displayRequestId;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<RescueUserProfileModel>(
-      valueListenable: RescueProfileRepository.instance.profileNotifier,
+      valueListenable: _profileRepo.profileNotifier,
       builder: (context, profile, _) {
         final l10n = RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
         return ValueListenableBuilder<List<RescueRequestModel>>(
-          valueListenable: RescueRequestRepository.instance.requestsNotifier,
+          valueListenable: _requestsRepo.requestsNotifier,
           builder: (context, requests, _) {
-            if (_selectedRequestIndex >= requests.length && requests.isNotEmpty) {
-              _selectedRequestIndex = 0;
-            }
-
-            final selectedRequest = requests.isNotEmpty
-                ? requests[_selectedRequestIndex]
-                : null;
+            final selectedRequest = _resolveSelectedRequest(requests);
 
             return Scaffold(
               backgroundColor: RescueLinkColors.background,
               body: SafeArea(
                 top: true,
                 bottom: false,
-                child: SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
+                child: RefreshIndicator(
+                  color: RescueLinkColors.darkTeal,
+                  onRefresh: _loadRequests,
+                  child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -72,7 +103,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                       if (requests.isEmpty)
                         _buildEmptyState(context, l10n)
                       else ...[
-                        _buildRequestSelector(requests),
+                        _buildRequestSelector(requests, selectedRequest),
                         const SizedBox(height: 16),
                         if (selectedRequest != null) ...[
                           _buildRequestInfoCard(selectedRequest, l10n),
@@ -83,6 +114,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                       ],
                     ],
                   ),
+                ),
                 ),
               ),
             );
@@ -190,14 +222,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   // REQUEST ID CHIPS SELECTOR
   // ==========================================================================
 
-  Widget _buildRequestSelector(List<RescueRequestModel> requests) {
+  Widget _buildRequestSelector(List<RescueRequestModel> requests, RescueRequestModel? selectedRequest) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       child: Row(
         children: List.generate(requests.length, (index) {
           final req = requests[index];
-          final isSelected = _selectedRequestIndex == index;
+          final isSelected = req.displayRequestId == selectedRequest?.displayRequestId;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
@@ -208,7 +240,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               onSelected: (selected) {
                 if (selected) {
                   setState(() {
-                    _selectedRequestIndex = index;
+                    _selectedRequestId = req.displayRequestId;
                   });
                 }
               },
@@ -416,8 +448,14 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     final Color textColor;
     final IconData icon;
 
-    if (isReceived) {
-      statusText = l10n.statusSubmitted;
+    if (request.isSending) {
+      statusText = l10n.statusSending;
+      bgColor = const Color(0xFFFFF4E5);
+      borderColor = const Color(0xFFFFCC80);
+      textColor = const Color(0xFFB76E00);
+      icon = Icons.access_time_rounded;
+    } else if (isReceived) {
+      statusText = l10n.statusReceived;
       bgColor = const Color(0xFFD5F3EE);
       borderColor = const Color(0xFF80CBC4);
       textColor = const Color(0xFF007B82);
