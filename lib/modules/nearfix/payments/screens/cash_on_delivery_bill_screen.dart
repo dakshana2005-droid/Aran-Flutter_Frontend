@@ -1,3 +1,4 @@
+import '../../feedback/screens/booking_review_screens.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -64,7 +65,9 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     }
     _booking = booking;
     BookingRepository.repositoryRevision.addListener(_refreshBooking);
-    final isPreview = !_booking.isWorkFinished && !_isOnlinePaid;
+    final isPreview = _booking.customerLifecycle != null
+        ? !_booking.isFinalAmountConfirmed || _booking.selectedPaymentMethod == null
+        : !_booking.isWorkFinished && !_isOnlinePaid;
     if (!_booking.hasSavedBill && !isPreview) {
       final updated = _booking.copyWith(
         hasSavedBill: true,
@@ -128,13 +131,14 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
   bool get _isCompleted => _booking.status == BookingStatus.completed;
 
   bool get _isCompletionEligible =>
-      _booking.canConfirmCustomerCompletion;
+      _booking.customerLifecycle == null
+          ? _booking.canConfirmCustomerCompletion
+          : _isCompleted && _booking.hasActualPayment;
 
   bool get _isOnlinePaid =>
       _booking.isSimulated && _booking.hasActualPayment && _booking.usesOnlinePayment;
 
-  String get _displayPaymentMethod =>
-      _booking.usesOnlinePayment ? 'Online Payment' : 'Cash Payment';
+  String get _displayPaymentMethod => _bookingPaymentMethod(_booking);
 
   String get _displayPaymentStatus => _booking.displayPaymentStatus;
 
@@ -148,26 +152,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     decimalDigits: amount % 1 == 0 ? 0 : 2,
   ).format(amount);
 
-  String _formatDate(DateTime date) {
-    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final weekday = weekdays[date.weekday - 1];
-    final month = months[date.month - 1];
-    return '$weekday, ${date.day} $month ${date.year}';
-  }
+  String _formatDate(DateTime date) => _formatBookingBillDate(date);
 
   void _onBackTapped() {
     if (context.canPop()) {
@@ -197,65 +182,25 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     }
   }
 
-  Map<String, num> get _billItems {
-    final approved = _booking.approvedBillItems;
-    if (_booking.isQuoteApproved && approved != null && approved.isNotEmpty) {
-      return approved;
-    }
-    final labor = _booking.serviceCharge;
-    final transport = _booking.transportFee;
-    final other = _approvedAmount - (labor ?? 0) - (transport ?? 0);
-    return {
-      if (labor != null && labor > 0) 'Service / Labour Charge': labor,
-      if (transport != null && transport > 0) 'Transport Fee': transport,
-      if (other > 0) 'Service Charge': other,
-    };
-  }
+  Map<String, num> get _billItems => _bookingBillItems(_booking);
 
   Future<void> _onDownloadBillTapped() async {
     if (_isDownloading) return;
     setState(() => _isDownloading = true);
-    final booking = _booking;
-    final label = context.customerLabel;
-    final invoice = _billReference;
-    final lines = [
-      'NearFix - ${label('Booking Bill')}',
-      invoice,
-      '${label('Booking ID')}: ${booking.id}',
-      if (booking.customerName case final name?) '${label('Customer')}: $name',
-      ?booking.customerPhone,
-      booking.providerName,
-      booking.serviceNames.join(', '),
-      _formatDate(booking.scheduledDate),
-      booking.timeSlot,
-      booking.location,
-      for (final entry in _billItems.entries)
-        '${label(entry.key)}: LKR ${_formatCurrency(entry.value)}',
-      '${label('Total Amount')}: LKR ${_formatCurrency(_approvedAmount)}',
-      '${label('Payment Method')}: ${label(_displayPaymentMethod)}',
-      '${label('Payment Status')}: ${label(_displayPaymentStatus)}',
-      if (_isOnlinePaid)
-        label('Your simulated payment is complete. No real money was charged.'),
-    ];
-    final filename = 'NearFix-${booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-')}-demo.txt';
-    String? location;
-    try {
-      location = await widget.saveBill(filename, lines.join('\n'));
-    } catch (_) {
-      // Report the platform error without claiming an export was created.
-    }
-    if (!mounted) return;
-    setState(() => _isDownloading = false);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: location == null
-          ? const NearFixCustomerText('Could not download the bill.')
-          : Text('${context.customerLabel('Bill saved')}: $location'),
-    ));
+    await downloadCustomerBookingBill(context, _booking, saveBill: widget.saveBill);
+    if (mounted) setState(() => _isDownloading = false);
   }
 
   void _onProceedToCompletionTapped() {
     final booking = BookingRepository.getBookingById(_booking.id);
-    if (booking == null || !booking.canConfirmCustomerCompletion) return;
+    if (booking == null) return;
+    if (booking.customerLifecycle != null) {
+      if (booking.status == BookingStatus.completed && booking.hasActualPayment) {
+        openCompletedBooking(context, booking.id);
+      }
+      return;
+    }
+    if (!booking.canConfirmCustomerCompletion) return;
     if (GoRouter.maybeOf(context) != null) {
       context.push(
         '/nearfix/bookings/completion?id=${Uri.encodeComponent(booking.id)}',
@@ -980,7 +925,9 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: NearFixCustomerText(
-              _booking.isCustomerConfirmationPending && _booking.usesOnlinePayment
+              _booking.customerLifecycle != null
+                  ? 'Awaiting cash receipt confirmation (Demo)'
+                  : _booking.isCustomerConfirmationPending && _booking.usesOnlinePayment
                   ? 'Confirm your demo payment before confirming completion.'
                   : 'Service completion is locked until the quote is approved and work is marked finished.',
               key: const ValueKey('completion_disabled_explanation'),
@@ -1018,7 +965,9 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                 ),
                 child: Center(
                   child: NearFixCustomerText(
-                    _isCompleted ? 'Service Completed' : 'Service Completion',
+                    _booking.customerLifecycle != null
+                        ? 'Continue'
+                        : _isCompleted ? 'Service Completed' : 'Service Completion',
                     style: TextStyle(
                       color: enabled ? Colors.white : const Color(0xFF64748B),
                       fontWeight: FontWeight.w700,
@@ -1049,3 +998,90 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     );
   }
 }
+
+Map<String, num> _bookingBillItems(BookingModel booking) {
+    final approved = booking.approvedBillItems;
+    if (booking.isQuoteApproved && approved != null && approved.isNotEmpty) {
+      return approved;
+    }
+    final labor = booking.serviceCharge;
+    final transport = booking.transportFee;
+    final other = booking.effectiveAmount - (labor ?? 0) - (transport ?? 0);
+    return {
+      if (labor != null && labor > 0) 'Service / Labour Charge': labor,
+      if (transport != null && transport > 0) 'Transport Fee': transport,
+      if (other > 0) 'Service Charge': other,
+    };
+  }
+
+String _bookingPaymentMethod(BookingModel booking) =>
+      booking.customerLifecycle != null && booking.selectedPaymentMethod == null
+          ? 'Not Selected'
+          : booking.usesOnlinePayment ? 'Online Payment' : 'Cash Payment';
+
+String _formatBookingBillDate(DateTime date) {
+    const weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final weekday = weekdays[date.weekday - 1];
+    final month = months[date.month - 1];
+    return '$weekday, ${date.day} $month ${date.year}';
+  }
+
+Future<void> downloadCustomerBookingBill(
+  BuildContext context,
+  BookingModel booking, {
+  Future<String> Function(String filename, String content) saveBill = downloadBill,
+}) async {
+  String format(num amount) => NumberFormat.decimalPatternDigits(
+    locale: 'en',
+    decimalDigits: amount % 1 == 0 ? 0 : 2,
+  ).format(amount);
+    final label = context.customerLabel;
+    final invoice = booking.billReference ??
+        '#INV-${booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}';
+    final lines = [
+      'NearFix - ${label('Booking Bill')}',
+      invoice,
+      '${label('Booking ID')}: ${booking.id}',
+      if (booking.customerName case final name?) '${label('Customer')}: $name',
+      ?booking.customerPhone,
+      booking.providerName,
+      booking.serviceNames.join(', '),
+      _formatBookingBillDate(booking.scheduledDate),
+      booking.timeSlot,
+      booking.location,
+      for (final entry in _bookingBillItems(booking).entries)
+        '${label(entry.key)}: LKR ${format(entry.value)}',
+      '${label('Total Amount')}: LKR ${format(booking.effectiveAmount)}',
+      '${label('Payment Method')}: ${label(_bookingPaymentMethod(booking))}',
+      '${label('Payment Status')}: ${label(booking.displayPaymentStatus)}',
+      if (booking.isSimulated && booking.hasActualPayment && booking.usesOnlinePayment)
+        label('Your simulated payment is complete. No real money was charged.'),
+    ];
+    final filename = 'NearFix-${booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '-')}-demo.txt';
+    String? location;
+    try {
+      location = await saveBill(filename, lines.join('\n'));
+    } catch (_) {
+      // Report the platform error without claiming an export was created.
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: location == null
+          ? const NearFixCustomerText('Could not download the bill.')
+          : Text('${context.customerLabel('Bill saved')}: $location'),
+    ));
+  }

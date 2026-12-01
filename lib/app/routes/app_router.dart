@@ -1,3 +1,5 @@
+import '../../modules/nearfix/provider_application/provider_application_screen.dart';
+import '../../modules/nearfix/bookings/screens/customer_booking_workflow_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -344,6 +346,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
       ),
       GoRoute(
+        path: providerApplicationPath,
+        builder: (context, state) => ProviderApplicationScreen(
+          applicationId: state.uri.queryParameters['id'],
+        ),
+      ),
+      GoRoute(
         path: '/nearfix/home',
         builder: (context, state) => const NearfixHomeScreen(),
       ),
@@ -657,6 +665,13 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
       ),
       GoRoute(
+        path: '/nearfix/bookings/workflow',
+        builder: (context, state) => CustomerBookingWorkflowScreen(
+          bookingId: state.uri.queryParameters['id'] ?? '',
+          stage: state.uri.queryParameters['stage'] ?? 'track',
+        ),
+      ),
+      GoRoute(
         path: '/nearfix/bookings/summary',
         builder: (context, state) {
           BookingModel? booking;
@@ -741,7 +756,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             booking = BookingRepository.getBookingById(bookingId);
           }
 
-          return OnlinePaymentScreen(booking: booking, bookingId: bookingId);
+          return OnlinePaymentScreen(
+            booking: booking,
+            bookingId: bookingId,
+            cancellationMode: state.uri.queryParameters['mode'] == 'cancellation',
+          );
         },
       ),
       GoRoute(
@@ -870,7 +889,10 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           if (tabStr == 'pending') tab = BookingFilterTab.pending;
           if (tabStr == 'completed') tab = BookingFilterTab.completed;
           if (tabStr == 'cancelled') tab = BookingFilterTab.cancelled;
-          return MyBookingsScreen(initialTab: tab);
+          return MyBookingsScreen(
+            initialTab: tab,
+            highlightBookingId: state.uri.queryParameters['highlight'],
+          );
         },
       ),
       GoRoute(

@@ -1,3 +1,4 @@
+import 'package:aran/modules/nearfix/bookings/repositories/customer_booking_workflow.dart';
 import 'package:flutter/material.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -332,7 +333,7 @@ void main() {
     // "Service Scheduled", and does not expire after the deadline
     // -------------------------------------------------------------------------
     testWidgets(
-        '9, 10, 11: Provider acceptance shows Popup 2, status becomes Service Scheduled in Pending tab, does not expire',
+        '9, 10, 11: Provider acceptance shows Popup 2, moves the booking to Active, does not expire',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -384,25 +385,25 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('view_booking_summary_button')));
       await settleWidget(tester);
 
-      // Req 10: Booking remains in Pending tab with status "Service Scheduled" (NOT active yet!)
+      // Req 10: Provider acceptance moves the booking to Active.
       final updated = BookingRepository.getBookingById(booking.id)!;
       expect(updated.status, BookingStatus.confirmed);
       expect(updated.requestStatus, BookingRequestStatus.accepted);
-      expect(updated.isScheduled, isTrue);
+      expect(updated.isScheduled, isFalse);
       expect(updated.paymentStatus, booking.paymentStatus);
       expect(updated.hasActualPayment, isFalse);
       expect(updated.hasSavedBill, isFalse);
       expect(updated.billReference, isNull);
-      expect(updated.progressTitle, 'Provider Confirmed');
+      expect(updated.progressTitle, startsWith('Provider Accepted'));
       expect(updated.remainingResponseTime(), Duration.zero);
       expect(updated.responseTimeProgressFraction(), 0);
 
-      // Verify it does NOT appear in Active tab
+      // Verify that it appears only in Active.
       final activeList = BookingRepository.getBookingsForTab(BookingFilterTab.active);
-      expect(activeList.any((b) => b.id == booking.id), isFalse);
+      expect(activeList.any((b) => b.id == booking.id), isTrue);
 
       final pendingList = BookingRepository.getBookingsForTab(BookingFilterTab.pending);
-      expect(pendingList.any((b) => b.id == booking.id), isTrue);
+      expect(pendingList.any((b) => b.id == booking.id), isFalse);
 
       // Req 11: Advance clock by 3 days (well past the response deadline) and check expiry
       BookingClock.setCustomTime(fixedBase.add(const Duration(days: 3)));
@@ -564,10 +565,7 @@ void main() {
       expect(booking.isAwaitingAcceptance, isTrue);
 
       // Cancel booking
-      final cancelResult = BookingRepository.cancelBooking(
-        booking.id,
-        reason: 'Customer changed their mind',
-      );
+      final cancelResult = CustomerBookingWorkflow.cancelFree(booking.id);
       expect(cancelResult, isTrue);
 
       final cancelledBooking = BookingRepository.getBookingById(booking.id)!;

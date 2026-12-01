@@ -1,3 +1,4 @@
+import 'customer_booking_lifecycle.dart';
 import '../../feedback/models/booking_review.dart';
 import '../utils/booking_schedule_utils.dart';
 
@@ -103,6 +104,7 @@ class BookingModel {
     this.isLocationAuthorized = true,
     this.completionDateTime,
     this.demoPaymentConfirmedAt,
+    this.customerLifecycle,
     this.customerCompletionNotes,
     this.customerReview,
     this.approvedBillItems,
@@ -180,6 +182,7 @@ class BookingModel {
   final bool isLocationAuthorized;
   final DateTime? completionDateTime;
   final DateTime? demoPaymentConfirmedAt;
+  final CustomerBookingLifecycle? customerLifecycle;
   final String? customerCompletionNotes;
   final BookingReview? customerReview;
   final Map<String, num>? approvedBillItems;
@@ -207,16 +210,18 @@ class BookingModel {
       effectiveAcceptanceTimestamp?.add(const Duration(hours: 2));
 
   bool get isCancellationPending =>
-      cancellationPendingType != CancellationPendingType.none;
+      cancellationPendingType != CancellationPendingType.none ||
+      customerLifecycle?.cancellationPending == true;
 
   bool get isAwaitingArrivalConfirmation =>
       status == BookingStatus.confirmed &&
-      arrivalConfirmationStatus == ArrivalConfirmationStatus.awaitingCustomer;
+      (customerLifecycle?.awaitingStart ??
+          (arrivalConfirmationStatus == ArrivalConfirmationStatus.awaitingCustomer));
 
   bool get isAwaitingCompletionConfirmation =>
       status == BookingStatus.inProgress &&
-      completionConfirmationStatus ==
-          CompletionConfirmationStatus.awaitingCustomer;
+      (customerLifecycle?.awaitingCompletion ??
+          (completionConfirmationStatus == CompletionConfirmationStatus.awaitingCustomer));
 
   /// True only while the booking is confirmed (not started), not awaiting
   /// cancellation/arrival confirmation, and strictly before the 2-hour deadline.
@@ -246,13 +251,14 @@ class BookingModel {
       status == BookingStatus.confirmed &&
       isQuoteApproved &&
       !isCancellationPending &&
-      arrivalConfirmationStatus != ArrivalConfirmationStatus.awaitingCustomer;
+      !isAwaitingArrivalConfirmation &&
+      customerLifecycle?.arrivalConfirmedAt == null;
 
   bool get canRequestCompletion =>
       status == BookingStatus.inProgress &&
       !isCancellationPending &&
-      completionConfirmationStatus !=
-          CompletionConfirmationStatus.awaitingCustomer;
+      !isAwaitingCompletionConfirmation &&
+      (customerLifecycle == null || !isWorkFinished);
 
   BookingPaymentState get paymentState {
     final value = paymentStatus.trim().toLowerCase();
@@ -315,10 +321,14 @@ class BookingModel {
   }
 
   bool get isFinalAmountConfirmed =>
-      status == BookingStatus.completed && isWorkFinished && isQuoteApproved;
+      (status == BookingStatus.completed || customerLifecycle?.completionConfirmedAt != null) &&
+      isWorkFinished && isQuoteApproved;
 
   bool get isCustomerConfirmationPending =>
-      isActive && isWorkFinished && isQuoteApproved;
+      isActive && isWorkFinished && isQuoteApproved &&
+      (customerLifecycle == null ||
+          (customerLifecycle!.awaitingCompletion &&
+              !isCancellationPending));
 
   bool get usesOnlinePayment {
     final method = selectedPaymentMethod?.toLowerCase() ?? '';
@@ -328,7 +338,8 @@ class BookingModel {
   }
 
   bool get canConfirmCustomerCompletion =>
-      isCustomerConfirmationPending && (!usesOnlinePayment || hasActualPayment);
+      isCustomerConfirmationPending &&
+      (customerLifecycle != null || !usesOnlinePayment || hasActualPayment);
 
   /// Primary outcome title for cancelled, declined, or expired requests.
   String get outcomeTitle {
@@ -361,6 +372,18 @@ class BookingModel {
   /// - Provider Confirmed
   String get progressTitle {
     if (status == BookingStatus.completed) return 'Completed';
+    final lifecycle = customerLifecycle;
+    if (lifecycle != null) {
+      if (lifecycle.cancellationPending) return 'Cancellation Under Review';
+      if (lifecycle.completionConfirmedAt != null) {
+        return selectedPaymentMethod == 'Cash Payment'
+            ? 'Awaiting cash receipt confirmation (Demo)'
+            : 'Customer Confirmed Completion';
+      }
+      if (isAwaitingAcceptance) return 'Awaiting Provider Acceptance';
+      if (isCustomerConfirmationPending) return 'Awaiting Completion Confirmation';
+      return serviceProgress ?? 'Provider Accepted – Awaiting Provider Arrival';
+    }
     if (isCustomerConfirmationPending) return 'Awaiting Completion Confirmation';
     if (status != BookingStatus.inProgress) return 'Provider Confirmed';
     final progress = serviceProgress?.trim();
@@ -421,7 +444,8 @@ class BookingModel {
   /// Returns true if booking has been accepted and scheduled for service
   /// (before work starts).
   bool get isScheduled =>
-      status == BookingStatus.confirmed && !isWorkFinished;
+      status == BookingStatus.confirmed && !isWorkFinished &&
+      customerLifecycle == null;
 
   bool get isPending =>
       status == BookingStatus.pendingConfirmation || isScheduled;
@@ -429,7 +453,8 @@ class BookingModel {
   bool get isActive =>
       !isCancelledDeclinedOrExpired &&
       (status == BookingStatus.inProgress ||
-          (status == BookingStatus.confirmed && isWorkFinished));
+          (status == BookingStatus.confirmed &&
+              (isWorkFinished || customerLifecycle != null)));
 
   static const workflowDemoIdPrefix = 'NF-DEMO-WORKFLOW-';
 
@@ -478,7 +503,9 @@ class BookingModel {
   bool get isOnlinePaymentEligible =>
       isSimulated &&
       isProviderAccepted &&
-      (isFinalAmountConfirmed || isCustomerConfirmationPending) &&
+      (customerLifecycle == null
+          ? (isFinalAmountConfirmed || isCustomerConfirmationPending)
+          : (isFinalAmountConfirmed && !isCancellationPending)) &&
       effectiveAmount.isFinite &&
       effectiveAmount > 0 &&
       paymentState != BookingPaymentState.paid &&
@@ -577,6 +604,7 @@ class BookingModel {
     bool? isLocationAuthorized,
     DateTime? completionDateTime,
     DateTime? demoPaymentConfirmedAt,
+    CustomerBookingLifecycle? customerLifecycle,
     String? customerCompletionNotes,
     BookingReview? customerReview,
     bool clearCustomerReview = false,
@@ -654,6 +682,7 @@ class BookingModel {
       isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
       completionDateTime: completionDateTime ?? this.completionDateTime,
       demoPaymentConfirmedAt: demoPaymentConfirmedAt ?? this.demoPaymentConfirmedAt,
+      customerLifecycle: customerLifecycle ?? this.customerLifecycle,
       customerCompletionNotes:
           customerCompletionNotes ?? this.customerCompletionNotes,
       customerReview: clearCustomerReview
@@ -734,6 +763,8 @@ class BookingModel {
       'isLocationAuthorized': isLocationAuthorized,
       'completionDateTime': completionDateTime?.toIso8601String(),
       'demoPaymentConfirmedAt': demoPaymentConfirmedAt?.toIso8601String(),
+      if (customerLifecycle != null)
+        'customerLifecycle': customerLifecycle!.toJson(),
       'customerCompletionNotes': customerCompletionNotes,
       'customerReview': customerReview?.toJson(),
       'approvedBillItems': approvedBillItems,
@@ -848,6 +879,9 @@ class BookingModel {
           : null,
       demoPaymentConfirmedAt:
           DateTime.tryParse(json['demoPaymentConfirmedAt']?.toString() ?? ''),
+      customerLifecycle: json['customerLifecycle'] is Map<String, dynamic>
+          ? CustomerBookingLifecycle.fromJson(json['customerLifecycle'] as Map<String, dynamic>)
+          : null,
       customerCompletionNotes: json['customerCompletionNotes'] as String?,
       customerReview: json['customerReview'] is Map<String, dynamic>
           ? BookingReview.fromJson(json['customerReview'] as Map<String, dynamic>)

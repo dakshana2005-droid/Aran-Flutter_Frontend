@@ -1,3 +1,5 @@
+import '../models/customer_booking_lifecycle.dart';
+import 'customer_booking_workflow.dart';
 import '../../feedback/models/booking_review.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -54,6 +56,26 @@ class BookingResponseEvent {
   const BookingResponseEvent(this.booking, this.type);
 }
 
+enum CustomerProviderEventType {
+  cancellationConfirmed,
+  arrivalConfirmed,
+  startRejected,
+  quotationApproved,
+  quotationRejected,
+  completionConfirmed,
+  completionRejected,
+}
+
+/// Local outgoing event for an integration to deliver to the assigned provider.
+typedef CustomerProviderEvent = ({
+  String id,
+  String bookingId,
+  String providerId,
+  CustomerProviderEventType type,
+  DateTime timestamp,
+  String? reason,
+});
+
 /// Repository managing customer booking requests and demo submissions with
 /// local demo persistence scoped to the customer.
 class BookingRepository {
@@ -107,6 +129,73 @@ class BookingRepository {
   /// Stream of provider response events.
   static Stream<BookingResponseEvent> get responseStream =>
       _responseStreamController.stream;
+
+  static final _customerProviderEvents =
+      StreamController<CustomerProviderEvent>.broadcast();
+
+  static Stream<CustomerProviderEvent> get customerProviderEvents =>
+      _customerProviderEvents.stream;
+
+  static void publishCustomerProviderEvent(
+    BookingModel booking, CustomerProviderEventType type, DateTime timestamp, {
+    String? reason,
+  }) {
+    _customerProviderEvents.add((
+      id: '${booking.id}:${type.name}:${timestamp.toIso8601String()}',
+      bookingId: booking.id,
+      providerId: booking.providerId,
+      type: type,
+      timestamp: timestamp,
+      reason: reason,
+    ));
+    final title = switch (type) {
+      CustomerProviderEventType.cancellationConfirmed => 'Booking Cancelled',
+      CustomerProviderEventType.arrivalConfirmed => 'Customer Confirmed Arrival',
+      CustomerProviderEventType.startRejected => 'Customer Has Not Confirmed Arrival',
+      CustomerProviderEventType.quotationApproved => 'Quotation Approved',
+      CustomerProviderEventType.quotationRejected => 'Quotation Rejected',
+      CustomerProviderEventType.completionConfirmed => 'Service Completion Confirmed',
+      CustomerProviderEventType.completionRejected => 'Service Completion Not Confirmed',
+    };
+    if (type != CustomerProviderEventType.quotationApproved &&
+        type != CustomerProviderEventType.quotationRejected) {
+      ProviderNotificationStore.recordBookingLifecycleNotification(
+        id: '${booking.id}:${type.name}:${timestamp.toIso8601String()}',
+        title: title,
+        sender: booking.customerName ?? 'Customer',
+        message: reason ?? '$title (#${booking.id}).',
+        category: ProviderNotificationCategory.bookings,
+        providerId: booking.providerId,
+        timestamp: timestamp,
+        bookingId: booking.id,
+      );
+    }
+
+  }
+
+  static void initializeCustomerWorkflowEvents() {
+    DemoQuoteStore.canReviseCustomerQuote = (existing, draft) {
+      final booking = getBookingById(draft.requestId);
+      return booking?.customerLifecycle != null &&
+          booking!.status == BookingStatus.confirmed &&
+          !booking.customerLifecycle!.cancellationPending &&
+          !booking.isQuoteApproved && booking.providerId == draft.providerId &&
+          draft.savedAt.isAfter(existing.savedAt);
+    };
+    DemoQuoteStore.onSubmitted = (draft) {
+      final booking = getBookingById(draft.requestId);
+      final lifecycle = booking?.customerLifecycle;
+      if (booking == null || lifecycle == null || !booking.isActive ||
+          lifecycle.cancellationPending || booking.isQuoteApproved ||
+          draft.providerId != booking.providerId ||
+          draft.quoteStatus != DemoQuoteStatus.awaitingApproval) {
+        return;
+      }
+      updateBooking(booking.copyWith(customerLifecycle: lifecycle.withChanges({
+        'quotation': draft.toCustomerJson(),
+      })));
+    };
+  }
 
   /// Notifier triggered when bookings are created, confirmed, updated, or reset.
   static final ValueNotifier<int> bookingsNotifier = ValueNotifier<int>(0);
@@ -172,19 +261,21 @@ class BookingRepository {
       }
     }
 
-    final existingIds = {
-      for (final booking in _bookings)
-        if (!staleFixtures.contains(booking)) booking.id.toUpperCase(),
-      ...archive.keys.map((id) => id.toUpperCase()),
-    };
+    final previousIds = [
+      ..._bookings.map((booking) => booking.id),
+      ...archive.keys,
+    ];
     final now = BookingClock.now();
     final demos = <BookingModel>[];
     for (final scenario in ['PROGRESS', 'CASH', 'ONLINE']) {
       final workFinished = scenario != 'PROGRESS';
       final scenarioId = '${BookingModel.workflowDemoIdPrefix}$scenario';
       var generation = 1;
-      while (existingIds.contains('$scenarioId-$generation')) {
-        generation++;
+      for (final previousId in previousIds) {
+        final id = previousId.toUpperCase();
+        if (!id.startsWith('$scenarioId-')) continue;
+        final previous = int.tryParse(id.substring(scenarioId.length + 1));
+        if (previous != null && previous >= generation) generation = previous + 1;
       }
       demos.add(
         BookingModel(
@@ -204,10 +295,17 @@ class BookingRepository {
           customerId: CustomerChatSession.id,
           estimatedTotal: 4800,
           approvedQuoteAmount: 4800,
+          serviceCharge: 4800,
           isQuoteApproved: true,
           isWorkFinished: workFinished,
           serviceProgress: workFinished ? 'Work Finished' : 'Work in Progress',
           paymentStatus: 'Unpaid',
+          providerResponseTimestamp: now,
+          customerLifecycle: CustomerBookingLifecycle(
+            arrivalConfirmedAt: now,
+            quotationApprovedAt: now,
+            completionRequestedAt: workFinished ? now : null,
+          ),
           isSimulated: true,
           hasShownResponsePopup: true,
         ),
@@ -227,6 +325,10 @@ class BookingRepository {
       if (loaded.isNotEmpty) {
         _bookings.clear();
         _bookings.addAll(loaded);
+        for (final booking in loaded) {
+          final quotation = booking.customerLifecycle?.quotation;
+          if (quotation != null) DemoQuoteStore.restoreCustomerQuote(quotation);
+        }
       } else if (_demoMode) {
         // Initial demo seed bookings representing the 4 status categories
         _bookings.clear();
@@ -789,7 +891,8 @@ class BookingRepository {
       otherServiceDescription: draft.otherServiceDescription,
       hasSavedBill: false,
       selectedPaymentMethod: null,
-      paymentStatus: 'Pending',
+      paymentStatus: 'Unpaid',
+      customerLifecycle: const CustomerBookingLifecycle(),
       hasShownResponsePopup: false,
     );
 
@@ -890,7 +993,9 @@ class BookingRepository {
     final updated = b.copyWith(
       requestStatus: BookingRequestStatus.accepted,
       status: BookingStatus.confirmed,
-      serviceProgress: 'Provider Confirmed',
+      serviceProgress: b.customerLifecycle == null
+          ? 'Provider Confirmed'
+          : 'Provider Accepted – Awaiting Provider Arrival',
       providerResponseTimestamp: now,
       acceptanceTimestamp: b.acceptanceTimestamp ?? now,
       isQuoteApproved: false, // Provider acceptance ALONE does not approve quote!
@@ -988,6 +1093,12 @@ class BookingRepository {
     final idx = _bookings.indexWhere((b) => b.id.toLowerCase() == normalizedId);
     if (idx == -1) return false;
     final b = _bookings[idx];
+    if (b.customerLifecycle != null &&
+        (b.status != BookingStatus.confirmed || b.isQuoteApproved ||
+            b.isCancellationPending)) {
+      return false;
+    }
+
 
     // Ensure booking has an established, non-blank provider identity
     if (b.providerId.trim().isEmpty) {
@@ -1046,6 +1157,9 @@ class BookingRepository {
 
     final effectiveApprovedAmount = draft.total;
 
+    if (b.customerLifecycle?.cancellationPending == true) return false;
+    final startsWork = b.customerLifecycle?.arrivalConfirmedAt != null;
+
     // Update quotation draft only after all validation passed
     final success = DemoQuoteStore.approveQuote(draft.requestId);
     if (!success) return false;
@@ -1060,10 +1174,21 @@ class BookingRepository {
       isQuoteApproved: true,
       approvedQuoteAmount: effectiveApprovedAmount,
       serviceCharge: draft.labour,
+      transportFee: draft.travel,
       approvedBillItems: Map.unmodifiable(billItems),
+      status: startsWork ? BookingStatus.inProgress : null,
+      jobStartTimestamp: startsWork ? BookingClock.now() : null,
+      serviceProgress: startsWork ? 'Work in Progress' : null,
+      customerLifecycle: b.customerLifecycle?.withChanges({
+        'quotationApprovedAt': BookingClock.now().toIso8601String(),
+        'quotation': DemoQuoteStore.getDraft(draft.requestId)?.toCustomerJson(),
+      }),
     );
     _saveToStorage();
     _notify();
+    if (b.customerLifecycle != null) {
+      publishCustomerProviderEvent(b, CustomerProviderEventType.quotationApproved, BookingClock.now());
+    }
     return true;
   }
 
@@ -1091,6 +1216,13 @@ class BookingRepository {
     final idx = _bookings.indexWhere((b) => b.id.toLowerCase() == normalizedId);
     if (idx == -1) return false;
     final b = _bookings[idx];
+    if (b.customerLifecycle != null &&
+        (b.status != BookingStatus.confirmed || b.isQuoteApproved ||
+            b.isCancellationPending)) {
+      return false;
+    }
+
+    if (b.customerLifecycle?.cancellationPending == true) return false;
 
     // Ensure booking has an established, non-blank provider identity
     if (b.providerId.trim().isEmpty) {
@@ -1132,9 +1264,15 @@ class BookingRepository {
     _bookings[idx] = b.copyWith(
       isQuoteApproved: false,
       clearApprovedQuoteAmount: true,
+      customerLifecycle: b.customerLifecycle?.withChanges({
+        'quotation': DemoQuoteStore.getDraft(b.id)?.toCustomerJson(),
+      }),
     );
     _saveToStorage();
     _notify();
+    if (b.customerLifecycle != null) {
+      publishCustomerProviderEvent(b, CustomerProviderEventType.quotationRejected, BookingClock.now());
+    }
     return true;
   }
 
@@ -1180,8 +1318,24 @@ class BookingRepository {
     if (!b.isQuoteApproved) {
       return false;
     }
+    final lifecycle = b.customerLifecycle;
+    if (lifecycle != null &&
+        (b.isCancellationPending || lifecycle.arrivalConfirmedAt == null)) {
+      return false;
+    }
+    final requestedAt = lifecycle == null
+        ? null
+        : _nextWorkflowEvent(lifecycle.completionRejectedAt);
     _bookings[idx] = b.copyWith(
       isWorkFinished: true,
+      completionConfirmationStatus: lifecycle == null
+          ? null : CompletionConfirmationStatus.awaitingCustomer,
+      completionRequestedAt: requestedAt,
+      clearCompletionRejectionMessage: lifecycle != null,
+      customerLifecycle: lifecycle?.withChanges({
+        'issueReviewAt': null,
+        'completionRequestedAt': requestedAt?.toIso8601String(),
+      }),
     );
     _saveToStorage();
     _notify();
@@ -1199,6 +1353,7 @@ class BookingRepository {
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx != -1) {
       final b = _bookings[idx];
+      if (b.customerLifecycle != null) return false;
       if (b.status == BookingStatus.completed ||
           b.status == BookingStatus.cancelled) {
         return false;
@@ -1357,6 +1512,24 @@ class BookingRepository {
       if (b.status != BookingStatus.confirmed || b.isCancellationPending) {
         return false;
       }
+      final lifecycle = b.customerLifecycle;
+      if (lifecycle != null) {
+        if (!b.isProviderAccepted || lifecycle.cancellationPending ||
+            lifecycle.awaitingStart || lifecycle.arrivalConfirmedAt != null) {
+          return false;
+        }
+        final requestedAt = _nextWorkflowEvent(lifecycle.startRejectedAt);
+        updateBooking(b.copyWith(
+          serviceProgress: 'Awaiting Start Confirmation',
+          arrivalConfirmationStatus: ArrivalConfirmationStatus.awaitingCustomer,
+          arrivalRequestedAt: requestedAt,
+          clearArrivalRejectionMessage: true,
+          customerLifecycle: lifecycle.withChanges({
+            'startRequestedAt': requestedAt.toIso8601String(),
+          }),
+        ));
+        return true;
+      }
       if (!b.isQuoteApproved) {
         return false;
       }
@@ -1398,7 +1571,7 @@ class BookingRepository {
       if (!b.isQuoteApproved) {
         return false;
       }
-      if (b.isSimulated && b.customerId != null) {
+      if (b.customerLifecycle != null || (b.isSimulated && b.customerId != null)) {
         return simulateWorkFinished(id);
       }
       _bookings[idx] = b.copyWith(
@@ -1417,6 +1590,13 @@ class BookingRepository {
       return true;
     }
     return false;
+  }
+
+  static DateTime _nextWorkflowEvent(DateTime? previous) {
+    final now = BookingClock.now();
+    return previous == null || now.isAfter(previous)
+        ? now
+        : previous.add(const Duration(microseconds: 1));
   }
 
   /// Valid reasons allowed for the "Provide Valid Reason" late cancellation path.
@@ -1571,6 +1751,15 @@ class BookingRepository {
         b.providerId != providerId) {
       return false;
     }
+    if (b.customerLifecycle?.cancellationPending == true &&
+        b.cancellationPendingType == CancellationPendingType.none) {
+      return CustomerBookingWorkflow.decideDemoCancellation(
+        id,
+        requestAt: b.customerLifecycle!.cancellationRequestedAt!,
+        approved: approved,
+        reason: rejectionReason ?? 'Admin did not approve the cancellation request.',
+      );
+    }
     if (b.status != BookingStatus.confirmed || !b.isCancellationPending) {
       return false;
     }
@@ -1677,6 +1866,7 @@ class BookingRepository {
         b.providerId != providerId) {
       return false;
     }
+    if (b.customerLifecycle != null) return startJob(id, providerId: providerId);
     if (!b.canRequestArrival) return false;
 
     final now = BookingClock.now();
@@ -1717,6 +1907,12 @@ class BookingRepository {
         providerId.isNotEmpty &&
         b.providerId != providerId) {
       return false;
+    }
+    if (b.customerLifecycle case final lifecycle?) {
+      final requestedAt = lifecycle.startRequestedAt;
+      return requestedAt != null && CustomerBookingWorkflow.respondToStart(
+        id, requestedAt, arrived: confirmed,
+      );
     }
     if (!b.isAwaitingArrivalConfirmation || b.isCancellationPending) {
       return false;
@@ -1784,6 +1980,7 @@ class BookingRepository {
         b.providerId != providerId) {
       return false;
     }
+    if (b.customerLifecycle != null) return completeJob(id, providerId: providerId);
     if (!b.canRequestCompletion || !b.isQuoteApproved) return false;
 
     final now = BookingClock.now();
@@ -1826,6 +2023,18 @@ class BookingRepository {
         providerId.isNotEmpty &&
         b.providerId != providerId) {
       return false;
+    }
+    if (b.customerLifecycle case final lifecycle?) {
+      final requestedAt = lifecycle.completionRequestedAt;
+      if (requestedAt == null) return false;
+      return confirmed
+          ? confirmCustomerCompletion(id, '', expectedRequestAt: requestedAt) != null
+          : CustomerBookingWorkflow.rejectCompletion(
+              id, requestedAt,
+              rejectionReason?.trim().isNotEmpty == true
+                  ? rejectionReason! : 'Customer reported unfinished work.',
+              category: 'Incomplete work',
+            );
     }
     if (!b.isAwaitingCompletionConfirmation ||
         !b.isQuoteApproved ||
@@ -1919,11 +2128,18 @@ class BookingRepository {
     final booking = getBookingById(id);
     if (booking == null ||
         !booking.isOnlinePaymentEligible ||
-        (!booking.isFinalAmountConfirmed && !allowBeforeCustomerConfirmation)) {
+        (!booking.isFinalAmountConfirmed && !allowBeforeCustomerConfirmation) ||
+        (booking.customerLifecycle != null &&
+            (allowBeforeCustomerConfirmation
+                ? !booking.usesOnlinePayment
+                : booking.selectedPaymentMethod != 'Cash Payment'))) {
       return null;
     }
 
     final paid = booking.copyWith(
+      status: booking.customerLifecycle == null ? null : BookingStatus.completed,
+      completionDateTime: booking.customerLifecycle == null ? null : BookingClock.now(),
+      serviceProgress: booking.customerLifecycle == null ? null : 'Completed',
       paymentStatus: 'Paid (Simulated)',
       demoPaymentConfirmedAt: BookingClock.now(),
       selectedPaymentMethod: method,
@@ -1935,7 +2151,11 @@ class BookingRepository {
     return paid;
   }
 
-  static BookingModel? confirmCustomerCompletion(String id, String notes) {
+  static BookingModel? confirmCustomerCompletion(
+    String id,
+    String notes, {
+    DateTime? expectedRequestAt,
+  }) {
     final booking = getBookingById(id);
     if (booking == null ||
         (booking.customerId != null &&
@@ -1943,6 +2163,28 @@ class BookingRepository {
         !booking.canConfirmCustomerCompletion ||
         notes.characters.length > 500) {
       return null;
+    }
+    final lifecycle = booking.customerLifecycle;
+    if (lifecycle != null) {
+      if (expectedRequestAt != null && lifecycle.completionRequestedAt != expectedRequestAt) {
+        return null;
+      }
+      final confirmed = booking.copyWith(
+        customerId: booking.customerId ?? CustomerChatSession.id,
+        completionConfirmationStatus: CompletionConfirmationStatus.confirmed,
+        clearCompletionRejectionMessage: true,
+        customerCompletionNotes: notes.trim(),
+        serviceProgress: 'Customer Confirmed Completion',
+        customerLifecycle: lifecycle.withChanges({
+          'completionConfirmedAt': BookingClock.now().toIso8601String(),
+        }),
+      );
+      updateBooking(confirmed);
+      publishCustomerProviderEvent(
+        confirmed, CustomerProviderEventType.completionConfirmed,
+        confirmed.customerLifecycle!.completionConfirmedAt!,
+      );
+      return confirmed;
     }
     final completed = booking.copyWith(
       status: BookingStatus.completed,

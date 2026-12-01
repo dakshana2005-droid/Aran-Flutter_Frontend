@@ -107,6 +107,42 @@ class DemoQuoteDraft {
     );
   }
 
+  Map<String, Object?> toCustomerJson() => {
+    'requestId': requestId,
+    'providerId': providerId,
+    'serviceTitle': serviceTitle,
+    'items': [
+      for (final item in items) {
+        'id': item.id,
+        'category': item.category,
+        'description': item.description,
+        'amount': item.amount,
+      },
+    ],
+    'total': total,
+    'savedAt': savedAt.toIso8601String(),
+    'isSent': isSent,
+    'status': quoteStatus.name,
+  };
+
+  factory DemoQuoteDraft.fromCustomerJson(Map<String, dynamic> json) => DemoQuoteDraft(
+    requestId: json['requestId'] as String,
+    providerId: json['providerId'] as String?,
+    serviceTitle: json['serviceTitle'] as String,
+    items: (json['items'] as List).whereType<Map<String, dynamic>>().map((item) =>
+      DemoQuoteItem(
+        id: item['id'] as String,
+        category: item['category'] as String,
+        description: item['description'] as String,
+        amount: (item['amount'] as num).toDouble(),
+      ),
+    ).toList(),
+    total: (json['total'] as num).toDouble(),
+    savedAt: DateTime.parse(json['savedAt'] as String),
+    isSent: json['isSent'] == true,
+    quoteStatus: DemoQuoteStatus.fromString(json['status'] as String),
+  );
+
   double get labour => items
       .where((i) => i.category.toLowerCase().contains('labour'))
       .fold(0.0, (sum, i) => sum + i.amount);
@@ -127,6 +163,12 @@ class DemoQuoteDraft {
 /// In-memory storage for local demo quote drafts.
 class DemoQuoteStore {
   static final Map<String, DemoQuoteDraft> _drafts = {};
+  static void Function(DemoQuoteDraft)? onSubmitted;
+  static bool Function(DemoQuoteDraft, DemoQuoteDraft)? canReviseCustomerQuote;
+
+  static void restoreCustomerQuote(DemoQuoteDraft draft) {
+    _drafts.putIfAbsent(draft.requestId, () => draft);
+  }
 
   /// Saves or updates a draft.
   /// If [preventOverwriteIfApproved] is true and an approved or rejected quote exists,
@@ -140,7 +182,10 @@ class DemoQuoteStore {
     bool preventOverwriteIfSubmitted = true,
   }) {
     final existing = _drafts[draft.requestId];
-    if (existing != null) {
+    final isRevision = existing != null &&
+        existing.quoteStatus == DemoQuoteStatus.rejected && draft.isSent &&
+        canReviseCustomerQuote?.call(existing, draft) == true;
+    if (existing != null && !isRevision) {
       final isSubmitted = existing.isSent ||
           existing.quoteStatus == DemoQuoteStatus.approved ||
           existing.quoteStatus == DemoQuoteStatus.rejected;
@@ -157,6 +202,7 @@ class DemoQuoteStore {
       }
     }
     _drafts[draft.requestId] = draft;
+    if (draft.isSent) onSubmitted?.call(draft);
     return true;
   }
 

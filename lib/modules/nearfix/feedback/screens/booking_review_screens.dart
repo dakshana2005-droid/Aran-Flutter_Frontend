@@ -106,6 +106,8 @@ class ServiceCompletedScreen extends StatelessWidget {
                       'Thank you for using NearFix!',
                       textAlign: TextAlign.center,
                     ),
+                    if (booking.customerLifecycle != null)
+                      NearFixCustomerText(booking.displayPaymentStatus, textAlign: TextAlign.center),
                     if (booking.isSimulated) ...[
                       const SizedBox(height: 10),
                       const NearFixCustomerText(

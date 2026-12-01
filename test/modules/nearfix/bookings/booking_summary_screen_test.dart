@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:aran/app/theme/app_theme.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
+import 'package:aran/modules/nearfix/bookings/models/customer_booking_lifecycle.dart';
 import 'package:aran/modules/nearfix/bookings/models/customer_chat.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/booking_summary_screen.dart';
@@ -34,6 +35,7 @@ void main() {
       createdAt: DateTime.now(),
       estimatedTotal: 4800,
       isSimulated: true,
+      customerId: CustomerChatSession.id,
     );
   });
 
@@ -148,6 +150,47 @@ void main() {
   }
 
   group('NearFix Customer Screen 8 — Booking Summary Tests', () {
+    testWidgets('Managed summary aligns action rows on narrow and wide viewports',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final booking = testBooking.copyWith(
+        id: 'REQ-LONG-BOOKING-REFERENCE-FOR-RESPONSIVE-SUMMARY',
+        status: BookingStatus.inProgress,
+        requestStatus: BookingRequestStatus.accepted,
+        customerId: CustomerChatSession.id,
+        customerLifecycle: const CustomerBookingLifecycle(),
+        isWorkFinished: false,
+      );
+      final actions = find.byKey(const ValueKey('booking_summary_bottom_actions'));
+      final track = find.byKey(const ValueKey('track_booking_button'));
+      final chat = find.byKey(const ValueKey('chat_with_provider_button'));
+      final call = find.byKey(const ValueKey('call_provider_button'));
+      final cancel = find.byKey(const ValueKey('cancel_booking_button'));
+
+      for (final width in [320.0, 1280.0]) {
+        tester.view.physicalSize = Size(width, 1300);
+        await tester.pumpWidget(buildTestBookingSummaryApp(initialBooking: booking));
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<Text>(find.text('Booking Information')).maxLines, isNull);
+        expect(find.descendant(
+          of: actions,
+          matching: find.byKey(const ValueKey('service_details_button')),
+        ), findsNothing);
+        expect(tester.getSize(track).width, tester.getSize(cancel).width);
+        expect(tester.getSize(track).height, inInclusiveRange(52, 56));
+        expect(tester.getSize(cancel).height, inInclusiveRange(52, 56));
+        expect(tester.getSize(chat), tester.getSize(call));
+        expect(tester.getTopLeft(chat).dy, tester.getTopLeft(call).dy);
+        expect(tester.getTopLeft(chat).dx, lessThan(tester.getTopLeft(call).dx));
+        expect(tester.getBottomLeft(track).dy, lessThan(tester.getTopLeft(chat).dy));
+        expect(tester.getBottomLeft(chat).dy, lessThan(tester.getTopLeft(cancel).dy));
+        expect(tester.takeException(), isNull);
+      }
+    });
+
     testWidgets('Renders all visual elements of Screen 8 matching target design',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);

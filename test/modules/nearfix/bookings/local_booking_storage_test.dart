@@ -1,3 +1,4 @@
+import 'package:aran/modules/nearfix/bookings/repositories/customer_booking_workflow.dart';
 import 'package:aran/core/storage/local_booking_storage.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_draft.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
@@ -118,38 +119,47 @@ void main() {
     expect(LocalBookingStorage.loadWorkflowPaymentArchive().single.toJson(),
         archivedPayment.toJson());
     expect(fresh.first.isOnlinePaymentEligible, isFalse);
-    expect(fresh.last.isOnlinePaymentEligible, isTrue);
+    expect(fresh.last.isOnlinePaymentEligible, isFalse);
+    expect(BookingRepository.confirmDemoPayment(
+      fresh.last.id, method: 'Credit / Debit Card (Demo)',
+      allowBeforeCustomerConfirmation: true,
+    ), isNull);
 
-    BookingRepository.updateBooking(
-      fresh.last.copyWith(selectedPaymentMethod: 'Online Payment'),
-    );
-    expect(BookingRepository.confirmCustomerCompletion(fresh.last.id, ''), isNull);
+    final confirmed = BookingRepository.confirmCustomerCompletion(fresh.last.id, '')!;
+    expect(confirmed.isActive, isTrue);
+    expect(confirmed.isOnlinePaymentEligible, isTrue);
+    BookingRepository.updateBooking(confirmed.copyWith(selectedPaymentMethod: 'Online Payment'));
     final paid = BookingRepository.confirmDemoPayment(
-      fresh.last.id,
+      confirmed.id,
       method: 'Credit / Debit Card (Demo)',
       allowBeforeCustomerConfirmation: true,
     )!;
     expect(paid.displayPaymentStatus, 'Paid (Demo)');
+    expect(paid.status, BookingStatus.completed);
 
-    final cashCompleted = BookingRepository.confirmCustomerCompletion(
-      fresh[1].id,
-      '',
-    )!;
-    expect(cashCompleted.isNotPaid, isTrue);
-    expect(activeWorkflowDemos(), hasLength(2));
+    final confirmedCash = BookingRepository.confirmCustomerCompletion(fresh[1].id, '')!;
+    expect(confirmedCash.isNotPaid, isTrue);
+    expect(confirmedCash.isActive, isTrue);
+    BookingRepository.updateBooking(confirmedCash.copyWith(selectedPaymentMethod: 'Cash Payment'));
+    expect(CustomerBookingWorkflow.confirmDemoCashReceipt(confirmedCash.id, providerId: confirmedCash.providerId), isTrue);
+    final cashCompleted = BookingRepository.getBookingById(confirmedCash.id)!;
+    expect(activeWorkflowDemos(), hasLength(1));
 
     final next = await refresh();
     expect(next.last.id, isNot(paid.id));
     expect(next[1].id, isNot(cashCompleted.id));
-    expect(BookingRepository.getBookingById(paid.id), isNull);
+    expect(BookingRepository.getBookingById(paid.id)!.toJson(), paid.toJson());
     expect(BookingRepository.getBookingById(cashCompleted.id)!.toJson(),
         cashCompleted.toJson());
-    final archived = [archivedPayment.toJson(), paid.toJson()];
+    final archived = [archivedPayment.toJson()];
     expect(LocalBookingStorage.loadWorkflowPaymentArchive().map((b) => b.toJson()),
         archived);
+    var lastFixtures = next;
     for (var i = 0; i < 2; i++) {
       final current = await refresh();
-      expect(current.map((b) => b.id), next.map((b) => b.id));
+      expect(current.map((b) => b.id).toSet()
+          .intersection(lastFixtures.map((b) => b.id).toSet()), isEmpty);
+      lastFixtures = current;
       expect(LocalBookingStorage.loadWorkflowPaymentArchive().map((b) => b.toJson()),
           archived);
     }
