@@ -246,10 +246,10 @@ void main() {
       await tester.pumpWidget(buildTestBookingSummaryApp(initialBooking: finished));
       await tester.pumpAndSettle();
 
-      // Initial state: Not Selected when no payment method was chosen
+      // Unpaid active summaries omit the payment section.
       expect(find.byKey(const ValueKey('booking_summary_payment_method')),
-          findsOneWidget);
-      expect(find.text('Not Selected'), findsOneWidget);
+          findsNothing);
+      expect(find.text('Not Selected'), findsNothing);
       expect(find.text('Choose Payment Method'),
           findsOneWidget);
 
@@ -287,11 +287,13 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('online_payment_back_button')));
       await tester.pumpAndSettle();
 
-      // Back on Screen 8: button and card row now reflect Online Payment
+      // The saved method stays out of the unpaid summary.
       expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.textContaining('Choose Payment Method (Online Payment)'),
+      expect(find.text('Choose Payment Method'),
           findsOneWidget);
-      expect(find.text('Online Payment'), findsWidgets);
+      expect(find.text('Online Payment'), findsNothing);
+      expect(BookingRepository.getBookingById(finished.id)!.selectedPaymentMethod,
+          'Online Payment');
 
       // Reopen sheet: test Cash Payment (must skip Screen 11)
       await tester.tap(find.byKey(const ValueKey('choose_payment_method_button')));
@@ -342,9 +344,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.textContaining('Choose Payment Method (Cash Payment)'),
+      expect(find.text('Choose Payment Method'),
           findsOneWidget);
-      expect(find.text('Cash Payment'), findsWidgets);
+      expect(find.text('Cash Payment'), findsNothing);
+      expect(BookingRepository.getBookingById(finished.id)!.selectedPaymentMethod,
+          'Cash Payment');
 
       // Reopen sheet: test dismissing without applying preserves selection
       await tester.tap(find.byKey(const ValueKey('choose_payment_method_button')));
@@ -361,9 +365,11 @@ void main() {
 
       // Selection must remain Cash Payment
       expect(find.byKey(const ValueKey('payment_method_sheet')), findsNothing);
-      expect(find.textContaining('Choose Payment Method (Cash Payment)'),
+      expect(find.text('Choose Payment Method'),
           findsOneWidget);
-      expect(find.text('Cash Payment'), findsWidgets);
+      expect(find.text('Cash Payment'), findsNothing);
+      expect(BookingRepository.getBookingById(finished.id)!.selectedPaymentMethod,
+          'Cash Payment');
     });
 
     testWidgets(

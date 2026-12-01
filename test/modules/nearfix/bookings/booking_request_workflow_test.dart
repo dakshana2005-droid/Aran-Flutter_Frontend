@@ -687,8 +687,9 @@ void main() {
       expect(find.text('Request Sent'), findsOneWidget);
       expect(find.text('Provider Confirmed'), findsOneWidget);
 
-      // Req 20: Payment method displays Not Selected
-      expect(find.text('Not Selected'), findsWidgets);
+      expect(find.text('Payment Method'), findsNothing);
+      expect(find.byKey(const ValueKey('booking_summary_payment_status')),
+          findsNothing);
 
       // Total amount displays Awaiting Quote Approval
       expect(find.text('Awaiting Quote Approval'), findsWidgets);

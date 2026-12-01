@@ -37,6 +37,11 @@ class BookingRepository {
   static bool _hasLoadedFromStorage = false;
   static bool _monitorExpiry = false;
   static Timer? _expiryTimer;
+  static const _demoMode = bool.fromEnvironment(
+    'NEARFIX_DEMO_MODE',
+    defaultValue: true,
+  );
+  static bool get isDemoMode => _demoMode;
 
   /// Global notifier incremented whenever bookings change in the repository.
   static final ValueNotifier<int> repositoryRevision = ValueNotifier<int>(0);
@@ -71,6 +76,96 @@ class BookingRepository {
     }
   }
 
+  static final _workflowScenarioId = RegExp(
+    '^${BookingModel.workflowDemoIdPrefix}'
+    r'(PROGRESS|CASH|ONLINE)(-[0-9]+)?$',
+  );
+  static Future<void>? _workflowReset;
+
+  /// Starts a fresh customer workflow demo session at app startup.
+  static Future<void> resetWorkflowDemoFixtures() =>
+      _workflowReset ??= _resetWorkflowDemoFixtures().whenComplete(() {
+        _workflowReset = null;
+      });
+
+  static Future<void> _resetWorkflowDemoFixtures() async {
+    if (!_demoMode) return;
+    _ensureLoaded();
+
+    final staleFixtures = _bookings.where(
+      (booking) =>
+          booking.isWorkflowDemo &&
+          _workflowScenarioId.hasMatch(booking.id) &&
+          (booking.isActive ||
+              (booking.isPending && !booking.isCancelledDeclinedOrExpired)),
+    ).toSet();
+    final archive = {
+      for (final booking in LocalBookingStorage.loadWorkflowPaymentArchive())
+        booking.id: booking,
+    };
+    final paidFixtures = staleFixtures.where(
+      (booking) => booking.demoPaymentConfirmedAt != null,
+    );
+    if (paidFixtures.isNotEmpty) {
+      for (final booking in paidFixtures) {
+        archive[booking.id] = booking;
+      }
+      // Save the original transactions before taking them out of Active.
+      if (!await LocalBookingStorage.saveWorkflowPaymentArchive(
+        archive.values.toList(),
+      )) {
+        return;
+      }
+    }
+
+    final existingIds = {
+      for (final booking in _bookings)
+        if (!staleFixtures.contains(booking)) booking.id.toUpperCase(),
+      ...archive.keys.map((id) => id.toUpperCase()),
+    };
+    final now = BookingClock.now();
+    final demos = <BookingModel>[];
+    for (final scenario in ['PROGRESS', 'CASH', 'ONLINE']) {
+      final workFinished = scenario != 'PROGRESS';
+      final scenarioId = '${BookingModel.workflowDemoIdPrefix}$scenario';
+      var generation = 1;
+      while (existingIds.contains('$scenarioId-$generation')) {
+        generation++;
+      }
+      demos.add(
+        BookingModel(
+          id: '$scenarioId-$generation',
+          providerId: 'ravi_ac_01',
+          providerName: 'Ravi AC Service',
+          providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+          serviceNames: const ['AC Service'],
+          category: 'AC Repair',
+          location: 'Colombo, Sri Lanka',
+          locationLabel: 'Home',
+          scheduledDate: now,
+          timeSlot: '10:00 AM - 12:00 PM',
+          status: BookingStatus.inProgress,
+          requestStatus: BookingRequestStatus.accepted,
+          createdAt: now,
+          customerId: CustomerChatSession.id,
+          estimatedTotal: 4800,
+          approvedQuoteAmount: 4800,
+          isQuoteApproved: true,
+          isWorkFinished: workFinished,
+          serviceProgress: workFinished ? 'Work Finished' : 'Work in Progress',
+          paymentStatus: 'Unpaid',
+          isSimulated: true,
+          hasShownResponsePopup: true,
+        ),
+      );
+    }
+
+    _bookings.removeWhere(staleFixtures.contains);
+    _bookings.insertAll(0, demos);
+    await _saveToStorage();
+    _notify();
+  }
+
   static void _ensureLoaded() {
     if (!_hasLoadedFromStorage) {
       _hasLoadedFromStorage = true;
@@ -78,7 +173,7 @@ class BookingRepository {
       if (loaded.isNotEmpty) {
         _bookings.clear();
         _bookings.addAll(loaded);
-      } else {
+      } else if (_demoMode) {
         // Initial demo seed bookings representing the 4 status categories
         _bookings.clear();
         _bookings.addAll(_initialDemoBookings());
@@ -513,7 +608,9 @@ class BookingRepository {
   static List<BookingModel> getAllBookings() {
     _ensureLoaded();
     checkAndExpireRequests();
-    return List.unmodifiable(_bookings);
+    return List.unmodifiable(
+      _bookings.where((booking) => _demoMode || !booking.isSimulated),
+    );
   }
 
   /// Finds a specific booking by its request ID.
@@ -523,6 +620,7 @@ class BookingRepository {
     try {
       final clean = id.replaceAll('#', '').trim().toLowerCase();
       return _bookings.firstWhere((b) {
+        if (!_demoMode && b.isSimulated) return false;
         final bId = b.id.replaceAll('#', '').trim().toLowerCase();
         return bId == clean ||
             bId.replaceAll('req-', '') == clean.replaceAll('req-', '');
@@ -542,43 +640,24 @@ class BookingRepository {
       _bookings.insert(0, booking);
     }
     _saveToStorage();
-    repositoryRevision.value++;
+    _notify();
   }
 
   /// Filters bookings matching a specific My Bookings tab.
   static List<BookingModel> getBookingsForTab(dynamic tab) {
-    _ensureLoaded();
-    checkAndExpireRequests();
+    final bookings = getAllBookings();
     final tabName = tab.toString().split('.').last.toLowerCase();
     switch (tabName) {
       case 'pending':
-        return _bookings.where((b) {
-          if (b.status == BookingStatus.completed ||
-              b.status == BookingStatus.cancelled ||
-              b.status == BookingStatus.inProgress) {
-            return false;
-          }
-          if (b.status == BookingStatus.pendingConfirmation) return true;
-          if (b.isScheduled) return true;
-          return false;
-        }).toList();
+        return bookings.where((b) => b.isPending).toList();
       case 'active':
-        return _bookings.where((b) {
-          if (b.status == BookingStatus.completed ||
-              b.status == BookingStatus.cancelled) {
-            return false;
-          }
-          if (b.status == BookingStatus.pendingConfirmation || b.isScheduled) {
-            return false;
-          }
-          return b.status == BookingStatus.inProgress;
-        }).toList();
+        return bookings.where((b) => b.isActive).toList();
       case 'completed':
-        return _bookings.where((b) => b.status == BookingStatus.completed).toList();
+        return bookings.where((b) => b.status == BookingStatus.completed).toList();
       case 'cancelled':
-        return _bookings.where((b) => b.status == BookingStatus.cancelled).toList();
+        return bookings.where((b) => b.status == BookingStatus.cancelled).toList();
       default:
-        return List.unmodifiable(_bookings);
+        return bookings;
     }
   }
 
@@ -1143,6 +1222,12 @@ class BookingRepository {
     required String method,
     bool allowBeforeCustomerConfirmation = false,
   }) {
+    if (!_demoMode) return null;
+    if (allowBeforeCustomerConfirmation &&
+        method != 'Credit / Debit Card (Demo)' &&
+        method != 'Mobile Wallet (Demo)') {
+      return null;
+    }
     final booking = getBookingById(id);
     if (booking == null ||
         !booking.isOnlinePaymentEligible ||

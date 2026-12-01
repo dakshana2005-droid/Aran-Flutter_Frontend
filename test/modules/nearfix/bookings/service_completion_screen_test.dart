@@ -1,4 +1,5 @@
 import 'package:aran/modules/nearfix/feedback/screens/booking_review_screens.dart';
+import 'package:aran/modules/nearfix/home/widgets/nearfix_brand.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +82,8 @@ void main() {
     final english = NearFixLocalizations(const Locale('en'));
     final tamil = NearFixLocalizations(const Locale('ta'));
     for (final label in [
+      'Service Completion',
+      'Service Completed',
       'Payment Successful (Demo)',
       'Verify the service and confirm completion.',
       'Notes (Optional)',
@@ -92,9 +95,19 @@ void main() {
   });
 
   testWidgets('Cash completion saves optional notes and remains unpaid', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(buildTestServiceCompletionApp());
     await tester.pumpAndSettle();
-    expect(find.text('Service Completion'), findsOneWidget);
+    final title = find.text('Service Completion');
+    final back = find.byIcon(Icons.arrow_back_rounded);
+    final subtitle = find.text('Verify the service and confirm completion.');
+    expect(find.byType(NearFixBrand), findsNothing);
+    expect(tester.getCenter(title).dx, tester.getCenter(find.byType(Scaffold)).dx);
+    expect(tester.getCenter(title).dy, tester.getCenter(back).dy);
+    expect(tester.getTopLeft(subtitle).dy, greaterThan(tester.getBottomLeft(title).dy));
     expect(find.byKey(const ValueKey('completion_payment_success')), findsNothing);
     final field = find.byKey(const ValueKey('completion_notes_field'));
     await tester.ensureVisible(field);
@@ -102,8 +115,14 @@ void main() {
     expect(tester.widget<TextField>(field).controller!.text.length, 500);
     await tester.pump();
     expect(find.text('500/500'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('confirm_completion_button')));
+    final confirm = find.byKey(const ValueKey('confirm_completion_button'));
+    await tester.ensureVisible(confirm);
+    await tester.tap(confirm);
     await tester.pumpAndSettle();
+    final completedTitle = find.text('Service Completed');
+    expect(find.byType(NearFixBrand), findsNothing);
+    expect(tester.getCenter(completedTitle).dx, tester.getCenter(find.byType(Scaffold)).dx);
+    expect(tester.getCenter(completedTitle).dy, tester.getCenter(back).dy);
     expect(find.text('Service Completed!'), findsOneWidget);
     expect(find.text('Home'), findsNothing);
     await tester.tap(find.byIcon(Icons.arrow_back_rounded));

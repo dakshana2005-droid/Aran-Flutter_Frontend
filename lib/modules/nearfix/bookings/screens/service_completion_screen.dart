@@ -5,7 +5,6 @@ import 'package:intl/intl.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../earnings/services/demo_earnings_store.dart';
-import '../../home/widgets/nearfix_brand.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
@@ -110,7 +109,18 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                     alignment: Alignment.center,
                     children: [
                       const SizedBox(width: double.infinity, height: 48),
-                      const NearFixBrand(),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 48),
+                        child: NearFixCustomerText(
+                          'Service Completion',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: AppTheme.darkNavy,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
                       Align(
                         alignment: Alignment.centerLeft,
                         child: IconButton(
@@ -125,18 +135,8 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                   ),
                   Expanded(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+                      padding: const EdgeInsets.fromLTRB(18, 4, 18, 16),
                       children: [
-                        const NearFixCustomerText(
-                          'Service Completion',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: AppTheme.darkNavy,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
                         const NearFixCustomerText(
                           'Verify the service and confirm completion.',
                           textAlign: TextAlign.center,

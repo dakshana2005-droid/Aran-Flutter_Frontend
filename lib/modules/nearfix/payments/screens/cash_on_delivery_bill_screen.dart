@@ -11,8 +11,6 @@ import '../../bookings/screens/service_completion_screen.dart';
 import '../services/bill_download_native.dart'
     if (dart.library.html) '../services/bill_download_web.dart';
 
-import '../widgets/demo_finish_work_button.dart';
-
 /// Screen: NearFix Customer Booking Bill / Invoice Screen.
 /// Displayed when Cash on Delivery or Online Payment (Card / Mobile Wallet)
 /// is selected on Booking Summary (Screen 8) or paid on Online Payment (Screen 11)
@@ -978,10 +976,6 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (BookingRepository.canSimulateProviderFinishingWork(_booking)) ...[
-          DemoFinishWorkButton(booking: _booking),
-          const SizedBox(height: 8),
-        ],
         if (!_isCompleted && !enabled)
           Padding(
             padding: const EdgeInsets.only(top: 4),

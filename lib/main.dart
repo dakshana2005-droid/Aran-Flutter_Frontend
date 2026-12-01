@@ -17,6 +17,7 @@ Future<void> main() async {
   } else {
     await NearFixCustomerLocale.instance.load();
     await LocalBookingStorage.initialize();
+    await BookingRepository.resetWorkflowDemoFixtures();
     BookingRepository.startExpiryMonitoring();
     runApp(const ProviderScope(child: AranApp()));
   }

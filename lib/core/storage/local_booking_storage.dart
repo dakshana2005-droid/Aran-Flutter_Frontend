@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,7 @@ import '../../modules/nearfix/bookings/models/customer_chat.dart';
 /// storing sensitive card/wallet payment credentials.
 class LocalBookingStorage {
   static const String _storageKey = 'nearfix_customer_demo_bookings_v5';
+  static const _workflowArchiveKey = 'nearfix_customer_workflow_payment_archive';
   static SharedPreferences? _nativePreferences;
 
   static Future<void> initialize() async {
@@ -48,20 +50,39 @@ class LocalBookingStorage {
   }
 
   /// Saves the current list of demo bookings into local storage.
-  static Future<bool> saveBookings(List<BookingModel> bookings) async {
+  static Future<bool> saveBookings(List<BookingModel> bookings) =>
+      _saveBookings(_storageKey, bookings);
+
+  static Future<bool> saveWorkflowPaymentArchive(List<BookingModel> bookings) =>
+      _saveBookings(_workflowArchiveKey, bookings);
+
+  static Future<bool> _saveBookings(
+    String key,
+    List<BookingModel> bookings,
+  ) async {
     try {
       final encoded = jsonEncode(
         bookings.map((booking) => booking.toJson()).toList(),
       );
       final preferences = _nativePreferences;
       if (preferences != null) {
-        return await preferences.setString(_storageKey, encoded);
+        return await preferences.setString(key, encoded);
       }
-      LocalBookingStoragePlatform.saveString(_storageKey, encoded);
-      return LocalBookingStoragePlatform.readString(_storageKey) == encoded;
+      LocalBookingStoragePlatform.saveString(key, encoded);
+      return LocalBookingStoragePlatform.readString(key) == encoded;
     } catch (_) {
       return false;
     }
+  }
+
+  static List<BookingModel> loadWorkflowPaymentArchive() {
+    final raw = _nativePreferences?.getString(_workflowArchiveKey) ??
+        LocalBookingStoragePlatform.readString(_workflowArchiveKey);
+    if (raw == null) return [];
+    return (jsonDecode(raw) as List)
+        .whereType<Map<String, dynamic>>()
+        .map(BookingModel.fromJson)
+        .toList();
   }
 
   /// Loads previously saved demo bookings from local storage.
@@ -77,15 +98,42 @@ class LocalBookingStorage {
             .whereType<Map<String, dynamic>>()
             .map((item) => BookingModel.fromJson(item))
             .toList();
-        // Sanitize demo bookings
+        var repairedSeedPayment = false;
+        for (var index = 0; index < list.length; index++) {
+          final b = list[index];
+          // Older seed data included payment details before any transaction.
+          // Recognize those details even if an earlier reload fixed the label.
+          final isActiveFixture = b.isSimulated &&
+              (b.id == 'NF-88241' || b.isWorkflowDemo) &&
+              (b.isActive || (b.isPending && !b.isCancelledDeclinedOrExpired));
+          final hasSeedPaymentMethod = const {
+            'Credit / Debit Card (Demo)',
+            'Mobile Wallet (Demo)',
+            'Cash on Completion (Demo)',
+          }.contains(b.selectedPaymentMethod);
+          if (isActiveFixture &&
+              b.demoPaymentConfirmedAt == null &&
+              (b.hasUnconfirmedPaidLabel ||
+                  (b.isNotPaid && hasSeedPaymentMethod))) {
+            repairedSeedPayment = true;
+            list[index] = b.copyWith(
+              paymentStatus: 'Unpaid',
+              clearSelectedPaymentMethod: true,
+              hasSavedBill: false,
+              clearBillReference: true,
+            );
+          }
+        }
+        if (repairedSeedPayment) unawaited(saveBookings(list));
+
         return list.map((b) {
           // Repair legacy demo requests that acquired a paid label or invoice
           // before the service was completed.
           if (b.isSimulated &&
               (b.status == BookingStatus.confirmed ||
                   b.status == BookingStatus.inProgress) &&
-              ((b.id == 'NF-88241' && !b.hasActualPayment) ||
-                  b.hasUnconfirmedPaidLabel)) {
+              b.hasUnconfirmedPaidLabel &&
+              b.demoPaymentConfirmedAt == null) {
             b = b.copyWith(
               paymentStatus: 'Unpaid',
               hasSavedBill: false,
@@ -117,7 +165,9 @@ class LocalBookingStorage {
   static Future<void> clear() async {
     try {
       LocalBookingStoragePlatform.removeString(_storageKey);
+      LocalBookingStoragePlatform.removeString(_workflowArchiveKey);
       await _nativePreferences?.remove(_storageKey);
+      await _nativePreferences?.remove(_workflowArchiveKey);
     } catch (_) {}
   }
 }
