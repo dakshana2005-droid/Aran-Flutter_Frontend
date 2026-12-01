@@ -36,7 +36,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   Uint8List? _photoBytes;
   bool _cameraOpening = false;
   bool _isSubmitting = false;
-  bool _isSubmitted = false;
 
   @visibleForTesting
   set photoBytesForTesting(Uint8List? bytes) {
@@ -110,80 +109,13 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     );
   }
 
-  bool get _hasUnsavedData {
-    if (_isSubmitted) return false;
-    return _locationController.text.trim().isNotEmpty ||
-        _descriptionController.text.trim().isNotEmpty ||
-        _phoneController.text.trim().isNotEmpty ||
-        (_selectedEmergency == 'Other' &&
-            _otherEmergencyController.text.trim().isNotEmpty) ||
-        _photoBytes != null;
-  }
-
-  Future<bool> _confirmLeaveWithoutSending() async {
-    return await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            backgroundColor: RescueLinkColors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            title: const Text(
-              'Unsent SOS Details',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: RescueLinkColors.navy,
-              ),
-            ),
-            content: const Text(
-              'Your request details are ready locally ("Not sent") but have not been transmitted to the rescue server. Persistent drafts are not yet supported, so returning to Home now will clear your entered details.\n\nDo you want to return to Home or stay on the form?',
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.4,
-                color: RescueLinkColors.navy,
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text(
-                  'Stay on Form',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: RescueLinkColors.teal,
-                  ),
-                ),
-              ),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  backgroundColor: RescueLinkColors.darkTeal,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Leave to Home'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
-  }
-
   // ========================================
   // BACK TO HOME
   // ========================================
 
-  Future<void> _goHome() async {
-    if (_hasUnsavedData) {
-      final shouldLeave = await _confirmLeaveWithoutSending();
-      if (!mounted || !shouldLeave) {
-        return;
-      }
-    }
-
+  void _navigateToHome() {
     if (!mounted) return;
+    RescueLinkHomeScreen.selectTab(0);
 
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
@@ -287,7 +219,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     if (!mounted) return;
 
     if (completed == true) {
-      _isSubmitted = true;
       _locationController.clear();
       _descriptionController.clear();
       _phoneController.clear();
@@ -297,18 +228,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _locationError = null;
       _phoneError = null;
 
-      RescueLinkHomeScreen.selectTab(0);
-
-      if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
-      } else {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute<void>(
-            settings: const RouteSettings(name: '/rescuelink-home'),
-            builder: (context) => const RescueLinkHomeScreen(initialIndex: 0),
-          ),
-        );
-      }
+      _navigateToHome();
       return;
     }
 
@@ -331,25 +251,17 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         final l10n =
             RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
-        return PopScope(
-          canPop: !_hasUnsavedData,
-          onPopInvokedWithResult: (didPop, result) async {
-            if (didPop) return;
-            final shouldLeave = await _confirmLeaveWithoutSending();
-            if (shouldLeave && context.mounted) {
-              _isSubmitted = true;
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              } else {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute<void>(
-                    settings: const RouteSettings(name: '/rescuelink-home'),
-                    builder: (context) =>
-                        const RescueLinkHomeScreen(initialIndex: 0),
-                  ),
-                );
-              }
+        final isRootRoute =
+            ModalRoute.of(context)?.isFirst ?? !Navigator.of(context).canPop();
+
+        return PopScope<void>(
+          canPop: !isRootRoute,
+          onPopInvokedWithResult: (didPop, result) {
+            if (didPop) {
+              RescueLinkHomeScreen.selectTab(0);
+              return;
             }
+            _navigateToHome();
           },
           child: Scaffold(
             backgroundColor: RescueLinkColors.background,
@@ -474,7 +386,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             width: 48,
             child: IconButton(
               tooltip: 'Back',
-              onPressed: _goHome,
+              onPressed: _navigateToHome,
               icon: const Icon(
                 Icons.arrow_back_rounded,
                 size: 26,

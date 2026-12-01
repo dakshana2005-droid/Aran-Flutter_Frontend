@@ -10,6 +10,7 @@ import '../repositories/rescue_notification_repository.dart';
 import '../repositories/rescue_profile_repository.dart';
 import 'my_profile_screen.dart';
 import 'my_requests_screen.dart';
+import 'notifications_screen.dart';
 
 // ======================================
 // RESCUELINK LK COLOURS
@@ -423,7 +424,12 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
       child: InkWell(
         customBorder: const CircleBorder(),
         onTap: () {
-          _showNotReady(context, 'Notifications');
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/notifications'),
+              builder: (context) => const NotificationsScreen(),
+            ),
+          );
         },
         child: SizedBox(
           width: 40,
