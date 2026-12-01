@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../bookings/models/booking_model.dart';
+import '../../bookings/utils/booking_schedule_utils.dart';
+import '../../home/screens/notifications_screen.dart';
 import '../../home/widgets/nearfix_assets.dart';
 import '../models/earnings_models.dart';
 import 'olympus_commission_calculator.dart';
@@ -284,13 +286,18 @@ class DemoEarningsStore {
       paymentMethodStr = method;
     }
 
-    _records[index] = existing.copyWith(
+    final updatedRecord = existing.copyWith(
       paymentStatus: CustomerPaymentStatus.paid,
       paymentDate: updatedDate,
       paymentMethod: paymentMethodStr,
       commissionSettlementStatus: CommissionSettlementStatus.unsettled,
       receiptReference:
           'REC-${updatedDate.year}-${(1000 + index).toString()}',
+    );
+    _records[index] = updatedRecord;
+    ProviderNotificationStore.addCustomerPaymentReceivedNotification(
+      updatedRecord,
+      timestamp: BookingClock.now(),
     );
     notifier.value++;
   }
@@ -388,8 +395,10 @@ class DemoEarningsStore {
   /// Does NOT mark customer payment as received — that is a separate step.
   /// Guards against duplicate entries by booking ID.
   static void recordCompletedService(BookingModel booking) {
+    if (booking.status == BookingStatus.cancelled) return;
+    final normalizedId = booking.id.trim().toLowerCase();
     final existingIdx = _records.indexWhere(
-      (r) => r.id == booking.id || r.jobReference.contains(booking.id),
+      (r) => r.id.trim().toLowerCase() == normalizedId,
     );
     if (existingIdx != -1) return; // Prevent duplicate records
 
@@ -406,20 +415,27 @@ class DemoEarningsStore {
       laborAmount = (total - transport) > 0 ? (total - transport) : 0.0;
     }
 
+    final double transportFee = (booking.transportFee ?? 0).toDouble();
+    final DateTime completedAt =
+        booking.completionDateTime ?? BookingClock.now();
+
     final record = DemoJobEarningsRecord(
       id: booking.id,
       jobReference:
-          'JOB-${DateTime.now().year}-${booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase().substring(0, booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').length.clamp(0, 6))}',
+          'JOB-${completedAt.year}-${booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase().substring(0, booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').length.clamp(0, 6))}',
       serviceName: serviceName,
       serviceCategory: booking.category,
-      completionDate: DateTime.now(),
+      completionDate: completedAt,
       laborAmount: laborAmount,
-      materialsAmount: (booking.transportFee ?? 0).toDouble(),
+      materialsAmount: transportFee,
       paymentStatus: CustomerPaymentStatus.pending,
       commissionCollected: 0.0,
       commissionSettlementStatus: CommissionSettlementStatus.unsettled,
       customerNameOverride: booking.customerName,
       customerPhoneOverride: booking.customerPhone,
+      isTransportFeeBreakdown: booking.transportFee != null,
+      providerId:
+          booking.providerId.isNotEmpty ? booking.providerId : 'ravi_ac_01',
     );
     _records.insert(0, record);
     notifier.value++;

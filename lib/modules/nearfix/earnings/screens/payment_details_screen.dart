@@ -283,10 +283,16 @@ class PaymentDetailsScreen extends StatelessWidget {
             _formatPaymentMethod(rec.customerPaymentMethod, l10n),
           ),
           const SizedBox(height: 8),
-          _buildInfoRow(l10n.laborCharge, rec.formattedLaborCharge),
-          if (rec.materialsCharge > 0) ...[
+          _buildInfoRow(
+            rec.isTransportFeeBreakdown ? 'Service Charge' : l10n.laborCharge,
+            rec.formattedLaborCharge,
+          ),
+          if (rec.isTransportFeeBreakdown || rec.materialsCharge > 0) ...[
             const SizedBox(height: 8),
-            _buildInfoRow(l10n.materials, rec.formattedMaterialsCharge),
+            _buildInfoRow(
+              rec.isTransportFeeBreakdown ? 'Transport Fee' : l10n.materials,
+              rec.formattedMaterialsCharge,
+            ),
           ],
           const SizedBox(height: 12),
           Container(

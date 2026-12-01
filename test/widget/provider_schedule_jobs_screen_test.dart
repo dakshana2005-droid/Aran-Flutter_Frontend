@@ -66,12 +66,12 @@ void main() {
       expect(find.byKey(const Key('calendar_prev_week_button')), findsOneWidget);
       expect(find.byKey(const Key('calendar_next_week_button')), findsOneWidget);
 
-      // 5. Schedule, Upcoming, and History tabs
+      // 5. Schedule and History tabs
       expect(find.byKey(const Key('jobs_tab_schedule')), findsOneWidget);
-      expect(find.byKey(const Key('jobs_tab_upcoming')), findsOneWidget);
+      expect(find.byKey(const Key('jobs_tab_upcoming')), findsNothing);
       expect(find.byKey(const Key('jobs_tab_history')), findsOneWidget);
       expect(find.text('Schedule'), findsOneWidget);
-      expect(find.text('Upcoming'), findsOneWidget);
+      expect(find.text('Upcoming'), findsNothing);
       expect(find.text('History'), findsOneWidget);
 
       // 6. Dynamic job count (0 active scheduled jobs initially for ravi_ac_01)
@@ -343,7 +343,7 @@ void main() {
   });
 
   group('Provider Schedule Jobs Screen - Schedule Tabs Tests', () {
-    testWidgets('Switching to Upcoming tab shows confirmed future jobs for ravi_ac_01 or empty state',
+    testWidgets('Schedule tab displays active jobs for selected calendar date and History shows completed/cancelled',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(800, 1400);
       tester.view.devicePixelRatio = 1.0;
@@ -353,11 +353,8 @@ void main() {
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
-      // Tap Upcoming tab -> empty initially
-      await tester.tap(find.byKey(const Key('jobs_tab_upcoming')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('No upcoming jobs'), findsOneWidget);
+      // Schedule tab for today: 0 scheduled jobs initially
+      expect(find.text('No scheduled jobs'), findsOneWidget);
       expect(find.text('0 Jobs'), findsOneWidget);
     });
 
@@ -376,9 +373,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // AC Service (completed for ravi_ac_01)
-      expect(find.text('AC Service'), findsOneWidget);
-      expect(find.text('1 Job'), findsOneWidget);
-      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('AC Service'), findsWidgets);
+      expect(find.text('126 Jobs'), findsOneWidget);
+      expect(find.text('Completed'), findsWidgets);
     });
   });
 
@@ -467,10 +464,10 @@ void main() {
         findsOneWidget,
       );
 
-      // Tabs in Tamil
+      // Tabs in Tamil (Schedule and History)
       expect(find.text('அட்டவணை'), findsOneWidget);
-      expect(find.text('வரவிருப்பவை'), findsOneWidget);
       expect(find.text('வரலாறு'), findsOneWidget);
+      expect(find.text('வரவிருப்பவை'), findsNothing);
 
       // Section Title in Tamil
       expect(find.text('இன்றைய அட்டவணை'), findsOneWidget);
@@ -480,8 +477,8 @@ void main() {
       await tester.tap(find.byKey(const Key('jobs_tab_history')));
       await tester.pumpAndSettle();
 
-      expect(find.text('முடிந்தது'), findsOneWidget);
-      expect(find.text('1 பணி'), findsOneWidget);
+      expect(find.text('முடிந்தது'), findsWidgets);
+      expect(find.text('126 பணிகள்'), findsOneWidget);
     });
   });
 
@@ -503,9 +500,17 @@ void main() {
       await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
-      // On Upcoming tab: 1 job (AC Service)
-      await tester.tap(find.byKey(const Key('jobs_tab_upcoming')));
+      // On Schedule tab for today: 0 jobs
+      expect(find.text('0 Jobs'), findsOneWidget);
+
+      // Select tomorrow's date on calendar: future booking (AC Service) is accessible
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      final tomorrowKey = Key(
+        'calendar_day_${tomorrow.year}_${tomorrow.month}_${tomorrow.day}',
+      );
+      await tester.tap(find.byKey(tomorrowKey));
       await tester.pumpAndSettle();
+
       expect(find.text('AC Service'), findsOneWidget);
       expect(find.text('1 Job'), findsOneWidget);
 
@@ -514,15 +519,15 @@ void main() {
       BookingRepository.completeJob(futureBooking.id, providerId: 'ravi_ac_01');
       await tester.pumpAndSettle();
 
-      // Upcoming should now be empty and show empty state
-      expect(find.text('No upcoming jobs'), findsOneWidget);
+      // Schedule tab for tomorrow should now be empty
+      expect(find.text('No scheduled jobs'), findsOneWidget);
       expect(find.text('0 Jobs'), findsOneWidget);
 
-      // History tab should now have 2 jobs (NF-88242 AC Service, req_ac_service AC Service)
+      // History tab should now have 127 jobs
       await tester.tap(find.byKey(const Key('jobs_tab_history')));
       await tester.pumpAndSettle();
-      expect(find.text('AC Service'), findsNWidgets(2));
-      expect(find.text('2 Jobs'), findsOneWidget);
+      expect(find.text('AC Service'), findsWidgets);
+      expect(find.text('127 Jobs'), findsOneWidget);
     });
   });
 }

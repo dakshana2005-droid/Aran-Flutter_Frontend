@@ -93,6 +93,55 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     final bool? confirmed = await _showAcceptDialog();
     if (confirmed != true || !mounted) return;
 
+    // Revalidate provider availability and active booking restriction before accepting
+    if (DemoAvailabilityStore.isUnavailable) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: NearFixPalette.navy,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: const Text(
+            'You are currently set to Unavailable. Enable availability to accept requests.',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    if (BookingRepository.hasActiveBookingForProvider(providerId)) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: NearFixPalette.deepOrange,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: const Text(
+            'You already have an active booking. Complete or cancel it before accepting another request.',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
     setState(() {
       _isAccepting = true;
     });
@@ -241,7 +290,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                   ),
                   const SizedBox(height: 10),
 
-                  // One-active-booking policy notice
+                  // Two-hour cancellation & one-active-booking policy notices
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 14, vertical: 10),
@@ -251,22 +300,47 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                       border: Border.all(
                           color: const Color(0xFFFED7AA), width: 1),
                     ),
-                    child: const Row(
+                    child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.info_outline_rounded,
-                            size: 16, color: NearFixPalette.vividOrange),
-                        SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            'You cannot accept another booking until this service is completed or cancelled.',
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
-                              color: Color(0xFF9A3412),
-                              height: 1.35,
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.schedule_rounded,
+                                size: 16, color: NearFixPalette.vividOrange),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'You can cancel this booking directly within 2 hours of acceptance.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF9A3412),
+                                  height: 1.35,
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
+                        ),
+                        SizedBox(height: 8),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.info_outline_rounded,
+                                size: 16, color: NearFixPalette.vividOrange),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'You cannot accept another booking until this service is completed or cancelled.',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF9A3412),
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

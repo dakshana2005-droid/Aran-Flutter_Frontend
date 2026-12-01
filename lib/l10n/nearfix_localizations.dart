@@ -300,6 +300,9 @@ class NearFixLocalizations {
   String get contactCustomer => isTamil
       ? 'வாடிக்கையாளரைத் தொடர்புகொள்ளவும்'
       : (isSinhala ? 'පාරිභෝගිකයා අමතන්න' : 'Contact Customer');
+  String get chatWithCustomer => isTamil
+      ? 'வாடிக்கையாளருடன் அரட்டையடிக்கவும்'
+      : (isSinhala ? 'පාරිභෝගිකයා සමඟ කතාබස් කරන්න' : 'Chat with Customer');
   String get landmarkLabel => isTamil
       ? 'அடையாளக் குறி'
       : (isSinhala ? 'සලකුණ' : 'Landmark');
@@ -467,10 +470,25 @@ class NearFixLocalizations {
       ? 'தூரம் சார்ந்த கட்டணம்'
       : (isSinhala ? 'දුර පදනම් කරගත් ගාස්තුව' : 'Distance-Based Fee');
   String get distanceBasedFeeSubtitle => isTamil
-      ? 'அடிப்படை போக்குவரத்துக் கட்டணம் மற்றும் கிலோமீட்டருக்கான கட்டணம்.'
+      ? 'பயண தூரத்தின் அடிப்படையில் போக்குவரத்துக் கட்டணங்கள்.'
       : (isSinhala
-          ? 'මූලික ප්‍රවාහන ගාස්තුව සහ කිලෝමීටරයකට ගාස්තුව.'
-          : 'Base transport fee plus charge per kilometre in LKR.');
+          ? 'ගමන් දුර පදනම් කරගත් ප්‍රවාහන ගාස්තු.'
+          : 'Transport charges based on travel distance.');
+  String get transportRateManagedByAdmin => isTamil
+      ? 'போக்குவரத்து விகிதம் நிர்வாகத்தால் நிர்வகிக்கப்படுகிறது.'
+      : (isSinhala
+          ? 'ප්‍රවාහන අනුපාතය පරිපාලක විසින් කළමනාකරණය කරනු ලැබේ.'
+          : 'Transport rate is managed by Admin.');
+  String get unsupportedFixedFeeNotice => isTamil
+      ? 'நிலையான கட்டணம் இனி ஆதரிக்கப்படாது. இலவச போக்குவரத்து அல்லது தூரம் சார்ந்த கட்டணத்தைத் தேர்ந்தெடுக்கவும்.'
+      : (isSinhala
+          ? 'ස්ථාවර ගාස්තුව තවදුරටත් සහාය නොදක්වයි. කරුණාකර නොමිලේ ප්‍රවාහනය හෝ දුර පදනම් කරගත් ගාස්තුව තෝරන්න.'
+          : 'Fixed fee option is no longer supported. Please select Free Transport or Distance-Based Fee.');
+  String get transportRateUnavailable => isTamil
+      ? 'போக்குவரத்து விகிதம் கிடைக்கவில்லை'
+      : (isSinhala
+          ? 'ප්‍රවාහන අනුපාතය ලබා ගත නොහැක'
+          : 'Transport rate unavailable');
   String get fixedTransportFeeLabel => isTamil
       ? 'நிலையான போக்குவரத்துக் கட்டணம் (LKR)'
       : (isSinhala ? 'ස්ථාවර ප්‍රවාහන ගාස්තුව (LKR)' : 'Fixed Transport Fee (LKR)');
@@ -1010,6 +1028,33 @@ class NearFixLocalizations {
   String get markAllAsRead => isTamil
       ? 'அனைத்தையும் படித்ததாகக் குறிக்கவும்'
       : (isSinhala ? 'සියල්ල කියවූ ලෙස සලකුණු කරන්න' : 'Mark all as read');
+  String get filterBookings => isTamil
+      ? 'முன்பதிவுகள்'
+      : (isSinhala ? 'වෙන්කරවා ගැනීම්' : 'Bookings');
+  String get filterMessages => isTamil
+      ? 'செய்திகள்'
+      : (isSinhala ? 'පණිවිඩ' : 'Messages');
+  String get filterPayments => isTamil
+      ? 'கொடுப்பனவுகள்'
+      : (isSinhala ? 'ගෙවීම්' : 'Payments');
+  String get filterAdmin => isTamil
+      ? 'நிர்வாகம்'
+      : (isSinhala ? 'පරිපාලක' : 'Admin');
+  String unreadNotificationsCount(int count) => isTamil
+      ? '$count படிக்காதவை'
+      : (isSinhala ? 'නොකියවූ $count' : '$count unread');
+  String get noNotificationsYet => isTamil
+      ? 'இன்னும் அறிவிப்புகள் இல்லை'
+      : (isSinhala ? 'තවම දැනුම්දීම් නැත' : 'No notifications yet');
+  String get noNotificationsDescription => isTamil
+      ? 'தற்போது இந்த வகையில் உங்களுக்கு எந்த அறிவிப்புகளும் இல்லை.'
+      : (isSinhala
+          ? 'මෙම වර්ගයේ දැනුම්දීම් කිසිවක් දැනට නැත.'
+          : 'You don\'t have any notifications in this category right now.');
+  String get adminNotificationNotice => isTamil
+      ? 'நிர்வாக அறிவிப்பு விவரம்'
+      : (isSinhala ? 'පරිපාලක දැනුම්දීම් විස්තරය' : 'Admin Announcement Details');
+
 
   // --- Extended helpers for My Services, Service Area, Availability ---
   String get services => isTamil
@@ -1061,20 +1106,28 @@ class NearFixLocalizations {
       ? 'சுருக்கமான சுயவிவரம்'
       : (isSinhala ? 'කෙටි විස්තරය' : 'Brief bio');
   String get setLocationsDescription => isTamil
-      ? 'நீங்கள் சேவை வழங்கும் இடங்களை\nஅமைக்கவும்.'
+      ? 'நீங்கள் உங்கள் சேவைகளை வழங்கும் தூரத்தை அமைக்கவும்.'
       : (isSinhala
-          ? 'ඔබ සේවාවන් සපයන ප්‍රදේශ\nසකසන්න.'
-          : 'Set the locations where you offer\nyour services.');
+          ? 'ඔබ ඔබේ සේවාවන් ලබා දෙන දුර සකසන්න.'
+          : 'Set the distance within which you offer your services.');
   String get noAreasSelected => isTamil
       ? 'சேவை பகுதிகள் எதுவும் தேர்ந்தெடுக்கப்படவில்லை.'
       : (isSinhala
           ? 'තවමත් සේවා ප්‍රදේශ තෝරාගෙන නොමැත.'
           : 'No service areas selected yet.');
   String get withinServiceRadius => isTamil
-      ? 'தேர்ந்தெடுக்கப்பட்ட சேவை எல்லைக்குள்'
+      ? 'உங்கள் பதிவுசெய்த சேவை இடத்திலிருந்து இந்த தூரத்திற்குள் வேலைகளைப் பெறுங்கள்.'
       : (isSinhala
-          ? 'තෝරාගත් සේවා සීමාව තුළ'
-          : 'Receive jobs within this distance\nfrom your location.');
+          ? 'ඔබගේ ලියාපදිංචි සේවා ස්ථානයේ සිට මෙම දුර තුළ රැකියා ලබා ගන්න.'
+          : 'Receive jobs within this distance from your registered service location.');
+  String get registeredServiceLocation => isTamil
+      ? 'பதிவுசெய்த இடம்'
+      : (isSinhala ? 'ලියාපදිංචි ස්ථානය' : 'Registered Location');
+  String get providerLocationUnavailable => isTamil
+      ? 'பதிவுசெய்த சேவை இடம் கிடைக்கவில்லை.'
+      : (isSinhala
+          ? 'ලියාපදිංචි සේවා ස්ථානය ලබා ගත නොහැක.'
+          : 'Registered service location is unavailable.');
   String get enterAreaNameDescription => isTamil
       ? 'நீங்கள் சேவை வழங்கும் பகுதி அல்லது புறநகரின் பெயரை உள்ளிடவும்.'
       : (isSinhala

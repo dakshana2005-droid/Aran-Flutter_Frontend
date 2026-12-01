@@ -30,9 +30,10 @@ class TransportFeeSettings {
 
   /// Dynamically calculate transport fee for a given travel distance in kilometres.
   ///
+  /// For new bookings:
   /// - Free Transport: LKR 0.
-  /// - Fixed Fee: configured fixed amount.
-  /// - Distance-Based Fee: base fee + (travel distance * charge per kilometre).
+  /// - Fixed Fee: configured fixed amount (retained for backward compatibility of legacy bookings).
+  /// - Distance-Based Fee: travel distance * admin-configured rate per kilometre (excludes base fee).
   double calculateFee(double distanceKm) {
     switch (feeType) {
       case TransportFeeType.free:
@@ -41,9 +42,8 @@ class TransportFeeSettings {
         return math.max(0.0, fixedFee);
       case TransportFeeType.distanceBased:
         final safeDist = math.max(0.0, distanceKm);
-        final safeBase = math.max(0.0, baseFee);
         final safeRate = math.max(0.0, chargePerKm);
-        return safeBase + (safeDist * safeRate);
+        return safeDist * safeRate;
     }
   }
 

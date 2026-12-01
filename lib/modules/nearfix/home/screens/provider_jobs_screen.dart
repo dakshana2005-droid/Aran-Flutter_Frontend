@@ -25,9 +25,10 @@ enum JobFilter {
 /// - Completed
 /// - Cancelled
 ///
-/// When accessed via Active Jobs card (`initialShowActive = true`), it initially
-/// shows active jobs (Confirmed & In Progress). Tapping the "All" tab or any
-/// filter switches to that filter.
+/// When accessed via Active Jobs card (`initialShowActive = true`), it inspects
+/// the provider's current active booking and selects the matching status filter
+/// (`Confirmed` or `In Progress`), or displays the active-jobs empty state if
+/// none exists. Tapping any filter tab switches independently to that filter.
 class ProviderJobsScreen extends StatefulWidget {
   final bool initialShowActive;
   final bool showBottomNav;
@@ -45,14 +46,14 @@ class ProviderJobsScreen extends StatefulWidget {
 }
 
 class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
-  late JobFilter _selectedFilter;
-  late bool _showingActiveInitial;
+  late JobFilter? _selectedFilter;
+  late bool _followActiveStatus;
 
   @override
   void initState() {
     super.initState();
-    _selectedFilter = JobFilter.all;
-    _showingActiveInitial = widget.initialShowActive;
+    _followActiveStatus = widget.initialShowActive;
+    _selectedFilter = widget.initialShowActive ? null : JobFilter.all;
   }
 
   void _handleBack(BuildContext context) {
@@ -66,7 +67,31 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
     Navigator.of(context).pop();
   }
 
-  List<BookingModel> _getFilteredBookings() {
+  DateTime _effectiveSortTimestamp(BookingModel booking) {
+    switch (booking.status) {
+      case BookingStatus.completed:
+        return booking.completionDateTime ?? booking.scheduledDate;
+      case BookingStatus.cancelled:
+        return booking.cancellationDateTime ?? booking.scheduledDate;
+      case BookingStatus.confirmed:
+      case BookingStatus.pendingConfirmation:
+      case BookingStatus.inProgress:
+        return booking.scheduledDate;
+    }
+  }
+
+  int _compareNewestFirst(BookingModel a, BookingModel b) {
+    final primaryCmp =
+        _effectiveSortTimestamp(b).compareTo(_effectiveSortTimestamp(a));
+    if (primaryCmp != 0) return primaryCmp;
+    final schedCmp = b.scheduledDate.compareTo(a.scheduledDate);
+    if (schedCmp != 0) return schedCmp;
+    final createdCmp = b.createdAt.compareTo(a.createdAt);
+    if (createdCmp != 0) return createdCmp;
+    return b.id.compareTo(a.id);
+  }
+
+  List<BookingModel> _distinctProviderBookings() {
     final all = BookingRepository.getAllBookings();
 
     // Deduplicate bookings by ID and scope to the assigned provider
@@ -80,36 +105,77 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
         distinct.add(b);
       }
     }
+    return distinct;
+  }
 
-    if (_showingActiveInitial) {
-      return distinct
-          .where((b) =>
-              b.status == BookingStatus.confirmed ||
-              b.status == BookingStatus.inProgress)
-          .toList();
+  BookingModel? _currentActiveBooking(List<BookingModel> distinct) {
+    final active = distinct
+        .where((b) =>
+            b.status == BookingStatus.confirmed ||
+            b.status == BookingStatus.pendingConfirmation ||
+            b.status == BookingStatus.inProgress)
+        .toList()
+      ..sort(_compareNewestFirst);
+    if (active.isEmpty) return null;
+    for (final b in active) {
+      if (b.status == BookingStatus.inProgress) return b;
+    }
+    return active.first;
+  }
+
+  JobFilter? _resolveSelectedFilter(List<BookingModel> distinct) {
+    if (!_followActiveStatus) {
+      return _selectedFilter ?? JobFilter.all;
+    }
+    final activeBooking = _currentActiveBooking(distinct);
+    if (activeBooking == null) {
+      return null;
+    }
+    if (activeBooking.status == BookingStatus.inProgress) {
+      return JobFilter.inProgress;
+    }
+    return JobFilter.confirmed;
+  }
+
+  List<BookingModel> _getFilteredBookings(
+    List<BookingModel> distinct,
+    JobFilter? resolvedFilter,
+  ) {
+    if (resolvedFilter == null) {
+      return const [];
     }
 
-    switch (_selectedFilter) {
+    switch (resolvedFilter) {
       case JobFilter.all:
-        return distinct;
+        final allSorted = List<BookingModel>.from(distinct)
+          ..sort(_compareNewestFirst);
+        return allSorted;
       case JobFilter.confirmed:
-        return distinct
+        final confirmed = distinct
             .where((b) =>
                 b.status == BookingStatus.confirmed ||
                 b.status == BookingStatus.pendingConfirmation)
-            .toList();
+            .toList()
+          ..sort(_compareNewestFirst);
+        return confirmed;
       case JobFilter.inProgress:
-        return distinct
+        final inProgress = distinct
             .where((b) => b.status == BookingStatus.inProgress)
-            .toList();
+            .toList()
+          ..sort(_compareNewestFirst);
+        return inProgress;
       case JobFilter.completed:
-        return distinct
+        final completed = distinct
             .where((b) => b.status == BookingStatus.completed)
-            .toList();
+            .toList()
+          ..sort(_compareNewestFirst);
+        return completed;
       case JobFilter.cancelled:
-        return distinct
+        final cancelled = distinct
             .where((b) => b.status == BookingStatus.cancelled)
-            .toList();
+            .toList()
+          ..sort(_compareNewestFirst);
+        return cancelled;
     }
   }
 
@@ -160,9 +226,9 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
   Widget _buildFilterTab({
     required JobFilter filter,
     required String label,
+    required JobFilter? resolvedFilter,
   }) {
-    final bool isSelected =
-        !_showingActiveInitial && _selectedFilter == filter;
+    final bool isSelected = resolvedFilter == filter;
 
     return Semantics(
       button: true,
@@ -172,7 +238,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
         key: Key('jobs_filter_tab_${filter.name}'),
         onTap: () {
           setState(() {
-            _showingActiveInitial = false;
+            _followActiveStatus = false;
             _selectedFilter = filter;
           });
         },
@@ -453,12 +519,15 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
     );
   }
 
-  Widget _buildEmptyState(NearFixLocalizations l10n) {
+  Widget _buildEmptyState(
+    NearFixLocalizations l10n,
+    JobFilter? resolvedFilter,
+  ) {
     String message;
-    if (_showingActiveInitial) {
+    if (_followActiveStatus && resolvedFilter == null) {
       message = 'No active jobs';
     } else {
-      switch (_selectedFilter) {
+      switch (resolvedFilter ?? JobFilter.all) {
         case JobFilter.all:
           message = l10n.noJobsAll;
           break;
@@ -585,56 +654,63 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
               ),
             ),
 
-            // Horizontally Scrollable 5 Filter Tabs
-            Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    _buildFilterTab(
-                      filter: JobFilter.all,
-                      label: l10n.filterAll,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildFilterTab(
-                      filter: JobFilter.confirmed,
-                      label: l10n.filterConfirmed,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildFilterTab(
-                      filter: JobFilter.inProgress,
-                      label: l10n.filterInProgress,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildFilterTab(
-                      filter: JobFilter.completed,
-                      label: l10n.filterCompleted,
-                    ),
-                    const SizedBox(width: 8),
-                    _buildFilterTab(
-                      filter: JobFilter.cancelled,
-                      label: l10n.filterCancelled,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Scrollable List of Jobs reactively bound to BookingRepository
+            // Reactive Filter Tabs + Bookings List bound to BookingRepository
             Expanded(
               child: AnimatedBuilder(
                 animation: BookingRepository.bookingsNotifier,
                 builder: (context, _) {
+                  final distinct = _distinctProviderBookings();
+                  final resolvedFilter = _resolveSelectedFilter(distinct);
                   final activeCount =
                       BookingRepository.activeBookingCountForProvider(
                           widget.providerId);
-                  final bookings = _getFilteredBookings();
+                  final bookings =
+                      _getFilteredBookings(distinct, resolvedFilter);
 
                   return Column(
                     children: [
+                      // Horizontally Scrollable 5 Filter Tabs
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.symmetric(horizontal: 20),
+                          child: Row(
+                            children: [
+                              _buildFilterTab(
+                                filter: JobFilter.all,
+                                label: l10n.filterAll,
+                                resolvedFilter: resolvedFilter,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildFilterTab(
+                                filter: JobFilter.confirmed,
+                                label: l10n.filterConfirmed,
+                                resolvedFilter: resolvedFilter,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildFilterTab(
+                                filter: JobFilter.inProgress,
+                                label: l10n.filterInProgress,
+                                resolvedFilter: resolvedFilter,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildFilterTab(
+                                filter: JobFilter.completed,
+                                label: l10n.filterCompleted,
+                                resolvedFilter: resolvedFilter,
+                              ),
+                              const SizedBox(width: 8),
+                              _buildFilterTab(
+                                filter: JobFilter.cancelled,
+                                label: l10n.filterCancelled,
+                                resolvedFilter: resolvedFilter,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       if (activeCount > 0)
                         Container(
                           key: const Key('provider_jobs_active_booking_banner'),
@@ -689,7 +765,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
                                 physics: const AlwaysScrollableScrollPhysics(),
                                 padding:
                                     const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                                child: _buildEmptyState(l10n),
+                                child: _buildEmptyState(l10n, resolvedFilter),
                               )
                             : SingleChildScrollView(
                                 physics: const BouncingScrollPhysics(

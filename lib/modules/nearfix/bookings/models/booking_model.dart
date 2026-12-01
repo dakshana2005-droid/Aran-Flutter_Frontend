@@ -18,6 +18,37 @@ enum BookingRequestStatus {
   cancelled,
 }
 
+/// Method used when cancelling an accepted booking.
+enum CancellationMethod {
+  none,
+  directWithinTwoHours,
+  adminPermission,
+  validReason,
+}
+
+/// Pending cancellation workflow state awaiting Admin or Valid Reason verification.
+enum CancellationPendingType {
+  none,
+  adminPermission,
+  validReason,
+}
+
+/// Customer confirmation state for provider arrival before starting work.
+enum ArrivalConfirmationStatus {
+  none,
+  awaitingCustomer,
+  confirmed,
+  rejected,
+}
+
+/// Customer confirmation state for service completion before closing job.
+enum CompletionConfirmationStatus {
+  none,
+  awaitingCustomer,
+  confirmed,
+  rejected,
+}
+
 /// Model representing a submitted customer booking request.
 class BookingModel {
   BookingModel({
@@ -64,6 +95,19 @@ class BookingModel {
     this.completionDateTime,
     this.serviceCharge,
     this.transportFee,
+    this.acceptanceTimestamp,
+    this.cancellationPendingType = CancellationPendingType.none,
+    this.cancellationMethod = CancellationMethod.none,
+    this.cancellationRejectionReason,
+    this.selectedValidReasonCategory,
+    this.cancellationExplanation,
+    this.arrivalConfirmationStatus = ArrivalConfirmationStatus.none,
+    this.arrivalRequestedAt,
+    this.jobStartTimestamp,
+    this.arrivalRejectionMessage,
+    this.completionConfirmationStatus = CompletionConfirmationStatus.none,
+    this.completionRequestedAt,
+    this.completionRejectionMessage,
   })  : requestStatus = requestStatus ??
             ((status == BookingStatus.confirmed ||
                     status == BookingStatus.inProgress ||
@@ -118,6 +162,74 @@ class BookingModel {
   final DateTime? completionDateTime;
   final num? serviceCharge;
   final num? transportFee;
+  final DateTime? acceptanceTimestamp;
+  final CancellationPendingType cancellationPendingType;
+  final CancellationMethod cancellationMethod;
+  final String? cancellationRejectionReason;
+  final String? selectedValidReasonCategory;
+  final String? cancellationExplanation;
+  final ArrivalConfirmationStatus arrivalConfirmationStatus;
+  final DateTime? arrivalRequestedAt;
+  final DateTime? jobStartTimestamp;
+  final String? arrivalRejectionMessage;
+  final CompletionConfirmationStatus completionConfirmationStatus;
+  final DateTime? completionRequestedAt;
+  final String? completionRejectionMessage;
+
+  DateTime? get effectiveAcceptanceTimestamp =>
+      acceptanceTimestamp ?? providerResponseTimestamp;
+
+  /// Direct 2-hour cancellation deadline measured from acceptance timestamp.
+  DateTime? get directCancellationDeadline =>
+      effectiveAcceptanceTimestamp?.add(const Duration(hours: 2));
+
+  bool get isCancellationPending =>
+      cancellationPendingType != CancellationPendingType.none;
+
+  bool get isAwaitingArrivalConfirmation =>
+      status == BookingStatus.confirmed &&
+      arrivalConfirmationStatus == ArrivalConfirmationStatus.awaitingCustomer;
+
+  bool get isAwaitingCompletionConfirmation =>
+      status == BookingStatus.inProgress &&
+      completionConfirmationStatus ==
+          CompletionConfirmationStatus.awaitingCustomer;
+
+  /// True only while the booking is confirmed (not started), not awaiting
+  /// cancellation/arrival confirmation, and strictly before the 2-hour deadline.
+  bool canCancelDirectly([DateTime? now]) {
+    if (status != BookingStatus.confirmed) return false;
+    if (isCancellationPending) return false;
+    if (arrivalConfirmationStatus ==
+        ArrivalConfirmationStatus.awaitingCustomer) {
+      return false;
+    }
+    final deadline = directCancellationDeadline;
+    if (deadline == null) return false;
+    final current = now ?? BookingClock.now();
+    return current.isBefore(deadline);
+  }
+
+  /// Remaining time before the 2-hour direct cancellation window expires.
+  Duration remainingDirectCancellationTime([DateTime? now]) {
+    final deadline = directCancellationDeadline;
+    if (deadline == null || !canCancelDirectly(now)) return Duration.zero;
+    final current = now ?? BookingClock.now();
+    final diff = deadline.difference(current);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  bool get canRequestArrival =>
+      status == BookingStatus.confirmed &&
+      isQuoteApproved &&
+      !isCancellationPending &&
+      arrivalConfirmationStatus != ArrivalConfirmationStatus.awaitingCustomer;
+
+  bool get canRequestCompletion =>
+      status == BookingStatus.inProgress &&
+      !isCancellationPending &&
+      completionConfirmationStatus !=
+          CompletionConfirmationStatus.awaitingCustomer;
 
   /// Returns true only if a successful payment transaction was genuinely recorded for this booking.
   bool get hasActualPayment {
@@ -380,6 +492,22 @@ class BookingModel {
     DateTime? completionDateTime,
     num? serviceCharge,
     num? transportFee,
+    DateTime? acceptanceTimestamp,
+    CancellationPendingType? cancellationPendingType,
+    CancellationMethod? cancellationMethod,
+    String? cancellationRejectionReason,
+    bool clearCancellationRejectionReason = false,
+    String? selectedValidReasonCategory,
+    String? cancellationExplanation,
+    ArrivalConfirmationStatus? arrivalConfirmationStatus,
+    DateTime? arrivalRequestedAt,
+    DateTime? jobStartTimestamp,
+    String? arrivalRejectionMessage,
+    bool clearArrivalRejectionMessage = false,
+    CompletionConfirmationStatus? completionConfirmationStatus,
+    DateTime? completionRequestedAt,
+    String? completionRejectionMessage,
+    bool clearCompletionRejectionMessage = false,
   }) {
     return BookingModel(
       id: id ?? this.id,
@@ -436,6 +564,31 @@ class BookingModel {
       completionDateTime: completionDateTime ?? this.completionDateTime,
       serviceCharge: serviceCharge ?? this.serviceCharge,
       transportFee: transportFee ?? this.transportFee,
+      acceptanceTimestamp: acceptanceTimestamp ?? this.acceptanceTimestamp,
+      cancellationPendingType:
+          cancellationPendingType ?? this.cancellationPendingType,
+      cancellationMethod: cancellationMethod ?? this.cancellationMethod,
+      cancellationRejectionReason: clearCancellationRejectionReason
+          ? null
+          : (cancellationRejectionReason ?? this.cancellationRejectionReason),
+      selectedValidReasonCategory:
+          selectedValidReasonCategory ?? this.selectedValidReasonCategory,
+      cancellationExplanation:
+          cancellationExplanation ?? this.cancellationExplanation,
+      arrivalConfirmationStatus:
+          arrivalConfirmationStatus ?? this.arrivalConfirmationStatus,
+      arrivalRequestedAt: arrivalRequestedAt ?? this.arrivalRequestedAt,
+      jobStartTimestamp: jobStartTimestamp ?? this.jobStartTimestamp,
+      arrivalRejectionMessage: clearArrivalRejectionMessage
+          ? null
+          : (arrivalRejectionMessage ?? this.arrivalRejectionMessage),
+      completionConfirmationStatus:
+          completionConfirmationStatus ?? this.completionConfirmationStatus,
+      completionRequestedAt:
+          completionRequestedAt ?? this.completionRequestedAt,
+      completionRejectionMessage: clearCompletionRejectionMessage
+          ? null
+          : (completionRejectionMessage ?? this.completionRejectionMessage),
     );
   }
 
@@ -484,6 +637,19 @@ class BookingModel {
       'completionDateTime': completionDateTime?.toIso8601String(),
       'serviceCharge': serviceCharge,
       'transportFee': transportFee,
+      'acceptanceTimestamp': acceptanceTimestamp?.toIso8601String(),
+      'cancellationPendingType': cancellationPendingType.name,
+      'cancellationMethod': cancellationMethod.name,
+      'cancellationRejectionReason': cancellationRejectionReason,
+      'selectedValidReasonCategory': selectedValidReasonCategory,
+      'cancellationExplanation': cancellationExplanation,
+      'arrivalConfirmationStatus': arrivalConfirmationStatus.name,
+      'arrivalRequestedAt': arrivalRequestedAt?.toIso8601String(),
+      'jobStartTimestamp': jobStartTimestamp?.toIso8601String(),
+      'arrivalRejectionMessage': arrivalRejectionMessage,
+      'completionConfirmationStatus': completionConfirmationStatus.name,
+      'completionRequestedAt': completionRequestedAt?.toIso8601String(),
+      'completionRejectionMessage': completionRejectionMessage,
     };
   }
 
@@ -588,6 +754,43 @@ class BookingModel {
           : null,
       serviceCharge: json['serviceCharge'] as num?,
       transportFee: json['transportFee'] as num?,
+      acceptanceTimestamp: json['acceptanceTimestamp'] != null
+          ? DateTime.tryParse(json['acceptanceTimestamp'].toString())
+          : null,
+      cancellationPendingType: CancellationPendingType.values.firstWhere(
+        (v) => v.name == json['cancellationPendingType'],
+        orElse: () => CancellationPendingType.none,
+      ),
+      cancellationMethod: CancellationMethod.values.firstWhere(
+        (v) => v.name == json['cancellationMethod'],
+        orElse: () => CancellationMethod.none,
+      ),
+      cancellationRejectionReason:
+          json['cancellationRejectionReason'] as String?,
+      selectedValidReasonCategory:
+          json['selectedValidReasonCategory'] as String?,
+      cancellationExplanation: json['cancellationExplanation'] as String?,
+      arrivalConfirmationStatus: ArrivalConfirmationStatus.values.firstWhere(
+        (v) => v.name == json['arrivalConfirmationStatus'],
+        orElse: () => ArrivalConfirmationStatus.none,
+      ),
+      arrivalRequestedAt: json['arrivalRequestedAt'] != null
+          ? DateTime.tryParse(json['arrivalRequestedAt'].toString())
+          : null,
+      jobStartTimestamp: json['jobStartTimestamp'] != null
+          ? DateTime.tryParse(json['jobStartTimestamp'].toString())
+          : null,
+      arrivalRejectionMessage: json['arrivalRejectionMessage'] as String?,
+      completionConfirmationStatus:
+          CompletionConfirmationStatus.values.firstWhere(
+        (v) => v.name == json['completionConfirmationStatus'],
+        orElse: () => CompletionConfirmationStatus.none,
+      ),
+      completionRequestedAt: json['completionRequestedAt'] != null
+          ? DateTime.tryParse(json['completionRequestedAt'].toString())
+          : null,
+      completionRejectionMessage:
+          json['completionRejectionMessage'] as String?,
     );
   }
 }

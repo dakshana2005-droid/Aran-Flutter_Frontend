@@ -50,6 +50,8 @@ class DemoJobEarningsRecord {
   final String? receiptReference;
   final String? customerNameOverride;
   final String? customerPhoneOverride;
+  final bool isTransportFeeBreakdown;
+  final String providerId;
 
   const DemoJobEarningsRecord({
     required this.id,
@@ -69,6 +71,8 @@ class DemoJobEarningsRecord {
     this.receiptReference,
     this.customerNameOverride,
     this.customerPhoneOverride,
+    this.isTransportFeeBreakdown = false,
+    this.providerId = 'ravi_ac_01',
   });
 
   bool get isPaid => paymentStatus == CustomerPaymentStatus.paid;
@@ -183,6 +187,8 @@ class DemoJobEarningsRecord {
     String? receiptReference,
     String? customerNameOverride,
     String? customerPhoneOverride,
+    bool? isTransportFeeBreakdown,
+    String? providerId,
   }) {
     return DemoJobEarningsRecord(
       id: id ?? this.id,
@@ -204,6 +210,9 @@ class DemoJobEarningsRecord {
       customerNameOverride: customerNameOverride ?? this.customerNameOverride,
       customerPhoneOverride:
           customerPhoneOverride ?? this.customerPhoneOverride,
+      isTransportFeeBreakdown:
+          isTransportFeeBreakdown ?? this.isTransportFeeBreakdown,
+      providerId: providerId ?? this.providerId,
     );
   }
 }

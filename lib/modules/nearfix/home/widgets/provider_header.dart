@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../screens/notifications_screen.dart';
 import 'nearfix_assets.dart';
 import 'nearfix_palette.dart';
 import 'nearfix_tap_spotlight.dart';
@@ -48,17 +49,46 @@ class ProviderHeader extends StatelessWidget {
                           size: 28,
                           color: NearFixPalette.navy,
                         ),
-                        Positioned(
-                          top: 1,
-                          right: 2,
-                          child: Container(
-                            width: 8,
-                            height: 8,
-                            decoration: const BoxDecoration(
-                              color: NearFixPalette.vividOrange,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
+                        ValueListenableBuilder<int>(
+                          valueListenable:
+                              ProviderNotificationStore.unreadCountNotifier,
+                          builder: (context, count, _) {
+                            if (count <= 0) return const SizedBox.shrink();
+                            return Positioned(
+                              top: -2,
+                              right: -2,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 1.5,
+                                ),
+                                constraints: const BoxConstraints(
+                                  minWidth: 16,
+                                  minHeight: 16,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: NearFixPalette.vividOrange,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Center(
+                                  child: RichText(
+                                    key: const Key(
+                                      'notification_bell_unread_count',
+                                    ),
+                                    text: TextSpan(
+                                      text: count > 9 ? '9+' : '$count',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ],
                     ),
