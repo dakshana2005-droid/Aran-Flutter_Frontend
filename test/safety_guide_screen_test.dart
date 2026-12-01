@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:aran/core/constants/app_constants.dart';
+import 'package:aran/l10n/rescuelink_localizations.dart';
 import 'package:aran/modules/rescuelink/disaster_info/models/safety_guide_model.dart';
 import 'package:aran/modules/rescuelink/disaster_info/models/safety_instruction_translations.dart';
 import 'package:aran/modules/rescuelink/disaster_info/services/rescue_tts_service.dart';
@@ -162,6 +163,8 @@ void main() {
             (widget.data == 'Safety Guide' || widget.data == 'Safety\nGuide'),
       );
       expect(safetyCard, findsAtLeastNWidgets(1));
+      await tester.ensureVisible(safetyCard.first);
+      await tester.pumpAndSettle();
       await tester.tap(safetyCard.first);
       await tester.pumpAndSettle();
 
@@ -179,6 +182,8 @@ void main() {
             widget is Text &&
             (widget.data == 'Safety Guide' || widget.data == 'Safety\nGuide'),
       );
+      await tester.ensureVisible(safetyCard.first);
+      await tester.pumpAndSettle();
       await tester.tap(safetyCard.first);
       await tester.pumpAndSettle();
 
@@ -370,9 +375,7 @@ void main() {
       DisasterType.fire,
       DisasterType.landslide,
     ]) {
-      testWidgets('${type.displayName} shows guidance banner', (
-        tester,
-      ) async {
+      testWidgets('${type.displayName} shows guidance banner', (tester) async {
         await pumpSafetyGuide(tester);
 
         // Tap the disaster type button (ensure scrolled into view first)
@@ -708,8 +711,8 @@ void main() {
       RescueTtsService.stopOverride = null;
     });
 
-    test('RescueTtsService defaultSpeechRate is calibrated to 0.55 for natural reading speed', () {
-      expect(RescueTtsService.defaultSpeechRate, 0.55);
+    test('RescueTtsService defaultSpeechRate is calibrated to 1.0 for natural reading speed', () {
+      expect(RescueTtsService.defaultSpeechRate, 1.0);
     });
 
     testWidgets(
@@ -779,14 +782,12 @@ void main() {
         String? spokenLocale;
         bool stopCalled = false;
 
-        RescueTtsService.speakOverride = ({
-          required String text,
-          required String langCode,
-        }) async {
-          spokenText = text;
-          spokenLocale = langCode;
-          return true;
-        };
+        RescueTtsService.speakOverride =
+            ({required String text, required String langCode}) async {
+              spokenText = text;
+              spokenLocale = langCode;
+              return true;
+            };
 
         RescueTtsService.stopOverride = () async {
           stopCalled = true;
@@ -833,8 +834,7 @@ void main() {
         RescueTtsService.speakOverride = ({
           required String text,
           required String langCode,
-        }) async =>
-            true;
+        }) async => true;
 
         RescueTtsService.stopOverride = () async {
           stopCount++;
@@ -871,26 +871,20 @@ void main() {
         String? spokenText;
         String? spokenLocale;
 
-        RescueTtsService.speakOverride = ({
-          required String text,
-          required String langCode,
-        }) async {
-          spokenText = text;
-          spokenLocale = langCode;
-          return true;
-        };
+        RescueTtsService.speakOverride =
+            ({required String text, required String langCode}) async {
+              spokenText = text;
+              spokenLocale = langCode;
+              return true;
+            };
 
         // Set user preferred language to Tamil
         RescueProfileRepository.instance.setLanguage('Tamil');
 
         await pumpSafetyGuide(tester);
 
-        // Tapping instruction card
-        final floodBefore1 = SafetyInstruction.floodInstructions.first;
-        await tester.tap(find.text(floodBefore1.title));
-        await tester.pumpAndSettle();
-
         // Popup title & detail must be in Tamil
+        final floodBefore1 = SafetyInstruction.floodInstructions.first;
         final expectedTamilTitle = RescueSafetyTranslations.getTitle(
           floodBefore1.id,
           'Tamil',
@@ -902,7 +896,12 @@ void main() {
           floodBefore1.detail,
         );
 
+        // Main screen row now displays localized Tamil title
         expect(find.text(expectedTamilTitle), findsOneWidget);
+        await tester.tap(find.text(expectedTamilTitle));
+        await tester.pumpAndSettle();
+
+        expect(find.text(expectedTamilTitle), findsNWidgets(2));
         expect(find.text(expectedTamilDetail), findsOneWidget);
 
         // Tap speaker
@@ -921,14 +920,12 @@ void main() {
         String? spokenText;
         String? spokenLocale;
 
-        RescueTtsService.speakOverride = ({
-          required String text,
-          required String langCode,
-        }) async {
-          spokenText = text;
-          spokenLocale = langCode;
-          return true;
-        };
+        RescueTtsService.speakOverride =
+            ({required String text, required String langCode}) async {
+              spokenText = text;
+              spokenLocale = langCode;
+              return true;
+            };
 
         // Set user preferred language to Sinhala
         RescueProfileRepository.instance.setLanguage('Sinhala');
@@ -936,9 +933,6 @@ void main() {
         await pumpSafetyGuide(tester);
 
         final floodBefore1 = SafetyInstruction.floodInstructions.first;
-        await tester.tap(find.text(floodBefore1.title));
-        await tester.pumpAndSettle();
-
         final expectedSinhalaTitle = RescueSafetyTranslations.getTitle(
           floodBefore1.id,
           'Sinhala',
@@ -951,6 +945,10 @@ void main() {
         );
 
         expect(find.text(expectedSinhalaTitle), findsOneWidget);
+        await tester.tap(find.text(expectedSinhalaTitle));
+        await tester.pumpAndSettle();
+
+        expect(find.text(expectedSinhalaTitle), findsNWidgets(2));
         expect(find.text(expectedSinhalaDetail), findsOneWidget);
 
         // Tap speaker
@@ -970,20 +968,23 @@ void main() {
 
         // Force language availability to return false (voice unavailable on device)
         RescueTtsService.languageAvailabilityOverride = (lang) => false;
-        RescueTtsService.speakOverride = ({
-          required String text,
-          required String langCode,
-        }) async {
-          speakCalled = true;
-          return true;
-        };
+        RescueTtsService.speakOverride =
+            ({required String text, required String langCode}) async {
+              speakCalled = true;
+              return true;
+            };
 
         RescueProfileRepository.instance.setLanguage('Sinhala');
 
         await pumpSafetyGuide(tester);
 
         final floodBefore1 = SafetyInstruction.floodInstructions.first;
-        await tester.tap(find.text(floodBefore1.title));
+        final localizedTitle = RescueSafetyTranslations.getTitle(
+          floodBefore1.id,
+          'Sinhala',
+          floodBefore1.title,
+        );
+        await tester.tap(find.text(localizedTitle));
         await tester.pumpAndSettle();
 
         // Tap speaker
@@ -1001,49 +1002,51 @@ void main() {
       },
     );
 
-    testWidgets(
-      'All 5 disaster types and 3 stages support TTS reading',
-      (tester) async {
-        final testedDisasters = [
-          DisasterType.flood,
-          DisasterType.cyclone,
-          DisasterType.earthquake,
-          DisasterType.fire,
-          DisasterType.landslide,
-        ];
+    testWidgets('All 5 disaster types and 3 stages support TTS reading', (
+      tester,
+    ) async {
+      final testedDisasters = [
+        DisasterType.flood,
+        DisasterType.cyclone,
+        DisasterType.earthquake,
+        DisasterType.fire,
+        DisasterType.landslide,
+      ];
 
-        for (final disaster in testedDisasters) {
-          for (final stage in SafetyStage.values) {
-            final instructions =
-                SafetyInstruction.getInstructions(disaster, stage);
-            expect(
-              instructions,
-              isNotEmpty,
-              reason: '${disaster.displayName} / ${stage.label} instructions missing',
+      for (final disaster in testedDisasters) {
+        for (final stage in SafetyStage.values) {
+          final instructions = SafetyInstruction.getInstructions(
+            disaster,
+            stage,
+          );
+          expect(
+            instructions,
+            isNotEmpty,
+            reason:
+                '${disaster.displayName} / ${stage.label} instructions missing',
+          );
+          for (final item in instructions) {
+            expect(item.id, isNotEmpty);
+            expect(item.title, isNotEmpty);
+            expect(item.detail, isNotEmpty);
+
+            // Verify Tamil & Sinhala translations exist and are non-empty
+            final taTitle = RescueSafetyTranslations.getTitle(
+              item.id,
+              'Tamil',
+              item.title,
             );
-            for (final item in instructions) {
-              expect(item.id, isNotEmpty);
-              expect(item.title, isNotEmpty);
-              expect(item.detail, isNotEmpty);
-
-              // Verify Tamil & Sinhala translations exist and are non-empty
-              final taTitle = RescueSafetyTranslations.getTitle(
-                item.id,
-                'Tamil',
-                item.title,
-              );
-              final siTitle = RescueSafetyTranslations.getTitle(
-                item.id,
-                'Sinhala',
-                item.title,
-              );
-              expect(taTitle, isNotEmpty);
-              expect(siTitle, isNotEmpty);
-            }
+            final siTitle = RescueSafetyTranslations.getTitle(
+              item.id,
+              'Sinhala',
+              item.title,
+            );
+            expect(taTitle, isNotEmpty);
+            expect(siTitle, isNotEmpty);
           }
         }
-      },
-    );
+      }
+    });
 
     testWidgets(
       'Responsive design: zero layout overflow on narrow 320px viewport in Tamil and Sinhala',
@@ -1053,7 +1056,12 @@ void main() {
           await pumpSafetyGuide(tester, width: 320);
 
           final firstInstruction = SafetyInstruction.floodInstructions.first;
-          await tester.tap(find.text(firstInstruction.title));
+          final localizedTitle = RescueSafetyTranslations.getTitle(
+            firstInstruction.id,
+            lang,
+            firstInstruction.title,
+          );
+          await tester.tap(find.text(localizedTitle));
           await tester.pumpAndSettle();
 
           // Speaker icon visible and no overflow in popup
@@ -1063,6 +1071,87 @@ void main() {
           await tester.tap(find.byType(FilledButton));
           await tester.pumpAndSettle();
         }
+      },
+    );
+
+    testWidgets(
+      'Full Safety Guide screen & Emergency Contacts localize reactively in Tamil and Sinhala without restart',
+      (tester) async {
+        RescueProfileRepository.instance.setLanguage('English');
+        await pumpSafetyGuide(tester, width: 393);
+
+        // Verify English initial render
+        expect(find.text('Choose a Disaster Type'), findsOneWidget);
+        expect(find.text('Flood Safety Guide'), findsOneWidget);
+
+        // Switch immediately to Tamil without restarting widget tree
+        RescueProfileRepository.instance.setLanguage('Tamil');
+        await tester.pumpAndSettle();
+
+        final taL10n = RescueLinkLocalizations.fromLanguage('Tamil');
+        expect(find.text(taL10n.chooseDisasterType), findsOneWidget);
+        expect(find.text(taL10n.safetyGuideSubtitle), findsOneWidget);
+        expect(find.text(taL10n.disasterTypeName('flood')), findsOneWidget);
+        expect(find.text(taL10n.disasterTypeName('cyclone')), findsOneWidget);
+        expect(find.text(taL10n.disasterTypeName('earthquake')), findsOneWidget);
+        expect(find.text(taL10n.disasterTypeName('fire')), findsOneWidget);
+        expect(find.text(taL10n.disasterTypeName('landslide')), findsOneWidget);
+        expect(find.text(taL10n.disasterGuideTitle('flood')), findsOneWidget);
+        expect(find.text(taL10n.stageLabel('before')), findsOneWidget);
+        expect(find.text(taL10n.stageLabel('during')), findsOneWidget);
+        expect(find.text(taL10n.stageLabel('after')), findsOneWidget);
+        expect(find.text(taL10n.quickResources), findsOneWidget);
+        expect(find.text(taL10n.emergencyContacts), findsOneWidget);
+
+        // Switch through all 5 disasters in Tamil & verify banner + instructions
+        for (final disaster in DisasterType.values) {
+          final btn = find.text(taL10n.disasterTypeName(disaster.displayName));
+          await tester.ensureVisible(btn);
+          await tester.tap(btn);
+          await tester.pumpAndSettle();
+          expect(
+            find.text(taL10n.disasterGuideTitle(disaster.displayName)),
+            findsOneWidget,
+          );
+          for (final stage in SafetyStage.values) {
+            await tester.tap(find.text(taL10n.stageLabel(stage.label)));
+            await tester.pumpAndSettle();
+            final items = SafetyInstruction.getInstructions(disaster, stage);
+            for (final item in items) {
+              expect(
+                find.text(
+                  RescueSafetyTranslations.getTitle(item.id, 'Tamil', item.title),
+                ),
+                findsOneWidget,
+              );
+            }
+          }
+        }
+
+        // Navigate to Emergency Contacts (DisasterUpdatesScreen) in Tamil
+        await tester.ensureVisible(find.text(taL10n.emergencyContacts));
+        await tester.tap(find.text(taL10n.emergencyContacts));
+        await tester.pumpAndSettle();
+        expect(find.byType(DisasterUpdatesScreen), findsOneWidget);
+        expect(find.text(taL10n.officialDisasterContacts), findsOneWidget);
+        expect(find.text('117'), findsOneWidget);
+        expect(find.text('+94 11 269 4847'), findsOneWidget);
+        expect(find.text('+94 11 258 4984'), findsOneWidget);
+        expect(find.text(taL10n.callButton), findsNWidgets(3));
+
+        // Switch immediately to Sinhala on DisasterUpdatesScreen
+        RescueProfileRepository.instance.setLanguage('Sinhala');
+        await tester.pumpAndSettle();
+        final siL10n = RescueLinkLocalizations.fromLanguage('Sinhala');
+        expect(find.text(siL10n.officialDisasterContacts), findsOneWidget);
+        expect(find.text(siL10n.callButton), findsNWidgets(3));
+
+        // Pop back to Safety Guide and verify Sinhala reactive UI
+        await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text(siL10n.chooseDisasterType), findsOneWidget);
+        expect(find.text(siL10n.quickResources), findsOneWidget);
+        expect(find.text(siL10n.emergencyContacts), findsOneWidget);
       },
     );
   });

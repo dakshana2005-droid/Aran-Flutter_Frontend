@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 
 import 'package:aran/core/constants/app_constants.dart';
 
+import '../../../../l10n/rescuelink_localizations.dart';
+import '../../home/models/rescue_user_profile_model.dart';
+import '../../home/repositories/rescue_profile_repository.dart';
 import '../models/shelter_model.dart';
 
 // ============================================================================
@@ -63,7 +66,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
     });
   }
 
-  void _showShelterDetails(ShelterModel shelter) {
+  void _showShelterDetails(ShelterModel shelter, RescueLinkLocalizations l10n) {
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -113,7 +116,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '${shelter.category} • ${shelter.locationArea}',
+                          '${l10n.shelterCategory(shelter.category)} • ${shelter.locationArea}',
                           style: const TextStyle(
                             fontSize: 13,
                             color: Color(0xFF5A6B82),
@@ -129,7 +132,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              shelter.sampleDistance,
+                              l10n.shelterDistance(shelter.distanceKm, shelter.sampleDistance),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -154,7 +157,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
-                                  shelter.photoDescription,
+                                  l10n.shelterPhotoDescription(shelter.photoDescription, shelter.isVerifiedPhoto),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: shelter.isVerifiedPhoto
@@ -184,7 +187,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                     child: OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).pop(),
                       icon: const Icon(Icons.close_rounded, size: 18),
-                      label: const Text('Close'),
+                      label: Text(l10n.closeButton),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: RescueLinkColors.navy,
                         side: const BorderSide(color: Color(0xFFD4E5E9)),
@@ -203,7 +206,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              'Opening directions to ${shelter.name}...',
+                              l10n.openingDirections(shelter.name),
                             ),
                             backgroundColor: RescueLinkColors.navy,
                             behavior: SnackBarBehavior.floating,
@@ -211,7 +214,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                         );
                       },
                       icon: const Icon(Icons.directions_rounded, size: 18),
-                      label: const Text('Directions'),
+                      label: Text(l10n.directionsButton),
                       style: FilledButton.styleFrom(
                         backgroundColor: RescueLinkColors.darkTeal,
                         foregroundColor: Colors.white,
@@ -231,7 +234,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
     );
   }
 
-  void _openFullMapDialog() {
+  void _openFullMapDialog(RescueLinkLocalizations l10n) {
     showDialog<void>(
       context: context,
       builder: (context) {
@@ -254,17 +257,17 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Row(
+                      Row(
                         children: [
-                          Icon(
+                          const Icon(
                             Icons.map_rounded,
                             color: RescueLinkColors.teal,
                             size: 22,
                           ),
-                          SizedBox(width: 8),
+                          const SizedBox(width: 8),
                           Text(
-                            'Shelter Locations Map',
-                            style: TextStyle(
+                            l10n.shelterLocationsMapTitle,
+                            style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.w900,
                               color: RescueLinkColors.navy,
@@ -306,21 +309,21 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                                   ),
                                 ],
                               ),
-                              child: const Column(
+                              child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(
+                                      const Icon(
                                         Icons.circle,
                                         size: 10,
                                         color: RescueLinkColors.teal,
                                       ),
-                                      SizedBox(width: 6),
+                                      const SizedBox(width: 6),
                                       Text(
-                                        'Safe Zone Marker',
-                                        style: TextStyle(
+                                        l10n.safeZoneMarkerLegend,
+                                        style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                           color: RescueLinkColors.navy,
@@ -328,18 +331,18 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                                       ),
                                     ],
                                   ),
-                                  SizedBox(height: 4),
+                                  const SizedBox(height: 4),
                                   Row(
                                     children: [
-                                      Icon(
+                                      const Icon(
                                         Icons.circle,
                                         size: 10,
                                         color: Color(0xFF1E88E5),
                                       ),
-                                      SizedBox(width: 6),
+                                      const SizedBox(width: 6),
                                       Text(
-                                        'Your Location',
-                                        style: TextStyle(
+                                        l10n.yourLocationLegend,
+                                        style: const TextStyle(
                                           fontSize: 11,
                                           fontWeight: FontWeight.w600,
                                           color: RescueLinkColors.navy,
@@ -370,49 +373,57 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: RescueLinkColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(
-              children: [
-                _topHeader(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _introSection(),
-                        const SizedBox(height: 18),
-                        _searchBar(),
-                        const SizedBox(height: 18),
-                        _mapContainer(),
-                        const SizedBox(height: 24),
-                        _safeZonesHeader(),
-                        const SizedBox(height: 14),
-                        if (_filteredShelters.isEmpty)
-                          _emptySearchResults()
-                        else
-                          ..._filteredShelters.map(
-                            (shelter) => Padding(
-                              padding: const EdgeInsets.only(bottom: 14),
-                              child: _shelterCard(shelter),
-                            ),
-                          ),
-                      ],
+    return ValueListenableBuilder<RescueUserProfileModel>(
+      valueListenable: RescueProfileRepository.instance.profileNotifier,
+      builder: (context, profile, _) {
+        final l10n =
+            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+
+        return Scaffold(
+          backgroundColor: RescueLinkColors.background,
+          body: SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  children: [
+                    _topHeader(),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _introSection(l10n),
+                            const SizedBox(height: 18),
+                            _searchBar(l10n),
+                            const SizedBox(height: 18),
+                            _mapContainer(l10n),
+                            const SizedBox(height: 24),
+                            _safeZonesHeader(l10n),
+                            const SizedBox(height: 14),
+                            if (_filteredShelters.isEmpty)
+                              _emptySearchResults(l10n)
+                            else
+                              ..._filteredShelters.map(
+                                (shelter) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: _shelterCard(shelter, l10n),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -523,7 +534,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // FIND SHELTERS INTRODUCTION SECTION (MATCHING E.PNG)
   // ==========================================================================
 
-  Widget _introSection() {
+  Widget _introSection(RescueLinkLocalizations l10n) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final availableWidth = constraints.maxWidth;
@@ -575,7 +586,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Find Shelters',
+                      l10n.findSheltersTitle,
                       style: TextStyle(
                         fontSize: isCompact ? 20.0 : 22.0,
                         fontWeight: FontWeight.w900,
@@ -586,7 +597,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Locate active safe zones near you.',
+                      l10n.findSheltersSubtitle,
                       style: TextStyle(
                         fontSize: isCompact ? 11.5 : 12.5,
                         fontWeight: FontWeight.w500,
@@ -629,7 +640,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // SEARCH SECTION (PILL INPUT + TEAL ACTION BUTTON)
   // ==========================================================================
 
-  Widget _searchBar() {
+  Widget _searchBar(RescueLinkLocalizations l10n) {
     return Row(
       children: [
         // Large rounded white search field with pill shape
@@ -666,7 +677,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                       fontWeight: FontWeight.w600,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Search by location or shelter name',
+                      hintText: l10n.shelterSearchPlaceholder,
                       hintStyle: const TextStyle(
                         fontSize: 13.5,
                         color: Color(0xFF8A9BAE),
@@ -735,7 +746,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // MAP CONTAINER (MATCHING E.PNG)
   // ==========================================================================
 
-  Widget _mapContainer() {
+  Widget _mapContainer(RescueLinkLocalizations l10n) {
     return Container(
       height: 180,
       decoration: BoxDecoration(
@@ -766,7 +777,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(10),
-                  onTap: _openFullMapDialog,
+                  onTap: () => _openFullMapDialog(l10n),
                   child: Container(
                     width: 36,
                     height: 36,
@@ -800,12 +811,12 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // SHELTER LOCATIONS HEADER
   // ==========================================================================
 
-  Widget _safeZonesHeader() {
+  Widget _safeZonesHeader(RescueLinkLocalizations l10n) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'Shelter Locations (${_filteredShelters.length})',
+          l10n.shelterLocationsHeading(_filteredShelters.length),
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w900,
@@ -814,9 +825,9 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Reference distances from Jaffna Town. Operational status unverified.',
-          style: TextStyle(
+        Text(
+          l10n.shelterReferenceDistanceNotice,
+          style: const TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: Color(0xFF5A6B82),
@@ -830,11 +841,12 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // SHELTER CARD WIDGET BUILDER
   // ==========================================================================
 
-  Widget _shelterCard(ShelterModel shelter) {
+  Widget _shelterCard(ShelterModel shelter, RescueLinkLocalizations l10n) {
     return _ShelterCardWidget(
       key: ValueKey(shelter.id),
       shelter: shelter,
-      onTap: _showShelterDetails,
+      l10n: l10n,
+      onTap: (s) => _showShelterDetails(s, l10n),
       thumbnail: _buildShelterThumbnail(shelter),
     );
   }
@@ -880,7 +892,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
     );
   }
 
-  Widget _emptySearchResults() {
+  Widget _emptySearchResults(RescueLinkLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
       alignment: Alignment.center,
@@ -893,7 +905,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
           ),
           const SizedBox(height: 10),
           Text(
-            'No shelter locations found for "$_searchQuery"',
+            l10n.noSheltersFound(_searchQuery),
             style: const TextStyle(
               fontSize: 14.5,
               fontWeight: FontWeight.w700,
@@ -901,9 +913,9 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
-            'Try searching for "St. Antony", "Vaddukoddai", or "Vadamarachchi".',
-            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+          Text(
+            l10n.shelterSearchHelpHint,
+            style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
           ),
         ],
       ),
@@ -923,12 +935,14 @@ class _ShelterCardWidget extends StatefulWidget {
   final ShelterModel shelter;
   final ValueChanged<ShelterModel> onTap;
   final Widget thumbnail;
+  final RescueLinkLocalizations l10n;
 
   const _ShelterCardWidget({
     super.key,
     required this.shelter,
     required this.onTap,
     required this.thumbnail,
+    required this.l10n,
   });
 
   @override
@@ -1046,7 +1060,7 @@ class _ShelterCardWidgetState extends State<_ShelterCardWidget> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            widget.shelter.category,
+                            widget.l10n.shelterCategory(widget.shelter.category),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -1070,7 +1084,10 @@ class _ShelterCardWidgetState extends State<_ShelterCardWidget> {
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                widget.shelter.sampleDistance,
+                                widget.l10n.shelterDistance(
+                                  widget.shelter.distanceKm,
+                                  widget.shelter.sampleDistance,
+                                ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(

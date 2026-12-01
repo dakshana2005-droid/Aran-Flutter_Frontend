@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:aran/core/constants/app_constants.dart';
+import 'package:aran/l10n/rescuelink_localizations.dart';
 
+import '../../home/models/rescue_user_profile_model.dart';
+import '../../home/repositories/rescue_profile_repository.dart';
 import '../models/disaster_contact.dart';
 
 // ============================================================================
@@ -25,7 +28,10 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
 
   /// Opens the native platform dialer with the phone number pre-filled.
   /// Never places a call automatically; requires the user's manual device action.
-  Future<void> _makePhoneCall(String phoneNumber) async {
+  Future<void> _makePhoneCall(
+    String phoneNumber,
+    RescueLinkLocalizations l10n,
+  ) async {
     final cleanPhone = phoneNumber.replaceAll(RegExp(r'[^0-9+]'), '');
     final uri = Uri(scheme: 'tel', path: cleanPhone);
 
@@ -36,20 +42,25 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
       );
       if (!launched && mounted) {
         _showFeedback(
-          'Could not launch phone dialer. Please dial $phoneNumber manually.',
+          l10n.couldNotLaunchDialer(phoneNumber),
+          l10n,
         );
       }
     } catch (error) {
       if (mounted) {
         _showFeedback(
-          'Phone dialer unavailable on this platform. Please dial $phoneNumber manually.',
+          l10n.dialerUnavailable(phoneNumber),
+          l10n,
         );
       }
     }
   }
 
   /// Opens verified official government websites in the external browser.
-  Future<void> _openWebsite(String url) async {
+  Future<void> _openWebsite(
+    String url,
+    RescueLinkLocalizations l10n,
+  ) async {
     final uri = Uri.parse(url);
 
     try {
@@ -58,19 +69,22 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
         mode: LaunchMode.externalApplication,
       );
       if (!launched && mounted) {
-        _showFeedback('Could not open website: $url');
+        _showFeedback(l10n.couldNotOpenWebsite(url), l10n);
       }
     } catch (error) {
       if (mounted) {
-        _showFeedback('Unable to open link: $url');
+        _showFeedback(l10n.unableToOpenLink(url), l10n);
       }
     }
   }
 
-  void _showFeedback(String message) {
+  void _showFeedback(String message, RescueLinkLocalizations l10n) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message),
+        content: Text(
+          message,
+          style: l10n.applyLocalizedStyle(const TextStyle()),
+        ),
         backgroundColor: RescueLinkColors.navy,
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 4),
@@ -84,42 +98,50 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: RescueLinkColors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: Column(
-              children: [
-                _topHeader(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _disasterBanner(),
-                        const SizedBox(height: 22),
-                        _sectionHeader(),
-                        const SizedBox(height: 14),
-                        ...DisasterContact.defaultContacts.map(
-                          (contact) => Padding(
-                            padding: const EdgeInsets.only(bottom: 14),
-                            child: _contactCard(contact),
-                          ),
+    return ValueListenableBuilder<RescueUserProfileModel>(
+      valueListenable: RescueProfileRepository.instance.profileNotifier,
+      builder: (context, profile, _) {
+        final l10n =
+            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+
+        return Scaffold(
+          backgroundColor: RescueLinkColors.background,
+          body: SafeArea(
+            bottom: false,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: Column(
+                  children: [
+                    _topHeader(l10n),
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _disasterBanner(l10n),
+                            const SizedBox(height: 22),
+                            _sectionHeader(l10n),
+                            const SizedBox(height: 14),
+                            ...DisasterContact.defaultContacts.map(
+                              (contact) => Padding(
+                                padding: const EdgeInsets.only(bottom: 14),
+                                child: _contactCard(contact, l10n),
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -127,7 +149,7 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
   // TOP NAVIGATION HEADER
   // ==========================================================================
 
-  Widget _topHeader() {
+  Widget _topHeader(RescueLinkLocalizations l10n) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Stack(
@@ -136,31 +158,38 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
           // White rounded back button with teal arrow
           Align(
             alignment: Alignment.centerLeft,
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              elevation: 0,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => Navigator.of(context).pop(),
-                child: Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
+            child: Semantics(
+              button: true,
+              label: l10n.back,
+              child: Tooltip(
+                message: l10n.back,
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  elevation: 0,
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE2E9F0)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF071B4D).withValues(alpha: 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E9F0)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFF071B4D).withValues(alpha: 0.04),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_rounded,
-                    color: RescueLinkColors.teal,
-                    size: 24,
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: RescueLinkColors.teal,
+                        size: 24,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -219,7 +248,7 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
   // DISASTER UPDATES BANNER
   // ==========================================================================
 
-  Widget _disasterBanner() {
+  Widget _disasterBanner(RescueLinkLocalizations l10n) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final bannerWidth = constraints.maxWidth;
@@ -270,17 +299,22 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                   left: 20,
                   top: 0,
                   bottom: 0,
-                  width: (bannerWidth * 0.42).clamp(120.0, 160.0),
+                  width: (bannerWidth * 0.45).clamp(120.0, 175.0),
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      'Disaster\nUpdates',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: isCompact ? 22 : 23.5,
-                        fontWeight: FontWeight.w900,
-                        height: 1.15,
-                        letterSpacing: -0.3,
+                      l10n.disasterUpdatesBannerTitle,
+                      style: l10n.applyLocalizedStyle(
+                        TextStyle(
+                          color: Colors.white,
+                          fontSize: l10n.isEnglish
+                              ? (isCompact ? 22 : 23.5)
+                              : (isCompact ? 19 : 21),
+                          fontWeight: FontWeight.w900,
+                          height: 1.15,
+                          letterSpacing: -0.3,
+                        ),
+                        englishLetterSpacing: -0.3,
                       ),
                     ),
                   ),
@@ -297,7 +331,7 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
   // SECTION HEADER
   // ==========================================================================
 
-  Widget _sectionHeader() {
+  Widget _sectionHeader(RescueLinkLocalizations l10n) {
     return Row(
       children: [
         Container(
@@ -317,14 +351,17 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Text(
-            'Official Disaster Contacts',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: RescueLinkColors.navy,
-              letterSpacing: -0.2,
+            l10n.officialDisasterContacts,
+            style: l10n.applyLocalizedStyle(
+              const TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: RescueLinkColors.navy,
+                letterSpacing: -0.2,
+              ),
+              englishLetterSpacing: -0.2,
             ),
           ),
         ),
@@ -336,7 +373,14 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
   // CONTACT CARD WIDGET
   // ==========================================================================
 
-  Widget _contactCard(DisasterContact contact) {
+  Widget _contactCard(
+    DisasterContact contact,
+    RescueLinkLocalizations l10n,
+  ) {
+    final localizedName = l10n.disasterContactName(contact.index, contact.name);
+    final localizedDesc =
+        l10n.disasterContactDesc(contact.index, contact.description);
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -379,21 +423,25 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      contact.fullTitle,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        color: RescueLinkColors.navy,
-                        height: 1.25,
+                      '${contact.index} $localizedName',
+                      style: l10n.applyLocalizedStyle(
+                        const TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                          color: RescueLinkColors.navy,
+                          height: 1.25,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      contact.description,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        color: Color(0xFF5A6B82),
-                        height: 1.35,
+                      localizedDesc,
+                      style: l10n.applyLocalizedStyle(
+                        const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF5A6B82),
+                          height: 1.35,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -435,7 +483,7 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                 child: SizedBox(
                   height: 42,
                   child: FilledButton(
-                    onPressed: () => _makePhoneCall(contact.dialNumber),
+                    onPressed: () => _makePhoneCall(contact.dialNumber, l10n),
                     style: FilledButton.styleFrom(
                       backgroundColor: RescueLinkColors.darkTeal,
                       foregroundColor: Colors.white,
@@ -444,16 +492,22 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.phone_rounded, size: 17),
-                        SizedBox(width: 6),
-                        Text(
-                          'Call',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                        const Icon(Icons.phone_rounded, size: 17),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            l10n.callButton,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: l10n.applyLocalizedStyle(
+                              const TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -469,7 +523,7 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                 child: SizedBox(
                   height: 42,
                   child: OutlinedButton(
-                    onPressed: () => _openWebsite(contact.websiteUrl),
+                    onPressed: () => _openWebsite(contact.websiteUrl, l10n),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: RescueLinkColors.teal,
                       backgroundColor: Colors.white,
@@ -482,19 +536,21 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                       ),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.open_in_new_rounded, size: 16),
-                        SizedBox(width: 5),
+                        const Icon(Icons.open_in_new_rounded, size: 16),
+                        const SizedBox(width: 5),
                         Flexible(
                           child: Text(
-                            'Open Official Website',
+                            l10n.openOfficialWebsite,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
+                            style: l10n.applyLocalizedStyle(
+                              const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                         ),
