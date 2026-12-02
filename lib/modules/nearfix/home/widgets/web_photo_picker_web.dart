@@ -11,6 +11,15 @@ Future<Uint8List?> pickImageFromBrowser() async {
     ..multiple = false;
   uploadInput.click();
 
+  // Complete with null if the user cancels the browser file dialog.
+  html.window.onFocus.first.then((_) {
+    Future<void>.delayed(const Duration(milliseconds: 500), () {
+      if (!completer.isCompleted) {
+        completer.complete(null);
+      }
+    });
+  });
+
   uploadInput.onChange.listen((event) {
     final files = uploadInput.files;
     if (files == null || files.isEmpty) {
