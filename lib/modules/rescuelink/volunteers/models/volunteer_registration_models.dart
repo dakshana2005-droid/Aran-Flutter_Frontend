@@ -452,6 +452,8 @@ class VolunteerTaskItem {
   final String generalArea;
   final VolunteerTaskCategory category;
   final String? distanceLabel;
+  final String? timeAgoLabel;
+  final DateTime? createdAt;
   final String? summaryNote;
   final bool isAssigned;
   final bool isCompletedToday;
@@ -463,6 +465,8 @@ class VolunteerTaskItem {
     required this.generalArea,
     required this.category,
     this.distanceLabel,
+    this.timeAgoLabel,
+    this.createdAt,
     this.summaryNote,
     this.isAssigned = false,
     this.isCompletedToday = false,
@@ -479,6 +483,8 @@ class VolunteerTaskItem {
       generalArea: generalArea,
       category: category,
       distanceLabel: distanceLabel,
+      timeAgoLabel: timeAgoLabel,
+      createdAt: createdAt,
       summaryNote: summaryNote,
       isAssigned: isAssigned ?? this.isAssigned,
       isCompletedToday: isCompletedToday ?? this.isCompletedToday,
@@ -491,6 +497,10 @@ class VolunteerTaskItem {
 class VolunteerDashboardState {
   final VolunteerAvailabilityStatus availability;
   final bool hasInternetConnection;
+  final bool isCoordinatorServiceConnected;
+  final bool hasLocationPermission;
+  final bool isLiveLocationSharingActive;
+  final DateTime? onlineSessionStartedAt;
   final int completedToday;
   final VolunteerTaskItem? activeTask;
   final VolunteerAlertSummary? verifiedAlert;
@@ -500,6 +510,10 @@ class VolunteerDashboardState {
   const VolunteerDashboardState({
     this.availability = VolunteerAvailabilityStatus.offline,
     this.hasInternetConnection = true,
+    this.isCoordinatorServiceConnected = false,
+    this.hasLocationPermission = false,
+    this.isLiveLocationSharingActive = false,
+    this.onlineSessionStartedAt,
     this.completedToday = 0,
     this.activeTask,
     this.verifiedAlert,
@@ -511,9 +525,28 @@ class VolunteerDashboardState {
       availability == VolunteerAvailabilityStatus.online ||
       availability == VolunteerAvailabilityStatus.confirmGoOffline;
 
+  /// Only true when availability is online/active, network is up, and
+  /// coordinator visibility service connection has been confirmed.
+  bool get isVisibleToCoordinators =>
+      isAvailableForTasks &&
+      hasInternetConnection &&
+      isCoordinatorServiceConnected;
+
+  /// Only true when volunteer is online, location permission is granted,
+  /// and live location sharing is actually active.
+  bool get isSharingLiveLocation =>
+      isAvailableForTasks &&
+      hasLocationPermission &&
+      isLiveLocationSharingActive;
+
   VolunteerDashboardState copyWith({
     VolunteerAvailabilityStatus? availability,
     bool? hasInternetConnection,
+    bool? isCoordinatorServiceConnected,
+    bool? hasLocationPermission,
+    bool? isLiveLocationSharingActive,
+    DateTime? onlineSessionStartedAt,
+    bool clearOnlineSessionStartedAt = false,
     int? completedToday,
     VolunteerTaskItem? activeTask,
     bool clearActiveTask = false,
@@ -526,6 +559,15 @@ class VolunteerDashboardState {
       availability: availability ?? this.availability,
       hasInternetConnection:
           hasInternetConnection ?? this.hasInternetConnection,
+      isCoordinatorServiceConnected:
+          isCoordinatorServiceConnected ?? this.isCoordinatorServiceConnected,
+      hasLocationPermission:
+          hasLocationPermission ?? this.hasLocationPermission,
+      isLiveLocationSharingActive:
+          isLiveLocationSharingActive ?? this.isLiveLocationSharingActive,
+      onlineSessionStartedAt: clearOnlineSessionStartedAt
+          ? null
+          : (onlineSessionStartedAt ?? this.onlineSessionStartedAt),
       completedToday: completedToday ?? this.completedToday,
       activeTask: clearActiveTask ? null : (activeTask ?? this.activeTask),
       verifiedAlert:

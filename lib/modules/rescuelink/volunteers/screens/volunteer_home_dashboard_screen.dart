@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../disaster_info/screens/disaster_updates_screen.dart';
@@ -21,24 +23,28 @@ typedef VolunteerAcceptTaskCallback = Future<VolunteerTaskItem?> Function(
   VolunteerTaskItem task,
 );
 
-/// VOL-09: Volunteer Home Dashboard.
+/// VOL-09: Volunteer Home Dashboard (supporting Screen 10 & Screen 11 availability).
 ///
 /// Strictly gated behind [VolunteerApplicationRecord.canAccessVolunteerDashboard]
 /// (approved application + verified Volunteer role). Does not expose hardcoded
-/// alerts, completed counts, or unverified volunteer tasks in production state.
+/// alerts, completed counts, duration, coordinator visibility, live location
+/// sharing claims, or unverified volunteer tasks in production state.
 class VolunteerHomeDashboardScreen extends StatefulWidget {
   final VolunteerApplicationRecord applicationRecord;
   final VolunteerLanguage initialLanguage;
   final VolunteerDashboardState initialState;
   final VolunteerRoleAuthorizationCheck? onVerifyVolunteerRole;
   final VolunteerAvailabilityChangeCallback? onAvailabilityChangeRequested;
+  final Future<bool> Function()? onRequestLiveLocationSharing;
   final VolunteerAcceptTaskCallback? onAcceptTask;
+  final ValueChanged<VolunteerTaskItem>? onViewTask;
   final VoidCallback? onReportGroundIncident;
   final ValueChanged<VolunteerAlertSummary>? onAlertTap;
   final VoidCallback? onNotificationsPressed;
   final VoidCallback? onSosTriggered;
   final ValueChanged<VolunteerNavTab>? onTabSelected;
   final VoidCallback? onExitUnauthorized;
+  final DateTime Function()? nowProvider;
 
   const VolunteerHomeDashboardScreen({
     super.key,
@@ -47,13 +53,16 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
     this.initialState = const VolunteerDashboardState(),
     this.onVerifyVolunteerRole,
     this.onAvailabilityChangeRequested,
+    this.onRequestLiveLocationSharing,
     this.onAcceptTask,
+    this.onViewTask,
     this.onReportGroundIncident,
     this.onAlertTap,
     this.onNotificationsPressed,
     this.onSosTriggered,
     this.onTabSelected,
     this.onExitUnauthorized,
+    this.nowProvider,
   });
 
   @override
@@ -63,6 +72,8 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
 
 class _VolunteerHomeDashboardScreenState
     extends State<VolunteerHomeDashboardScreen> {
+  final ScrollController _scrollController = ScrollController();
+  Timer? _durationTicker;
   late VolunteerDashboardState _dashboardState;
   VolunteerNavTab _activeTab = VolunteerNavTab.home;
   bool _isUpdatingAvailability = false;
@@ -76,6 +87,17 @@ class _VolunteerHomeDashboardScreenState
   bool get _hasAccess =>
       widget.applicationRecord.canAccessVolunteerDashboard && _isRoleVerified;
 
+  DateTime _now() => widget.nowProvider?.call() ?? DateTime.now();
+
+  Duration? get _currentOnlineDuration {
+    final startedAt = _dashboardState.onlineSessionStartedAt;
+    if (!_dashboardState.isAvailableForTasks || startedAt == null) {
+      return null;
+    }
+    final elapsed = _now().difference(startedAt);
+    return elapsed.isNegative ? Duration.zero : elapsed;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -86,6 +108,7 @@ class _VolunteerHomeDashboardScreenState
         widget.onVerifyVolunteerRole != null) {
       _verifyRole();
     }
+    _syncDurationTicker();
   }
 
   @override
@@ -93,6 +116,7 @@ class _VolunteerHomeDashboardScreenState
     super.didUpdateWidget(oldWidget);
     if (oldWidget.initialState != widget.initialState) {
       _dashboardState = widget.initialState;
+      _syncDurationTicker();
     }
     if (oldWidget.applicationRecord != widget.applicationRecord) {
       if (!widget.applicationRecord.canAccessVolunteerDashboard) {
@@ -102,6 +126,29 @@ class _VolunteerHomeDashboardScreenState
       } else {
         _verifyRole();
       }
+    }
+  }
+
+  @override
+  void dispose() {
+    _durationTicker?.cancel();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _syncDurationTicker() {
+    if (_dashboardState.isAvailableForTasks) {
+      _durationTicker ??= Timer.periodic(
+        const Duration(seconds: 30),
+        (_) {
+          if (mounted && _dashboardState.isAvailableForTasks) {
+            setState(() {});
+          }
+        },
+      );
+    } else {
+      _durationTicker?.cancel();
+      _durationTicker = null;
     }
   }
 
@@ -202,17 +249,51 @@ class _VolunteerHomeDashboardScreenState
       }
     }
 
+    var liveLocationActive = false;
+    var locationPermissionGranted = _dashboardState.hasLocationPermission;
+    if (confirmed && targetOnline) {
+      if (widget.onRequestLiveLocationSharing != null) {
+        try {
+          final allowed = await widget.onRequestLiveLocationSharing!();
+          locationPermissionGranted = allowed;
+          liveLocationActive = allowed;
+        } catch (_) {
+          locationPermissionGranted = false;
+          liveLocationActive = false;
+        }
+      } else {
+        liveLocationActive = _dashboardState.hasLocationPermission &&
+            _dashboardState.isLiveLocationSharingActive;
+      }
+    }
+
     if (!mounted) return;
     setState(() {
       _isUpdatingAvailability = false;
-      _dashboardState = _dashboardState.copyWith(
-        availability: confirmed
-            ? (targetOnline
-                ? VolunteerAvailabilityStatus.online
-                : VolunteerAvailabilityStatus.offline)
-            : fallbackState,
-      );
+      if (!confirmed) {
+        _dashboardState = _dashboardState.copyWith(availability: fallbackState);
+      } else if (targetOnline) {
+        _dashboardState = _dashboardState.copyWith(
+          availability: VolunteerAvailabilityStatus.online,
+          onlineSessionStartedAt:
+              _dashboardState.onlineSessionStartedAt ?? _now(),
+          isCoordinatorServiceConnected:
+              widget.onAvailabilityChangeRequested != null
+                  ? true
+                  : _dashboardState.isCoordinatorServiceConnected,
+          hasLocationPermission: locationPermissionGranted,
+          isLiveLocationSharingActive: liveLocationActive,
+        );
+      } else {
+        _dashboardState = _dashboardState.copyWith(
+          availability: VolunteerAvailabilityStatus.offline,
+          clearOnlineSessionStartedAt: true,
+          isCoordinatorServiceConnected: false,
+          isLiveLocationSharingActive: false,
+        );
+      }
     });
+    _syncDurationTicker();
 
     if (!confirmed) {
       _showSnackBar(l10n.availabilityUpdateFailedError, isError: true);
@@ -440,6 +521,7 @@ class _VolunteerHomeDashboardScreenState
                       : (!_hasAccess
                           ? _buildUnauthorizedGateView(l10n)
                           : SingleChildScrollView(
+                              controller: _scrollController,
                               physics: const BouncingScrollPhysics(),
                               padding:
                                   const EdgeInsets.fromLTRB(20, 22, 20, 28),
@@ -507,6 +589,11 @@ class _VolunteerHomeDashboardScreenState
                                     availability: _dashboardState.availability,
                                     hasInternetConnection:
                                         _dashboardState.hasInternetConnection,
+                                    isCoordinatorVisible:
+                                        _dashboardState.isVisibleToCoordinators,
+                                    isSharingLiveLocation:
+                                        _dashboardState.isSharingLiveLocation,
+                                    onlineDuration: _currentOnlineDuration,
                                     isUpdating: _isUpdatingAvailability,
                                     l10n: l10n,
                                     onPrimaryCircleTap: _handlePrimaryCircleTap,
@@ -857,6 +944,11 @@ class _VolunteerHomeDashboardScreenState
 
   Widget _buildNearbyTasksSection(VolunteerRegistrationL10n l10n) {
     if (!_dashboardState.isAvailableForTasks) {
+      final waitingCount = _dashboardState.nearbyTasks.length;
+      final areaLabel = widget.applicationRecord.dsDivision.trim().isNotEmpty
+          ? widget.applicationRecord.dsDivision.trim()
+          : widget.applicationRecord.district;
+
       return Container(
         key: const Key('volunteer_dashboard_offline_tasks_card'),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
@@ -885,7 +977,12 @@ class _VolunteerHomeDashboardScreenState
             ),
             const SizedBox(height: 4),
             Text(
-              l10n.goOnlineToReceiveNearbyTasksSubtitle,
+              waitingCount > 0 && areaLabel.isNotEmpty
+                  ? l10n.nearbyTasksOfflineWaitingPreview(
+                      waitingCount,
+                      areaLabel,
+                    )
+                  : l10n.goOnlineToReceiveNearbyTasksSubtitle,
               textAlign: TextAlign.center,
               style: l10n.applyStyle(
                 const TextStyle(
@@ -955,6 +1052,125 @@ class _VolunteerHomeDashboardScreenState
     );
   }
 
+  void _handleViewTask(VolunteerRegistrationL10n l10n, VolunteerTaskItem task) {
+    if (widget.onViewTask != null) {
+      widget.onViewTask!(task);
+      return;
+    }
+    final relativeTime = task.timeAgoLabel ??
+        (task.createdAt != null
+            ? l10n.formatRelativeTimeAgo(task.createdAt!, _now())
+            : null);
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.taskCategoryLabel(task.category),
+                  style: l10n.applyStyle(
+                    const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: VolunteerRegPalette.accentTeal,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  task.title,
+                  style: l10n.applyStyle(
+                    const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      color: VolunteerRegPalette.navy,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  [
+                    task.generalArea,
+                    ?task.distanceLabel,
+                    ?relativeTime,
+                  ].join(' · '),
+                  style: l10n.applyStyle(
+                    const TextStyle(
+                      fontSize: 13,
+                      color: VolunteerRegPalette.mutedSlate,
+                    ),
+                  ),
+                ),
+                if (task.summaryNote != null &&
+                    task.summaryNote!.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    task.summaryNote!.trim(),
+                    style: l10n.applyStyle(
+                      const TextStyle(
+                        fontSize: 13.5,
+                        color: VolunteerRegPalette.fieldLabel,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                Text(
+                  l10n.freeVolunteerServiceLabel,
+                  style: l10n.applyStyle(
+                    const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: VolunteerRegPalette.accentTeal,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton(
+                  key: Key('volunteer_dashboard_accept_task_${task.id}'),
+                  onPressed: _isAcceptingTask
+                      ? null
+                      : () async {
+                          Navigator.of(sheetContext).pop();
+                          await _handleAcceptTask(task);
+                        },
+                  style: ElevatedButton.styleFrom(
+                    elevation: 0,
+                    backgroundColor: VolunteerRegPalette.accentTeal,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: Text(
+                    l10n.acceptTaskButton,
+                    style: l10n.applyStyle(
+                      const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildTaskCard(
     VolunteerRegistrationL10n l10n,
     VolunteerTaskItem task,
@@ -965,6 +1181,10 @@ class _VolunteerHomeDashboardScreenState
       VolunteerTaskCategory.shelterSupport => Icons.night_shelter_outlined,
       VolunteerTaskCategory.fieldAssistance => Icons.support_outlined,
     };
+    final relativeTime = task.timeAgoLabel ??
+        (task.createdAt != null
+            ? l10n.formatRelativeTimeAgo(task.createdAt!, _now())
+            : null);
 
     return Container(
       key: Key('volunteer_dashboard_task_${task.id}'),
@@ -1016,7 +1236,8 @@ class _VolunteerHomeDashboardScreenState
                 Text(
                   [
                     task.generalArea,
-                    if (task.distanceLabel != null) task.distanceLabel!,
+                    ?task.distanceLabel,
+                    ?relativeTime,
                   ].join(' · '),
                   style: l10n.applyStyle(
                     const TextStyle(
@@ -1027,7 +1248,7 @@ class _VolunteerHomeDashboardScreenState
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  l10n.freeVolunteerServiceLabel,
+                  l10n.taskCategoryLabel(task.category),
                   style: l10n.applyStyle(
                     const TextStyle(
                       fontSize: 11.5,
@@ -1041,23 +1262,25 @@ class _VolunteerHomeDashboardScreenState
           ),
           const SizedBox(width: 10),
           ElevatedButton(
-            key: Key('volunteer_dashboard_accept_task_${task.id}'),
-            onPressed: _isAcceptingTask ? null : () => _handleAcceptTask(task),
+            key: Key('volunteer_dashboard_view_task_${task.id}'),
+            onPressed: _isAcceptingTask
+                ? null
+                : () => _handleViewTask(l10n, task),
             style: ElevatedButton.styleFrom(
               elevation: 0,
               backgroundColor: VolunteerRegPalette.accentTeal,
               foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              minimumSize: const Size(74, 38),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              minimumSize: const Size(70, 38),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
             child: Text(
-              l10n.acceptTaskButton,
+              l10n.viewTaskButton,
               style: l10n.applyStyle(
                 const TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),

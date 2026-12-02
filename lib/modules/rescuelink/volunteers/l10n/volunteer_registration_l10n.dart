@@ -1284,15 +1284,15 @@ class VolunteerRegistrationL10n {
       );
 
   String get swipeToGoOnlinePrompt => _pick(
-        'Swipe to Go Online',
+        'Swipe to go online',
         'ஆன்லைன் செல்ல ஸ்வைப் செய்யவும்',
         'සබැඳි වීමට ස්වයිප් කරන්න',
       );
 
-  String get swipeToGoOnlineHelper => _pick(
-        'Confirm you are ready to receive eligible nearby humanitarian requests',
-        'அருகிலுள்ள மனிதநேய உதவிக் கோரிக்கைகளைப் பெற தயாரா என உறுதிப்படுத்தவும்',
-        'අවට සුදුසු මානුෂීය ඉල්ලීම් ලබා ගැනීමට සූදානම් බව තහවුරු කරන්න',
+  String get visibleToCoordinatorsSuffix => _pick(
+        'Visible to coordinators',
+        'ஒருங்கிணைப்பாளர்களுக்குத் தெரியும்',
+        'සම්බන්ධීකාරකයින්ට දෘශ්‍යමානයි',
       );
 
   String get onlineStatusLabel => _pick(
@@ -1307,22 +1307,98 @@ class VolunteerRegistrationL10n {
         'ඔබ සබැඳිව ඇත',
       );
 
-  String get onlineReceivingHelper => _pick(
-        'Available for nearby relief & donation tasks · Tap circle to go offline',
-        'அருகிலுள்ள நிவாரணப் பணிகளுக்குத் தயார் · ஆஃப்லைன் செல்ல வட்டத்தைத் தட்டவும்',
-        'අවට සහන කාර්යයන් සඳහා සූදානම් · නොබැඳි වීමට කවය තට්ටු කරන්න',
+  String onlineForDurationText(Duration duration) {
+    final totalMinutes = duration.inMinutes.clamp(0, 100000);
+    final hours = totalMinutes ~/ 60;
+    final mins = totalMinutes % 60;
+    final formatted = hours > 0 ? '${hours}h ${mins}m' : '${mins}m';
+    return _pick(
+      'Online for $formatted',
+      '$formatted நேரம் ஆன்லைனில்',
+      '$formatted ක් සබැඳිව',
+    );
+  }
+
+  String get sharingLiveLocationText => _pick(
+        'Sharing live location',
+        'நேரடி இருப்பிடம் பகிரப்படுகிறது',
+        'සජීවී ස්ථානය බෙදාගනී',
+      );
+
+  String get locationSharingOffText => _pick(
+        'Live location off',
+        'நேரடி இருப்பிடம் நிறுத்தப்பட்டது',
+        'සජීවී ස්ථානය අක්‍රියයි',
       );
 
   String get swipeToGoOfflinePrompt => _pick(
-        'Swipe to Go Offline',
+        'Swipe to go offline',
         'ஆஃப்லைன் செல்ல ஸ்வைப் செய்யவும்',
         'නොබැඳි වීමට ස්වයිප් කරන්න',
       );
 
   String get swipeToGoOfflineHelper => _pick(
-        'You will stop receiving new requests; active assigned tasks stay safe',
-        'புதிய கோரிக்கைகள் நிறுத்தப்படும்; ஒதுக்கப்பட்ட பணிகள் பாதுகாப்பாக இருக்கும்',
-        'නව ඉල්ලීම් නතර වේ; පැවරුණු සක්‍රීය කාර්යයන් ආරක්ෂිතව පවතී',
+        'Assigned active tasks stay safe',
+        'ஒதுக்கப்பட்ட பணிகள் பாதுகாப்பாக இருக்கும்',
+        'පැවරුණු සක්‍රීය කාර්යයන් ආරක්ෂිතව පවතී',
+      );
+
+  String get viewTaskButton => _pick(
+        'View',
+        'பார்க்கவும்',
+        'බලන්න',
+      );
+
+  String taskCategoryLabel(VolunteerTaskCategory category) {
+    switch (category) {
+      case VolunteerTaskCategory.donationPickup:
+        return _pick(
+          'Donation pickup',
+          'நன்கொடை சேகரிப்பு',
+          'පරිත්‍යාග එකතු කිරීම',
+        );
+      case VolunteerTaskCategory.reliefDelivery:
+        return _pick(
+          'Relief delivery',
+          'நிவாரண விநியோகம்',
+          'සහන බෙදාහැරීම',
+        );
+      case VolunteerTaskCategory.shelterSupport:
+        return _pick(
+          'Shelter support',
+          'முகாம் உதவி',
+          'නිවාස සහාය',
+        );
+      case VolunteerTaskCategory.fieldAssistance:
+        return _pick(
+          'Community support',
+          'சமூக உதவி',
+          'ප්‍රජා සහාය',
+        );
+    }
+  }
+
+  String formatRelativeTimeAgo(DateTime createdAt, DateTime now) {
+    final diff = now.difference(createdAt);
+    final mins = diff.inMinutes.clamp(0, 100000);
+    if (mins < 1) {
+      return _pick('Just now', 'இப்போது', 'දැන්');
+    }
+    if (mins < 60) {
+      return _pick('$mins min ago', '$mins நிமிடம் முன்', 'මිනි. $mins කට පෙර');
+    }
+    final hours = diff.inHours;
+    if (hours < 24) {
+      return _pick('$hours hr ago', '$hours மணி முன்', 'පැය $hours කට පෙර');
+    }
+    final days = diff.inDays;
+    return _pick('$days d ago', '$days நாள் முன்', 'දින $days කට පෙර');
+  }
+
+  String nearbyTasksOfflineWaitingPreview(int count, String area) => _pick(
+        '$count nearby task(s) in $area · Go online to view and accept',
+        '$area பகுதியில் $count பணி(கள்) · பார்க்க ஆன்லைன் செல்லவும்',
+        '$area ප්‍රදේශයේ කාර්යයන් $count ක් · බැලීමට සබැඳි වන්න',
       );
 
   String get availabilityCancelAction => _pick(

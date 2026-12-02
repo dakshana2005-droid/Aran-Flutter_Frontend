@@ -395,7 +395,7 @@ void main() {
     );
 
     testWidgets(
-      'renders verified profile details without hardcoded demo metrics/alerts and handles 4-state availability & 3s SOS hold',
+      'renders verified profile details, handles 4-state availability swipes, dynamic duration, location permission, View tasks & 3s SOS hold',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(393, 852);
         tester.view.devicePixelRatio = 1.0;
@@ -406,12 +406,16 @@ void main() {
 
         var incidentTapped = false;
         var sosTriggeredCount = 0;
+        var currentClock = DateTime(2026, 12, 2, 10, 0);
+        var serverAcceptsAvailability = false;
+        var locationGranted = true;
 
         await tester.pumpWidget(
           MaterialApp(
             home: VolunteerHomeDashboardScreen(
               applicationRecord: buildApprovedRecord(),
-              initialState: const VolunteerDashboardState(
+              nowProvider: () => currentClock,
+              initialState: VolunteerDashboardState(
                 nearbyTasks: [
                   VolunteerTaskItem(
                     id: 'task_water_1',
@@ -419,9 +423,14 @@ void main() {
                     generalArea: 'Yatinuwara',
                     category: VolunteerTaskCategory.reliefDelivery,
                     distanceLabel: '1.8 km',
+                    createdAt: DateTime(2026, 12, 2, 9, 55),
+                    summaryNote: 'Deliver 3 dry ration packs to community point.',
                   ),
                 ],
               ),
+              onAvailabilityChangeRequested: (_) async =>
+                  serverAcceptsAvailability,
+              onRequestLiveLocationSharing: () async => locationGranted,
               onReportGroundIncident: () => incidentTapped = true,
               onSosTriggered: () => sosTriggeredCount++,
             ),
@@ -475,30 +484,109 @@ void main() {
           find.byKey(const Key('volunteer_dashboard_offline_tasks_card')),
           findsOneWidget,
         );
+        // Acceptance disabled while offline
+        expect(
+          find.byKey(const Key('volunteer_dashboard_view_task_task_water_1')),
+          findsNothing,
+        );
 
-        // State 1 -> State 2 (Swipe to Go Online), consistent card height
+        // Scroll slightly to verify scroll offset preservation during state transition
+        await tester.drag(
+          find.byType(SingleChildScrollView),
+          const Offset(0, -40),
+        );
+        await tester.pumpAndSettle();
+        final scrollView = tester.widget<SingleChildScrollView>(
+          find.byType(SingleChildScrollView),
+        );
+        final initialOffset = scrollView.controller!.offset;
+
+        // State 1 -> State 2 (Swipe to go online), same card height & scroll offset
         await tester.tap(
           find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Swipe to Go Online'), findsWidgets);
+        expect(find.text('Swipe to go online'), findsOneWidget);
+        expect(find.text("You're offline"), findsWidgets);
         expect(tester.getSize(cardFinder).height, offlineCardSize.height);
+        expect(scrollView.controller!.offset, initialOffset);
 
-        // Swipe right to Go Online -> State 3 (Online)
+        // Cancel restores Go Online circle cleanly
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_swipe_cancel_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Go Online'), findsOneWidget);
+
+        // Tap Go Online again -> incomplete swipe (<72%) snaps back without going online
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byKey(const Key('volunteer_dashboard_swipe_thumb')),
+          const Offset(60, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Swipe to go online'), findsOneWidget);
+        expect(find.text('Online'), findsNothing);
+
+        // Failed server update refuses to switch to Online and shows error
         await tester.drag(
           find.byKey(const Key('volunteer_dashboard_swipe_thumb')),
           const Offset(260, 0),
         );
         await tester.pumpAndSettle();
-        expect(find.text("You're online"), findsOneWidget);
-        expect(find.text('Online'), findsOneWidget);
-        expect(tester.getSize(cardFinder).height, offlineCardSize.height);
+        expect(find.text('Go Online'), findsOneWidget);
+        expect(find.text('Visible to coordinators'), findsNothing);
+        // Let floating error SnackBar dismiss before continuing UI taps
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
 
-        // Nearby tasks become interactive while online -> accept task sets Active task
-        expect(find.text('Dry ration pack delivery'), findsOneWidget);
-        await tester.ensureVisible(
-          find.byKey(const Key('volunteer_dashboard_accept_task_task_water_1')),
+        // Now backend acknowledges availability update -> State 3 (Online, Screen 11)
+        serverAcceptsAvailability = true;
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
         );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byKey(const Key('volunteer_dashboard_swipe_thumb')),
+          const Offset(260, 0),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text("You're online · Visible to coordinators"),
+          findsOneWidget,
+        );
+        expect(find.text('Online'), findsOneWidget);
+        expect(
+          find.text('Online for 0m · Sharing live location'),
+          findsOneWidget,
+        );
+        expect(tester.getSize(cardFinder).height, offlineCardSize.height);
+        expect(scrollView.controller!.offset, initialOffset);
+
+        // Advance clock by 80 minutes and wait for 30s ticker -> calculated duration updates dynamically
+        currentClock = currentClock.add(const Duration(minutes: 80));
+        await tester.pump(const Duration(seconds: 31));
+        expect(
+          find.text('Online for 1h 20m · Sharing live location'),
+          findsOneWidget,
+        );
+
+        // Nearby tasks render with View button & relative time; View sheet accepts task
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_dashboard_view_task_task_water_1')),
+        );
+        expect(
+          find.text('Yatinuwara · 1.8 km · 1 hr ago'),
+          findsOneWidget,
+        );
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_view_task_task_water_1')),
+        );
+        await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const Key('volunteer_dashboard_accept_task_task_water_1')),
         );
@@ -506,7 +594,7 @@ void main() {
         expect(find.text('Dry ration pack delivery'), findsOneWidget);
         expect(find.text('None right now'), findsNothing);
 
-        // State 3 -> State 4 (Swipe to Go Offline) preserves assigned activeTask
+        // State 3 -> State 4 (Swipe to go offline, red-tinted track)
         await tester.ensureVisible(
           find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
         );
@@ -514,14 +602,58 @@ void main() {
           find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Swipe to Go Offline'), findsWidgets);
+        expect(find.text('Swipe to go offline'), findsOneWidget);
+        expect(tester.getSize(cardFinder).height, offlineCardSize.height);
+
+        // Cancel Go Offline restores Online without losing session duration
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_swipe_cancel_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Online for 1h 20m · Sharing live location'),
+          findsOneWidget,
+        );
+
+        // Complete Go Offline -> returns to offline, resets duration, preserves activeTask
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
+        );
+        await tester.pumpAndSettle();
         await tester.drag(
           find.byKey(const Key('volunteer_dashboard_swipe_thumb')),
           const Offset(260, 0),
         );
         await tester.pumpAndSettle();
         expect(find.text("You're offline"), findsWidgets);
+        expect(find.textContaining('Online for'), findsNothing);
+        expect(find.textContaining('Sharing live location'), findsNothing);
         expect(find.text('Dry ration pack delivery'), findsOneWidget);
+
+        // Verify live location sharing is NOT shown when permission denied
+        locationGranted = false;
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byKey(const Key('volunteer_dashboard_swipe_thumb')),
+          const Offset(260, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Online for 0m'), findsOneWidget);
+        expect(find.textContaining('Sharing live location'), findsNothing);
+
+        // Reset back offline cleanly so 30s timer stops cleanly before SOS hold check
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byKey(const Key('volunteer_dashboard_swipe_thumb')),
+          const Offset(260, 0),
+        );
+        await tester.pumpAndSettle();
 
         // Report Ground Incident works when offline
         await tester.tap(
