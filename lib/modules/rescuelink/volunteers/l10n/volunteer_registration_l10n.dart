@@ -1147,4 +1147,299 @@ class VolunteerRegistrationL10n {
     final dd = local.day.toString().padLeft(2, '0');
     return '$yyyy-$mm-$dd';
   }
+
+  // --- VOL-08 Application Correction Required ---
+
+  String get applicationCorrectionHeading => _pick(
+        'We need a little more',
+        'மேலும் சிறிய தகவல் தேவை',
+        'අපට තව ටිකක් අවශ්‍යයි',
+      );
+
+  String get applicationCorrectionSubtitle => _pick(
+        "Your application isn't approved yet. Fix the item below and resubmit. The rest of your details are saved.",
+        'உங்கள் விண்ணப்பம் இன்னும் ஒப்புதல் பெறவில்லை. கீழே உள்ளதை சரிசெய்து மீண்டும் சமர்ப்பிக்கவும். மற்ற விவரங்கள் சேமிக்கப்பட்டுள்ளன.',
+        'ඔබේ අයදුම්පත තවම අනුමත වී නැත. පහත අයිතමය නිවැරදි කර නැවත ඉදිරිපත් කරන්න. අනෙක් විස්තර සුරකින ලදී.',
+      );
+
+  String get messageFromReviewTeamHeading => _pick(
+        'Message from the review team',
+        'மதிப்பாய்வுக் குழுவின் செய்தி',
+        'සමාලෝචන කණ්ඩායමේ පණිවිඩය',
+      );
+
+  String reviewedOnDateText(DateTime reviewedAt) {
+    final date = formatApprovedDate(reviewedAt);
+    return _pick(
+      'Reviewed on $date',
+      'மதிப்பாய்வு செய்த தேதி: $date',
+      'සමාලෝචනය කළ දිනය: $date',
+    );
+  }
+
+  String get toFixHeading => _pick(
+        'To fix',
+        'சரிசெய்ய வேண்டியவை',
+        'නිවැරදි කළ යුතු දෑ',
+      );
+
+  String get retakeButton => _pick(
+        'Retake',
+        'மீண்டும் எடு',
+        'නැවත ගන්න',
+      );
+
+  String get retakenReadyStatus => _pick(
+        'Retaken · Ready to submit',
+        'மீண்டும் எடுக்கப்பட்டது · தயார்',
+        'නැවත ගන්නා ලදී · සූදානම්',
+      );
+
+  String get alreadyAcceptedHeading => _pick(
+        'Already accepted',
+        'ஏற்கனவே ஏற்றுக்கொள்ளப்பட்டது',
+        'දැනටමත් පිළිගෙන ඇත',
+      );
+
+  String get resubmitForReviewButton => _pick(
+        'Resubmit for review',
+        'மதிப்பாய்விற்கு மீண்டும் சமர்ப்பிக்கவும்',
+        'සමාලෝචනය සඳහා නැවත ඉදිරිපත් කරන්න',
+      );
+
+  String correctionItemTitle(
+    VolunteerCorrectionItemType itemType,
+    VolunteerIdType idType,
+  ) {
+    switch (itemType) {
+      case VolunteerCorrectionItemType.frontDocument:
+        return frontDocumentTitle(idType);
+      case VolunteerCorrectionItemType.backDocument:
+        return backDocumentTitle(idType);
+      case VolunteerCorrectionItemType.facePhoto:
+        return liveFacePhotoTitle;
+    }
+  }
+
+  String acceptedItemLabel(
+    VolunteerAcceptedItemType itemType,
+    VolunteerIdType idType,
+  ) {
+    switch (itemType) {
+      case VolunteerAcceptedItemType.personalDetails:
+        return _pick('Personal details', 'தனிப்பட்ட விவரங்கள்', 'පුද්ගலික විස්තර');
+      case VolunteerAcceptedItemType.skillsAndAvailability:
+        return skillsAvailabilityTitle;
+      case VolunteerAcceptedItemType.frontDocument:
+        return frontDocumentTitle(idType);
+      case VolunteerAcceptedItemType.backDocument:
+        return backDocumentTitle(idType);
+      case VolunteerAcceptedItemType.facePhoto:
+        return liveFacePhotoTitle;
+    }
+  }
+
+  String get correctionResubmitSuccessMessage => _pick(
+        'Updated details submitted for admin review.',
+        'புதுப்பிக்கப்பட்ட விவரங்கள் மதிப்பாய்விற்காக சமர்ப்பிக்கப்பட்டன.',
+        'යාවත්කාලීන කළ විස්තර සමාලෝචනය සඳහා ඉදිරිපත් කරන ලදී.',
+      );
+
+  String get correctionResubmitErrorMessage => _pick(
+        'Could not resubmit right now. Your captured updates are saved.',
+        'இப்போது சமர்ப்பிக்க முடியவில்லை. உங்கள் புதுப்பிப்புகள் சேமிக்கப்பட்டுள்ளன.',
+        'දැන් නැවත ඉදිරිපත් කළ නොහැක. ඔබේ යාවත්කාලීන සුරැකී ඇත.',
+      );
+
+  String get correctionNoFeedbackFallback => _pick(
+        'No correction instructions are currently active for this application.',
+        'இந்த விண்ணப்பத்திற்கு திருத்த வழிமுறைகள் எதுவும் இல்லை.',
+        'මෙම අයදුම්පත සඳහා නිවැරදි කිරීමේ උපදෙස් කිසිවක් නොමැත.',
+      );
+
+  // --- VOL-09 Volunteer Home Dashboard ---
+
+  String helloVolunteerGreeting(String firstName) => _pick(
+        'Hello, $firstName',
+        'வணக்கம், $firstName',
+        'ආයුබෝවන්, $firstName',
+      );
+
+  String get youreOfflineLabel => _pick(
+        "You're offline",
+        'நீங்கள் ஆஃப்லைனில் உள்ளீர்கள்',
+        'ඔබ නොබැඳිව ඇත',
+      );
+
+  String get goOnlineLabel => _pick(
+        'Go Online',
+        'ஆன்லைன் செல்க',
+        'සබැඳි වන්න',
+      );
+
+  String get goOnlineToReceiveHelper => _pick(
+        'Go online to receive nearby requests',
+        'அருகிலுள்ள கோரிக்கைகளைப் பெற ஆன்லைன் செல்லவும்',
+        'අවට ඉල්ලීම් ලබා ගැනීමට සබැඳි වන්න',
+      );
+
+  String get swipeToGoOnlinePrompt => _pick(
+        'Swipe to Go Online',
+        'ஆன்லைன் செல்ல ஸ்வைப் செய்யவும்',
+        'සබැඳි වීමට ස්වයිප් කරන්න',
+      );
+
+  String get swipeToGoOnlineHelper => _pick(
+        'Confirm you are ready to receive eligible nearby humanitarian requests',
+        'அருகிலுள்ள மனிதநேய உதவிக் கோரிக்கைகளைப் பெற தயாரா என உறுதிப்படுத்தவும்',
+        'අවට සුදුසු මානුෂීය ඉල්ලීම් ලබා ගැනීමට සූදානම් බව තහවුරු කරන්න',
+      );
+
+  String get onlineStatusLabel => _pick(
+        'Online',
+        'ஆன்லைன்',
+        'සබැඳි',
+      );
+
+  String get onlineAvailabilityBanner => _pick(
+        "You're online",
+        'நீங்கள் ஆன்லைனில் உள்ளீர்கள்',
+        'ඔබ සබැඳිව ඇත',
+      );
+
+  String get onlineReceivingHelper => _pick(
+        'Available for nearby relief & donation tasks · Tap circle to go offline',
+        'அருகிலுள்ள நிவாரணப் பணிகளுக்குத் தயார் · ஆஃப்லைன் செல்ல வட்டத்தைத் தட்டவும்',
+        'අවට සහන කාර්යයන් සඳහා සූදානම් · නොබැඳි වීමට කවය තට්ටු කරන්න',
+      );
+
+  String get swipeToGoOfflinePrompt => _pick(
+        'Swipe to Go Offline',
+        'ஆஃப்லைன் செல்ல ஸ்வைப் செய்யவும்',
+        'නොබැඳි වීමට ස්වයිප් කරන්න',
+      );
+
+  String get swipeToGoOfflineHelper => _pick(
+        'You will stop receiving new requests; active assigned tasks stay safe',
+        'புதிய கோரிக்கைகள் நிறுத்தப்படும்; ஒதுக்கப்பட்ட பணிகள் பாதுகாப்பாக இருக்கும்',
+        'නව ඉල්ලීම් නතර වේ; පැවරුණු සක්‍රීය කාර්යයන් ආරක්ෂිතව පවතී',
+      );
+
+  String get availabilityCancelAction => _pick(
+        'Cancel',
+        'ரத்து செய்',
+        'අවලංගු කරන්න',
+      );
+
+  String get availabilityUpdateFailedError => _pick(
+        'Could not update availability right now. Please check connection and retry.',
+        'இப்போது நிலையை மாற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+        'දැන් ලබා ගත හැකි තත්ත්වය යාවත්කාලීන කළ නොහැක.',
+      );
+
+  String get internetDisconnectedNotice => _pick(
+        'No internet connection · Availability updates require network',
+        'இணைய இணைப்பு இல்லை · நிலையை மாற்ற இணையம் தேவை',
+        'අන්තර්ජාල සම්බන්ධතාව නොමැත · යාවත්කාලීන කිරීමට ජාලය අවශ්‍යයි',
+      );
+
+  String get completedTodayLabel => _pick(
+        'Completed today',
+        'இன்று முடித்தவை',
+        'අද සම්පූර්ණ කළ',
+      );
+
+  String get activeTaskLabel => _pick(
+        'Active task',
+        'தற்போதைய பணி',
+        'සක්‍රීය කාර්යය',
+      );
+
+  String get noneRightNowLabel => _pick(
+        'None right now',
+        'தற்போது எதுவுமில்லை',
+        'දැනට කිසිවක් නැත',
+      );
+
+  String get reportGroundIncidentLabel => _pick(
+        'Report Ground Incident',
+        'தள சம்பவத்தைப் புகாரளி',
+        'භූමි සිදුවීමක් වාර්තා කරන්න',
+      );
+
+  String get nearbyTasksHeading => _pick(
+        'Nearby Tasks',
+        'அருகிலுள்ள பணிகள்',
+        'අවට කාර්යයන්',
+      );
+
+  String get goOnlineToReceiveNearbyTasksTitle => _pick(
+        "You're offline",
+        'நீங்கள் ஆஃப்லைனில் உள்ளீர்கள்',
+        'ඔබ නොබැඳිව ඇත',
+      );
+
+  String get goOnlineToReceiveNearbyTasksSubtitle => _pick(
+        'Go online to receive nearby relief delivery and donation pickup tasks.',
+        'அருகிலுள்ள நிவாரணப் பணிகளைப் பெற ஆன்லைன் செல்லவும்.',
+        'අවට සහන සහ පරිත්‍යාග කාර්යයන් ලබා ගැනීමට සබැඳි වන්න.',
+      );
+
+  String get noNearbyTasksTitle => _pick(
+        'No nearby tasks right now',
+        'தற்போது அருகிலுள்ள பணிகள் இல்லை',
+        'දැනට අවට කාර්යයන් නොමැත',
+      );
+
+  String get noNearbyTasksSubtitle => _pick(
+        'Check back soon. Verified assistance tasks in your area will appear here.',
+        'விரைவில் மீண்டும் பார்க்கவும். உங்கள் பகுதிக்கான பணிகள் இங்கே தோன்றும்.',
+        'මඳ වේලාවකින් නැවත පරීක්ෂා කරන්න. ඔබේ ප්‍රදේශයේ සත්‍යාපිත කාර්යයන් මෙහි පෙන්වනු ඇත.',
+      );
+
+  String get acceptTaskButton => _pick(
+        'Accept',
+        'ஏற்கவும்',
+        'පිළිගන්න',
+      );
+
+  String get acceptedStatusLabel => _pick(
+        'Assigned',
+        'ஒதுக்கப்பட்டது',
+        'පවරා ඇත',
+      );
+
+  String get freeVolunteerServiceLabel => _pick(
+        'Free humanitarian assistance',
+        'இலவச மனிதநேய உதவி',
+        'නොමිලේ මානුෂීය උපකාරය',
+      );
+
+  String get notificationsHeading => _pick(
+        'Notifications',
+        'அறிவிப்புகள்',
+        'දැනුම්දීම්',
+      );
+
+  String get noNotificationsMessage => _pick(
+        'No notifications right now.',
+        'தற்போது அறிவிப்புகள் எதுவும் இல்லை.',
+        'දැනට දැනුම්දීම් කිසිවක් නැත.',
+      );
+
+  String get volunteerNavHome => _pick('Home', 'முகப்பு', 'මුල් පිටුව');
+  String get volunteerNavMyTasks =>
+      _pick('My Tasks', 'என் பணிகள்', 'මගේ කාර්යයන්');
+  String get volunteerNavSos => 'SOS';
+  String get volunteerNavHold3s =>
+      _pick('Hold 3s', '3 வி. அழுத்துக', 'තත්. 3 ඔබන්න');
+  String get volunteerNavMap => _pick('Map', 'வரைபடம்', 'සිතියම');
+  String get volunteerNavProfile =>
+      _pick('Profile', 'சுயவிவரம்', 'පැතිකඩ');
+
+  String get sosHoldHintMessage => _pick(
+        'Hold the red SOS button for 3 seconds to trigger emergency assistance.',
+        'அவசர உதவிக்கு சிவப்பு SOS பொத்தானை 3 விநாடிகள் அழுத்திப் பிடிக்கவும்.',
+        'හදිසි උපකාර සඳහා රතු SOS බොත්තම තත්පර 3ක් ඔබාගෙන සිටින්න.',
+      );
 }

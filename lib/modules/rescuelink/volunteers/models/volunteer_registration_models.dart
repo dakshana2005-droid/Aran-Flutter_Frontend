@@ -359,9 +359,182 @@ class VolunteerIdentityVerificationData {
 enum VolunteerApplicationStatus {
   none,
   pendingAdminReview,
+  correctionRequired,
   approved,
   rejected,
   withdrawn,
+}
+
+/// Specific verification artifacts an admin may request a volunteer to retake.
+enum VolunteerCorrectionItemType {
+  frontDocument,
+  backDocument,
+  facePhoto,
+}
+
+/// Sections already verified and accepted during admin review.
+enum VolunteerAcceptedItemType {
+  personalDetails,
+  skillsAndAvailability,
+  frontDocument,
+  backDocument,
+  facePhoto,
+}
+
+/// Individual correction request returned by the review team.
+class VolunteerCorrectionRequirement {
+  final VolunteerCorrectionItemType itemType;
+  final String? customTitle;
+  final String reason;
+
+  const VolunteerCorrectionRequirement({
+    required this.itemType,
+    this.customTitle,
+    required this.reason,
+  });
+}
+
+/// Server review feedback attached when [VolunteerApplicationStatus.correctionRequired]
+/// is active for an applicant.
+class VolunteerApplicationReviewFeedback {
+  final String adminMessage;
+  final DateTime reviewedAt;
+  final List<VolunteerCorrectionRequirement> requirementsToFix;
+  final List<VolunteerAcceptedItemType> acceptedItems;
+
+  const VolunteerApplicationReviewFeedback({
+    required this.adminMessage,
+    required this.reviewedAt,
+    required this.requirementsToFix,
+    this.acceptedItems = const [VolunteerAcceptedItemType.personalDetails],
+  });
+}
+
+/// Four-state availability machine on the Volunteer Home Dashboard.
+enum VolunteerAvailabilityStatus {
+  offline,
+  confirmGoOnline,
+  online,
+  confirmGoOffline,
+}
+
+/// Verified alert item displayed on the Volunteer Home Dashboard only when
+/// confirmed by the disaster alert service.
+class VolunteerAlertSummary {
+  final String id;
+  final String title;
+  final String subtitle;
+  final String? severity;
+  final bool isVerified;
+
+  const VolunteerAlertSummary({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    this.severity,
+    this.isVerified = true,
+  });
+}
+
+/// Categories of free humanitarian assistance tasks for verified volunteers.
+enum VolunteerTaskCategory {
+  donationPickup,
+  reliefDelivery,
+  shelterSupport,
+  fieldAssistance,
+}
+
+/// Task summary shown in Nearby Tasks or Active Task on the Volunteer Home Dashboard.
+/// Exact requester contact/street details stay omitted until explicit acceptance.
+class VolunteerTaskItem {
+  final String id;
+  final String title;
+  final String generalArea;
+  final VolunteerTaskCategory category;
+  final String? distanceLabel;
+  final String? summaryNote;
+  final bool isAssigned;
+  final bool isCompletedToday;
+  final bool isFreeService;
+
+  const VolunteerTaskItem({
+    required this.id,
+    required this.title,
+    required this.generalArea,
+    required this.category,
+    this.distanceLabel,
+    this.summaryNote,
+    this.isAssigned = false,
+    this.isCompletedToday = false,
+    this.isFreeService = true,
+  });
+
+  VolunteerTaskItem copyWith({
+    bool? isAssigned,
+    bool? isCompletedToday,
+  }) {
+    return VolunteerTaskItem(
+      id: id,
+      title: title,
+      generalArea: generalArea,
+      category: category,
+      distanceLabel: distanceLabel,
+      summaryNote: summaryNote,
+      isAssigned: isAssigned ?? this.isAssigned,
+      isCompletedToday: isCompletedToday ?? this.isCompletedToday,
+      isFreeService: isFreeService,
+    );
+  }
+}
+
+/// Dashboard state container with clean non-hardcoded production defaults.
+class VolunteerDashboardState {
+  final VolunteerAvailabilityStatus availability;
+  final bool hasInternetConnection;
+  final int completedToday;
+  final VolunteerTaskItem? activeTask;
+  final VolunteerAlertSummary? verifiedAlert;
+  final List<VolunteerTaskItem> nearbyTasks;
+  final int unreadNotificationCount;
+
+  const VolunteerDashboardState({
+    this.availability = VolunteerAvailabilityStatus.offline,
+    this.hasInternetConnection = true,
+    this.completedToday = 0,
+    this.activeTask,
+    this.verifiedAlert,
+    this.nearbyTasks = const [],
+    this.unreadNotificationCount = 0,
+  });
+
+  bool get isAvailableForTasks =>
+      availability == VolunteerAvailabilityStatus.online ||
+      availability == VolunteerAvailabilityStatus.confirmGoOffline;
+
+  VolunteerDashboardState copyWith({
+    VolunteerAvailabilityStatus? availability,
+    bool? hasInternetConnection,
+    int? completedToday,
+    VolunteerTaskItem? activeTask,
+    bool clearActiveTask = false,
+    VolunteerAlertSummary? verifiedAlert,
+    bool clearVerifiedAlert = false,
+    List<VolunteerTaskItem>? nearbyTasks,
+    int? unreadNotificationCount,
+  }) {
+    return VolunteerDashboardState(
+      availability: availability ?? this.availability,
+      hasInternetConnection:
+          hasInternetConnection ?? this.hasInternetConnection,
+      completedToday: completedToday ?? this.completedToday,
+      activeTask: clearActiveTask ? null : (activeTask ?? this.activeTask),
+      verifiedAlert:
+          clearVerifiedAlert ? null : (verifiedAlert ?? this.verifiedAlert),
+      nearbyTasks: nearbyTasks ?? this.nearbyTasks,
+      unreadNotificationCount:
+          unreadNotificationCount ?? this.unreadNotificationCount,
+    );
+  }
 }
 
 /// Masks a phone number while keeping only a safe prefix and the last 4 digits
@@ -419,6 +592,7 @@ class VolunteerApplicationRecord {
   final DateTime? approvedAt;
   final bool hasApprovedVolunteerRole;
   final bool isSimulatedPreview;
+  final VolunteerApplicationReviewFeedback? reviewFeedback;
 
   const VolunteerApplicationRecord({
     required this.applicationId,
@@ -437,6 +611,7 @@ class VolunteerApplicationRecord {
     this.approvedAt,
     this.hasApprovedVolunteerRole = false,
     this.isSimulatedPreview = false,
+    this.reviewFeedback,
   });
 
   /// True strictly when the application has reached `approved` status with valid
@@ -446,12 +621,26 @@ class VolunteerApplicationRecord {
       approvedAt != null &&
       (volunteerId?.trim().isNotEmpty ?? false);
 
+  /// True when the application requires applicant corrections with valid review
+  /// instructions returned by the review team.
+  bool get requiresCorrection =>
+      status == VolunteerApplicationStatus.correctionRequired &&
+      reviewFeedback != null &&
+      reviewFeedback!.requirementsToFix.isNotEmpty;
+
   /// Only explicitly approved applications may open VOL-07.
   bool get canOpenApprovedScreen => isApproved;
 
   /// Volunteer Dashboard access requires both approved status and an
   /// authorized Volunteer role claim (backend-verified in production).
   bool get canAccessVolunteerDashboard => isApproved && hasApprovedVolunteerRole;
+
+  /// Extracts the applicant's first name safely for the dashboard greeting.
+  String get firstName {
+    final trimmed = applicantName.trim();
+    if (trimmed.isEmpty) return 'Volunteer';
+    return trimmed.split(RegExp(r'\s+')).first;
+  }
 
   VolunteerApplicationRecord copyWith({
     VolunteerApplicationStatus? status,
@@ -460,6 +649,8 @@ class VolunteerApplicationRecord {
     bool? hasApprovedVolunteerRole,
     String? maskedPhoneNumber,
     String? maskedDocumentNumber,
+    VolunteerApplicationReviewFeedback? reviewFeedback,
+    bool clearReviewFeedback = false,
   }) {
     return VolunteerApplicationRecord(
       applicationId: applicationId,
@@ -479,6 +670,8 @@ class VolunteerApplicationRecord {
       hasApprovedVolunteerRole:
           hasApprovedVolunteerRole ?? this.hasApprovedVolunteerRole,
       isSimulatedPreview: isSimulatedPreview,
+      reviewFeedback:
+          clearReviewFeedback ? null : (reviewFeedback ?? this.reviewFeedback),
     );
   }
 }

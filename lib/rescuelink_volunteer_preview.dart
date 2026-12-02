@@ -5,7 +5,9 @@ import 'modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'modules/rescuelink/volunteers/l10n/volunteer_registration_l10n.dart';
 import 'modules/rescuelink/volunteers/models/volunteer_registration_models.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_application_approved_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_application_correction_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_application_submitted_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_home_dashboard_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_identity_verification_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_registration_screen.dart';
 import 'modules/rescuelink/volunteers/widgets/volunteer_email_otp_dialog.dart';
@@ -217,11 +219,76 @@ class _RescueLinkVolunteerPreviewAppState
       approvedAt: approvedAt,
       volunteerId: 'RL-SIM-0482',
       hasApprovedVolunteerRole: true,
+      clearReviewFeedback: true,
     );
     setState(() {
       _submittedRecord = approvedRecord;
     });
     _openApprovedPreviewScreen(approvedRecord);
+  }
+
+  void _simulateCorrectionRequestInPreview(VolunteerApplicationRecord pending) {
+    final reviewedAt = widget.nowProvider?.call() ?? DateTime.now();
+    final correctionRecord = pending.copyWith(
+      status: VolunteerApplicationStatus.correctionRequired,
+      hasApprovedVolunteerRole: false,
+      reviewFeedback: VolunteerApplicationReviewFeedback(
+        adminMessage:
+            'The back side of your NIC photo is blurry and the number can\'t be read. Please retake it in good light.',
+        reviewedAt: reviewedAt,
+        requirementsToFix: const [
+          VolunteerCorrectionRequirement(
+            itemType: VolunteerCorrectionItemType.backDocument,
+            reason: 'Photo unclear',
+          ),
+        ],
+        acceptedItems: const [
+          VolunteerAcceptedItemType.personalDetails,
+        ],
+      ),
+    );
+    setState(() {
+      _submittedRecord = correctionRecord;
+    });
+    _openCorrectionPreviewScreen(correctionRecord);
+  }
+
+  Future<VolunteerApplicationRecord?> _resubmitCorrectionsInPreview(
+    VolunteerApplicationRecord current,
+    Map<VolunteerCorrectionItemType, VolunteerPickedImage> updatedFiles,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    final pendingAgain = current.copyWith(
+      status: VolunteerApplicationStatus.pendingAdminReview,
+      hasApprovedVolunteerRole: false,
+      clearReviewFeedback: true,
+    );
+    if (mounted) {
+      setState(() {
+        _submittedRecord = pendingAgain;
+      });
+    }
+    return pendingAgain;
+  }
+
+  void _openCorrectionPreviewScreen(VolunteerApplicationRecord correctionRecord) {
+    final activeLanguage = VolunteerLanguage.fromProfileName(
+      RescueProfileRepository.instance.currentProfile.preferredLanguage,
+    );
+    _navKey.currentState?.push<void>(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-application-correction'),
+        builder: (_) => VolunteerApplicationCorrectionScreen(
+          applicationRecord: correctionRecord,
+          initialLanguage: activeLanguage,
+          onCloseToHome: _handlePreviewGoToHome,
+          onResubmitCorrections: _resubmitCorrectionsInPreview,
+          onOpenVolunteerDashboard: () =>
+              _openDashboardPreviewScreen(_submittedRecord ?? correctionRecord),
+          onWithdrawApplication: _withdrawApplicationInPreview,
+        ),
+      ),
+    );
   }
 
   void _openApprovedPreviewScreen(VolunteerApplicationRecord approvedRecord) {
@@ -231,23 +298,59 @@ class _RescueLinkVolunteerPreviewAppState
     _navKey.currentState?.push<void>(
       MaterialPageRoute<void>(
         settings: const RouteSettings(name: '/volunteer-application-approved'),
-        builder: (screenContext) => VolunteerApplicationApprovedScreen(
+        builder: (_) => VolunteerApplicationApprovedScreen(
           applicationRecord: approvedRecord,
           initialLanguage: activeLanguage,
           onCloseToHome: _handlePreviewGoToHome,
-          onOpenVolunteerDashboard: () {
-            ScaffoldMessenger.of(screenContext)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'DEV PREVIEW: Volunteer Dashboard screen is not built in this task (simulated approved role active).',
-                  ),
-                  behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 3),
-                ),
-              );
-          },
+          onOpenVolunteerDashboard: () =>
+              _openDashboardPreviewScreen(approvedRecord),
+        ),
+      ),
+    );
+  }
+
+  void _openDashboardPreviewScreen(VolunteerApplicationRecord approvedRecord) {
+    final activeLanguage = VolunteerLanguage.fromProfileName(
+      RescueProfileRepository.instance.currentProfile.preferredLanguage,
+    );
+    final areaLabel = approvedRecord.dsDivision.trim().isNotEmpty
+        ? approvedRecord.dsDivision.trim()
+        : approvedRecord.district;
+
+    _navKey.currentState?.push<void>(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-home-dashboard'),
+        builder: (_) => VolunteerHomeDashboardScreen(
+          applicationRecord: approvedRecord,
+          initialLanguage: activeLanguage,
+          initialState: VolunteerDashboardState(
+            availability: VolunteerAvailabilityStatus.offline,
+            completedToday: 0,
+            activeTask: null,
+            verifiedAlert: VolunteerAlertSummary(
+              id: 'preview_alert_1',
+              title: 'DEV PREVIEW · Flood alert · $areaLabel',
+              subtitle: 'Simulated preview alert for UI verification',
+            ),
+            nearbyTasks: [
+              VolunteerTaskItem(
+                id: 'preview_task_1',
+                title: 'DEV PREVIEW · Drinking water pack delivery',
+                generalArea: areaLabel,
+                category: VolunteerTaskCategory.reliefDelivery,
+                distanceLabel: '2.4 km',
+              ),
+              VolunteerTaskItem(
+                id: 'preview_task_2',
+                title: 'DEV PREVIEW · Family ration donation pickup',
+                generalArea: approvedRecord.district,
+                category: VolunteerTaskCategory.donationPickup,
+                distanceLabel: '4.1 km',
+              ),
+            ],
+            unreadNotificationCount: 1,
+          ),
+          onExitUnauthorized: _handlePreviewGoToHome,
         ),
       ),
     );
@@ -271,6 +374,10 @@ class _RescueLinkVolunteerPreviewAppState
             return _PreviewPendingHomeScreen(
               record: currentRecord,
               onViewApplicationStatus: () {
+                if (currentRecord.requiresCorrection) {
+                  _openCorrectionPreviewScreen(currentRecord);
+                  return;
+                }
                 if (currentRecord.canOpenApprovedScreen) {
                   _openApprovedPreviewScreen(currentRecord);
                   return;
@@ -282,12 +389,21 @@ class _RescueLinkVolunteerPreviewAppState
                       initialLanguage: activeLanguage,
                       onGoToHome: _handlePreviewGoToHome,
                       onWithdrawApplication: _withdrawApplicationInPreview,
+                      onResubmitCorrections: _resubmitCorrectionsInPreview,
+                      onOpenVolunteerDashboard: () =>
+                          _openDashboardPreviewScreen(currentRecord),
                     ),
                   ),
                 );
               },
-              onSimulateAdminApproval: currentRecord.status ==
+              onSimulateCorrectionRequest: currentRecord.status ==
                       VolunteerApplicationStatus.pendingAdminReview
+                  ? () => _simulateCorrectionRequestInPreview(currentRecord)
+                  : null,
+              onSimulateAdminApproval: (currentRecord.status ==
+                          VolunteerApplicationStatus.pendingAdminReview ||
+                      currentRecord.status ==
+                          VolunteerApplicationStatus.correctionRequired)
                   ? () => _simulateAdminApprovalInPreview(currentRecord)
                   : null,
               onResetPreview: () {
@@ -354,12 +470,14 @@ class _RescueLinkVolunteerPreviewAppState
 class _PreviewPendingHomeScreen extends StatelessWidget {
   final VolunteerApplicationRecord record;
   final VoidCallback onViewApplicationStatus;
+  final VoidCallback? onSimulateCorrectionRequest;
   final VoidCallback? onSimulateAdminApproval;
   final VoidCallback onResetPreview;
 
   const _PreviewPendingHomeScreen({
     required this.record,
     required this.onViewApplicationStatus,
+    this.onSimulateCorrectionRequest,
     this.onSimulateAdminApproval,
     required this.onResetPreview,
   });
@@ -367,6 +485,7 @@ class _PreviewPendingHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isApproved = record.canOpenApprovedScreen;
+    final needsCorrection = record.requiresCorrection;
     return Scaffold(
       backgroundColor: VolunteerRegPalette.headerTeal,
       body: SafeArea(
@@ -387,11 +506,15 @@ class _PreviewPendingHomeScreen extends StatelessWidget {
                   Icon(
                     isApproved
                         ? Icons.verified_rounded
-                        : Icons.verified_user_outlined,
+                        : (needsCorrection
+                            ? Icons.warning_amber_rounded
+                            : Icons.verified_user_outlined),
                     size: 42,
                     color: isApproved
                         ? const Color(0xFF16A34A)
-                        : VolunteerRegPalette.accentTeal,
+                        : (needsCorrection
+                            ? const Color(0xFFB45309)
+                            : VolunteerRegPalette.accentTeal),
                   ),
                   const SizedBox(height: 12),
                   const Text(
@@ -408,8 +531,11 @@ class _PreviewPendingHomeScreen extends StatelessWidget {
                     isApproved
                         ? 'DEV PREVIEW: Application ${record.applicationId} is Simulated Approved (ID: ${record.volunteerId}).\n'
                             'Approved Volunteer role check: ${record.canAccessVolunteerDashboard ? "GRANTED (PREVIEW)" : "LOCKED"}.'
-                        : 'Application ${record.applicationId} is Pending Admin Review.\n'
-                            'Volunteer Dashboard access remains locked: ${!record.canAccessVolunteerDashboard ? "LOCKED" : "OPEN"}.',
+                        : (needsCorrection
+                            ? 'DEV PREVIEW: Application ${record.applicationId} needs correction.\n'
+                                'Volunteer Dashboard access remains locked: LOCKED.'
+                            : 'Application ${record.applicationId} is Pending Admin Review.\n'
+                                'Volunteer Dashboard access remains locked: ${!record.canAccessVolunteerDashboard ? "LOCKED" : "OPEN"}.'),
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 13,
@@ -428,9 +554,27 @@ class _PreviewPendingHomeScreen extends StatelessWidget {
                     child: Text(
                       isApproved
                           ? 'Open Application Approved (VOL-07)'
-                          : 'View Application Status (VOL-06)',
+                          : (needsCorrection
+                              ? 'Open Application Correction (VOL-08)'
+                              : 'View Application Status (VOL-06)'),
                     ),
                   ),
+                  if (onSimulateCorrectionRequest != null) ...[
+                    const SizedBox(height: 8),
+                    ElevatedButton(
+                      key: const Key(
+                        'volunteer_preview_simulate_correction_button',
+                      ),
+                      onPressed: onSimulateCorrectionRequest,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD97706),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text(
+                        'DEV ONLY: Simulate Correction Request → VOL-08',
+                      ),
+                    ),
+                  ],
                   if (onSimulateAdminApproval != null) ...[
                     const SizedBox(height: 8),
                     ElevatedButton(

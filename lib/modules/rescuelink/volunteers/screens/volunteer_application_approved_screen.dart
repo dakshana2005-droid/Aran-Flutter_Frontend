@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_registration_chrome.dart';
+import 'volunteer_home_dashboard_screen.dart';
 
 /// Optional async verifier invoked before opening the production Volunteer Dashboard
 /// so permissions are checked server-side / authoritatively rather than trusted
@@ -87,7 +88,17 @@ class _VolunteerApplicationApprovedScreenState
       return;
     }
 
-    _showSnackBar(l10n.volunteerDashboardPendingIntegrationMessage);
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-home-dashboard'),
+        builder: (_) => VolunteerHomeDashboardScreen(
+          applicationRecord: record,
+          initialLanguage: widget.initialLanguage,
+          onVerifyVolunteerRole: widget.onVerifyVolunteerRole,
+          onExitUnauthorized: _handleCloseToHome,
+        ),
+      ),
+    );
   }
 
   void _showSnackBar(String message, {bool isError = false}) {

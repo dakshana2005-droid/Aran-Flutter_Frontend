@@ -118,6 +118,8 @@ class VolunteerTopHeaderBar extends StatelessWidget {
   final Key? leadingButtonKey;
   final EdgeInsetsGeometry padding;
   final bool showLanguageSelector;
+  final bool showLeadingButton;
+  final Widget? trailingAction;
 
   const VolunteerTopHeaderBar({
     super.key,
@@ -130,6 +132,8 @@ class VolunteerTopHeaderBar extends StatelessWidget {
     this.leadingButtonKey,
     this.padding = const EdgeInsets.fromLTRB(12, 8, 16, 14),
     this.showLanguageSelector = false,
+    this.showLeadingButton = true,
+    this.trailingAction,
   });
 
   @override
@@ -141,30 +145,34 @@ class VolunteerTopHeaderBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Semantics(
-              button: true,
-              label: leadingTooltip,
-              child: Tooltip(
-                message: leadingTooltip,
-                child: InkWell(
-                  key: leadingButtonKey ?? const Key('volunteer_reg_back_button'),
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: onLeadingPressed,
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: Icon(
-                      leadingIcon,
-                      size: 22,
-                      color: VolunteerRegPalette.navy,
+          if (showLeadingButton) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                button: true,
+                label: leadingTooltip,
+                child: Tooltip(
+                  message: leadingTooltip,
+                  child: InkWell(
+                    key: leadingButtonKey ??
+                        const Key('volunteer_reg_back_button'),
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: onLeadingPressed,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        leadingIcon,
+                        size: 22,
+                        color: VolunteerRegPalette.navy,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          const SizedBox(height: 4),
+            const SizedBox(height: 4),
+          ] else
+            const SizedBox(height: 6),
           Stack(
             alignment: Alignment.center,
             children: [
@@ -209,7 +217,12 @@ class VolunteerTopHeaderBar extends StatelessWidget {
                   ),
                 ],
               ),
-              if (showLanguageSelector)
+              if (trailingAction != null)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: trailingAction!,
+                )
+              else if (showLanguageSelector)
                 Align(
                   alignment: Alignment.centerRight,
                   child: Semantics(

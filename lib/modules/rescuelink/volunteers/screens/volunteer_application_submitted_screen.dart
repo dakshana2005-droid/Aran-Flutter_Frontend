@@ -4,6 +4,7 @@ import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_registration_chrome.dart';
 import 'volunteer_application_approved_screen.dart';
+import 'volunteer_application_correction_screen.dart';
 
 /// Optional callback invoked when the user confirms "Withdraw & report".
 /// Should return `true` only if withdrawal succeeded (or was intentionally simulated in preview).
@@ -20,6 +21,8 @@ class VolunteerApplicationSubmittedScreen extends StatefulWidget {
   final VolunteerWithdrawCallback? onWithdrawApplication;
   final VoidCallback? onOpenVolunteerDashboard;
   final VolunteerRoleAuthorizationCheck? onVerifyVolunteerRole;
+  final VolunteerCorrectionCaptureCallback? onCaptureCorrectionItem;
+  final VolunteerCorrectionResubmitCallback? onResubmitCorrections;
   final bool hasApprovedReviewTimeframe;
   final String? reviewTimeframeText;
 
@@ -32,6 +35,8 @@ class VolunteerApplicationSubmittedScreen extends StatefulWidget {
     this.onWithdrawApplication,
     this.onOpenVolunteerDashboard,
     this.onVerifyVolunteerRole,
+    this.onCaptureCorrectionItem,
+    this.onResubmitCorrections,
     this.hasApprovedReviewTimeframe = false,
     this.reviewTimeframeText,
   });
@@ -191,6 +196,19 @@ class _VolunteerApplicationSubmittedScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (_record.requiresCorrection) {
+      return VolunteerApplicationCorrectionScreen(
+        applicationRecord: _record,
+        initialLanguage: _activeLanguage,
+        onCloseToHome: widget.onGoToHome,
+        onCaptureCorrectionItem: widget.onCaptureCorrectionItem,
+        onResubmitCorrections: widget.onResubmitCorrections,
+        onOpenVolunteerDashboard: widget.onOpenVolunteerDashboard,
+        onVerifyVolunteerRole: widget.onVerifyVolunteerRole,
+        onWithdrawApplication: widget.onWithdrawApplication,
+      );
+    }
+
     if (_record.canOpenApprovedScreen) {
       return VolunteerApplicationApprovedScreen(
         applicationRecord: _record,
