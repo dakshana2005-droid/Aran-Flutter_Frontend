@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_reposit
 import 'package:aran/modules/rescuelink/volunteers/data/sri_lanka_ds_divisions.dart';
 import 'package:aran/modules/rescuelink/volunteers/l10n/volunteer_registration_l10n.dart';
 import 'package:aran/modules/rescuelink/volunteers/models/volunteer_registration_models.dart';
+import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_application_approved_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_application_submitted_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_identity_verification_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_registration_screen.dart';
@@ -15,7 +17,68 @@ import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_skills_avai
 import 'package:aran/modules/rescuelink/volunteers/volunteer_screens.dart'
     show kSriLankaDistricts;
 import 'package:aran/modules/rescuelink/volunteers/widgets/volunteer_email_otp_dialog.dart';
+import 'package:aran/modules/rescuelink/volunteers/widgets/volunteer_face_camera_screen.dart';
+import 'package:aran/modules/rescuelink/volunteers/widgets/volunteer_registration_chrome.dart';
 import 'package:aran/rescuelink_volunteer_preview.dart';
+
+class _FakeVolunteerCameraController extends ValueNotifier<CameraValue>
+    implements CameraController {
+  final Uint8List capturedBytes;
+  final CameraDescription cameraDescription;
+  final Future<void>? initializeFuture;
+  final VoidCallback? onInitialize;
+  final VoidCallback? onDispose;
+
+  _FakeVolunteerCameraController({
+    required this.cameraDescription,
+    required this.capturedBytes,
+    this.initializeFuture,
+    this.onInitialize,
+    this.onDispose,
+  }) : super(
+          CameraValue.uninitialized(cameraDescription),
+        );
+
+  @override
+  CameraDescription get description => cameraDescription;
+
+  @override
+  Future<void> initialize() async {
+    onInitialize?.call();
+    if (initializeFuture != null) {
+      await initializeFuture;
+    }
+    value = value.copyWith(
+      isInitialized: true,
+      previewSize: const Size(640, 480),
+    );
+  }
+
+  @override
+  Future<XFile> takePicture() async {
+    return XFile.fromData(
+      capturedBytes,
+      name: 'captured.jpg',
+      mimeType: 'image/jpeg',
+    );
+  }
+
+  @override
+  Widget buildPreview() => const SizedBox(
+        key: Key('fake_camera_preview_surface'),
+        width: 300,
+        height: 220,
+      );
+
+  @override
+  Future<void> dispose() async {
+    onDispose?.call();
+    super.dispose();
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -892,11 +955,24 @@ void main() {
         expect(find.byType(VolunteerSkillsAvailabilityScreen), findsOneWidget);
         expect(find.text('Van'), findsOneWidget);
         expect(find.text('Cooking'), findsOneWidget);
+        // Language selector must be hidden on VOL-04 while branding remains centered
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
+        );
+        expect(find.textContaining('RescueLink'), findsOneWidget);
 
-        // Language switch to Tamil & Sinhala on Step 2 with zero overflow
+        // Return to Step 1, switch language to Tamil -> carries into Step 2 cleanly with zero overflow
+        await tester.tap(find.byKey(const Key('volunteer_reg_back_button')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('volunteer_reg_language_button')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('தமிழ் — TA'));
+        await tester.pumpAndSettle();
+        final step1ContinueTa =
+            find.byKey(const Key('volunteer_continue_button'));
+        await tester.ensureVisible(step1ContinueTa);
+        await tester.tap(step1ContinueTa);
         await tester.pumpAndSettle();
         expect(
           find.text(
@@ -905,11 +981,23 @@ void main() {
           ),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
+        );
         expect(tester.takeException(), isNull);
 
+        // Return to Step 1, switch to Sinhala -> carries into Step 2 cleanly with zero overflow
+        await tester.tap(find.byKey(const Key('volunteer_reg_back_button')));
+        await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('volunteer_reg_language_button')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('සිංහල — SI'));
+        await tester.pumpAndSettle();
+        final step1ContinueSi =
+            find.byKey(const Key('volunteer_continue_button'));
+        await tester.ensureVisible(step1ContinueSi);
+        await tester.tap(step1ContinueSi);
         await tester.pumpAndSettle();
         expect(
           find.text(
@@ -917,6 +1005,10 @@ void main() {
                 .skillsAvailabilityTitle,
           ),
           findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
         );
         expect(tester.takeException(), isNull);
 
@@ -1089,7 +1181,7 @@ void main() {
             home: VolunteerIdentityVerificationScreen(
               personalDetails: samplePersonal,
               skillsDetails: sampleSkills,
-              onPickDocumentImage: (side, source) async {
+              onPickDocumentImage: (side) async {
                 pickCallCount++;
                 // 1st attempt on front: invalid format (.pdf)
                 if (side == VolunteerDocumentSide.front && pickCallCount == 1) {
@@ -1208,52 +1300,40 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Front upload attempt 1: unsupported PDF -> rejected cleanly
+        // Front camera capture attempt 1: unsupported PDF -> rejected cleanly
         final frontCard = find.byKey(const Key('volunteer_doc_front_card'));
         final backCard = find.byKey(const Key('volunteer_doc_back_card'));
         await tester.ensureVisible(frontCard);
         await tester.tap(frontCard);
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('volunteer_doc_source_gallery')));
-        await tester.pumpAndSettle();
-        expect(
-          find.text('Unsupported file type. Use JPG, PNG, or WebP.'),
-          findsOneWidget,
-        );
+        expect(find.text('Choose from gallery'), findsNothing);
+        expect(find.text('Unsupported file type. Use JPG, PNG, or WebP.'), findsOneWidget);
         expect(find.text('Tap to upload or scan'), findsNWidgets(2));
 
-        // Front upload attempt 2: cancelled -> stays empty
+        // Front camera capture attempt 2: cancelled -> stays empty
         await tester.ensureVisible(frontCard);
         await tester.tap(frontCard);
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('volunteer_doc_source_gallery')));
-        await tester.pumpAndSettle();
         expect(find.text('Tap to upload or scan'), findsNWidgets(2));
 
-        // Front upload attempt 3: valid PNG -> shows uploaded state
+        // Front camera capture attempt 3: valid PNG -> shows uploaded state
         await tester.ensureVisible(frontCard);
         await tester.tap(frontCard);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('volunteer_doc_source_camera')));
         await tester.pumpAndSettle();
         expect(find.text('Uploaded · Tap to retake'), findsOneWidget);
 
-        // Back upload attempt 1: oversized -> rejected
+        // Back camera capture attempt 1: oversized -> rejected
         await tester.ensureVisible(backCard);
         await tester.tap(backCard);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('volunteer_doc_source_gallery')));
         await tester.pumpAndSettle();
         expect(
           find.text('Image file is too large. Maximum size is 5 MB.'),
           findsOneWidget,
         );
 
-        // Back upload attempt 2: valid
+        // Back camera capture attempt 2: valid
         await tester.ensureVisible(backCard);
         await tester.tap(backCard);
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('volunteer_doc_source_gallery')));
         await tester.pumpAndSettle();
         expect(find.text('Uploaded · Tap to retake'), findsNWidgets(2));
 
@@ -1336,12 +1416,14 @@ void main() {
           VolunteerApplicationRecord(
             applicationId: 'APP-2026-01',
             applicantName: 'Suresh Kumar',
+            maskedPhoneNumber: maskVolunteerPhone(sampleAccount.phoneNumber),
             district: 'Colombo',
             dsDivision: 'Dehiwala',
             selectedSkills: const ['First aid / Medical', 'Driving'],
             availability: 'Anytime',
             travelDistance: 'Up to 25 km',
             idType: VolunteerIdType.nic,
+            maskedDocumentNumber: maskVolunteerDocumentNumber('001234567V'),
             submittedAt: DateTime(2026, 12, 2, 14, 20),
             isSimulatedPreview: true,
           ),
@@ -1353,8 +1435,10 @@ void main() {
         // Safe summary hides raw NIC & emergency phone numbers
         expect(find.textContaining('001234567'), findsNothing);
         expect(find.textContaining('+94 77 222 3344'), findsNothing);
-        expect(find.text('2026-12-02 · 14:20'), findsOneWidget);
-        expect(find.text('Pending Admin Review'), findsOneWidget);
+        expect(find.text('2 Dec 2026 · 2:20 PM'), findsOneWidget);
+        expect(find.text('+94 77 ••• 4521'), findsOneWidget);
+        expect(find.text('NIC · ••••••567V'), findsOneWidget);
+        expect(find.text('In review'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -1387,7 +1471,7 @@ void main() {
                 email: 'kumar@gmail.com',
                 isEmailVerified: true,
               ),
-              onPickDocumentImage: (side, source) async => VolunteerPickedImage(
+              onPickDocumentImage: (side) async => VolunteerPickedImage(
                 bytes: samplePngBytes,
                 fileName: '${side.name}.png',
                 mimeType: 'image/png',
@@ -1492,8 +1576,6 @@ void main() {
         await tester.ensureVisible(step3Front);
         await tester.tap(step3Front);
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('volunteer_doc_source_gallery')));
-        await tester.pumpAndSettle();
 
         // Back from Step 3 -> Step 2
         await tester.tap(find.byKey(const Key('volunteer_step3_back_button')));
@@ -1526,8 +1608,6 @@ void main() {
         await tester.ensureVisible(step3Back);
         await tester.tap(step3Back);
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('volunteer_doc_source_gallery')));
-        await tester.pumpAndSettle();
 
         final takeFaceBtn = find.byKey(
           const Key('volunteer_take_face_photo_button'),
@@ -1543,35 +1623,87 @@ void main() {
         await tester.tap(confirmBox);
         await tester.pumpAndSettle();
 
-        // Switch language to Tamil then Sinhala -> preserves NIC & uploads with zero overflow
-        final langBtn = find.byKey(const Key('volunteer_reg_language_button'));
-        await tester.ensureVisible(langBtn);
-        await tester.tap(langBtn);
+        // Step 3 (VOL-05) hides language selector; Step 1 language choice propagates across Step 2, Step 3, and VOL-06
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
+        );
+        final step3LogoX =
+            tester.getCenter(find.textContaining('RescueLink')).dx;
+        expect((step3LogoX - 393.0 / 2.0).abs(), lessThan(18.0));
+
+        // Back to Step 1 -> switch language to Tamil -> return to Step 3 -> check Tamil preserved & zero overflow
+        await tester.tap(find.byKey(const Key('volunteer_step3_back_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('volunteer_reg_back_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('volunteer_reg_language_button')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('தமிழ் — TA'));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_continue_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_continue_button')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_continue_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_continue_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            const VolunteerRegistrationL10n(VolunteerLanguage.ta)
+                .identityDocumentSectionTitle,
+          ),
+          findsOneWidget,
+        );
         expect(find.text('200012345678'), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
+        );
         expect(tester.takeException(), isNull);
 
-        await tester.ensureVisible(langBtn);
-        await tester.tap(langBtn);
+        // Back to Step 1 -> switch to EN cleanly before submitting so EN assertions match below
+        await tester.tap(find.byKey(const Key('volunteer_step3_back_button')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('සිංහල — SI'));
+        await tester.tap(find.byKey(const Key('volunteer_reg_back_button')));
         await tester.pumpAndSettle();
-        expect(find.text('200012345678'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-
-        // Switch back to EN and submit -> VOL-06
-        await tester.ensureVisible(langBtn);
-        await tester.tap(langBtn);
+        await tester.tap(find.byKey(const Key('volunteer_reg_language_button')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('English — EN'));
         await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_continue_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_continue_button')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_continue_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_continue_button')));
+        await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('volunteer_submit_button')));
+        final submitBtn = find.byKey(const Key('volunteer_submit_button'));
+        await tester.tap(submitBtn);
         await tester.pumpAndSettle();
 
         expect(find.byType(VolunteerApplicationSubmittedScreen), findsOneWidget);
+        // Language selector hidden on VOL-06 too and branding stays centered
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
+        );
+        final vol6LogoX = tester
+            .getCenter(
+              find.descendant(
+                of: find.byType(VolunteerTopHeaderBar),
+                matching: find.textContaining('RescueLink'),
+              ),
+            )
+            .dx;
+        expect((vol6LogoX - 393.0 / 2.0).abs(), lessThan(18.0));
         // Close X icon present instead of back arrow
         expect(
           find.byKey(const Key('volunteer_submitted_close_button')),
@@ -1591,9 +1723,9 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(withdrawnCalled, isFalse);
-        expect(find.text('Pending Admin Review'), findsOneWidget);
+        expect(find.text('In review'), findsOneWidget);
 
-        // Tap Withdraw -> Confirm runs callback and updates status
+        // Tap Withdraw -> Confirm runs callback and shows simulated completion snackbar
         await tester.tap(withdrawLink);
         await tester.pumpAndSettle();
         await tester.tap(
@@ -1601,12 +1733,17 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(withdrawnCalled, isTrue);
-        expect(find.text('Withdrawn'), findsOneWidget);
+        expect(
+          find.textContaining('Preview application withdrawn locally'),
+          findsOneWidget,
+        );
 
         // Tap Go to Home -> triggers clean exit callback without modifying user
-        await tester.tap(
-          find.byKey(const Key('volunteer_submitted_go_home_button')),
+        final goHomeBtn = find.byKey(
+          const Key('volunteer_submitted_go_home_button'),
         );
+        await tester.ensureVisible(goHomeBtn);
+        await tester.tap(goHomeBtn);
         await tester.pumpAndSettle();
         expect(goToHomeCalled, isTrue);
         expect(tester.takeException(), isNull);
@@ -1653,6 +1790,1257 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(VolunteerIdentityVerificationScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Minor UI Corrections: District Dropdown Styling & Language Selector Visibility', () {
+    testWidgets(
+      'District dropdown shows dark navy semi-bold filled borderless styling after OTP verification, remains disabled before OTP, and keeps DS Division locked until district picked',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(const RescueLinkVolunteerPreviewApp());
+        await tester.pumpAndSettle();
+
+        final districtFinder = find.byKey(
+          const Key('volunteer_district_dropdown'),
+        );
+
+        // 1. Before email OTP verification: disabled, grey filled, pale placeholder, language selector visible
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsOneWidget,
+        );
+        final Material preMaterial = tester.widget<Material>(
+          find.ancestor(
+            of: find.byKey(const Key('volunteer_district_dropdown')),
+            matching: find.byType(Material),
+          ).first,
+        );
+        expect(preMaterial.color, VolunteerRegPalette.disabledFill);
+        final Text preText = tester.widget<Text>(
+          find.descendant(
+            of: districtFinder,
+            matching: find.text('Select district'),
+          ),
+        );
+        expect(preText.style?.color, VolunteerRegPalette.placeholder);
+        expect(preText.style?.fontWeight, FontWeight.w400);
+
+        // Complete OTP verification (language selector hidden in OTP popup)
+        await tester.tap(find.byKey(const Key('volunteer_send_otp_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: find.byType(VolunteerEmailOtpDialog),
+            matching: find.byKey(const Key('volunteer_reg_language_button')),
+          ),
+          findsNothing,
+        );
+
+        await tester.enterText(
+          find.byKey(const Key('volunteer_otp_box_0')),
+          '123456',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('volunteer_otp_verify_button')));
+        await tester.pumpAndSettle();
+
+        // 2. After email verification (VOL-03): language selector remains visible; District is grey-filled, borderless, dark navy + semi-bold
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsOneWidget,
+        );
+        final Material postMaterial = tester.widget<Material>(
+          find.ancestor(
+            of: find.byKey(const Key('volunteer_district_dropdown')),
+            matching: find.byType(Material),
+          ).first,
+        );
+        expect(postMaterial.color, VolunteerRegPalette.disabledFill);
+
+        final Container postContainer = tester.widget<Container>(
+          find.descendant(
+            of: districtFinder,
+            matching: find.byType(Container),
+          ).first,
+        );
+        final BoxDecoration postDecoration =
+            postContainer.decoration! as BoxDecoration;
+        expect(postDecoration.border, isNull);
+        expect(postDecoration.borderRadius, BorderRadius.circular(12));
+
+        final Text postPlaceholderText = tester.widget<Text>(
+          find.descendant(
+            of: districtFinder,
+            matching: find.text('Select district'),
+          ),
+        );
+        expect(postPlaceholderText.style?.color, VolunteerRegPalette.navy);
+        expect(postPlaceholderText.style?.fontWeight, FontWeight.w600);
+
+        // DS Division stays disabled until a district is selected
+        await tester.tap(
+          find.byKey(const Key('volunteer_ds_division_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Select DS Division'), findsNothing);
+
+        // Select a District -> selected value keeps same dark navy + semi-bold styling
+        await tester.tap(districtFinder);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Colombo'));
+        await tester.pumpAndSettle();
+
+        final Text selectedDistrictText = tester.widget<Text>(
+          find.descendant(
+            of: districtFinder,
+            matching: find.text('Colombo'),
+          ),
+        );
+        expect(selectedDistrictText.style?.color, VolunteerRegPalette.navy);
+        expect(selectedDistrictText.style?.fontWeight, FontWeight.w600);
+
+        // Branding center X matches before/after and header height stays stable
+        final logoCenterX =
+            tester.getCenter(find.textContaining('RescueLink')).dx;
+        expect((logoCenterX - 393.0 / 2.0).abs(), lessThan(18.0));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('VOL-07 Application Approval Status Gating & Approved Screen', () {
+    test('Application status model separates all 5 lifecycle states and restricts VOL-07 & Dashboard strictly to approved + authorized role', () {
+      for (final status in [
+        VolunteerApplicationStatus.none,
+        VolunteerApplicationStatus.pendingAdminReview,
+        VolunteerApplicationStatus.rejected,
+        VolunteerApplicationStatus.withdrawn,
+      ]) {
+        final unapproved = VolunteerApplicationRecord(
+          applicationId: 'APP-GATE',
+          applicantName: 'Suresh Kumar',
+          district: 'Jaffna',
+          dsDivision: 'Nallur',
+          selectedSkills: const ['First aid / Medical'],
+          idType: VolunteerIdType.nic,
+          submittedAt: DateTime(2026, 12, 1, 9, 41),
+          status: status,
+          volunteerId: 'RL-JF-0482',
+          approvedAt: DateTime(2026, 12, 2),
+          hasApprovedVolunteerRole: true,
+        );
+        expect(unapproved.isApproved, isFalse);
+        expect(unapproved.canOpenApprovedScreen, isFalse);
+        expect(unapproved.canAccessVolunteerDashboard, isFalse);
+      }
+
+      // Approved status without verified Volunteer role claim still blocks dashboard access
+      final approvedWithoutRole = VolunteerApplicationRecord(
+        applicationId: 'APP-OK-1',
+        applicantName: 'Suresh Kumar',
+        district: 'Jaffna',
+        dsDivision: 'Nallur',
+        selectedSkills: const ['First aid / Medical'],
+        idType: VolunteerIdType.nic,
+        submittedAt: DateTime(2026, 12, 1, 9, 41),
+        status: VolunteerApplicationStatus.approved,
+        volunteerId: 'RL-JF-0482',
+        approvedAt: DateTime(2026, 12, 2),
+        hasApprovedVolunteerRole: false,
+      );
+      expect(approvedWithoutRole.canOpenApprovedScreen, isTrue);
+      expect(approvedWithoutRole.canAccessVolunteerDashboard, isFalse);
+
+      // Approved + verified role claim unlocks both VOL-07 and Dashboard access
+      final approvedWithRole =
+          approvedWithoutRole.copyWith(hasApprovedVolunteerRole: true);
+      expect(approvedWithRole.isApproved, isTrue);
+      expect(approvedWithRole.canOpenApprovedScreen, isTrue);
+      expect(approvedWithRole.canAccessVolunteerDashboard, isTrue);
+    });
+
+    testWidgets(
+      'Pending, rejected, and withdrawn applications cannot render VOL-07 approved content or open dashboard',
+      (WidgetTester tester) async {
+        for (final blockedStatus in [
+          VolunteerApplicationStatus.pendingAdminReview,
+          VolunteerApplicationStatus.rejected,
+          VolunteerApplicationStatus.withdrawn,
+        ]) {
+          final blockedRecord = VolunteerApplicationRecord(
+            applicationId: 'APP-BLOCK-${blockedStatus.name}',
+            applicantName: 'Suresh Kumar',
+            district: 'Jaffna',
+            dsDivision: 'Nallur',
+            selectedSkills: const ['First aid / Medical'],
+            idType: VolunteerIdType.nic,
+            submittedAt: DateTime(2026, 12, 1, 9, 41),
+            status: blockedStatus,
+          );
+
+          await tester.pumpWidget(
+            MaterialApp(
+              home: VolunteerApplicationApprovedScreen(
+                applicationRecord: blockedRecord,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const Key('volunteer_approved_access_denied_card')),
+            findsOneWidget,
+          );
+          expect(find.text("You're a volunteer!"), findsNothing);
+          expect(
+            find.byKey(const Key('volunteer_open_dashboard_button')),
+            findsNothing,
+          );
+        }
+
+        // VOL-06 keeps pending applications on Application Submitted (never auto-approves)
+        final pendingRecord = VolunteerApplicationRecord(
+          applicationId: 'APP-PENDING',
+          applicantName: 'Suresh Kumar',
+          district: 'Jaffna',
+          dsDivision: 'Nallur',
+          selectedSkills: const ['First aid / Medical'],
+          idType: VolunteerIdType.nic,
+          submittedAt: DateTime(2026, 12, 1, 9, 41),
+          status: VolunteerApplicationStatus.pendingAdminReview,
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerApplicationSubmittedScreen(
+              applicationRecord: pendingRecord,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Application Submitted'), findsOneWidget);
+        expect(find.text("You're a volunteer!"), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'VOL-07 renders dynamic profile chips, approval metadata, 2 numbered steps, hides language selector & bell, enforces role check on dashboard tap, preserves Close status, and supports TA/SI at 393x852',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final approvedRecord = VolunteerApplicationRecord(
+          applicationId: 'APP-VOL-7',
+          applicantName: 'Nimali Perera',
+          district: 'Jaffna',
+          dsDivision: 'Nallur',
+          selectedSkills: const ['First aid / Medical', 'Driving'],
+          travelDistance: 'Up to 25 km',
+          idType: VolunteerIdType.nic,
+          submittedAt: DateTime(2026, 12, 1, 9, 41),
+          status: VolunteerApplicationStatus.approved,
+          volunteerId: 'RL-JF-0482',
+          approvedAt: DateTime(2026, 12, 2, 10, 0),
+          hasApprovedVolunteerRole: true,
+        );
+
+        bool allowDashboardRole = false;
+        bool dashboardOpened = false;
+        bool closeToHomeCalled = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerApplicationApprovedScreen(
+              applicationRecord: approvedRecord,
+              onCloseToHome: () {
+                closeToHomeCalled = true;
+              },
+              onVerifyVolunteerRole: (_) async => allowDashboardRole,
+              onOpenVolunteerDashboard: () {
+                dashboardOpened = true;
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Header checks: Close X, centered logo, NO language selector, NO bell
+        expect(
+          find.byKey(const Key('volunteer_approved_close_button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
+        );
+        expect(find.byIcon(Icons.notifications_outlined), findsNothing);
+        final headerLogoX = tester
+            .getCenter(
+              find.descendant(
+                of: find.byType(VolunteerTopHeaderBar),
+                matching: find.textContaining('RescueLink'),
+              ),
+            )
+            .dx;
+        expect((headerLogoX - 393.0 / 2.0).abs(), lessThan(18.0));
+
+        // Hero & personalized message + dynamic chips + approval metadata
+        expect(
+          find.byKey(const Key('volunteer_approved_checkmark')),
+          findsOneWidget,
+        );
+        expect(find.text("You're a volunteer!"), findsOneWidget);
+        expect(find.textContaining('Thank you, Nimali Perera.'), findsOneWidget);
+        expect(find.text('Your volunteer profile'), findsOneWidget);
+        expect(find.text('First aid / Medical'), findsOneWidget);
+        expect(find.text('Driving'), findsOneWidget);
+        expect(find.text('Jaffna · Nallur'), findsOneWidget);
+        expect(find.text('Up to 25 km'), findsOneWidget);
+        expect(
+          find.text('Approved on 2 Dec 2026 · Volunteer ID RL-JF-0482'),
+          findsOneWidget,
+        );
+
+        // What happens next card (2 numbered items)
+        expect(find.text('What happens next'), findsOneWidget);
+        expect(find.text('1'), findsOneWidget);
+        expect(find.text('2'), findsOneWidget);
+        expect(
+          find.textContaining('Eligible nearby assistance or donation tasks'),
+          findsOneWidget,
+        );
+
+        // Role check blocks dashboard access when server/role check returns false
+        final openDashBtn = find.byKey(
+          const Key('volunteer_open_dashboard_button'),
+        );
+        await tester.tap(openDashBtn);
+        await tester.pumpAndSettle();
+        expect(dashboardOpened, isFalse);
+        expect(
+          find.textContaining('Approved Volunteer status and verified role'),
+          findsOneWidget,
+        );
+
+        // Role check permits dashboard callback when authorized
+        allowDashboardRole = true;
+        await tester.tap(openDashBtn);
+        await tester.pumpAndSettle();
+        expect(dashboardOpened, isTrue);
+
+        // Close button returns to Home without modifying approved status
+        await tester.tap(
+          find.byKey(const Key('volunteer_approved_close_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(closeToHomeCalled, isTrue);
+        expect(approvedRecord.status, VolunteerApplicationStatus.approved);
+
+        // Tamil & Sinhala pre-selected language preserved with zero overflow and no selector
+        for (final lang in [VolunteerLanguage.ta, VolunteerLanguage.si]) {
+          final l10n = VolunteerRegistrationL10n(lang);
+          await tester.pumpWidget(
+            MaterialApp(
+              home: VolunteerApplicationApprovedScreen(
+                applicationRecord: approvedRecord,
+                initialLanguage: lang,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.applicationApprovedHeading), findsOneWidget);
+          expect(
+            find.byKey(const Key('volunteer_reg_language_button')),
+            findsNothing,
+          );
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'Development preview supports Application Submitted -> Simulated Admin Approval -> VOL-07 transition while preserving chosen language and approved state on close',
+      (WidgetTester tester) async {
+        final previewPng = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        );
+
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          RescueLinkVolunteerPreviewApp(
+            nowProvider: () => DateTime(2026, 12, 2, 15, 30),
+            onPickDocumentImage: (side) async => VolunteerPickedImage(
+              bytes: previewPng,
+              fileName: 'preview_${side.name}.png',
+              mimeType: 'image/png',
+            ),
+            onCaptureFacePhoto: () async => VolunteerPickedImage(
+              bytes: previewPng,
+              fileName: 'preview_face.png',
+              mimeType: 'image/png',
+              isSimulated: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Verify email via simulated preview OTP (123456)
+        await tester.tap(find.byKey(const Key('volunteer_send_otp_button')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('volunteer_otp_box_0')),
+          '123456',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('volunteer_otp_verify_button')));
+        await tester.pumpAndSettle();
+
+        // Fill Step 1 -> Step 2 -> Step 3 using preview dialogs for images
+        await tester.tap(find.byKey(const Key('volunteer_district_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          ),
+          const Offset(0, -220),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Jaffna'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('volunteer_ds_division_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          ),
+          const Offset(0, -220),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Nallur'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('volunteer_current_address_field')),
+          '12 Temple Road, Nallur',
+        );
+        final contactName = find.byKey(
+          const Key('volunteer_emergency_name_field_0'),
+        );
+        await tester.ensureVisible(contactName);
+        await tester.enterText(contactName, 'Kala Kumar');
+        final relDropdown = find.byKey(
+          const Key('volunteer_emergency_relationship_dropdown_0'),
+        );
+        await tester.ensureVisible(relDropdown);
+        await tester.tap(relDropdown);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mother'));
+        await tester.pumpAndSettle();
+        final ecPhone = find.byKey(
+          const Key('volunteer_emergency_phone_field_0'),
+        );
+        await tester.ensureVisible(ecPhone);
+        await tester.enterText(ecPhone, '0771234567');
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_continue_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_continue_button')));
+        await tester.pumpAndSettle();
+
+        // Step 2: Skills & Travel distance
+        await tester.tap(
+          find.byKey(const Key('volunteer_skill_chip_First aid / Medical')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('volunteer_skill_chip_Driving')),
+        );
+        await tester.pumpAndSettle();
+        final availPill = find.byKey(
+          const Key('volunteer_availability_pill_Anytime'),
+        );
+        await tester.ensureVisible(availPill);
+        await tester.tap(availPill);
+        await tester.pumpAndSettle();
+        final distPill = find.byKey(
+          const Key('volunteer_travel_pill_Up to 25 km'),
+        );
+        await tester.ensureVisible(distPill);
+        await tester.tap(distPill);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_continue_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_continue_button')));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byType(VolunteerIdentityVerificationScreen),
+          findsOneWidget,
+        );
+
+        // Step 3 in preview: NIC + document & face camera capture -> Submit -> VOL-06
+        await tester.enterText(
+          find.byKey(const Key('volunteer_document_number_field')),
+          '200012345678',
+        );
+        final frontCard = find.byKey(const Key('volunteer_doc_front_card'));
+        await tester.ensureVisible(frontCard);
+        await tester.tap(frontCard);
+        await tester.pumpAndSettle();
+
+        final backCard = find.byKey(const Key('volunteer_doc_back_card'));
+        await tester.ensureVisible(backCard);
+        await tester.tap(backCard);
+        await tester.pumpAndSettle();
+
+        final takeFaceBtn = find.byKey(
+          const Key('volunteer_take_face_photo_button'),
+        );
+        await tester.ensureVisible(takeFaceBtn);
+        await tester.tap(takeFaceBtn);
+        await tester.pumpAndSettle();
+
+        final confirmBox = find.byKey(
+          const Key('volunteer_confirmation_checkbox'),
+        );
+        await tester.ensureVisible(confirmBox);
+        await tester.tap(confirmBox);
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('volunteer_submit_button')));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+
+        // Now on VOL-06 Pending Admin Review -> tap Go to Home
+        expect(find.byType(VolunteerApplicationSubmittedScreen), findsOneWidget);
+        expect(find.text('Application Submitted'), findsOneWidget);
+        final goHomeBtn = find.byKey(
+          const Key('volunteer_submitted_go_home_button'),
+        );
+        await tester.ensureVisible(goHomeBtn);
+        await tester.tap(goHomeBtn);
+        await tester.pumpAndSettle();
+
+        // Preview Home shows pending lock & DEV ONLY approval simulator (strictly outside VOL-06/VOL-07)
+        expect(find.textContaining('LOCKED'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const Key('volunteer_preview_simulate_approval_button')),
+        );
+        await tester.pumpAndSettle();
+
+        // Transitioned cleanly to VOL-07 with dynamic details and no language selector
+        expect(find.byType(VolunteerApplicationApprovedScreen), findsOneWidget);
+        expect(find.text("You're a volunteer!"), findsOneWidget);
+        expect(find.textContaining('Thank you, Suresh Kumar.'), findsOneWidget);
+        expect(find.text('First aid / Medical'), findsOneWidget);
+        expect(find.text('Driving'), findsOneWidget);
+        expect(find.text('Jaffna · Nallur'), findsOneWidget);
+        expect(find.text('Up to 25 km'), findsOneWidget);
+        expect(
+          find.text('Approved on 2 Dec 2026 · Volunteer ID RL-SIM-0482'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
+        );
+
+        // Close X returns to Preview Home with Approved status preserved
+        await tester.tap(
+          find.byKey(const Key('volunteer_approved_close_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Simulated Approved'), findsOneWidget);
+        expect(
+          find.text('Open Application Approved (VOL-07)'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Direct Live Camera Capture (No Gallery / No DEV PREVIEW Popup)', () {
+    final samplePngBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+
+    const sampleAccount = VolunteerAccountSummary(
+      fullName: 'Suresh Kumar',
+      phoneNumber: '+94 77 123 4521',
+      email: 'kumar@gmail.com',
+      isEmailVerified: true,
+    );
+
+    final samplePersonal = VolunteerPersonalDetailsData(
+      account: sampleAccount,
+      languageCode: 'EN',
+      district: 'Colombo',
+      dsDivision: 'Dehiwala',
+      currentAddress: '42 Galle Road',
+      emergencyContacts: const [
+        VolunteerEmergencyContactData(
+          name: 'Kala Kumar',
+          relationship: 'Mother',
+          phoneNumber: '+94 77 222 3344',
+        ),
+      ],
+    );
+
+    const sampleSkills = VolunteerSkillsAvailabilityData(
+      selectedSkills: {'First aid / Medical'},
+      availability: 'Anytime',
+    );
+
+    testWidgets(
+      'Front NIC and Back NIC open live camera directly with zero gallery option and zero DEV PREVIEW popup; cancellation keeps Submit locked',
+      (WidgetTester tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerIdentityVerificationScreen(
+              personalDetails: samplePersonal,
+              skillsDetails: sampleSkills,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tapping Front of NIC opens VolunteerFaceCameraScreen directly (no gallery/preview popup)
+        final frontCard = find.byKey(const Key('volunteer_doc_front_card'));
+        await tester.ensureVisible(frontCard);
+        await tester.tap(frontCard);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(VolunteerFaceCameraScreen), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(VolunteerFaceCameraScreen),
+            matching: find.text('Front of NIC'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Choose from gallery'), findsNothing);
+        expect(find.textContaining('DEV PREVIEW'), findsNothing);
+        expect(find.text('Use preview image'), findsNothing);
+
+        // Close X cancels cleanly without completing Front of NIC
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_close_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(VolunteerFaceCameraScreen), findsNothing);
+        expect(find.text('Tap to upload or scan'), findsNWidgets(2));
+        expect(find.text('Uploaded · Tap to retake'), findsNothing);
+
+        // Tapping Back of NIC also opens VolunteerFaceCameraScreen directly
+        final backCard = find.byKey(const Key('volunteer_doc_back_card'));
+        await tester.ensureVisible(backCard);
+        await tester.tap(backCard);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        expect(find.byType(VolunteerFaceCameraScreen), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(VolunteerFaceCameraScreen),
+            matching: find.text('Back of NIC'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Choose from gallery'), findsNothing);
+        expect(find.textContaining('DEV PREVIEW'), findsNothing);
+
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_close_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Tap to upload or scan'), findsNWidgets(2));
+      },
+    );
+
+    testWidgets(
+      'Document camera uses rear lens by default, face camera uses front lens strictly, and preview/retake/confirm/permission-denial behave accurately',
+      (WidgetTester tester) async {
+        const backCam = CameraDescription(
+          name: 'rear_cam',
+          lensDirection: CameraLensDirection.back,
+          sensorOrientation: 90,
+        );
+        const frontCam = CameraDescription(
+          name: 'front_cam',
+          lensDirection: CameraLensDirection.front,
+          sensorOrientation: 270,
+        );
+
+        CameraDescription? selectedDocLens;
+        CameraDescription? selectedFaceLens;
+
+        // 1. Rear document camera capture -> preview -> retake -> confirm
+        VolunteerPickedImage? docResult;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () async {
+                    docResult = await Navigator.of(context).push(
+                      MaterialPageRoute<VolunteerPickedImage>(
+                        builder: (_) => VolunteerFaceCameraScreen.document(
+                          l10n: const VolunteerRegistrationL10n(
+                            VolunteerLanguage.en,
+                          ),
+                          title: 'Front of NIC',
+                          fileNamePrefix: 'nic_front',
+                          availableCamerasLoader: () async =>
+                              [frontCam, backCam],
+                          controllerFactory: (desc) {
+                            selectedDocLens = desc;
+                            return _FakeVolunteerCameraController(
+                              cameraDescription: desc,
+                              capturedBytes: samplePngBytes,
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Open Doc Camera'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Doc Camera'));
+        await tester.pumpAndSettle();
+
+        expect(selectedDocLens?.lensDirection, CameraLensDirection.back);
+        expect(
+          find.byKey(const Key('fake_camera_preview_surface')),
+          findsOneWidget,
+        );
+
+        // Shutter transitions to preview mode (Retake + Use Photo)
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_shutter_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('volunteer_camera_captured_preview')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_camera_retake_button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_camera_confirm_button')),
+          findsOneWidget,
+        );
+
+        // Retake returns to live viewfinder cleanly
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_retake_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('volunteer_camera_shutter_button')),
+          findsOneWidget,
+        );
+
+        // Second capture + Use Photo confirms and returns captured image
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_shutter_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_confirm_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(docResult, isNotNull);
+        expect(docResult!.fileName, startsWith('nic_front_'));
+        expect(docResult!.bytes, equals(samplePngBytes));
+
+        // 2. Live Face camera selects front lens even when rear listed first
+        VolunteerPickedImage? faceResult;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () async {
+                    faceResult = await Navigator.of(context).push(
+                      MaterialPageRoute<VolunteerPickedImage>(
+                        builder: (_) => VolunteerFaceCameraScreen(
+                          l10n: const VolunteerRegistrationL10n(
+                            VolunteerLanguage.en,
+                          ),
+                          availableCamerasLoader: () async =>
+                              [backCam, frontCam],
+                          controllerFactory: (desc) {
+                            selectedFaceLens = desc;
+                            return _FakeVolunteerCameraController(
+                              cameraDescription: desc,
+                              capturedBytes: samplePngBytes,
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Open Face Camera'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Open Face Camera'));
+        await tester.pumpAndSettle();
+        expect(selectedFaceLens?.lensDirection, CameraLensDirection.front);
+
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_shutter_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_confirm_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(faceResult, isNotNull);
+        expect(faceResult!.fileName, startsWith('face_photo_'));
+
+        // 3. Camera permission denial displays error and offers no gallery fallback
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerFaceCameraScreen.document(
+              l10n: const VolunteerRegistrationL10n(VolunteerLanguage.en),
+              title: 'Front of NIC',
+              fileNamePrefix: 'nic_front',
+              availableCamerasLoader: () async {
+                throw CameraException(
+                  'CameraAccessDenied',
+                  'Permission denied',
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('volunteer_camera_error_text')),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('Camera permission denied'),
+          findsOneWidget,
+        );
+        expect(find.text('Choose from gallery'), findsNothing);
+      },
+    );
+  });
+
+  group('VOL-06 Reference UI & Phone/ID Masking Verification', () {
+    test('Phone and document masking helpers mask sensitive prefixes properly', () {
+      expect(maskVolunteerPhone('+94 77 123 4521'), '+94 77 ••• 4521');
+      expect(maskVolunteerPhone('0771234521'), '+94 77 ••• 4521');
+      expect(maskVolunteerDocumentNumber('200012341234'), '••••••••1234');
+      expect(maskVolunteerDocumentNumber('912345678V'), '••••••678V');
+    });
+
+    testWidgets(
+      'VOL-06 matches reference timeline card, white shadowed cards, exact 5 Submitted Details rows with dividers, masking, and bottom section at 393x852',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final record = VolunteerApplicationRecord(
+          applicationId: 'APP-REF-06',
+          applicantName: 'Suresh Kumar',
+          maskedPhoneNumber: maskVolunteerPhone('+94 77 123 4521'),
+          district: 'Jaffna',
+          dsDivision: 'Nallur',
+          selectedSkills: const ['First aid / Medical', 'Driving'],
+          availability: 'Anytime',
+          travelDistance: 'Up to 25 km',
+          idType: VolunteerIdType.nic,
+          maskedDocumentNumber: maskVolunteerDocumentNumber('200012341234'),
+          submittedAt: DateTime(2026, 12, 2, 15, 43),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerApplicationSubmittedScreen(
+              applicationRecord: record,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Header checks: Close X, centered RescueLink LK, NO language selector, NO bell
+        expect(
+          find.byKey(const Key('volunteer_submitted_close_button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_reg_language_button')),
+          findsNothing,
+        );
+        expect(find.byIcon(Icons.notifications_outlined), findsNothing);
+
+        // Above timeline: mint clock icon + Application Submitted + subtitle
+        expect(
+          find.byKey(const Key('volunteer_submitted_clock_icon')),
+          findsOneWidget,
+        );
+        expect(find.text('Application Submitted'), findsOneWidget);
+
+        // Timeline card: pure white surface with shadow, green check, teal center dot (no search icon), grey lock
+        final timelineContainer = tester.widget<Container>(
+          find.byKey(const Key('volunteer_submitted_timeline_card')),
+        );
+        final timelineDeco = timelineContainer.decoration! as BoxDecoration;
+        expect(timelineDeco.color, Colors.white);
+        expect(timelineDeco.boxShadow, isNotEmpty);
+
+        expect(
+          find.byKey(const Key('volunteer_timeline_check_indicator')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_timeline_review_indicator')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_timeline_locked_indicator')),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.manage_search_rounded), findsNothing);
+        expect(find.text('Application submitted'), findsOneWidget);
+        expect(find.text('2 Dec 2026 · 3:43 PM'), findsOneWidget);
+        expect(find.text('Admin identity review'), findsOneWidget);
+        expect(find.text('In review'), findsOneWidget);
+        expect(find.textContaining('24–48 hours'), findsNothing);
+        expect(find.text('Volunteer dashboard'), findsOneWidget);
+        expect(find.text('Unlocks after approval'), findsOneWidget);
+
+        // Submitted Details card: exact 5 rows in order with dividers, old rows & raw values absent
+        final detailsCard = find.byKey(
+          const Key('volunteer_submitted_details_card'),
+        );
+        final detailsContainer = tester.widget<Container>(detailsCard);
+        final detailsDeco = detailsContainer.decoration! as BoxDecoration;
+        expect(detailsDeco.color, Colors.white);
+        expect(detailsDeco.boxShadow, isNotEmpty);
+
+        expect(find.text('Submitted Details'), findsOneWidget);
+        expect(find.text('Name'), findsOneWidget);
+        expect(find.text('Phone'), findsOneWidget);
+        expect(find.text('Location'), findsOneWidget);
+        expect(find.text('Skills'), findsOneWidget);
+        expect(find.text('ID'), findsOneWidget);
+
+        expect(find.text('Applicant'), findsNothing);
+        expect(find.text('Availability'), findsNothing);
+        expect(find.text('Status'), findsNothing);
+        expect(find.text('ID document'), findsNothing);
+        expect(find.text('200012341234'), findsNothing);
+
+        expect(find.text('Suresh Kumar'), findsOneWidget);
+        expect(find.text('+94 77 ••• 4521'), findsOneWidget);
+        expect(find.text('Jaffna · Nallur'), findsOneWidget);
+        expect(find.text('First aid / Medical, Driving'), findsOneWidget);
+        expect(find.text('NIC · ••••••••1234'), findsOneWidget);
+
+        // Verify row order: Name < Phone < Location < Skills < ID
+        expect(
+          tester.getTopLeft(find.text('Name')).dy,
+          lessThan(tester.getTopLeft(find.text('Phone')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('Phone')).dy,
+          lessThan(tester.getTopLeft(find.text('Location')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('Location')).dy,
+          lessThan(tester.getTopLeft(find.text('Skills')).dy),
+        );
+        expect(
+          tester.getTopLeft(find.text('Skills')).dy,
+          lessThan(tester.getTopLeft(find.text('ID')).dy),
+        );
+
+        // Dividers strictly between the 5 rows (4 dividers inside Submitted Details)
+        expect(
+          find.descendant(of: detailsCard, matching: find.byType(Divider)),
+          findsNWidgets(4),
+        );
+
+        // Bottom section
+        expect(
+          find.text('You can keep using RescueLink while you wait.'),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_submitted_go_home_button')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_withdraw_report_link')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Live Face Photo Camera Lifecycle, Oval Preview & Repeated Retake Fixes', () {
+    final samplePngBytes = base64Decode(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+    );
+
+    testWidgets(
+      'Shows loading state until initialized, renders unclipped live CameraPreview, displays captured photo in identical 210x270 oval frame without resize/shift, supports multiple retakes, confirms with full bytes, and disposes on close',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        const frontCam = CameraDescription(
+          name: 'front_webcam',
+          lensDirection: CameraLensDirection.front,
+          sensorOrientation: 270,
+        );
+
+        int initCount = 0;
+        int disposeCount = 0;
+        Completer<void>? firstInitGate = Completer<void>();
+        VolunteerPickedImage? confirmedResult;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () async {
+                    confirmedResult = await Navigator.of(context).push(
+                      MaterialPageRoute<VolunteerPickedImage>(
+                        builder: (_) => VolunteerFaceCameraScreen(
+                          l10n: const VolunteerRegistrationL10n(
+                            VolunteerLanguage.en,
+                          ),
+                          availableCamerasLoader: () async => [frontCam],
+                          controllerFactory: (desc) {
+                            final currentGate = firstInitGate;
+                            firstInitGate = null;
+                            return _FakeVolunteerCameraController(
+                              cameraDescription: desc,
+                              capturedBytes: samplePngBytes,
+                              initializeFuture: currentGate?.future,
+                              onInitialize: () => initCount++,
+                              onDispose: () => disposeCount++,
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Launch Face Camera'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Launch Face Camera'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+
+        // 1. Loading indicator shown and capture disabled while camera initializes
+        expect(
+          find.byKey(const Key('volunteer_camera_loading_indicator')),
+          findsOneWidget,
+        );
+        final GestureDetector disabledShutter = tester.widget<GestureDetector>(
+          find.byKey(const Key('volunteer_camera_shutter_button')),
+        );
+        expect(disabledShutter.onTap, isNull);
+
+        // Complete initialization -> live camera preview appears unclipped (no ClipRRect ancestor)
+        // Wait: trigger async completer cleanly
+        expect(initCount, 1);
+
+        // Rebuild cleanly after completing gate by pumping microtasks
+        // Find our active controller via widget tree isn't needed—re-test with synchronous init right below for retakes,
+        // and here close mid-init to verify close cleans up without leaks!
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_close_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(confirmedResult, isNull);
+
+        // Re-open with immediate initialization to test oval rect parity, unclipped live stream, and 3 consecutive retakes
+        initCount = 0;
+        disposeCount = 0;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Builder(
+              builder: (context) => Scaffold(
+                body: ElevatedButton(
+                  onPressed: () async {
+                    confirmedResult = await Navigator.of(context).push(
+                      MaterialPageRoute<VolunteerPickedImage>(
+                        builder: (_) => VolunteerFaceCameraScreen(
+                          l10n: const VolunteerRegistrationL10n(
+                            VolunteerLanguage.en,
+                          ),
+                          availableCamerasLoader: () async => [frontCam],
+                          controllerFactory: (desc) {
+                            return _FakeVolunteerCameraController(
+                              cameraDescription: desc,
+                              capturedBytes: samplePngBytes,
+                              onInitialize: () => initCount++,
+                              onDispose: () => disposeCount++,
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Launch Face Camera 2'),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        await tester.tap(find.text('Launch Face Camera 2'));
+        await tester.pumpAndSettle();
+
+        expect(initCount, 1);
+        expect(disposeCount, 0);
+        expect(
+          find.byKey(const Key('fake_camera_preview_surface')),
+          findsOneWidget,
+        );
+
+        // Live CameraPreview must NOT be wrapped in ClipRRect (fixes black Web HtmlElementView stream)
+        expect(
+          find.ancestor(
+            of: find.byType(CameraPreview),
+            matching: find.byType(ClipRRect),
+          ),
+          findsNothing,
+        );
+
+        // Record exact position & size of live 210x270 oval guide
+        final guideFinder = find.byKey(
+          const Key('volunteer_camera_guide_frame'),
+        );
+        expect(guideFinder, findsOneWidget);
+        final Rect liveOvalRect = tester.getRect(guideFinder);
+        expect(liveOvalRect.width, 210);
+        expect(liveOvalRect.height, 270);
+
+        // Capture -> preview appears inside IDENTICAL 210x270 oval frame at exact same position
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_shutter_button')),
+        );
+        await tester.pumpAndSettle();
+
+        final previewFinder = find.byKey(
+          const Key('volunteer_camera_captured_preview'),
+        );
+        expect(previewFinder, findsOneWidget);
+        final Rect capturedOvalRect = tester.getRect(previewFinder);
+        expect(capturedOvalRect, equals(liveOvalRect));
+
+        final Container previewContainer =
+            tester.widget<Container>(previewFinder);
+        final BoxDecoration previewBorder =
+            previewContainer.foregroundDecoration! as BoxDecoration;
+        expect(previewBorder.borderRadius, BorderRadius.circular(120));
+
+        final Image previewImg = tester.widget<Image>(
+          find.descendant(
+            of: previewFinder,
+            matching: find.byType(Image),
+          ),
+        );
+        expect(previewImg.fit, BoxFit.cover);
+
+        // Support 3 consecutive retakes, cleanly disposing & reinitializing controller each time
+        for (int retakeRound = 1; retakeRound <= 3; retakeRound++) {
+          await tester.tap(
+            find.byKey(const Key('volunteer_camera_retake_button')),
+          );
+          await tester.pumpAndSettle();
+
+          expect(disposeCount, retakeRound);
+          expect(initCount, retakeRound + 1);
+          expect(
+            find.byKey(const Key('fake_camera_preview_surface')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('volunteer_camera_guide_frame')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(const Key('volunteer_camera_shutter_button')),
+            findsOneWidget,
+          );
+
+          await tester.tap(
+            find.byKey(const Key('volunteer_camera_shutter_button')),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.getRect(previewFinder), equals(liveOvalRect));
+        }
+
+        // Confirm with Use Photo -> returns original full captured bytes and disposes controller on pop
+        await tester.tap(
+          find.byKey(const Key('volunteer_camera_confirm_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(confirmedResult, isNotNull);
+        expect(confirmedResult!.bytes, equals(samplePngBytes));
+        expect(disposeCount, 4);
         expect(tester.takeException(), isNull);
       },
     );

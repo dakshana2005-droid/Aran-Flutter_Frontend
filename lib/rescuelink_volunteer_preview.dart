@@ -1,28 +1,25 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import 'app/theme/app_theme.dart';
 import 'modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'modules/rescuelink/volunteers/l10n/volunteer_registration_l10n.dart';
 import 'modules/rescuelink/volunteers/models/volunteer_registration_models.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_application_approved_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_application_submitted_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_identity_verification_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_registration_screen.dart';
 import 'modules/rescuelink/volunteers/widgets/volunteer_email_otp_dialog.dart';
-import 'modules/rescuelink/volunteers/widgets/volunteer_face_camera_screen.dart';
 import 'modules/rescuelink/volunteers/widgets/volunteer_registration_chrome.dart';
 
 /// Standalone development preview entry point for RescueLink LK
-/// Volunteer Registration (VOL-01..VOL-06).
+/// Volunteer Registration (VOL-01..VOL-07).
 ///
 /// Launch directly with:
 /// `flutter run -d edge -t lib/rescuelink_volunteer_preview.dart`
 ///
-/// NOTE: Simulated email OTP (`123456`), optional browser preview image fallback,
-/// simulated application submission, and simulated withdrawal/reporting in this
-/// file are strictly isolated to the development preview and do not hit live APIs.
+/// NOTE: Simulated email OTP (`123456`), simulated application submission,
+/// and simulated admin approval/withdrawal in this file are strictly isolated
+/// to the development preview. Document & face capture use the live camera.
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const RescueLinkVolunteerPreviewApp());
@@ -81,12 +78,16 @@ class RescueLinkVolunteerPreviewApp extends StatefulWidget {
   final int resendCooldownSeconds;
   final Duration otpValidityDuration;
   final DateTime Function()? nowProvider;
+  final VolunteerDocumentPickerCallback? onPickDocumentImage;
+  final VolunteerFaceCaptureCallback? onCaptureFacePhoto;
 
   const RescueLinkVolunteerPreviewApp({
     super.key,
     this.resendCooldownSeconds = 60,
     this.otpValidityDuration = const Duration(minutes: 5),
     this.nowProvider,
+    this.onPickDocumentImage,
+    this.onCaptureFacePhoto,
   });
 
   @override
@@ -96,12 +97,7 @@ class RescueLinkVolunteerPreviewApp extends StatefulWidget {
 
 class _RescueLinkVolunteerPreviewAppState
     extends State<RescueLinkVolunteerPreviewApp> {
-  static final Uint8List _previewSamplePngBytes = base64Decode(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
-  );
-
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
-  final ImagePicker _previewImagePicker = ImagePicker();
   late final _PreviewSimulatedOtpController _previewOtpController;
   VolunteerApplicationRecord? _submittedRecord;
 
@@ -166,107 +162,6 @@ class _RescueLinkVolunteerPreviewAppState
     );
   }
 
-  Future<VolunteerPickedImage?> _pickDocumentInPreview(
-    BuildContext context,
-    VolunteerDocumentSide side,
-    ImageSource source,
-  ) async {
-    try {
-      final picked = await _previewImagePicker.pickImage(
-        source: source,
-        maxWidth: 2048,
-        maxHeight: 2048,
-        imageQuality: 85,
-      );
-      if (picked != null) {
-        final bytes = await picked.readAsBytes();
-        if (bytes.isNotEmpty) {
-          return VolunteerPickedImage(
-            bytes: bytes,
-            fileName: picked.name.isNotEmpty ? picked.name : '${side.name}_id.jpg',
-            mimeType: picked.mimeType ?? 'image/jpeg',
-          );
-        }
-      }
-    } catch (_) {
-      // Fall through to explicit preview fallback prompt on unsupported desktop browsers.
-    }
-
-    if (!context.mounted) return null;
-    final useSimulated = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('DEV PREVIEW · Document Selection'),
-        content: Text(
-          'No file selected via system picker. Use a simulated ${side.name} document fixture for preview testing?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Use preview image'),
-          ),
-        ],
-      ),
-    );
-    if (useSimulated != true) return null;
-    return VolunteerPickedImage(
-      bytes: _previewSamplePngBytes,
-      fileName: 'preview_${side.name}_nic.png',
-      mimeType: 'image/png',
-      isSimulated: true,
-    );
-  }
-
-  Future<VolunteerPickedImage?> _captureFaceInPreview(
-    BuildContext context,
-  ) async {
-    final activeLanguage = VolunteerLanguage.fromProfileName(
-      RescueProfileRepository.instance.currentProfile.preferredLanguage,
-    );
-    final l10n = VolunteerRegistrationL10n(activeLanguage);
-
-    final captured = await _navKey.currentState?.push<VolunteerPickedImage>(
-      MaterialPageRoute<VolunteerPickedImage>(
-        builder: (_) => VolunteerFaceCameraScreen(l10n: l10n),
-      ),
-    );
-    if (captured != null) return captured;
-
-    final navContext = _navKey.currentContext;
-    if (navContext == null || !navContext.mounted) return null;
-
-    final useSimulated = await showDialog<bool>(
-      context: navContext,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('DEV PREVIEW · Simulated Face Photo'),
-        content: const Text(
-          'No live front camera capture was returned. Use a simulated live face photo for preview testing?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Use preview photo'),
-          ),
-        ],
-      ),
-    );
-    if (useSimulated != true) return null;
-    return VolunteerPickedImage(
-      bytes: _previewSamplePngBytes,
-      fileName: 'preview_live_face.png',
-      mimeType: 'image/png',
-      isSimulated: true,
-    );
-  }
-
   Future<VolunteerApplicationRecord?> _submitApplicationInPreview(
     VolunteerPersonalDetailsData personal,
     VolunteerSkillsAvailabilityData skills,
@@ -276,12 +171,16 @@ class _RescueLinkVolunteerPreviewAppState
     final record = VolunteerApplicationRecord(
       applicationId: 'PREVIEW-${DateTime.now().millisecondsSinceEpoch}',
       applicantName: personal.account.fullName,
+      maskedPhoneNumber: maskVolunteerPhone(personal.account.phoneNumber),
       district: personal.district,
       dsDivision: personal.dsDivision,
       selectedSkills: skills.selectedSkills.toList(growable: false),
       availability: skills.availability,
       travelDistance: skills.travelDistance,
       idType: identity.idType,
+      maskedDocumentNumber: maskVolunteerDocumentNumber(
+        identity.normalizedDocumentNumber,
+      ),
       submittedAt: widget.nowProvider?.call() ?? DateTime.now(),
       status: VolunteerApplicationStatus.pendingAdminReview,
       isSimulatedPreview: true,
@@ -311,6 +210,49 @@ class _RescueLinkVolunteerPreviewAppState
     _navKey.currentState?.popUntil((route) => route.isFirst);
   }
 
+  void _simulateAdminApprovalInPreview(VolunteerApplicationRecord pending) {
+    final approvedAt = widget.nowProvider?.call() ?? DateTime.now();
+    final approvedRecord = pending.copyWith(
+      status: VolunteerApplicationStatus.approved,
+      approvedAt: approvedAt,
+      volunteerId: 'RL-SIM-0482',
+      hasApprovedVolunteerRole: true,
+    );
+    setState(() {
+      _submittedRecord = approvedRecord;
+    });
+    _openApprovedPreviewScreen(approvedRecord);
+  }
+
+  void _openApprovedPreviewScreen(VolunteerApplicationRecord approvedRecord) {
+    final activeLanguage = VolunteerLanguage.fromProfileName(
+      RescueProfileRepository.instance.currentProfile.preferredLanguage,
+    );
+    _navKey.currentState?.push<void>(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-application-approved'),
+        builder: (screenContext) => VolunteerApplicationApprovedScreen(
+          applicationRecord: approvedRecord,
+          initialLanguage: activeLanguage,
+          onCloseToHome: _handlePreviewGoToHome,
+          onOpenVolunteerDashboard: () {
+            ScaffoldMessenger.of(screenContext)
+              ..hideCurrentSnackBar()
+              ..showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'DEV PREVIEW: Volunteer Dashboard screen is not built in this task (simulated approved role active).',
+                  ),
+                  behavior: SnackBarBehavior.floating,
+                  duration: Duration(seconds: 3),
+                ),
+              );
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -320,21 +262,34 @@ class _RescueLinkVolunteerPreviewAppState
       theme: AppTheme.lightTheme,
       home: Builder(
         builder: (homeContext) {
-          final pendingRecord = _submittedRecord;
-          if (pendingRecord != null) {
+          final currentRecord = _submittedRecord;
+          if (currentRecord != null) {
+            final activeLanguage = VolunteerLanguage.fromProfileName(
+              RescueProfileRepository
+                  .instance.currentProfile.preferredLanguage,
+            );
             return _PreviewPendingHomeScreen(
-              record: pendingRecord,
+              record: currentRecord,
               onViewApplicationStatus: () {
+                if (currentRecord.canOpenApprovedScreen) {
+                  _openApprovedPreviewScreen(currentRecord);
+                  return;
+                }
                 _navKey.currentState?.push<void>(
                   MaterialPageRoute<void>(
                     builder: (_) => VolunteerApplicationSubmittedScreen(
-                      applicationRecord: pendingRecord,
+                      applicationRecord: currentRecord,
+                      initialLanguage: activeLanguage,
                       onGoToHome: _handlePreviewGoToHome,
                       onWithdrawApplication: _withdrawApplicationInPreview,
                     ),
                   ),
                 );
               },
+              onSimulateAdminApproval: currentRecord.status ==
+                      VolunteerApplicationStatus.pendingAdminReview
+                  ? () => _simulateAdminApprovalInPreview(currentRecord)
+                  : null,
               onResetPreview: () {
                 setState(() {
                   _submittedRecord = null;
@@ -346,9 +301,8 @@ class _RescueLinkVolunteerPreviewAppState
           return VolunteerRegistrationScreen(
             account: _previewSampleAccount,
             onSendOtp: _openSimulatedOtpPopup,
-            onPickDocumentImage: (side, source) =>
-                _pickDocumentInPreview(homeContext, side, source),
-            onCaptureFacePhoto: () => _captureFaceInPreview(homeContext),
+            onPickDocumentImage: widget.onPickDocumentImage,
+            onCaptureFacePhoto: widget.onCaptureFacePhoto,
             onSubmitApplication: _submitApplicationInPreview,
             onApplicationCompletedGoHome: _handlePreviewGoToHome,
             onWithdrawApplication: _withdrawApplicationInPreview,
@@ -400,16 +354,19 @@ class _RescueLinkVolunteerPreviewAppState
 class _PreviewPendingHomeScreen extends StatelessWidget {
   final VolunteerApplicationRecord record;
   final VoidCallback onViewApplicationStatus;
+  final VoidCallback? onSimulateAdminApproval;
   final VoidCallback onResetPreview;
 
   const _PreviewPendingHomeScreen({
     required this.record,
     required this.onViewApplicationStatus,
+    this.onSimulateAdminApproval,
     required this.onResetPreview,
   });
 
   @override
   Widget build(BuildContext context) {
+    final isApproved = record.canOpenApprovedScreen;
     return Scaffold(
       backgroundColor: VolunteerRegPalette.headerTeal,
       body: SafeArea(
@@ -427,14 +384,18 @@ class _PreviewPendingHomeScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(
-                    Icons.verified_user_outlined,
+                  Icon(
+                    isApproved
+                        ? Icons.verified_rounded
+                        : Icons.verified_user_outlined,
                     size: 42,
-                    color: VolunteerRegPalette.accentTeal,
+                    color: isApproved
+                        ? const Color(0xFF16A34A)
+                        : VolunteerRegPalette.accentTeal,
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'RescueLink Home (Preview)',
+                    'RescueLink Home (DEV PREVIEW)',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 19,
@@ -444,8 +405,11 @@ class _PreviewPendingHomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Application ${record.applicationId} is Pending Admin Review.\n'
-                    'Volunteer Dashboard access remains locked: ${!record.canAccessVolunteerDashboard ? "LOCKED" : "OPEN"}.',
+                    isApproved
+                        ? 'DEV PREVIEW: Application ${record.applicationId} is Simulated Approved (ID: ${record.volunteerId}).\n'
+                            'Approved Volunteer role check: ${record.canAccessVolunteerDashboard ? "GRANTED (PREVIEW)" : "LOCKED"}.'
+                        : 'Application ${record.applicationId} is Pending Admin Review.\n'
+                            'Volunteer Dashboard access remains locked: ${!record.canAccessVolunteerDashboard ? "LOCKED" : "OPEN"}.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 13,
@@ -455,13 +419,34 @@ class _PreviewPendingHomeScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
+                    key: const Key('volunteer_preview_view_status_button'),
                     onPressed: onViewApplicationStatus,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: VolunteerRegPalette.accentTeal,
                       foregroundColor: Colors.white,
                     ),
-                    child: const Text('View Application Status (VOL-06)'),
+                    child: Text(
+                      isApproved
+                          ? 'Open Application Approved (VOL-07)'
+                          : 'View Application Status (VOL-06)',
+                    ),
                   ),
+                  if (onSimulateAdminApproval != null) ...[
+                    const SizedBox(height: 8),
+                    ElevatedButton(
+                      key: const Key(
+                        'volunteer_preview_simulate_approval_button',
+                      ),
+                      onPressed: onSimulateAdminApproval,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF16A34A),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text(
+                        'DEV ONLY: Simulate Admin Approval → VOL-07',
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   OutlinedButton(
                     onPressed: onResetPreview,

@@ -117,6 +117,7 @@ class VolunteerTopHeaderBar extends StatelessWidget {
   final String leadingTooltip;
   final Key? leadingButtonKey;
   final EdgeInsetsGeometry padding;
+  final bool showLanguageSelector;
 
   const VolunteerTopHeaderBar({
     super.key,
@@ -128,6 +129,7 @@ class VolunteerTopHeaderBar extends StatelessWidget {
     required this.leadingTooltip,
     this.leadingButtonKey,
     this.padding = const EdgeInsets.fromLTRB(12, 8, 16, 14),
+    this.showLanguageSelector = false,
   });
 
   @override
@@ -207,55 +209,56 @@ class VolunteerTopHeaderBar extends StatelessWidget {
                   ),
                 ],
               ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Semantics(
-                  button: true,
-                  label: l10n.selectLanguageTitle,
-                  child: InkWell(
-                    key: const Key('volunteer_reg_language_button'),
-                    onTap: () => showVolunteerLanguageMenu(
-                      context: context,
-                      l10n: l10n,
-                      activeLanguage: activeLanguage,
-                      onLanguageChanged: onLanguageChanged,
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 4,
-                        vertical: 4,
+              if (showLanguageSelector)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Semantics(
+                    button: true,
+                    label: l10n.selectLanguageTitle,
+                    child: InkWell(
+                      key: const Key('volunteer_reg_language_button'),
+                      onTap: () => showVolunteerLanguageMenu(
+                        context: context,
+                        l10n: l10n,
+                        activeLanguage: activeLanguage,
+                        onLanguageChanged: onLanguageChanged,
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.language_rounded,
-                            size: 17,
-                            color: VolunteerRegPalette.navy,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            activeLanguage.code,
-                            style: const TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.language_rounded,
+                              size: 17,
                               color: VolunteerRegPalette.navy,
-                              letterSpacing: 0.2,
                             ),
-                          ),
-                          const SizedBox(width: 2),
-                          const Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 16,
-                            color: VolunteerRegPalette.navy,
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Text(
+                              activeLanguage.code,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: VolunteerRegPalette.navy,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                            const SizedBox(width: 2),
+                            const Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: VolunteerRegPalette.navy,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ],
@@ -275,6 +278,7 @@ class VolunteerRegistrationShell extends StatelessWidget {
   final String subtitle;
   final int currentStep;
   final List<Widget> children;
+  final bool showLanguageSelector;
 
   const VolunteerRegistrationShell({
     super.key,
@@ -286,6 +290,7 @@ class VolunteerRegistrationShell extends StatelessWidget {
     required this.subtitle,
     required this.currentStep,
     required this.children,
+    this.showLanguageSelector = false,
   });
 
   @override
@@ -303,6 +308,7 @@ class VolunteerRegistrationShell extends StatelessWidget {
               onLanguageChanged: onLanguageChanged,
               onLeadingPressed: onBackPressed,
               leadingTooltip: l10n.backTooltip,
+              showLanguageSelector: showLanguageSelector,
             ),
             Expanded(
               child: ClipRRect(

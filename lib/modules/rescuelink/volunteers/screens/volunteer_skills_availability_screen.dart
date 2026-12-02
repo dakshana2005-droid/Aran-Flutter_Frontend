@@ -62,8 +62,13 @@ class _VolunteerSkillsAvailabilityScreenState
   @override
   void initState() {
     super.initState();
-    _language = VolunteerLanguage.fromProfileName(
-      RescueProfileRepository.instance.currentProfile.preferredLanguage,
+    _language = VolunteerLanguage.values.firstWhere(
+      (lang) =>
+          lang.code.toUpperCase() ==
+          widget.personalDetails.languageCode.toUpperCase(),
+      orElse: () => VolunteerLanguage.fromProfileName(
+        RescueProfileRepository.instance.currentProfile.preferredLanguage,
+      ),
     );
     final initial = widget.initialData;
     _savedIdentityData = widget.initialIdentityData;
@@ -189,6 +194,7 @@ class _VolunteerSkillsAvailabilityScreenState
         title: l10n.skillsAvailabilityTitle,
         subtitle: l10n.skillsStepSubtitle,
         currentStep: 2,
+        showLanguageSelector: false,
         children: [
           const SizedBox(height: 16),
           _buildSkillsCard(l10n),

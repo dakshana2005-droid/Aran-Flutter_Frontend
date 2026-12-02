@@ -721,6 +721,36 @@ class VolunteerRegistrationL10n {
         'හොඳ ආලෝකය යටතේ ඉදිරිපස කැමරාව දෙස කෙලින් බලන්න.',
       );
 
+  String get cameraDocumentCaptureSubtitle => _pick(
+        'Place your identity document clearly inside the frame in good lighting.',
+        'நல்ல வெளிச்சத்தில் உங்கள் அடையாள ஆவணத்தை சட்டத்திற்குள் தெளிவாக வைக்கவும்.',
+        'හොඳ ආලෝකය යටතේ ඔබේ හැඳුනුම්පත් ලේඛනය රාමුව තුළ පැහැදිලිව තබන්න.',
+      );
+
+  String get cameraDocumentUnavailableError => _pick(
+        'Camera is unavailable on this device. Please ensure a camera is connected.',
+        'இந்த சாதனத்தில் கேமரா கிடைக்கவில்லை. கேமரா இணைக்கப்பட்டுள்ளதா என்பதை உறுதிப்படுத்தவும்.',
+        'මෙම උපාංගයේ කැමරාව නොමැත. කැමරාවක් සම්බන්ධ කර ඇති බව තහවුරු කරන්න.',
+      );
+
+  String get cameraDocumentPermissionDeniedError => _pick(
+        'Camera permission denied. Allow camera access to capture your identity document.',
+        'கேமரா அனுமதி மறுக்கப்பட்டது. அடையாள ஆவணத்தைப் படம்பிடிக்க கேமரா அணுகலை அனுமதிக்கவும்.',
+        'කැමරා අවසරය ප්‍රතික්ෂේප විය. හැඳුනුම්පත ඡායාරූපගත කිරීමට කැමරා අවසරය ලබා දෙන්න.',
+      );
+
+  String get cameraPreviewInstruction => _pick(
+        'Review your photo. Make sure details are clear and readable.',
+        'உங்கள் புகைப்படத்தைச் சரிபார்க்கவும். விவரங்கள் தெளிவாக இருப்பதை உறுதிசெய்யவும்.',
+        'ඔබගේ ඡායාරූපය පරීක්ෂා කරන්න. විස්තර පැහැදිලිව පෙනෙන බව තහවුරු කරන්න.',
+      );
+
+  String get retakeCameraPhotoButton =>
+      _pick('Retake', 'மீண்டும் எடு', 'නැවත ගන්න');
+
+  String get confirmCameraPhotoButton =>
+      _pick('Use Photo', 'படத்தைப் பயன்படுத்து', 'ඡායාරූපය භාවිත කරන්න');
+
   String get cameraFrontUnavailableError => _pick(
         'Front camera is unavailable on this device.',
         'இந்த சாதனத்தில் முன்பக்க கேமரா கிடைக்கவில்லை.',
@@ -893,9 +923,9 @@ class VolunteerRegistrationL10n {
       );
 
   String get timelineAdminReviewSubtitle => _pick(
-        'In progress · Pending verification by RescueLink LK team',
-        'நடைமுறையில் உள்ளது · RescueLink LK குழுவின் சரிபார்ப்பிற்காக நிலுவையில் உள்ளது',
-        'සිදු වෙමින් පවතී · RescueLink LK කණ්ඩායමේ තහවුරු කිරීම සඳහා පොරොත්තුවෙන්',
+        'In review',
+        'மதிப்பாய்வில் உள்ளது',
+        'සමාලෝචනය කෙරෙමින් පවතී',
       );
 
   String get timelineDashboardTitle => _pick(
@@ -905,9 +935,9 @@ class VolunteerRegistrationL10n {
       );
 
   String get timelineDashboardLockedSubtitle => _pick(
-        'Locked until admin identity approval',
-        'நிர்வாக அடையாள ஒப்புதல் கிடைக்கும் வரை பூட்டப்பட்டுள்ளது',
-        'පරිපාලක අනන්‍යතා අනුමැතිය ලැබෙන තෙක් අගුළු දමා ඇත',
+        'Unlocks after approval',
+        'ஒப்புதலுக்குப் பிறகு திறக்கும்',
+        'අනුමැතියෙන් පසු විවෘත වේ',
       );
 
   String get submittedDetailsCardTitle => _pick(
@@ -916,8 +946,12 @@ class VolunteerRegistrationL10n {
         'ඉදිරිපත් කළ විස්තර',
       );
 
-  String get summaryApplicantLabel =>
-      _pick('Applicant', 'விண்ணப்பதாரர்', 'අයදුම්කරු');
+  String get summaryNameLabel => _pick('Name', 'பெயர்', 'නම');
+
+  String get summaryPhoneLabel =>
+      _pick('Phone', 'தொலைபேசி', 'දුරකථනය');
+
+  String get summaryApplicantLabel => summaryNameLabel;
 
   String get summaryLocationLabel => _pick('Location', 'இடம்', 'ස්ථානය');
 
@@ -926,8 +960,43 @@ class VolunteerRegistrationL10n {
   String get summaryAvailabilityLabel =>
       _pick('Availability', 'கிடைக்கும் நேரம்', 'ලබා ගත හැකි වේලාව');
 
-  String get summaryIdTypeLabel =>
-      _pick('ID document', 'அடையாள ஆவணம்', 'හැඳුනුම්පත් ලේඛනය');
+  String get summaryIdLabel => _pick('ID', 'அடையாள எண்', 'හැඳුනුම්පත');
+
+  String get summaryIdTypeLabel => summaryIdLabel;
+
+  String idShortLabel(VolunteerIdType idType) {
+    switch (idType) {
+      case VolunteerIdType.nic:
+        return 'NIC';
+      case VolunteerIdType.passport:
+        return _pick('Passport', 'கடவுச்சீட்டு', 'ගමන් බලපත්‍රය');
+      case VolunteerIdType.drivingLicence:
+        return _pick('Licence', 'உரிமம்', 'බලපත්‍රය');
+    }
+  }
+
+  String formatSubmittedDateTime(DateTime dt) {
+    final local = dt.toLocal();
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final monthName = months[local.month - 1];
+    final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
+    final minute = local.minute.toString().padLeft(2, '0');
+    final period = local.hour >= 12 ? 'PM' : 'AM';
+    return '${local.day} $monthName ${local.year} · $hour12:$minute $period';
+  }
 
   String get summaryStatusLabel => _pick('Status', 'நிலை', 'තත්ත්වය');
 
@@ -990,4 +1059,92 @@ class VolunteerRegistrationL10n {
         'முன்னோட்ட விண்ணப்பம் உள்ளூரில் திரும்பப் பெறப்பட்டது.',
         'පෙරදසුන් අයදුම්පත දේශීයව ඉවත් කර ගන්නා ලදී.',
       );
+
+  // --- VOL-07 Application Approved ---
+
+  String get applicationApprovedHeading => _pick(
+        "You're a volunteer!",
+        'நீங்கள் இப்போது தன்னார்வலர்!',
+        'ඔබ දැන් ස්වේච්ඡා සේවකයෙකි!',
+      );
+
+  String applicationApprovedSubtitle(String name) => _pick(
+        'Thank you, $name. Your identity is verified and you can receive eligible nearby assistance tasks when you are available.',
+        'நன்றி, $name. உங்கள் அடையாளம் சரிபார்க்கப்பட்டது; நீங்கள் தயாராக இருக்கும்போது அருகிலுள்ள தகுதியான உதவிப் பணிகளைப் பெறலாம்.',
+        'ස්තුතියි, $name. ඔබේ අනන්‍යතාව තහවුරු කර ඇති අතර ඔබ ලබා ගත හැකි විට අවට සුදුසු උපකාරක කාර්යයන් ලබා ගත හැකිය.',
+      );
+
+  String get yourVolunteerProfileHeading => _pick(
+        'Your volunteer profile',
+        'உங்கள் தன்னார்வலர் சுயவிவரம்',
+        'ඔබේ ස්වේච්ඡා පැතිකඩ',
+      );
+
+  String approvedOnAndVolunteerId(String formattedDate, String volunteerId) =>
+      _pick(
+        'Approved on $formattedDate · Volunteer ID $volunteerId',
+        '$formattedDate அன்று ஒப்புதல் · தன்னார்வலர் ID $volunteerId',
+        '$formattedDate දින අනුමතයි · ස්වේච්ඡා හැඳුනුම්පත $volunteerId',
+      );
+
+  String get whatHappensNextHeading => _pick(
+        'What happens next',
+        'அடுத்து என்ன நடக்கும்',
+        'ඊළඟට සිදුවන්නේ කුමක්ද',
+      );
+
+  String get whatHappensNextStep1 => _pick(
+        'Eligible nearby assistance or donation tasks may be offered when you are available.',
+        'நீங்கள் தயாராக இருக்கும்போது அருகிலுள்ள தகுதியான உதவி அல்லது நன்கொடைப் பணிகள் வழங்கப்படலாம்.',
+        'ඔබ ලබා ගත හැකි විට අවට සුදුසු උපකාරක හෝ පරිත්‍යාග කාර්යයන් ලබා දිය හැකිය.',
+      );
+
+  String get whatHappensNextStep2 => _pick(
+        'You can set your availability anytime from the dashboard.',
+        'டாஷ்போர்டில் இருந்து எப்போது வேண்டுமானாலும் உங்கள் நேரத்தை அமைக்கலாம்.',
+        'ඕනෑම වේලාවක උපකරණ පුවරුවෙන් ඔබේ ලබා ගත හැකි බව සැකසිය හැකිය.',
+      );
+
+  String get openVolunteerDashboardButton => _pick(
+        'Open Volunteer Dashboard',
+        'தன்னார்வலர் டாஷ்போர்டைத் திறக்கவும்',
+        'ස්වේච්ඡා උපකරණ පුවරුව විවෘත කරන්න',
+      );
+
+  String get volunteerDashboardPendingIntegrationMessage => _pick(
+        'Volunteer Dashboard screen is not integrated yet.',
+        'தன்னார்வலர் டாஷ்போர்டு திரை இன்னும் இணைக்கப்படவில்லை.',
+        'ස්වේච්ඡා උපකරණ පුවරුව තවමත් සම්බන්ධ කර නැත.',
+      );
+
+  String get volunteerApprovalRequiredError => _pick(
+        'Approved Volunteer status and verified role are required to access the Volunteer Dashboard.',
+        'தன்னார்வலர் டாஷ்போர்டை அணுக ஒப்புதல் பெற்ற தன்னார்வலர் நிலை தேவை.',
+        'ස්වේච්ඡා උපකරණ පුවරුවට පිවිසීමට අනුමත ස්වේච්ඡා තත්ත්වය අවශ්‍ය වේ.',
+      );
+
+  String formatApprovedDate(DateTime dateTime) {
+    final local = dateTime.toLocal();
+    if (language == VolunteerLanguage.en) {
+      const months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      return '${local.day} ${months[local.month - 1]} ${local.year}';
+    }
+    final yyyy = local.year.toString().padLeft(4, '0');
+    final mm = local.month.toString().padLeft(2, '0');
+    final dd = local.day.toString().padLeft(2, '0');
+    return '$yyyy-$mm-$dd';
+  }
 }

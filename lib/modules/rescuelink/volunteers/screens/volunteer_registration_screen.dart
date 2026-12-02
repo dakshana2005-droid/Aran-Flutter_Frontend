@@ -517,6 +517,7 @@ class _VolunteerRegistrationScreenState
       title: l10n.personalDetailsTitle,
       subtitle: l10n.stepSubtitle,
       currentStep: 1,
+      showLanguageSelector: true,
       children: [
         const SizedBox(height: 16),
         _buildAccountCard(l10n),
@@ -853,6 +854,7 @@ class _VolunteerRegistrationScreenState
           value: _selectedDistrict,
           placeholder: l10n.selectDistrictPlaceholder,
           enabled: _isFormUnlocked,
+          useFilledBorderlessStyle: true,
           onTap: () => _pickOption(
             l10n: l10n,
             title: l10n.selectDistrictModalTitle,
@@ -1163,10 +1165,26 @@ class _VolunteerRegistrationScreenState
     required String placeholder,
     required bool enabled,
     required VoidCallback onTap,
+    bool useFilledBorderlessStyle = false,
   }) {
     final hasValue = value != null && value.isNotEmpty;
+    final fillColor = useFilledBorderlessStyle
+        ? VolunteerRegPalette.disabledFill
+        : (enabled ? Colors.white : VolunteerRegPalette.disabledFill);
+    final showBorder = enabled && !useFilledBorderlessStyle;
+    final textColor = enabled
+        ? (useFilledBorderlessStyle
+            ? VolunteerRegPalette.navy
+            : (hasValue
+                ? VolunteerRegPalette.navy
+                : VolunteerRegPalette.fieldLabel))
+        : VolunteerRegPalette.placeholder;
+    final textWeight = useFilledBorderlessStyle
+        ? (enabled ? FontWeight.w600 : FontWeight.w400)
+        : (hasValue ? FontWeight.w500 : FontWeight.w400);
+
     return Material(
-      color: enabled ? Colors.white : VolunteerRegPalette.disabledFill,
+      color: fillColor,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         key: fieldKey,
@@ -1177,7 +1195,7 @@ class _VolunteerRegistrationScreenState
           padding: const EdgeInsets.symmetric(horizontal: 14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            border: enabled
+            border: showBorder
                 ? Border.all(color: const Color(0xFFDDE5EE), width: 1)
                 : null,
           ),
@@ -1191,12 +1209,8 @@ class _VolunteerRegistrationScreenState
                   style: l10n.applyStyle(
                     TextStyle(
                       fontSize: 13.5,
-                      fontWeight: hasValue ? FontWeight.w500 : FontWeight.w400,
-                      color: enabled
-                          ? (hasValue
-                              ? VolunteerRegPalette.navy
-                              : VolunteerRegPalette.fieldLabel)
-                          : VolunteerRegPalette.placeholder,
+                      fontWeight: textWeight,
+                      color: textColor,
                     ),
                   ),
                 ),
