@@ -14,11 +14,17 @@ class RescueLinkBackground extends StatelessWidget {
     required this.child,
     this.backgroundColor = const Color(0xFFECF7FD),
     this.padding,
+    this.removeBottomWave = false,
+    this.removeTopIllustration = false,
+    this.hideBackgroundAsset = false,
   });
 
   final Widget child;
   final Color backgroundColor;
   final EdgeInsetsGeometry? padding;
+  final bool removeBottomWave;
+  final bool removeTopIllustration;
+  final bool hideBackgroundAsset;
 
   static const String asset =
       'assets/images/rescuelink/rescuelink_screen_bg.png';
@@ -52,15 +58,56 @@ class RescueLinkBackground extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 // Full-page background design asset that scrolls together with the page
-                Positioned.fill(
-                  child: Image.asset(
-                    asset,
-                    fit: BoxFit.fill,
-                    alignment: Alignment.topCenter,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const SizedBox(),
+                if (!hideBackgroundAsset)
+                  Positioned.fill(
+                    child: Image.asset(
+                      asset,
+                      fit: BoxFit.fill,
+                      alignment: Alignment.topCenter,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox(),
+                    ),
                   ),
-                ),
+                if (removeBottomWave)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: naturalHeight * (1.0 - 955.0 / originalHeight),
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xFFEAF7FD),
+                            Color(0xFFECF7FD),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (removeTopIllustration)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    top: 0,
+                    height: naturalHeight * (260.0 / originalHeight),
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xFFD6F0FC),
+                            Color(0xFFE5F5FD),
+                            Color(0xFFECF7FD),
+                          ],
+                          stops: [0.0, 0.45, 1.0],
+                        ),
+                      ),
+                    ),
+                  ),
                 // Screen content layered directly on top of the background
                 content,
               ],

@@ -985,10 +985,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
     QrImage? qrImage;
     try {
-      final payload = QrPayload.fromString(qrData);
-      final qrCode = QrCode(
-        payload: payload,
-        errorCorrectLevel: QrErrorCorrectLevel.medium,
+      final qrCode = QrCode.fromData(
+        data: qrData,
+        errorCorrectLevel: QrErrorCorrectLevel.M,
       );
       qrImage = QrImage(qrCode);
     } catch (_) {
