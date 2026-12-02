@@ -16,6 +16,9 @@ import 'volunteer_registration_chrome.dart';
 class VolunteerAvailabilityCard extends StatelessWidget {
   final VolunteerAvailabilityStatus availability;
   final bool hasInternetConnection;
+  final bool isCoordinatorVisible;
+  final bool isSharingLiveLocation;
+  final Duration? onlineDuration;
   final bool isUpdating;
   final VolunteerRegistrationL10n l10n;
   final VoidCallback onPrimaryCircleTap;
@@ -26,6 +29,9 @@ class VolunteerAvailabilityCard extends StatelessWidget {
     super.key,
     required this.availability,
     required this.hasInternetConnection,
+    this.isCoordinatorVisible = false,
+    this.isSharingLiveLocation = false,
+    this.onlineDuration,
     required this.isUpdating,
     required this.l10n,
     required this.onPrimaryCircleTap,
@@ -43,31 +49,24 @@ class VolunteerAvailabilityCard extends StatelessWidget {
             availability == VolunteerAvailabilityStatus.confirmGoOffline;
 
     final Color statusDotColor;
+    final Color statusTextColor;
     final String statusLabel;
-    final String helperLabel;
 
-    switch (availability) {
-      case VolunteerAvailabilityStatus.offline:
-        statusDotColor = VolunteerRegPalette.stepMuted;
-        statusLabel = l10n.youreOfflineLabel;
-        helperLabel = l10n.goOnlineToReceiveHelper;
-      case VolunteerAvailabilityStatus.confirmGoOnline:
-        statusDotColor = VolunteerRegPalette.accentTeal;
-        statusLabel = l10n.swipeToGoOnlinePrompt;
-        helperLabel = l10n.swipeToGoOnlineHelper;
-      case VolunteerAvailabilityStatus.online:
-        statusDotColor = const Color(0xFF16A34A);
-        statusLabel = l10n.onlineAvailabilityBanner;
-        helperLabel = l10n.onlineReceivingHelper;
-      case VolunteerAvailabilityStatus.confirmGoOffline:
-        statusDotColor = const Color(0xFFD97706);
-        statusLabel = l10n.swipeToGoOfflinePrompt;
-        helperLabel = l10n.swipeToGoOfflineHelper;
+    if (isOnlineOrConfirmingOffline) {
+      statusDotColor = const Color(0xFF16A34A);
+      statusTextColor = const Color(0xFF15803D);
+      statusLabel = isCoordinatorVisible
+          ? '${l10n.onlineAvailabilityBanner} · ${l10n.visibleToCoordinatorsSuffix}'
+          : l10n.onlineAvailabilityBanner;
+    } else {
+      statusDotColor = VolunteerRegPalette.stepMuted;
+      statusTextColor = VolunteerRegPalette.navy;
+      statusLabel = l10n.youreOfflineLabel;
     }
 
     return Container(
       key: const Key('volunteer_dashboard_availability_card'),
-      constraints: const BoxConstraints(minHeight: 238),
+      constraints: const BoxConstraints(minHeight: 248),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -92,6 +91,7 @@ class VolunteerAvailabilityCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
+                key: const Key('volunteer_dashboard_status_dot'),
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(
@@ -104,12 +104,13 @@ class VolunteerAvailabilityCard extends StatelessWidget {
                 child: Text(
                   statusLabel,
                   key: const Key('volunteer_dashboard_availability_status_text'),
+                  maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: l10n.applyStyle(
-                    const TextStyle(
+                    TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: VolunteerRegPalette.navy,
+                      color: statusTextColor,
                     ),
                   ),
                 ),
@@ -144,19 +145,9 @@ class VolunteerAvailabilityCard extends StatelessWidget {
           SizedBox(
             height: 36,
             child: Center(
-              child: Text(
-                helperLabel,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: l10n.applyStyle(
-                  const TextStyle(
-                    fontSize: 12.5,
-                    color: VolunteerRegPalette.mutedSlate,
-                    fontWeight: FontWeight.w500,
-                    height: 1.35,
-                  ),
-                ),
+              child: _buildBottomFooter(
+                availability: availability,
+                isOnlineOrConfirmingOffline: isOnlineOrConfirmingOffline,
               ),
             ),
           ),
@@ -197,6 +188,87 @@ class VolunteerAvailabilityCard extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildBottomFooter({
+    required VolunteerAvailabilityStatus availability,
+    required bool isOnlineOrConfirmingOffline,
+  }) {
+    if (availability == VolunteerAvailabilityStatus.offline) {
+      return Text(
+        l10n.goOnlineToReceiveHelper,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: l10n.applyStyle(
+          const TextStyle(
+            fontSize: 12.5,
+            color: VolunteerRegPalette.mutedSlate,
+            fontWeight: FontWeight.w500,
+            height: 1.35,
+          ),
+        ),
+      );
+    }
+
+    if (availability == VolunteerAvailabilityStatus.confirmGoOnline) {
+      return const SizedBox.shrink();
+    }
+
+    if (availability == VolunteerAvailabilityStatus.confirmGoOffline) {
+      return Text(
+        l10n.swipeToGoOfflineHelper,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: l10n.applyStyle(
+          const TextStyle(
+            fontSize: 12,
+            color: VolunteerRegPalette.mutedSlate,
+            fontWeight: FontWeight.w500,
+            height: 1.35,
+          ),
+        ),
+      );
+    }
+
+    // Online state (Screen 11): live calculated duration + optional live location status.
+    final durationLabel =
+        l10n.onlineForDurationText(onlineDuration ?? Duration.zero);
+    final statusSuffix = isSharingLiveLocation
+        ? ' · ${l10n.sharingLiveLocationText}'
+        : '';
+
+    return Row(
+      key: const Key('volunteer_dashboard_online_footer'),
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.location_on_outlined,
+          size: 15,
+          color: isSharingLiveLocation
+              ? const Color(0xFF15803D)
+              : VolunteerRegPalette.mutedSlate,
+        ),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            '$durationLabel$statusSuffix',
+            key: const Key('volunteer_dashboard_online_duration_text'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: l10n.applyStyle(
+              const TextStyle(
+                fontSize: 12.5,
+                color: VolunteerRegPalette.mutedSlate,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -315,14 +387,14 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
   Widget build(BuildContext context) {
     final l10n = widget.l10n;
     final trackColor = widget.isGoingOnline
-        ? const Color(0xFFDCFCE7)
+        ? const Color(0xFFD5F0ED)
         : const Color(0xFFFEE2E2);
     final thumbColor = widget.isGoingOnline
-        ? const Color(0xFF16A34A)
-        : const Color(0xFFD97706);
+        ? VolunteerRegPalette.accentTeal
+        : VolunteerRegPalette.requiredRed;
     final labelColor = widget.isGoingOnline
-        ? const Color(0xFF166534)
-        : const Color(0xFF92400E);
+        ? VolunteerRegPalette.accentTeal
+        : const Color(0xFF991B1B);
     final promptText = widget.isGoingOnline
         ? l10n.swipeToGoOnlinePrompt
         : l10n.swipeToGoOfflinePrompt;
@@ -352,9 +424,6 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
                 decoration: BoxDecoration(
                   color: trackColor,
                   borderRadius: BorderRadius.circular(32),
-                  border: Border.all(
-                    color: thumbColor.withValues(alpha: 0.35),
-                  ),
                 ),
                 child: Stack(
                   alignment: Alignment.centerLeft,
@@ -388,6 +457,13 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
                                       .clamp(0.0, maxDrag);
                                 });
                               },
+                        onHorizontalDragCancel: () {
+                          if (mounted) {
+                            setState(() {
+                              _dragOffset = 0;
+                            });
+                          }
+                        },
                         onHorizontalDragEnd: widget.isUpdating
                             ? null
                             : (_) {
@@ -438,20 +514,23 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
             );
           },
         ),
-        const SizedBox(height: 10),
-        TextButton(
+        const SizedBox(height: 12),
+        InkWell(
           key: const Key('volunteer_dashboard_swipe_cancel_button'),
-          onPressed: widget.isUpdating ? null : widget.onCancel,
-          style: TextButton.styleFrom(
-            visualDensity: VisualDensity.compact,
-            foregroundColor: VolunteerRegPalette.mutedSlate,
-          ),
-          child: Text(
-            l10n.availabilityCancelAction,
-            style: l10n.applyStyle(
-              const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+          borderRadius: BorderRadius.circular(8),
+          onTap: widget.isUpdating ? null : widget.onCancel,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Text(
+              l10n.availabilityCancelAction,
+              style: l10n.applyStyle(
+                const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: VolunteerRegPalette.navy,
+                  decoration: TextDecoration.underline,
+                  decorationColor: VolunteerRegPalette.navy,
+                ),
               ),
             ),
           ),

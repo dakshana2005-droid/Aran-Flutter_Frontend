@@ -339,6 +339,7 @@ class _RescueLinkVolunteerPreviewAppState
                 generalArea: areaLabel,
                 category: VolunteerTaskCategory.reliefDelivery,
                 distanceLabel: '2.4 km',
+                timeAgoLabel: '5 min ago',
               ),
               VolunteerTaskItem(
                 id: 'preview_task_2',
@@ -346,10 +347,17 @@ class _RescueLinkVolunteerPreviewAppState
                 generalArea: approvedRecord.district,
                 category: VolunteerTaskCategory.donationPickup,
                 distanceLabel: '4.1 km',
+                timeAgoLabel: '12 min ago',
               ),
             ],
             unreadNotificationCount: 1,
           ),
+          nowProvider: widget.nowProvider,
+          onAvailabilityChangeRequested: (_) async {
+            await Future<void>.delayed(const Duration(milliseconds: 120));
+            return true;
+          },
+          onRequestLiveLocationSharing: () async => true,
           onExitUnauthorized: _handlePreviewGoToHome,
         ),
       ),
