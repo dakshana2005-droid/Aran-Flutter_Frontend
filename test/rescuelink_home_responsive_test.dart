@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
+import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
+import 'package:aran/modules/rescuelink/donations/donor_home_screen.dart';
 import 'package:aran/modules/rescuelink/home/repositories/rescue_notification_repository.dart';
 import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
+import 'package:aran/rescuelink_preview.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -351,5 +356,169 @@ void main() {
     final reliefRect = tester.getRect(reliefFinder);
     expect(reliefRect.top, lessThan(852.0 - 64.0));
     expect(tester.takeException(), isNull);
+  });
+
+  group('Back Arrow Navigation to ARAN Home Page', () {
+    testWidgets(
+      '40x40 circular white back arrow renders at top-left without overlap at iPhone 16 (393x852) and desktop (1280x800)',
+      (WidgetTester tester) async {
+        for (final viewport in [
+          const Size(393, 852),
+          const Size(1280, 800),
+        ]) {
+          tester.view.physicalSize = viewport;
+          tester.view.devicePixelRatio = 1.0;
+          addTearDown(() {
+            tester.view.resetPhysicalSize();
+            tester.view.resetDevicePixelRatio();
+          });
+
+          await tester.pumpWidget(
+            const MaterialApp(home: RescueLinkHomeScreen()),
+          );
+          await tester.pumpAndSettle();
+
+          final backFinder = find.byKey(const Key('rescuelink_home_back_button'));
+          expect(backFinder, findsOneWidget);
+          final backRect = tester.getRect(backFinder);
+          expect(backRect.width, 40.0);
+          expect(backRect.height, 40.0);
+
+          final bellRect = tester.getRect(find.byIcon(Icons.notifications_outlined));
+          final profileRect = tester.getRect(find.byIcon(Icons.person_rounded));
+          final brandingRect = tester.getRect(find.textContaining('RescueLink').first);
+
+          expect(backRect.overlaps(brandingRect), isFalse);
+          expect(backRect.overlaps(bellRect), isFalse);
+          expect(backRect.overlaps(profileRect), isFalse);
+          expect(backRect.right, lessThanOrEqualTo(brandingRect.left));
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
+
+    testWidgets(
+      'Guest session (/home?guest=true): tapping back arrow returns directly to ARAN Home Page preserving guest mode and language',
+      (WidgetTester tester) async {
+        RescueProfileRepository.instance.setLanguage('Tamil');
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final router = createRouter(initialLocation: '${AppRoutes.aranHome}?guest=true');
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(find.text('Welcome to ARAN!'), findsOneWidget);
+
+        // Open RescueLink LK module
+        await tester.tap(find.byKey(const Key('rescuelink_card_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        expect(RescueProfileRepository.instance.currentProfile.preferredLanguage, 'Tamil');
+
+        // Tap top-left back arrow -> returns directly to ARAN Home Page
+        await tester.tap(find.byKey(const Key('rescuelink_home_back_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RescueLinkHomeScreen), findsNothing);
+        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(find.text('Welcome to ARAN!'), findsOneWidget);
+        expect(
+          router.routerDelegate.currentConfiguration.uri.toString(),
+          '${AppRoutes.aranHome}?guest=true',
+        );
+        expect(RescueProfileRepository.instance.currentProfile.preferredLanguage, 'Tamil');
+
+        // Guest restriction still active on NearFix (guest mode preserved)
+        await tester.ensureVisible(find.byKey(const Key('nearfix_card_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('nearfix_card_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Account Required'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Authenticated session: tapping back arrow returns to existing ARAN Home Page preserving RegistrationDraft and avoiding duplicates',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        const draft = RegistrationDraft(
+          fullName: 'Asha Perera',
+          phoneNumber: '+94 77 123 4567',
+          password: 'Password1!',
+          selectedRole: 'customer',
+          agreedToTerms: true,
+        );
+
+        final router = createRouter(initialLocation: AppRoutes.aranHome);
+        router.go(AppRoutes.aranHome, extra: draft);
+
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AranHomeScreen), findsOneWidget);
+        await tester.tap(find.byKey(const Key('rescuelink_card_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+
+        await tester.tap(find.byKey(const Key('rescuelink_home_back_button')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(RescueLinkHomeScreen), findsNothing);
+        final aranScreen = tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
+        expect(aranScreen.isGuest, isFalse);
+        expect(aranScreen.draft?.fullName, 'Asha Perera');
+        expect(router.canPop(), isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Standalone RescueLink preview works cleanly with back navigation without errors',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(const RescueLinkPreviewApp());
+        await tester.pumpAndSettle();
+        expect(find.byType(DonorHomeScreen), findsOneWidget);
+
+        // Push /rescuelink-home inside standalone preview app
+        Navigator.of(tester.element(find.byType(DonorHomeScreen)))
+            .pushNamed('/rescuelink-home');
+        await tester.pumpAndSettle();
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+
+        // Tap back arrow -> returns cleanly to previous preview screen without errors
+        await tester.tap(find.byKey(const Key('rescuelink_home_back_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(RescueLinkHomeScreen), findsNothing);
+        expect(find.byType(DonorHomeScreen), findsOneWidget);
+
+        // Isolated root RescueLinkHomeScreen fallback also navigates to ARAN Home cleanly
+        await tester.pumpWidget(const MaterialApp(home: RescueLinkHomeScreen()));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('rescuelink_home_back_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
   });
 }
