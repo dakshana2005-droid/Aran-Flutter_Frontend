@@ -40,9 +40,10 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   static const _secondary = Color(0xFF4A5568);
 
   // Exact asset paths
-  static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
   static const _reliefHubIconAsset =
       'assets/images/rescuelink/relief_hub_photo.png';
+  static const _logoAsset =
+      'assets/images/rescuelink/rescuelink_logo.png';
   static const _foodAsset =
       'assets/images/rescuelink/need_food_packs_final.png';
   static const _waterAsset =
@@ -81,10 +82,9 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   }
 
   void _openDistrictPicker() {
-    showSriLankaDistrictPicker(
-      context,
-      selectedDistrict: _currentArea,
-    ).then((selected) {
+    showSriLankaDistrictPicker(context, selectedDistrict: _currentArea).then((
+      selected,
+    ) {
       if (selected != null && selected != _currentArea) {
         setState(() {
           _currentArea = selected;
@@ -440,8 +440,6 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
               ),
             ],
           ),
-
-          const Spacer(),
 
           // Three Individual Rounded White Icon Containers matching Image 2
           _buildHeaderSquircle(
@@ -1147,10 +1145,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           borderRadius: BorderRadius.circular(20),
           onTap: _openOfferSupplies,
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 16,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [

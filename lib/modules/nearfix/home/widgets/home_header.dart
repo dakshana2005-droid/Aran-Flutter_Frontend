@@ -1,4 +1,6 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
+
 import '../../../../app/theme/app_theme.dart';
 import '../../notifications/repositories/customer_notification_repository.dart';
 
@@ -27,6 +29,7 @@ class HomeHeader extends StatelessWidget {
         children: [
           // Left hamburger menu icon
           IconButton(
+            key: const ValueKey('home_menu_button'),
             onPressed: onMenuTap,
             icon: const Icon(
               Icons.menu_rounded,
@@ -36,7 +39,7 @@ class HomeHeader extends StatelessWidget {
             splashRadius: 22,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            tooltip: 'Menu',
+            tooltip: context.customerLabel('Menu'),
           ),
 
           // Centered NearFix logo: crossed tools + "Near" (navy) + "Fix" (orange)
@@ -98,7 +101,8 @@ class HomeHeader extends StatelessWidget {
                 ),
                 Builder(
                   builder: (context) {
-                    final count = unreadCount ??
+                    final count =
+                        unreadCount ??
                         CustomerNotificationRepository.instance.unreadCount;
                     if (count <= 0) return const SizedBox.shrink();
 
@@ -108,7 +112,9 @@ class HomeHeader extends StatelessWidget {
                       child: Container(
                         key: const ValueKey('home_notification_badge'),
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 1),
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
                         constraints: const BoxConstraints(
                           minWidth: 16,
                           minHeight: 16,
@@ -116,10 +122,7 @@ class HomeHeader extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: const Color(0xFFFE5800), // NearFix Orange
                           borderRadius: BorderRadius.circular(9),
-                          border: Border.all(
-                            color: Colors.white,
-                            width: 1.5,
-                          ),
+                          border: Border.all(color: Colors.white, width: 1.5),
                         ),
                         child: Center(
                           child: Text(
@@ -141,7 +144,7 @@ class HomeHeader extends StatelessWidget {
             splashRadius: 22,
             padding: EdgeInsets.zero,
             constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            tooltip: 'Notifications',
+            tooltip: context.customerLabel('Notifications'),
           ),
         ],
       ),

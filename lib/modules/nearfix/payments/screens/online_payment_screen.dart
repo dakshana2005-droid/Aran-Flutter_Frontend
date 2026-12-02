@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -211,7 +212,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(blockedReason),
+            content: NearFixCustomerText(blockedReason),
             backgroundColor: const Color(0xFFDC2626),
             behavior: SnackBarBehavior.floating,
           ),
@@ -390,7 +391,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
               ),
             ),
           ),
-          const Text(
+          const NearFixCustomerText(
             'Online Payment',
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -446,7 +447,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   ),
                 ),
                 SizedBox(height: 2),
-                Text(
+                NearFixCustomerText(
                   'This is a simulated payment screen for testing and demo purposes only. Live card or wallet credentials are not processed.',
                   style: TextStyle(
                     color: Color(0xFF166534),
@@ -519,7 +520,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: const Color(0xFFFED7AA)),
                       ),
-                      child: Text(
+                      child: NearFixCustomerText(
                         _booking.category,
                         style: const TextStyle(
                           color: Color(0xFFC2410C),
@@ -618,7 +619,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   spacing: 6,
                   runSpacing: 2,
                   children: [
-                    const Text(
+                    const NearFixCustomerText(
                       'Amount Due',
                       style: TextStyle(
                         color: Color(0xFF475569),
@@ -633,7 +634,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                         color: const Color(0xFFDCFCE7),
                         borderRadius: BorderRadius.circular(4),
                       ),
-                      child: const Text(
+                      child: const NearFixCustomerText(
                         'Approved Quote',
                         style: TextStyle(
                           color: Color(0xFF16A34A),
@@ -656,7 +657,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                const Text(
+                const NearFixCustomerText(
                   'Includes verified labour & travel charges',
                   style: TextStyle(
                     color: Color(0xFF78716C),
@@ -694,7 +695,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
     return const Row(
       children: [
         Expanded(
-          child: Text(
+          child: NearFixCustomerText(
             'Select Demo Payment Method',
             style: TextStyle(
               color: AppTheme.darkNavy,
@@ -758,7 +759,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        NearFixCustomerText(
                           'Credit / Debit Card',
                           style: TextStyle(
                             color: AppTheme.darkNavy,
@@ -766,7 +767,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
+                        NearFixCustomerText(
                           'Visa, Mastercard, Amex (Demo)',
                           style: TextStyle(
                             color: Color(0xFF64748B),
@@ -803,7 +804,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Expanded(
-                        child: Text(
+                        child: NearFixCustomerText(
                           'Demo Card Details (Simulation Only)',
                           style: TextStyle(
                             color: Color(0xFF475569),
@@ -822,7 +823,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                           ScaffoldMessenger.of(context).hideCurrentSnackBar();
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('Demo test card filled (DEMO CARDHOLDER)'),
+                              content: NearFixCustomerText('Demo test card filled (DEMO CARDHOLDER)'),
                               behavior: SnackBarBehavior.floating,
                               duration: Duration(seconds: 1),
                             ),
@@ -836,7 +837,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                             borderRadius: BorderRadius.circular(6),
                             border: Border.all(color: const Color(0xFFFED7AA)),
                           ),
-                          child: const Text(
+                          child: const NearFixCustomerText(
                             'Use Demo Card',
                             style: TextStyle(
                               color: Color(0xFFC2410C),
@@ -973,7 +974,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   ),
 
                   const SizedBox(height: 6),
-                  const Text(
+                  const NearFixCustomerText(
                     'Test card simulation. No live card details are stored or transmitted.',
                     style: TextStyle(
                       color: Color(0xFF64748B),
@@ -1040,7 +1041,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        NearFixCustomerText(
                           'Mobile Wallet',
                           style: TextStyle(
                             color: AppTheme.darkNavy,
@@ -1048,7 +1049,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
+                        NearFixCustomerText(
                           'e-Wallet / QR Payment (Demo)',
                           style: TextStyle(
                             color: Color(0xFF64748B),
@@ -1086,7 +1087,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   ),
                   SizedBox(width: 10),
                   Expanded(
-                    child: Text(
+                    child: NearFixCustomerText(
                       'Simulated demo wallet. One-tap payment without external app credentials.',
                       style: TextStyle(
                         color: Color(0xFF64748B),
@@ -1168,7 +1169,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                         ),
                         SizedBox(width: 10),
                         Flexible(
-                          child: Text(
+                          child: NearFixCustomerText(
                             'Processing Demo Payment...',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1181,7 +1182,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                         ),
                       ],
                     )
-                  : const Text(
+                  : const NearFixCustomerText(
                       'Pay Now',
                       style: TextStyle(
                         color: Colors.white,

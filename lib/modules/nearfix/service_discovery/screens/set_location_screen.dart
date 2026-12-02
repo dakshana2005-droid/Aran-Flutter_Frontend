@@ -1,3 +1,4 @@
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -51,13 +52,19 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       _currentAddress = 'Colombo 03, Colombo';
       _locationController = TextEditingController(text: 'Colombo 03');
     }
-    _locationFocusNode = FocusNode();
+    _locationFocusNode = FocusNode()..addListener(_onLocationFocusChanged);
+  }
+
+  void _onLocationFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
     _locationController.dispose();
-    _locationFocusNode.dispose();
+    _locationFocusNode
+      ..removeListener(_onLocationFocusChanged)
+      ..dispose();
     super.dispose();
   }
 
@@ -169,8 +176,11 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       context.pop(_currentAddress);
     } else {
       context.push(
-        '/nearfix/providers/top?category=${Uri.encodeComponent(widget.selectedCategory)}&location=${Uri.encodeComponent(_currentAddress)}',
-        extra: {'category': widget.selectedCategory, 'location': _currentAddress},
+        '/nearfix/providers/top?category=${Uri.encodeComponent(widget.selectedCategory)}',
+        extra: {
+          'category': widget.selectedCategory,
+          'location': _currentAddress,
+        },
       );
     }
   }
@@ -226,7 +236,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
                           // Enter Location Manually Title
                           const Align(
                             alignment: Alignment.centerLeft,
-                            child: Text(
+                            child: NearFixCustomerText(
                               'Enter Location Manually',
                               style: TextStyle(
                                 color: AppTheme.darkNavy,
@@ -313,7 +323,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: const [
-              Text(
+              NearFixCustomerText(
                 'Your Location',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -324,7 +334,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
                 ),
               ),
               SizedBox(height: 6),
-              Text(
+              NearFixCustomerText(
                 'Find nearby professionals in your area. Use your current location or set a different one.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -407,7 +417,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
                                 color: Color(0xFF2563EB),
                               ),
                         const SizedBox(width: 8),
-                        const Text(
+                        const NearFixCustomerText(
                           'Use Current Location',
                           style: TextStyle(
                             color: AppTheme.darkNavy,
@@ -475,7 +485,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         Expanded(child: Divider(color: Color(0xFFE2E8F0), thickness: 1)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: 14),
-          child: Text(
+          child: NearFixCustomerText(
             'OR',
             style: TextStyle(
               color: Color(0xFF94A3B8),
@@ -491,12 +501,20 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   }
 
   Widget _buildManualInputField() {
-    return Container(
+    final isFocused = _locationFocusNode.hasFocus;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      curve: Curves.easeOut,
       height: 48,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
+        border: Border.all(
+          color: isFocused
+              ? AppTheme.primaryOrange.withValues(alpha: 0.65)
+              : const Color(0xFFE2E8F0),
+          width: isFocused ? 1.4 : 1,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x06000000),
@@ -506,6 +524,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         ],
       ),
       child: TextField(
+        key: const ValueKey('set_location_search_field'),
         controller: _locationController,
         focusNode: _locationFocusNode,
         style: const TextStyle(
@@ -517,8 +536,17 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         onSubmitted: _onManualLocationSubmitted,
         decoration: const InputDecoration(
           isDense: true,
+          filled: false,
+          fillColor: Colors.transparent,
           border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          disabledBorder: InputBorder.none,
+          errorBorder: InputBorder.none,
+          focusedErrorBorder: InputBorder.none,
           contentPadding: EdgeInsets.symmetric(vertical: 14),
+          prefixIconConstraints: BoxConstraints(minWidth: 48, minHeight: 48),
+          suffixIconConstraints: BoxConstraints(minWidth: 48, minHeight: 48),
           prefixIcon: Icon(
             Icons.search_rounded,
             color: Color(0xFF94A3B8),
@@ -573,7 +601,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                const NearFixCustomerText(
                   'CURRENT LOCATION',
                   style: TextStyle(
                     color: Color(0xFF64748B),
@@ -605,7 +633,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
               minimumSize: Size.zero,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
-            child: const Text(
+            child: const NearFixCustomerText(
               'Edit',
               style: TextStyle(
                 color: AppTheme.primaryOrange,
@@ -648,7 +676,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
               onTap: _onNextTapped,
               borderRadius: BorderRadius.circular(28),
               child: const Center(
-                child: Text(
+                child: NearFixCustomerText(
                   'Next',
                   style: TextStyle(
                     color: Colors.white,

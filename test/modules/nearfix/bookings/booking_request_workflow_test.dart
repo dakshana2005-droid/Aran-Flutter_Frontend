@@ -705,10 +705,14 @@ void main() {
       final all = BookingRepository.getAllBookings();
       expect(all.isNotEmpty, isTrue);
 
-      // Pending tab contains NF-88242 (scheduled) and NF-88243 (scheduled)
+      // Pending tab contains NF-88243 (scheduled); NF-88242 is completed
       final pending = BookingRepository.getBookingsForTab(BookingFilterTab.pending);
-      expect(pending.any((b) => b.id == 'NF-88242'), isTrue);
       expect(pending.any((b) => b.id == 'NF-88243'), isTrue);
+
+      // Completed tab contains NF-88242 and NF-61204
+      final completed = BookingRepository.getBookingsForTab(BookingFilterTab.completed);
+      expect(completed.any((b) => b.id == 'NF-88242'), isTrue);
+      expect(completed.any((b) => b.id == 'NF-61204'), isTrue);
 
       // Active tab contains NF-88241 (in progress)
       final active = BookingRepository.getBookingsForTab(BookingFilterTab.active);

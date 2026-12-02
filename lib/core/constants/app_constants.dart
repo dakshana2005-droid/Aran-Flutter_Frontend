@@ -111,28 +111,45 @@ class AppRadius {
 class AppAssets {
   AppAssets._();
 
-  static const String logo = 'assets/images/aran_logo.png';
-  static const String aranEmblem = 'assets/images/aran_emblem_reference.png';
-  static const String aranWordmark = 'assets/images/aran_wordmark_reference.png';
+  static const String logo = 'assets/images/aran_login/aran_logo.png';
+
+  static const String aranEmblem =
+      'assets/images/aran_login/aran_emblem_reference.png';
+
+  static const String aranWordmark =
+      'assets/images/aran_login/aran_wordmark_reference.png';
+
   static const String aranTamilWordmark =
-      'assets/images/aran_tamil_wordmark.png';
+      'assets/images/aran_login/aran_tamil_wordmark.png';
   static const String aranBrandLockup =
-      'assets/images/aran_brand_lockup_reference.png';
-  static const String welcomeHero = 'assets/images/welcome_hero.png';
-  static const String welcomeTopLeft = 'assets/images/welcome_top_left.png';
+      'assets/images/aran_login/aran_brand_lockup_reference.png';
+  static const String welcomeHero = 'assets/images/aran_login/welcome_hero.png';
+  static const String welcomeTopLeft =
+      'assets/images/aran_login/welcome_top_left.png';
   static const String welcomeBottomLeft =
-      'assets/images/welcome_bottom_left.png';
+      'assets/images/aran_login/welcome_bottom_left.png';
   static const String welcomeRightAccent =
-      'assets/images/welcome_right_accent.png';
-  static const String loginBackground = 'assets/images/login_background.png';
-  static const String loginGoogleIcon = 'assets/images/login_google_icon.png';
-  static const String loginAppleIcon = 'assets/images/login_apple_icon.png';
-  static const String loginTopRight = 'assets/images/login_top_right.png';
-  static const String loginBottomLeft = 'assets/images/login_bottom_left.png';
+      'assets/images/aran_login/welcome_right_accent.png';
+  static const String loginBackground =
+      'assets/images/aran_login/login_background.png';
+  static const String loginGoogleIcon =
+      'assets/icons/aran_login/login_google_icon.png';
+  static const String loginAppleIcon =
+      'assets/icons/aran_login/login_apple_icon.png';
+  static const String loginTopRight =
+      'assets/images/aran_login/login_top_right.png';
+  static const String loginBottomLeft =
+      'assets/images/aran_login/login_bottom_left.png';
   static const String loginBottomRightGear =
-      'assets/images/login_bottom_right_gear.png';
-  static const String otpResendIcon = 'assets/images/otp_resend_icon.png';
-  static const String sriLankaFlag = 'assets/images/sri_lanka_flag.png';
+      'assets/images/aran_login/login_bottom_right_gear.png';
+  static const String otpResendIcon =
+      'assets/icons/aran_login/otp_resend_icon.png';
+  static const String sriLankaFlag =
+      'assets/icons/aran_login/sri_lanka_flag.png';
+  static const String rescuelinkHomeLogo =
+      'assets/images/aran_login/rescuelink_lk_home_logo.png';
+  static const String nearfixHomeLogo =
+      'assets/images/aran_login/nearfix_home_logo.png';
 }
 
 /// RescueLink LK design system colour constants.
@@ -188,6 +205,18 @@ class RescueLinkAssets {
       'assets/images/rescuelink/RescueLink_find_shelters_HD_transparent.png';
   static const String safetyGuide =
       'assets/images/rescuelink/RescueLink_safety_guide_HD_transparent.png';
+
+  // Disaster Safety Guide Banner Photographs
+  static const String floodSafetyPhoto =
+      'assets/images/rescuelink/flood_safety_photo.png';
+  static const String cycloneSafetyPhoto =
+      'assets/images/rescuelink/cyclone_safety_photo.png';
+  static const String earthquakeSafetyPhoto =
+      'assets/images/rescuelink/earthquake_safety_photo.png';
+  static const String fireSafetyPhoto =
+      'assets/images/rescuelink/fire_safety_photo.png';
+  static const String landslideSafetyPhoto =
+      'assets/images/rescuelink/landslide_safety_photo.png';
 
   // Government Organization Logos for Disaster Updates
   static const String dmcLogo = 'assets/images/rescuelink/dmc_logo.jpg';

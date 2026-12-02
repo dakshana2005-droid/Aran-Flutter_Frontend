@@ -286,7 +286,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                     icon: Icons.build_outlined,
                                     badgeText: l10n.badgeActive,
                                     valueText:
-                                        '${BookingRepository.activeJobsCount}',
+                                        '${BookingRepository.activeBookingCountForProvider('ravi_ac_01')}',
                                     label: l10n.statActiveJobs,
                                     onTap: _openActiveJobs,
                                   ),
@@ -337,7 +337,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                           animation: BookingRepository.bookingsNotifier,
                           builder: (context, _) {
                             final upcomingBookings =
-                                BookingRepository.getUpcomingTodayBookings();
+                                BookingRepository.getUpcomingTodayBookings(
+                              providerId: 'ravi_ac_01',
+                            );
                             return UpcomingScheduleCard(
                               bookings: upcomingBookings,
                               onViewAllTap: () {

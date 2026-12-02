@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../feedback/models/customer_review.dart';
 import '../../quotations/models/service_estimate.dart';
 import '../models/provider_model.dart';
@@ -21,8 +22,7 @@ class ProviderRepository {
       completedJobs: '500+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '100%',
-      about:
-          'Professional AC servicing and repairs with over four years of experience. Specializing in installation, maintenance and genuine spare parts.',
+      about: 'Professional AC servicing and repairs with over four years of experience. Specializing in installation, maintenance and genuine spare parts.',
       services: [
         ProviderServiceItem(
           name: 'AC Repair',
@@ -65,8 +65,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '2 days ago',
           isVerifiedCustomer: true,
-          comment:
-              'Very professional and fixed my AC quickly. Reasonable price and good service.',
+          comment: 'Very professional and fixed my AC quickly. Reasonable price and good service.',
         ),
         CustomerReview(
           id: 'rev_ravi_02',
@@ -76,8 +75,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '1 week ago',
           isVerifiedCustomer: true,
-          comment:
-              'Arrived right on time in Kollupitiya and solved the gas leaking issue. Highly recommended!',
+          comment: 'Arrived right on time in Kollupitiya and solved the gas leaking issue. Highly recommended!',
         ),
         CustomerReview(
           id: 'rev_ravi_03',
@@ -87,8 +85,7 @@ class ProviderRepository {
           rating: 4.0,
           date: '3 weeks ago',
           isVerifiedCustomer: false,
-          comment:
-              'Good service, cleaned both indoor and outdoor AC units thoroughly.',
+          comment: 'Good service, cleaned both indoor and outdoor AC units thoroughly.',
         ),
       ],
     ),
@@ -105,25 +102,12 @@ class ProviderRepository {
       completedJobs: '320+',
       experienceYears: '3+ Yrs',
       positiveReviewsPercent: '97%',
-      about:
-          'Experienced cooling specialists serving Colombo residential and commercial units. Rapid emergency diagnosis and gas recharging.',
+      about: 'Experienced cooling specialists serving Colombo residential and commercial units. Rapid emergency diagnosis and gas recharging.',
       services: [
-        ProviderServiceItem(
-          name: 'AC Repair',
-          dotColor: Color(0xFFEF4444),
-        ),
-        ProviderServiceItem(
-          name: 'Gas Refilling',
-          dotColor: Color(0xFF0D9488),
-        ),
-        ProviderServiceItem(
-          name: 'Deep Cleaning',
-          dotColor: Color(0xFF22C55E),
-        ),
-        ProviderServiceItem(
-          name: 'Filter Change',
-          dotColor: Color(0xFF8B5CF6),
-        ),
+        ProviderServiceItem(name: 'AC Repair', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(name: 'Gas Refilling', dotColor: Color(0xFF0D9488)),
+        ProviderServiceItem(name: 'Deep Cleaning', dotColor: Color(0xFF22C55E)),
+        ProviderServiceItem(name: 'Filter Change', dotColor: Color(0xFF8B5CF6)),
       ],
       serviceArea: 'Bambalapitiya, Wellawatte, Havelock Town and n...',
       serviceAreas: [
@@ -143,8 +127,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '4 days ago',
           isVerifiedCustomer: true,
-          comment:
-              'Quick gas refilling service for our office AC. Very polite technician.',
+          comment: 'Quick gas refilling service for our office AC. Very polite technician.',
         ),
         CustomerReview(
           id: 'rev_metro_02',
@@ -172,13 +155,9 @@ class ProviderRepository {
       completedJobs: '650+',
       experienceYears: '6+ Yrs',
       positiveReviewsPercent: '99%',
-      about:
-          'Certified inverter and VRV AC technicians with state-of-the-art digital inspection gear.',
+      about: 'Certified inverter and VRV AC technicians with state-of-the-art digital inspection gear.',
       services: [
-        ProviderServiceItem(
-          name: 'Full Service',
-          dotColor: Color(0xFFEF4444),
-        ),
+        ProviderServiceItem(name: 'Full Service', dotColor: Color(0xFFEF4444)),
         ProviderServiceItem(
           name: 'Inverter Repair',
           dotColor: Color(0xFF0D9488),
@@ -187,10 +166,7 @@ class ProviderRepository {
           name: 'PCB Diagnostics',
           dotColor: Color(0xFF22C55E),
         ),
-        ProviderServiceItem(
-          name: 'Chemical Wash',
-          dotColor: Color(0xFFF59E0B),
-        ),
+        ProviderServiceItem(name: 'Chemical Wash', dotColor: Color(0xFFF59E0B)),
       ],
       serviceArea: 'Rajagiriya, Battaramulla, Nawala and n...',
       serviceAreas: [
@@ -210,8 +186,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '5 days ago',
           isVerifiedCustomer: true,
-          comment:
-              'Best inverter AC repair in Colombo. Replaced the faulty capacitor cleanly.',
+          comment: 'Best inverter AC repair in Colombo. Replaced the faulty capacitor cleanly.',
         ),
       ],
     ),
@@ -228,13 +203,9 @@ class ProviderRepository {
       completedJobs: '480+',
       experienceYears: '5+ Yrs',
       positiveReviewsPercent: '98%',
-      about:
-          'Licensed master plumber handling pipe leaks, bathroom fixtures, drainage blockages, and water motor repairs with genuine parts.',
+      about: 'Licensed master plumber handling pipe leaks, bathroom fixtures, drainage blockages, and water motor repairs with genuine parts.',
       services: [
-        ProviderServiceItem(
-          name: 'Pipe Repair',
-          dotColor: Color(0xFFEF4444),
-        ),
+        ProviderServiceItem(name: 'Pipe Repair', dotColor: Color(0xFFEF4444)),
         ProviderServiceItem(
           name: 'Leak Detection',
           dotColor: Color(0xFF0D9488),
@@ -277,8 +248,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '1 week ago',
           isVerifiedCustomer: true,
-          comment:
-              'Excellent water pressure restoration in our kitchen sink.',
+          comment: 'Excellent water pressure restoration in our kitchen sink.',
         ),
       ],
     ),
@@ -298,14 +268,8 @@ class ProviderRepository {
       about:
           'Specialist emergency plumbing squad in Colombo metropolitan area.',
       services: [
-        ProviderServiceItem(
-          name: 'Pipe Care',
-          dotColor: Color(0xFFEF4444),
-        ),
-        ProviderServiceItem(
-          name: 'Leak Fix',
-          dotColor: Color(0xFF0D9488),
-        ),
+        ProviderServiceItem(name: 'Pipe Care', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(name: 'Leak Fix', dotColor: Color(0xFF0D9488)),
       ],
       serviceArea: 'Dehiwala, Mount Lavinia, Wellawatte and n...',
       serviceAreas: [
@@ -342,13 +306,9 @@ class ProviderRepository {
       completedJobs: '410+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '98%',
-      about:
-          'Registered electrical contractor providing wiring, circuit breaker troubleshooting, tripping repair, and appliance connections.',
+      about: 'Registered electrical contractor providing wiring, circuit breaker troubleshooting, tripping repair, and appliance connections.',
       services: [
-        ProviderServiceItem(
-          name: 'Wiring Repair',
-          dotColor: Color(0xFFEF4444),
-        ),
+        ProviderServiceItem(name: 'Wiring Repair', dotColor: Color(0xFFEF4444)),
         ProviderServiceItem(
           name: 'Lighting Setup',
           dotColor: Color(0xFF0D9488),
@@ -380,8 +340,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '2 days ago',
           isVerifiedCustomer: true,
-          comment:
-              'Solved circuit breaker tripping issue quickly and safely.',
+          comment: 'Solved circuit breaker tripping issue quickly and safely.',
         ),
       ],
     ),
@@ -401,10 +360,7 @@ class ProviderRepository {
       about:
           'Domestic power and light installation with high safety compliance.',
       services: [
-        ProviderServiceItem(
-          name: 'Lighting',
-          dotColor: Color(0xFFEF4444),
-        ),
+        ProviderServiceItem(name: 'Lighting', dotColor: Color(0xFFEF4444)),
         ProviderServiceItem(
           name: 'Fan Installation',
           dotColor: Color(0xFF0D9488),
@@ -444,8 +400,7 @@ class ProviderRepository {
       completedJobs: '380+',
       experienceYears: '5+ Yrs',
       positiveReviewsPercent: '99%',
-      about:
-          'Heavy-duty industrial and residential electrical power protection, surge prevention, and complete appliance setups.',
+      about: 'Heavy-duty industrial and residential electrical power protection, surge prevention, and complete appliance setups.',
       services: [
         ProviderServiceItem(
           name: 'Appliance Setup',
@@ -455,16 +410,11 @@ class ProviderRepository {
           name: 'Circuit Breaker',
           dotColor: Color(0xFF0D9488),
         ),
-        ProviderServiceItem(
-          name: 'Wiring Check',
-          dotColor: Color(0xFF22C55E),
-        ),
-        ProviderServiceItem(
-          name: 'Power Backup',
-          dotColor: Color(0xFF8B5CF6),
-        ),
+        ProviderServiceItem(name: 'Wiring Check', dotColor: Color(0xFF22C55E)),
+        ProviderServiceItem(name: 'Power Backup', dotColor: Color(0xFF8B5CF6)),
       ],
-      serviceArea: 'Colombo 03, Kollupitiya, Bambalapitiya, Colombo 07 and n...',
+      serviceArea:
+          'Colombo 03, Kollupitiya, Bambalapitiya, Colombo 07 and n...',
       serviceAreas: [
         'Colombo 03',
         'Kollupitiya',
@@ -482,8 +432,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '3 days ago',
           isVerifiedCustomer: true,
-          comment:
-              'Installed our commercial surge protector and whole-home power backup flawlessly.',
+          comment: 'Installed our commercial surge protector and whole-home power backup flawlessly.',
         ),
         CustomerReview(
           id: 'rev_volt_02',
@@ -493,8 +442,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '1 week ago',
           isVerifiedCustomer: true,
-          comment:
-              'Very knowledgeable electrical engineers, solved frequent breaker trips.',
+          comment: 'Very knowledgeable electrical engineers, solved frequent breaker trips.',
         ),
       ],
     ),
@@ -511,17 +459,10 @@ class ProviderRepository {
       completedJobs: '12+',
       experienceYears: '1+ Yrs',
       positiveReviewsPercent: '100%',
-      about:
-          'Newly registered electrical technician for urgent socket and lighting fixes.',
+      about: 'Newly registered electrical technician for urgent socket and lighting fixes.',
       services: [
-        ProviderServiceItem(
-          name: 'Wiring Check',
-          dotColor: Color(0xFFEF4444),
-        ),
-        ProviderServiceItem(
-          name: 'Socket Repair',
-          dotColor: Color(0xFF0D9488),
-        ),
+        ProviderServiceItem(name: 'Wiring Check', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(name: 'Socket Repair', dotColor: Color(0xFF0D9488)),
       ],
       serviceArea: 'Service areas not available',
       serviceAreas: [], // Empty list for testing empty areas
@@ -541,8 +482,7 @@ class ProviderRepository {
       completedJobs: '190+',
       experienceYears: '3+ Yrs',
       positiveReviewsPercent: '94%',
-      about:
-          'Specialist pipeline clearance, stormwater drainage, and commercial pipe inspection.',
+      about: 'Specialist pipeline clearance, stormwater drainage, and commercial pipe inspection.',
       services: [
         ProviderServiceItem(
           name: 'Drain Cleaning',
@@ -554,12 +494,7 @@ class ProviderRepository {
         ),
       ],
       serviceArea: 'Colombo 05, Colombo 06, Nugegoda and surrounding areas',
-      serviceAreas: [
-        'Colombo 05',
-        'Colombo 06',
-        'Nugegoda',
-        'Kirulapone',
-      ],
+      serviceAreas: ['Colombo 05', 'Colombo 06', 'Nugegoda', 'Kirulapone'],
       phone: '+94 71 444 5566',
       sampleReviews: [
         CustomerReview(
@@ -587,8 +522,7 @@ class ProviderRepository {
       completedJobs: '340+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '98%',
-      about:
-          'Professional interior and exterior painting services in Colombo. We deliver flawless wall preparation, smooth finishes, and long-lasting premium paints.',
+      about: 'Professional interior and exterior painting services in Colombo. We deliver flawless wall preparation, smooth finishes, and long-lasting premium paints.',
       services: [
         ProviderServiceItem(
           name: 'Interior Painting',
@@ -607,7 +541,8 @@ class ProviderRepository {
           dotColor: Color(0xFF8B5CF6),
         ),
       ],
-      serviceArea: 'Colombo 03, Colombo 07, Kollupitiya, Bambalapitiya and n...',
+      serviceArea:
+          'Colombo 03, Colombo 07, Kollupitiya, Bambalapitiya and n...',
       serviceAreas: [
         'Colombo 03',
         'Colombo 07',
@@ -626,8 +561,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '3 days ago',
           isVerifiedCustomer: true,
-          comment:
-              'Outstanding interior painting work! Walls look fresh, smooth and neatly edged.',
+          comment: 'Outstanding interior painting work! Walls look fresh, smooth and neatly edged.',
         ),
         CustomerReview(
           id: 'rev_paint_pro_02',
@@ -637,8 +571,7 @@ class ProviderRepository {
           rating: 4.8,
           date: '1 week ago',
           isVerifiedCustomer: true,
-          comment:
-              'Very neat crew. Cleaned up all drop cloths and finished right on schedule.',
+          comment: 'Very neat crew. Cleaned up all drop cloths and finished right on schedule.',
         ),
       ],
     ),
@@ -655,8 +588,7 @@ class ProviderRepository {
       completedJobs: '280+',
       experienceYears: '5+ Yrs',
       positiveReviewsPercent: '96%',
-      about:
-          'Master painting and waterproofing specialists. High-grade weather-shield coatings and texture finishes for homes and commercial spaces.',
+      about: 'Master painting and waterproofing specialists. High-grade weather-shield coatings and texture finishes for homes and commercial spaces.',
       services: [
         ProviderServiceItem(
           name: 'Interior Painting',
@@ -666,14 +598,8 @@ class ProviderRepository {
           name: 'Waterproof Painting',
           dotColor: Color(0xFF0D9488),
         ),
-        ProviderServiceItem(
-          name: 'Texture Paint',
-          dotColor: Color(0xFF22C55E),
-        ),
-        ProviderServiceItem(
-          name: 'Wood Varnish',
-          dotColor: Color(0xFFF59E0B),
-        ),
+        ProviderServiceItem(name: 'Texture Paint', dotColor: Color(0xFF22C55E)),
+        ProviderServiceItem(name: 'Wood Varnish', dotColor: Color(0xFFF59E0B)),
       ],
       serviceArea: 'Nugegoda, Rajagiriya, Nawala, Kotte and n...',
       serviceAreas: [
@@ -693,8 +619,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '5 days ago',
           isVerifiedCustomer: true,
-          comment:
-              'Excellent waterproofing and exterior wall painting. No more moisture stains!',
+          comment: 'Excellent waterproofing and exterior wall painting. No more moisture stains!',
         ),
       ],
     ),
@@ -711,8 +636,7 @@ class ProviderRepository {
       completedJobs: '450+',
       experienceYears: '6+ Yrs',
       positiveReviewsPercent: '99%',
-      about:
-          'Premium architectural finishes, color consultation, and designer feature walls by certified master painters.',
+      about: 'Premium architectural finishes, color consultation, and designer feature walls by certified master painters.',
       services: [
         ProviderServiceItem(
           name: 'Interior Painting',
@@ -748,8 +672,7 @@ class ProviderRepository {
           rating: 5.0,
           date: '4 days ago',
           isVerifiedCustomer: true,
-          comment:
-              'Flawless color matching and luxury feature wall painting. Truly elite quality.',
+          comment: 'Flawless color matching and luxury feature wall painting. Truly elite quality.',
         ),
       ],
     ),
@@ -768,16 +691,23 @@ class ProviderRepository {
       completedJobs: '310+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '98%',
-      about:
-          'Expert residential and commercial cleaning in Colombo. Specializing in deep cleaning, sanitization, and dust clearance.',
+      about: 'Expert residential and commercial cleaning in Colombo. Specializing in deep cleaning, sanitization, and dust clearance.',
       services: [
         ProviderServiceItem(name: 'Deep Cleaning', dotColor: Color(0xFFEF4444)),
         ProviderServiceItem(name: 'Dust Cleaning', dotColor: Color(0xFF0D9488)),
         ProviderServiceItem(name: 'Sanitization', dotColor: Color(0xFF22C55E)),
-        ProviderServiceItem(name: 'Floor Polishing', dotColor: Color(0xFF8B5CF6)),
+        ProviderServiceItem(
+          name: 'Floor Polishing',
+          dotColor: Color(0xFF8B5CF6),
+        ),
       ],
       serviceArea: 'Colombo 03, Colombo 07, Kollupitiya and surrounding areas',
-      serviceAreas: ['Colombo 03', 'Colombo 07', 'Kollupitiya', 'Bambalapitiya'],
+      serviceAreas: [
+        'Colombo 03',
+        'Colombo 07',
+        'Kollupitiya',
+        'Bambalapitiya',
+      ],
       phone: '+94 77 444 3322',
       sampleReviews: [
         CustomerReview(
@@ -805,15 +735,19 @@ class ProviderRepository {
       completedJobs: '310+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '98%',
-      about:
-          'Expert residential and commercial cleaning in Colombo. Specializing in deep cleaning, sanitization, and dust clearance.',
+      about: 'Expert residential and commercial cleaning in Colombo. Specializing in deep cleaning, sanitization, and dust clearance.',
       services: [
         ProviderServiceItem(name: 'Deep Cleaning', dotColor: Color(0xFFEF4444)),
         ProviderServiceItem(name: 'Dust Cleaning', dotColor: Color(0xFF0D9488)),
         ProviderServiceItem(name: 'Sanitization', dotColor: Color(0xFF22C55E)),
       ],
       serviceArea: 'Colombo 03, Colombo 07, Kollupitiya and surrounding areas',
-      serviceAreas: ['Colombo 03', 'Colombo 07', 'Kollupitiya', 'Bambalapitiya'],
+      serviceAreas: [
+        'Colombo 03',
+        'Colombo 07',
+        'Kollupitiya',
+        'Bambalapitiya',
+      ],
       phone: '+94 77 444 3322',
       sampleReviews: [],
     ),
@@ -830,8 +764,7 @@ class ProviderRepository {
       completedJobs: '250+',
       experienceYears: '5+ Yrs',
       positiveReviewsPercent: '97%',
-      about:
-          'Thorough and dependable cleaning maintenance. We bring our own high-grade equipment and eco-safe supplies.',
+      about: 'Thorough and dependable cleaning maintenance. We bring our own high-grade equipment and eco-safe supplies.',
       services: [
         ProviderServiceItem(name: 'Deep Cleaning', dotColor: Color(0xFFEF4444)),
         ProviderServiceItem(name: 'Emergency Fix', dotColor: Color(0xFF0D9488)),
@@ -855,8 +788,7 @@ class ProviderRepository {
       completedJobs: '250+',
       experienceYears: '5+ Yrs',
       positiveReviewsPercent: '97%',
-      about:
-          'Thorough and dependable cleaning maintenance. We bring our own high-grade equipment and eco-safe supplies.',
+      about: 'Thorough and dependable cleaning maintenance. We bring our own high-grade equipment and eco-safe supplies.',
       services: [
         ProviderServiceItem(name: 'Deep Cleaning', dotColor: Color(0xFFEF4444)),
         ProviderServiceItem(name: 'Emergency Fix', dotColor: Color(0xFF0D9488)),
@@ -879,12 +811,17 @@ class ProviderRepository {
       completedJobs: '420+',
       experienceYears: '6+ Yrs',
       positiveReviewsPercent: '99%',
-      about:
-          'Premium specialized cleaning services for luxury apartments and corporate offices in Greater Colombo.',
+      about: 'Premium specialized cleaning services for luxury apartments and corporate offices in Greater Colombo.',
       services: [
-        ProviderServiceItem(name: 'Full Maintenance', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(
+          name: 'Full Maintenance',
+          dotColor: Color(0xFFEF4444),
+        ),
         ProviderServiceItem(name: 'Deep Cleaning', dotColor: Color(0xFF0D9488)),
-        ProviderServiceItem(name: 'Carpet & Upholstery', dotColor: Color(0xFF22C55E)),
+        ProviderServiceItem(
+          name: 'Carpet & Upholstery',
+          dotColor: Color(0xFF22C55E),
+        ),
       ],
       serviceArea: 'Colombo 07, Cinnamon Gardens, Mount Lavinia',
       serviceAreas: ['Colombo 07', 'Cinnamon Gardens', 'Mount Lavinia'],
@@ -904,10 +841,12 @@ class ProviderRepository {
       completedJobs: '420+',
       experienceYears: '6+ Yrs',
       positiveReviewsPercent: '99%',
-      about:
-          'Premium specialized cleaning services for luxury apartments and corporate offices in Greater Colombo.',
+      about: 'Premium specialized cleaning services for luxury apartments and corporate offices in Greater Colombo.',
       services: [
-        ProviderServiceItem(name: 'Full Maintenance', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(
+          name: 'Full Maintenance',
+          dotColor: Color(0xFFEF4444),
+        ),
         ProviderServiceItem(name: 'Deep Cleaning', dotColor: Color(0xFF0D9488)),
       ],
       serviceArea: 'Colombo 07, Cinnamon Gardens, Mount Lavinia',
@@ -930,11 +869,16 @@ class ProviderRepository {
       completedJobs: '360+',
       experienceYears: '5+ Yrs',
       positiveReviewsPercent: '98%',
-      about:
-          'Comprehensive household appliance repair: washing machines, refrigerators, microwaves, and ovens with genuine parts.',
+      about: 'Comprehensive household appliance repair: washing machines, refrigerators, microwaves, and ovens with genuine parts.',
       services: [
-        ProviderServiceItem(name: 'Refrigerator Repair', dotColor: Color(0xFFEF4444)),
-        ProviderServiceItem(name: 'Washing Machine', dotColor: Color(0xFF0D9488)),
+        ProviderServiceItem(
+          name: 'Refrigerator Repair',
+          dotColor: Color(0xFFEF4444),
+        ),
+        ProviderServiceItem(
+          name: 'Washing Machine',
+          dotColor: Color(0xFF0D9488),
+        ),
         ProviderServiceItem(name: 'Microwave Fix', dotColor: Color(0xFF22C55E)),
       ],
       serviceArea: 'Colombo 03, Kollupitiya, Dehiwala and surrounding areas',
@@ -955,10 +899,12 @@ class ProviderRepository {
       completedJobs: '290+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '96%',
-      about:
-          'Fast turnaround diagnostic and component replacement for all major domestic appliance brands.',
+      about: 'Fast turnaround diagnostic and component replacement for all major domestic appliance brands.',
       services: [
-        ProviderServiceItem(name: 'Appliance Repair', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(
+          name: 'Appliance Repair',
+          dotColor: Color(0xFFEF4444),
+        ),
         ProviderServiceItem(name: 'Emergency Fix', dotColor: Color(0xFF0D9488)),
       ],
       serviceArea: 'Bambalapitiya, Havelock Town, Wellawatte',
@@ -979,11 +925,16 @@ class ProviderRepository {
       completedJobs: '400+',
       experienceYears: '6+ Yrs',
       positiveReviewsPercent: '99%',
-      about:
-          'Specialist diagnostic service for imported and smart kitchen appliances, inverter fridges, and commercial ovens.',
+      about: 'Specialist diagnostic service for imported and smart kitchen appliances, inverter fridges, and commercial ovens.',
       services: [
-        ProviderServiceItem(name: 'Full Maintenance', dotColor: Color(0xFFEF4444)),
-        ProviderServiceItem(name: 'Smart Appliance Check', dotColor: Color(0xFF0D9488)),
+        ProviderServiceItem(
+          name: 'Full Maintenance',
+          dotColor: Color(0xFFEF4444),
+        ),
+        ProviderServiceItem(
+          name: 'Smart Appliance Check',
+          dotColor: Color(0xFF0D9488),
+        ),
       ],
       serviceArea: 'Colombo 07, Cinnamon Gardens, Mount Lavinia',
       serviceAreas: ['Colombo 07', 'Cinnamon Gardens', 'Mount Lavinia'],
@@ -1005,12 +956,17 @@ class ProviderRepository {
       completedJobs: '380+',
       experienceYears: '5+ Yrs',
       positiveReviewsPercent: '98%',
-      about:
-          'On-site vehicle diagnostic, battery jumpstart, brake service, and routine mechanical maintenance.',
+      about: 'On-site vehicle diagnostic, battery jumpstart, brake service, and routine mechanical maintenance.',
       services: [
-        ProviderServiceItem(name: 'Engine Tune-up', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(
+          name: 'Engine Tune-up',
+          dotColor: Color(0xFFEF4444),
+        ),
         ProviderServiceItem(name: 'Battery Check', dotColor: Color(0xFF0D9488)),
-        ProviderServiceItem(name: 'Brake Inspection', dotColor: Color(0xFF22C55E)),
+        ProviderServiceItem(
+          name: 'Brake Inspection',
+          dotColor: Color(0xFF22C55E),
+        ),
       ],
       serviceArea: 'Colombo Central, Western Province',
       serviceAreas: ['Colombo Central', 'Greater Colombo Area'],
@@ -1030,10 +986,12 @@ class ProviderRepository {
       completedJobs: '270+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '96%',
-      about:
-          'Expert mobile auto mechanical repairs, fluid replenishment, and emergency roadside assistance.',
+      about: 'Expert mobile auto mechanical repairs, fluid replenishment, and emergency roadside assistance.',
       services: [
-        ProviderServiceItem(name: 'Standard Service', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(
+          name: 'Standard Service',
+          dotColor: Color(0xFFEF4444),
+        ),
         ProviderServiceItem(name: 'Emergency Fix', dotColor: Color(0xFF0D9488)),
       ],
       serviceArea: 'Bambalapitiya, Colombo South',
@@ -1054,11 +1012,16 @@ class ProviderRepository {
       completedJobs: '510+',
       experienceYears: '7+ Yrs',
       positiveReviewsPercent: '99%',
-      about:
-          'High-precision computerized diagnostics, hybrid/EV inspections, and comprehensive vehicle checkups.',
+      about: 'High-precision computerized diagnostics, hybrid/EV inspections, and comprehensive vehicle checkups.',
       services: [
-        ProviderServiceItem(name: 'Full Maintenance', dotColor: Color(0xFFEF4444)),
-        ProviderServiceItem(name: 'OBD Scan & Diagnostics', dotColor: Color(0xFF0D9488)),
+        ProviderServiceItem(
+          name: 'Full Maintenance',
+          dotColor: Color(0xFFEF4444),
+        ),
+        ProviderServiceItem(
+          name: 'OBD Scan & Diagnostics',
+          dotColor: Color(0xFF0D9488),
+        ),
       ],
       serviceArea: 'Colombo 07, Mount Lavinia, Greater Colombo',
       serviceAreas: ['Colombo 07', 'Mount Lavinia', 'Nugegoda'],
@@ -1080,12 +1043,20 @@ class ProviderRepository {
       completedJobs: '290+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '98%',
-      about:
-          'Licensed pest control for termites, bedbugs, roaches, and rodents using eco-friendly and pet-safe treatments.',
+      about: 'Licensed pest control for termites, bedbugs, roaches, and rodents using eco-friendly and pet-safe treatments.',
       services: [
-        ProviderServiceItem(name: 'Termite Treatment', dotColor: Color(0xFFEF4444)),
-        ProviderServiceItem(name: 'General Pest Spray', dotColor: Color(0xFF0D9488)),
-        ProviderServiceItem(name: 'Rodent Control', dotColor: Color(0xFF22C55E)),
+        ProviderServiceItem(
+          name: 'Termite Treatment',
+          dotColor: Color(0xFFEF4444),
+        ),
+        ProviderServiceItem(
+          name: 'General Pest Spray',
+          dotColor: Color(0xFF0D9488),
+        ),
+        ProviderServiceItem(
+          name: 'Rodent Control',
+          dotColor: Color(0xFF22C55E),
+        ),
       ],
       serviceArea: 'Colombo 03, Kollupitiya, Colombo 07',
       serviceAreas: ['Colombo 03', 'Kollupitiya', 'Colombo 07'],
@@ -1105,10 +1076,12 @@ class ProviderRepository {
       completedJobs: '230+',
       experienceYears: '4+ Yrs',
       positiveReviewsPercent: '97%',
-      about:
-          'Effective pest eradication and preventive barrier sprays for residential houses and restaurants.',
+      about: 'Effective pest eradication and preventive barrier sprays for residential houses and restaurants.',
       services: [
-        ProviderServiceItem(name: 'Standard Service', dotColor: Color(0xFFEF4444)),
+        ProviderServiceItem(
+          name: 'Standard Service',
+          dotColor: Color(0xFFEF4444),
+        ),
         ProviderServiceItem(name: 'Emergency Fix', dotColor: Color(0xFF0D9488)),
       ],
       serviceArea: 'Bambalapitiya, Havelock Town, Wellawatte',
@@ -1129,11 +1102,16 @@ class ProviderRepository {
       completedJobs: '380+',
       experienceYears: '6+ Yrs',
       positiveReviewsPercent: '99%',
-      about:
-          'Commercial-grade pest management, deep structural termite prevention, and post-construction soil treatments.',
+      about: 'Commercial-grade pest management, deep structural termite prevention, and post-construction soil treatments.',
       services: [
-        ProviderServiceItem(name: 'Full Maintenance', dotColor: Color(0xFFEF4444)),
-        ProviderServiceItem(name: 'Pre-construction Shield', dotColor: Color(0xFF0D9488)),
+        ProviderServiceItem(
+          name: 'Full Maintenance',
+          dotColor: Color(0xFFEF4444),
+        ),
+        ProviderServiceItem(
+          name: 'Pre-construction Shield',
+          dotColor: Color(0xFF0D9488),
+        ),
       ],
       serviceArea: 'Colombo 07, Cinnamon Gardens, Mount Lavinia',
       serviceAreas: ['Colombo 07', 'Cinnamon Gardens', 'Mount Lavinia'],
@@ -1141,6 +1119,10 @@ class ProviderRepository {
       sampleReviews: [],
     ),
   };
+
+  /// Read-only view of the existing local demo provider catalog.
+  static List<NearFixProvider> get allProviders =>
+      List<NearFixProvider>.unmodifiable(_providers.values);
 
   /// Returns the provider for the specified [id].
   /// If not found in static table, builds a dynamic provider model for that ID
@@ -1168,7 +1150,9 @@ class ProviderRepository {
       final catPart = cleanId.replaceAll('_pro_01', '').replaceAll('_', ' ');
       final titleCaseCat = catPart
           .split(' ')
-          .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+          .map(
+            (w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '',
+          )
           .join(' ');
       category = titleCaseCat;
       name = 'Colombo Pro $titleCaseCat';
@@ -1180,7 +1164,9 @@ class ProviderRepository {
       final catPart = cleanId.replaceAll('_master_02', '').replaceAll('_', ' ');
       final titleCaseCat = catPart
           .split(' ')
-          .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+          .map(
+            (w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '',
+          )
           .join(' ');
       category = titleCaseCat;
       name = 'Master $titleCaseCat Care';
@@ -1192,7 +1178,9 @@ class ProviderRepository {
       final catPart = cleanId.replaceAll('_elite_03', '').replaceAll('_', ' ');
       final titleCaseCat = catPart
           .split(' ')
-          .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+          .map(
+            (w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '',
+          )
           .join(' ');
       category = titleCaseCat;
       name = 'Elite $titleCaseCat Experts';
@@ -1215,21 +1203,14 @@ class ProviderRepository {
       completedJobs: '150+',
       experienceYears: '3+ Yrs',
       positiveReviewsPercent: '96%',
-      about:
-          'Experienced service professional providing quality maintenance and repairs in your area.',
+      about: 'Experienced service professional providing quality maintenance and repairs in your area.',
       services: const [
         ProviderServiceItem(
           name: 'Standard Repair',
           dotColor: Color(0xFFEF4444),
         ),
-        ProviderServiceItem(
-          name: 'Inspection',
-          dotColor: Color(0xFF0D9488),
-        ),
-        ProviderServiceItem(
-          name: 'Maintenance',
-          dotColor: Color(0xFF22C55E),
-        ),
+        ProviderServiceItem(name: 'Inspection', dotColor: Color(0xFF0D9488)),
+        ProviderServiceItem(name: 'Maintenance', dotColor: Color(0xFF22C55E)),
       ],
       serviceArea: 'Colombo, Western Province and surrounding areas',
       serviceAreas: const [
@@ -1277,7 +1258,8 @@ class ProviderRepository {
 
     // Cleaning Service & Cleaning
     'cleaning_service_pro_01': 'assets/images/nearfix/cleaning_pro_01.jpg',
-    'cleaning_service_master_02': 'assets/images/nearfix/cleaning_master_02.jpg',
+    'cleaning_service_master_02':
+        'assets/images/nearfix/cleaning_master_02.jpg',
     'cleaning_service_elite_03': 'assets/images/nearfix/cleaning_elite_03.jpg',
     'cleaning_pro_01': 'assets/images/nearfix/cleaning_pro_01.jpg',
     'cleaning_master_02': 'assets/images/nearfix/cleaning_master_02.jpg',
@@ -1285,7 +1267,8 @@ class ProviderRepository {
 
     // Appliance Repair & Appliance
     'appliance_repair_pro_01': 'assets/images/nearfix/appliance_pro_01.jpg',
-    'appliance_repair_master_02': 'assets/images/nearfix/appliance_master_02.jpg',
+    'appliance_repair_master_02':
+        'assets/images/nearfix/appliance_master_02.jpg',
     'appliance_repair_elite_03': 'assets/images/nearfix/appliance_elite_03.jpg',
     'appliance_pro_01': 'assets/images/nearfix/appliance_pro_01.jpg',
     'appliance_master_02': 'assets/images/nearfix/appliance_master_02.jpg',
@@ -1312,10 +1295,12 @@ class ProviderRepository {
   /// Resolves by exact ID and sanitized ID to ensure consistent portraits everywhere.
   static String getAvatarAsset(String providerId) {
     final cleanId = providerId.toLowerCase().trim().replaceAll(' ', '_');
-    if (_avatarAssets.containsKey(cleanId) && _avatarAssets[cleanId]!.isNotEmpty) {
+    if (_avatarAssets.containsKey(cleanId) &&
+        _avatarAssets[cleanId]!.isNotEmpty) {
       return _avatarAssets[cleanId]!;
     }
-    if (_avatarAssets.containsKey(providerId) && _avatarAssets[providerId]!.isNotEmpty) {
+    if (_avatarAssets.containsKey(providerId) &&
+        _avatarAssets[providerId]!.isNotEmpty) {
       return _avatarAssets[providerId]!;
     }
     if (_providers.containsKey(providerId) &&

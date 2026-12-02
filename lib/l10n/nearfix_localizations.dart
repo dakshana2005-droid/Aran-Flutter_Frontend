@@ -1,8 +1,107 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../modules/nearfix/home/screens/account_settings_screen.dart';
+
+part 'nearfix_customer_strings.dart';
+
+/// The device-local preference for the NearFix customer experience.
+class NearFixCustomerLocale extends ValueNotifier<Locale> {
+  NearFixCustomerLocale() : super(const Locale('en'));
+
+  static final instance = NearFixCustomerLocale();
+  static const preferenceKey = 'nearfix_customer_language';
+  Future<void> load() async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      await preferences.reload();
+      final code = preferences.getString(preferenceKey);
+      value = Locale(code == 'ta' ? 'ta' : 'en');
+    } catch (_) {
+      value = const Locale('en');
+    }
+  }
+
+  Future<void> save(Locale locale) async {
+    if (locale.languageCode != 'en' && locale.languageCode != 'ta') {
+      throw ArgumentError.value(locale, 'locale', 'Unsupported customer language');
+    }
+    final preferences = await SharedPreferences.getInstance();
+    if (!await preferences.setString(preferenceKey, locale.languageCode)) {
+      throw StateError('Could not persist the customer language');
+    }
+    value = Locale(locale.languageCode);
+  }
+}
+
+class NearFixCustomerLocaleScope extends InheritedNotifier<NearFixCustomerLocale> {
+  const NearFixCustomerLocaleScope({
+    super.key,
+    required NearFixCustomerLocale locale,
+    required super.child,
+  }) : super(notifier: locale);
+
+  static NearFixCustomerLocale of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<NearFixCustomerLocaleScope>()?.notifier ??
+      NearFixCustomerLocale.instance;
+}
+
+extension NearFixCustomerLabels on BuildContext {
+  String customerLabel(String english) =>
+      NearFixLocalizations.customerOf(this).customerText(english);
+}
+
+/// A fixed interface label that can be used inside const widget trees.
+class NearFixCustomerText extends StatelessWidget {
+  const NearFixCustomerText(
+    this.english, {
+    super.key,
+    this.style,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+    this.softWrap,
+    this.textScaler,
+    this.textHeightBehavior,
+    this.semanticsLabel,
+  });
+
+  final String english;
+  final TextStyle? style;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+  final bool? softWrap;
+  final TextScaler? textScaler;
+  final TextHeightBehavior? textHeightBehavior;
+  final String? semanticsLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = NearFixLocalizations.customerOf(context);
+    return Text(
+      l10n.customerText(english),
+      locale: l10n.locale,
+      style: l10n.isTamil
+          ? (style ?? const TextStyle()).copyWith(
+              fontFamilyFallback: [
+                'NearFixNotoTamil',
+                ...?style?.fontFamilyFallback,
+              ],
+            )
+          : style,
+      textAlign: textAlign,
+      maxLines: maxLines,
+      overflow: overflow,
+      softWrap: softWrap,
+      textScaler: textScaler,
+      textHeightBehavior: textHeightBehavior,
+      semanticsLabel: semanticsLabel == null ? null : l10n.customerText(semanticsLabel!),
+    );
+  }
+}
 
 /// Supported locale notifier that updates the entire application's locale reactively.
 class NearFixLocaleNotifier {
@@ -111,6 +210,42 @@ class NearFixLocalizations {
   String get languageCode => locale.languageCode;
   bool get isSinhala => languageCode == 'si';
   bool get isTamil => languageCode == 'ta';
+
+  static NearFixLocalizations customerOf(BuildContext context) =>
+      NearFixLocalizations(NearFixCustomerLocaleScope.of(context).value);
+
+  String get customerLanguageName => isTamil ? 'தமிழ் (Tamil)' : 'English (EN)';
+
+  String customerProviderResults(int count, String category, String location) =>
+      isTamil
+      ? '$location அருகில் ${customerText(category)} சேவைக்கு $count சரிபார்க்கப்பட்ட நிபுணர்கள் கிடைத்துள்ளனர்.'
+      : 'We found $count verified professionals for $category near $location.';
+
+  String customerNearbyProviders(int count) => isTamil
+      ? 'அருகில் $count சேவை வழங்குநர்கள்'
+      : '$count ${count == 1 ? "provider" : "providers"} nearby';
+
+  String customerReviewsCount(int count) =>
+      isTamil ? '($count மதிப்புரைகள்)' : '($count reviews)';
+
+  /// Looks up a customer UI label only. The original text is the English fallback.
+  String customerText(String english) {
+    if (!isTamil) return english;
+    return switch (english) {
+      'Home' => home,
+      'Profile' => profile,
+      'Back' => back,
+      'Cancel' => cancel,
+      'Save' => save,
+      'Save Changes' => saveChanges,
+      'Language' => language,
+      'Save Language' => saveLanguage,
+      'Notifications' => notifications,
+      'Change Password' => changePassword,
+      'Current Password' => currentPassword,
+      _ => _customerTamil[english] ?? english,
+    };
+  }
 
   // --- Common / Navigation ---
   String get home => isTamil

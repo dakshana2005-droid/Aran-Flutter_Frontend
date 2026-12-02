@@ -31,11 +31,13 @@ enum JobFilter {
 class ProviderJobsScreen extends StatefulWidget {
   final bool initialShowActive;
   final bool showBottomNav;
+  final String providerId;
 
   const ProviderJobsScreen({
     super.key,
     this.initialShowActive = false,
     this.showBottomNav = false,
+    this.providerId = 'ravi_ac_01',
   });
 
   @override
@@ -67,10 +69,11 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
   List<BookingModel> _getFilteredBookings() {
     final all = BookingRepository.getAllBookings();
 
-    // Deduplicate bookings by ID
+    // Deduplicate bookings by ID and scope to the assigned provider
     final seen = <String>{};
     final distinct = <BookingModel>[];
     for (final b in all) {
+      if (b.providerId != widget.providerId) continue;
       final key = b.id.trim().toLowerCase();
       if (!seen.contains(key)) {
         seen.add(key);
@@ -453,7 +456,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
   Widget _buildEmptyState(NearFixLocalizations l10n) {
     String message;
     if (_showingActiveInitial) {
-      message = l10n.noJobsInProgress;
+      message = 'No active jobs';
     } else {
       switch (_selectedFilter) {
         case JobFilter.all:
@@ -625,26 +628,84 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
               child: AnimatedBuilder(
                 animation: BookingRepository.bookingsNotifier,
                 builder: (context, _) {
+                  final activeCount =
+                      BookingRepository.activeBookingCountForProvider(
+                          widget.providerId);
                   final bookings = _getFilteredBookings();
 
-                  if (bookings.isEmpty) {
-                    return SingleChildScrollView(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                      child: _buildEmptyState(l10n),
-                    );
-                  }
-
-                  return SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
-                    ),
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                    child: Column(
-                      children: bookings
-                          .map((b) => _buildJobCard(context, b, l10n))
-                          .toList(),
-                    ),
+                  return Column(
+                    children: [
+                      if (activeCount > 0)
+                        Container(
+                          key: const Key('provider_jobs_active_booking_banner'),
+                          width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF3E6),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: const Color(0xFFFED7AA),
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: NearFixPalette.peachCream,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Center(
+                                  child: Icon(
+                                    Icons.lock_rounded,
+                                    color: NearFixPalette.vividOrange,
+                                    size: 20,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  activeCount == 1
+                                      ? 'You have 1 active booking. Complete it to accept another request.'
+                                      : 'You have $activeCount active bookings. Complete them to accept another request.',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF9A3412),
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      Expanded(
+                        child: bookings.isEmpty
+                            ? SingleChildScrollView(
+                                physics: const AlwaysScrollableScrollPhysics(),
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                                child: _buildEmptyState(l10n),
+                              )
+                            : SingleChildScrollView(
+                                physics: const BouncingScrollPhysics(
+                                  parent: AlwaysScrollableScrollPhysics(),
+                                ),
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                                child: Column(
+                                  children: bookings
+                                      .map((b) =>
+                                          _buildJobCard(context, b, l10n))
+                                      .toList(),
+                                ),
+                              ),
+                      ),
+                    ],
                   );
                 },
               ),

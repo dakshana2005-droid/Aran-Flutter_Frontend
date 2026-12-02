@@ -61,6 +61,9 @@ class BookingModel {
     this.customerPhone,
     this.isContactAuthorized = true,
     this.isLocationAuthorized = true,
+    this.completionDateTime,
+    this.serviceCharge,
+    this.transportFee,
   })  : requestStatus = requestStatus ??
             ((status == BookingStatus.confirmed ||
                     status == BookingStatus.inProgress ||
@@ -112,6 +115,9 @@ class BookingModel {
   final String? customerPhone;
   final bool isContactAuthorized;
   final bool isLocationAuthorized;
+  final DateTime? completionDateTime;
+  final num? serviceCharge;
+  final num? transportFee;
 
   /// Returns true only if a successful payment transaction was genuinely recorded for this booking.
   bool get hasActualPayment {
@@ -371,6 +377,9 @@ class BookingModel {
     String? customerPhone,
     bool? isContactAuthorized,
     bool? isLocationAuthorized,
+    DateTime? completionDateTime,
+    num? serviceCharge,
+    num? transportFee,
   }) {
     return BookingModel(
       id: id ?? this.id,
@@ -424,6 +433,9 @@ class BookingModel {
       customerPhone: customerPhone ?? this.customerPhone,
       isContactAuthorized: isContactAuthorized ?? this.isContactAuthorized,
       isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
+      completionDateTime: completionDateTime ?? this.completionDateTime,
+      serviceCharge: serviceCharge ?? this.serviceCharge,
+      transportFee: transportFee ?? this.transportFee,
     );
   }
 
@@ -469,6 +481,9 @@ class BookingModel {
       'customerPhone': customerPhone,
       'isContactAuthorized': isContactAuthorized,
       'isLocationAuthorized': isLocationAuthorized,
+      'completionDateTime': completionDateTime?.toIso8601String(),
+      'serviceCharge': serviceCharge,
+      'transportFee': transportFee,
     };
   }
 
@@ -568,6 +583,11 @@ class BookingModel {
       customerPhone: json['customerPhone'] as String?,
       isContactAuthorized: (json['isContactAuthorized'] as bool?) ?? true,
       isLocationAuthorized: (json['isLocationAuthorized'] as bool?) ?? true,
+      completionDateTime: json['completionDateTime'] != null
+          ? DateTime.tryParse(json['completionDateTime'].toString())
+          : null,
+      serviceCharge: json['serviceCharge'] as num?,
+      transportFee: json['transportFee'] as num?,
     );
   }
 }

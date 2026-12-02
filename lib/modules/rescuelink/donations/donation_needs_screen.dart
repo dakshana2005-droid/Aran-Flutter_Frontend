@@ -12,7 +12,6 @@ import 'pdf_downloader.dart';
 import 'pickup_request_status_screen.dart';
 import 'pickup_verification_screen.dart';
 
-const _background = Color(0xFFC8F0ED);
 const _mint = Color(0xFF7ED3D1);
 const _teal = Color(0xFF0A6D78);
 const _navy = Color(0xFF0B2545);
@@ -107,10 +106,6 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   static const _emeraldTeal = Color(0xFF009B89);
   static const _paleAqua = Color(0xFFD9F5FA);
   static const _secondary = Color(0xFF4A5568);
-
-  static const List<String> _districts = kSriLankaDistricts;
-
-  static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
 
   // 7 cards matching Reference Image 2 in exact order
   static const List<_Need> _needs = [
@@ -253,7 +248,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Food packs', '450 packs needed', 5),
         _DistrictNeedSeed('Drinking water', '1,800 L needed', 10),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '20 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '20 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Sanitary Care Packs', '60 packs needed', 4),
         _DistrictNeedSeed('Clothing Supplies', '120 items needed', 3),
       ],
@@ -262,7 +260,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Food packs', '300 packs needed', 4),
         _DistrictNeedSeed('Baby Care Supplies', '15 packs needed', 2),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '12 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '12 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Sanitary Care Packs', '40 packs needed', 3),
       ],
       'Kalutara': const [
@@ -276,7 +277,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Clothing Supplies', '180 items needed', 4),
         _DistrictNeedSeed('Food packs', '250 packs needed', 5),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '14 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '14 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Baby Care Supplies', '12 packs needed', 2),
       ],
       'Matale': const [
@@ -290,7 +294,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Clothing Supplies', '220 items needed', 5),
         _DistrictNeedSeed('Food packs', '190 packs needed', 4),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '10 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '10 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Baby Care Supplies', '16 packs needed', 2),
       ],
       'Galle': const [
@@ -304,7 +311,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Drinking water', '850 L needed', 6),
         _DistrictNeedSeed('Food packs', '200 packs needed', 3),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '10 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '10 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Mosquito Nets', '30 nets needed', 2),
       ],
       'Hambantota': const [
@@ -317,7 +327,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Drinking water', '1,600 L needed', 10),
         _DistrictNeedSeed('Mosquito Nets', '45 nets needed', 3),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '16 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '16 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Temporary Shelter Kits', '14 kits needed', 2),
         _DistrictNeedSeed('Hygiene Equipment', '22 kits needed', 3),
         _DistrictNeedSeed('Food packs', '320 packs needed', 5),
@@ -328,7 +341,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Mosquito Nets', '28 nets needed', 2),
         _DistrictNeedSeed('Food packs', '200 packs needed', 4),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '8 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '8 kits needed',
+          2,
+        ),
       ],
       'Mullaitivu': const [
         _DistrictNeedSeed('Drinking water', '950 L needed', 6),
@@ -341,7 +357,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Drinking water', '800 L needed', 6),
         _DistrictNeedSeed('Sleeping Supplies', '25 sets needed', 2),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '10 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '10 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Mosquito Nets', '20 nets needed', 2),
       ],
       'Batticaloa': const [
@@ -362,14 +381,20 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Temporary Shelter Kits', '15 kits needed', 2),
         _DistrictNeedSeed('Food packs', '290 packs needed', 4),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '12 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '12 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Mosquito Nets', '25 nets needed', 2),
       ],
       'Kurunegala': const [
         _DistrictNeedSeed('Food packs', '310 packs needed', 5),
         _DistrictNeedSeed('Drinking water', '1,150 L needed', 8),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '15 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '15 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Sleeping Supplies', '20 sets needed', 2),
         _DistrictNeedSeed('Clothing Supplies', '100 items needed', 3),
       ],
@@ -384,7 +409,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Food packs', '270 packs needed', 4),
         _DistrictNeedSeed('Mosquito Nets', '30 nets needed', 2),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '11 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '11 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Sleeping Supplies', '18 sets needed', 2),
       ],
       'Polonnaruwa': const [
@@ -398,7 +426,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Clothing Supplies', '160 items needed', 4),
         _DistrictNeedSeed('Food packs', '200 packs needed', 4),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '9 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '9 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Temporary Shelter Kits', '8 kits needed', 1),
       ],
       'Monaragala': const [
@@ -406,14 +437,20 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         _DistrictNeedSeed('Food packs', '190 packs needed', 3),
         _DistrictNeedSeed('Mosquito Nets', '28 nets needed', 2),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '8 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '8 kits needed',
+          2,
+        ),
       ],
       'Ratnapura': const [
         _DistrictNeedSeed('Temporary Shelter Kits', '18 kits needed', 2),
         _DistrictNeedSeed('Drinking water', '1,400 L needed', 8),
         _DistrictNeedSeed('Food packs', '340 packs needed', 5),
         _DistrictNeedSeed(
-            'First Aid Kits & Medical Supplies', '16 kits needed', 2),
+          'First Aid Kits & Medical Supplies',
+          '16 kits needed',
+          2,
+        ),
         _DistrictNeedSeed('Sleeping Supplies', '24 sets needed', 2),
       ],
       'Kegalle': const [
@@ -430,7 +467,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
           _DistrictNeedSeed('Food packs', '200 packs needed', 3),
           _DistrictNeedSeed('Drinking water', '800 L needed', 5),
           _DistrictNeedSeed(
-              'First Aid Kits & Medical Supplies', '10 kits needed', 2),
+            'First Aid Kits & Medical Supplies',
+            '10 kits needed',
+            2,
+          ),
           _DistrictNeedSeed('Clothing Supplies', '100 items needed', 2),
         ];
   }
@@ -439,8 +479,9 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   void initState() {
     super.initState();
     _currentArea = widget.area;
-    _districtSelections[_currentArea] =
-        Set<String>.from(widget.initialSelected);
+    _districtSelections[_currentArea] = Set<String>.from(
+      widget.initialSelected,
+    );
   }
 
   @override
@@ -458,10 +499,9 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   }
 
   void _showDistrictPicker() {
-    showSriLankaDistrictPicker(
-      context,
-      selectedDistrict: _currentArea,
-    ).then((selected) {
+    showSriLankaDistrictPicker(context, selectedDistrict: _currentArea).then((
+      selected,
+    ) {
       if (selected != null && selected != _currentArea) {
         setState(() {
           _currentArea = selected;
@@ -1080,12 +1120,15 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         child: const Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(
-              'Continue donation',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.2,
+            Flexible(
+              child: Text(
+                'Continue donation',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
               ),
             ),
             SizedBox(width: 8),
@@ -1094,6 +1137,10 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
         ),
       ),
     );
+  }
+
+  void _openHome() {
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   void _openDonations() {
@@ -1260,10 +1307,7 @@ class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
                 decoration: BoxDecoration(
                   color: const Color(0xFFF0FAFA),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: const Color(0xFFBCEBEB),
-                    width: 1,
-                  ),
+                  border: Border.all(color: const Color(0xFFBCEBEB), width: 1),
                 ),
                 child: TextField(
                   controller: _searchController,
@@ -1710,8 +1754,6 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
   static const _secondary = Color(0xFF4A5568);
   static const _mintInput = Color(0xFFE2FAF7);
   static const _borderMint = Color(0xFFBCEBE5);
-
-  static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
 
   static const List<String> _conditionOptions = [
     'New / Sealed',
@@ -4503,6 +4545,10 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
       instantDonorRoute((context) => DonationReviewScreen(pledge: pledge),
       ),
     );
+  }
+
+  void _openHome() {
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   void _openDonations() {

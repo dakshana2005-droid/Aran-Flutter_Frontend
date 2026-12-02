@@ -1,86 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/app/theme/app_theme.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
-import 'package:aran/modules/nearfix/service_discovery/screens/choose_service_screen.dart';
-import 'package:aran/modules/nearfix/service_discovery/screens/set_location_screen.dart';
-import 'package:aran/modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Widget buildTestApp() {
-    final router = GoRouter(
-      initialLocation: '/nearfix/home',
-      routes: [
-        GoRoute(
-          path: '/nearfix/home',
-          builder: (context, state) => const NearfixHomeScreen(),
-        ),
-        GoRoute(
-          path: '/nearfix/services/choose',
-          builder: (context, state) {
-            final category =
-                state.extra as String? ?? state.uri.queryParameters['category'];
-            return ChooseServiceScreen(initialCategory: category);
-          },
-        ),
-        GoRoute(
-          path: '/nearfix/location/set',
-          builder: (context, state) {
-            String category = 'Electrical';
-            String? initialLocation;
-            bool isPicker = false;
-
-            if (state.extra is Map<String, dynamic>) {
-              final map = state.extra as Map<String, dynamic>;
-              category = map['category'] as String? ?? category;
-              initialLocation = map['location'] as String? ??
-                  map['initialLocation'] as String?;
-              isPicker = map['isPicker'] as bool? ?? isPicker;
-            } else if (state.extra is String) {
-              category = state.extra as String;
-            } else if (state.uri.queryParameters.containsKey('category')) {
-              category = state.uri.queryParameters['category']!;
-            }
-            return SetLocationScreen(
-              selectedCategory: category,
-              initialLocation: initialLocation,
-              isPicker: isPicker,
-            );
-          },
-        ),
-        GoRoute(
-          path: '/nearfix/providers/top',
-          builder: (context, state) {
-            String category = 'Electrical';
-            String location = 'Colombo 03, Colombo';
-            if (state.extra is Map<String, dynamic>) {
-              final map = state.extra as Map<String, dynamic>;
-              category = map['category'] as String? ?? category;
-              location = map['location'] as String? ?? location;
-            } else if (state.extra is String) {
-              category = state.extra as String;
-            }
-            category = state.uri.queryParameters['category'] ?? category;
-            location = state.uri.queryParameters['location'] ?? location;
-
-            return TopProfessionalsScreen(
-              selectedCategory: category,
-              confirmedLocation: location,
-            );
-          },
-        ),
-      ],
-    );
-
     return ProviderScope(
       child: MaterialApp.router(
         theme: AppTheme.lightTheme,
-        routerConfig: router,
+        routerConfig: createRouter(initialLocation: AppRoutes.nearfixHome),
       ),
     );
   }

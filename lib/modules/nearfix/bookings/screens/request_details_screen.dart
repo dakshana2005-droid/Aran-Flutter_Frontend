@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../l10n/nearfix_localizations.dart';
+import '../../home/screens/availability_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../repositories/booking_repository.dart';
@@ -33,32 +34,61 @@ class RequestDetailsScreen extends StatefulWidget {
 class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   bool _isAccepting = false;
 
-  void _showActionNotice(String actionName) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: NearFixPalette.navy,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: Text(
-          '$actionName for "${widget.request.title}": Not available in this preview',
-          style: const TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
-          ),
-        ),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
   Future<void> _handleAcceptRequest() async {
     if (_isAccepting) return;
+
+    final providerId = widget.request.providerId ?? 'ravi_ac_01';
+
+    // Enforce one-active-booking restriction and manual availability before showing dialog
+    if (BookingRepository.hasActiveBookingForProvider(providerId)) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: NearFixPalette.navy,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: const Text(
+            'You already have an active booking. Complete it before accepting another.',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    if (DemoAvailabilityStore.isUnavailable) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: NearFixPalette.navy,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          content: const Text(
+            'You are currently set to Unavailable. Enable availability to accept requests.',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+          duration: const Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
 
     final bool? confirmed = await _showAcceptDialog();
     if (confirmed != true || !mounted) return;
@@ -68,19 +98,45 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     });
 
     try {
-      _showActionNotice('Accept Request');
-      widget.onAcceptConfirmed?.call();
+      BookingRepository.confirmRequestBooking(
+        widget.request,
+        isDirectCharge: true,
+      );
       NewRequestsScreen.acceptedRequestIds.add(widget.request.effectiveId);
-      BookingRepository.confirmRequestBooking(widget.request);
+      widget.onAcceptConfirmed?.call();
 
       if (!mounted) return;
       await Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute(
           builder: (_) => JobDetailsScreen(
             request: widget.request.copyWith(isAccepted: true),
+            isPostAcceptance: true,
           ),
         ),
       );
+    } on StateError catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: NearFixPalette.deepOrange,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            content: Text(
+              e.message,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
+              ),
+            ),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -172,7 +228,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                   ),
                   const SizedBox(height: 10),
 
-                  // Dynamic message inserting the selected request's service name
+                   // Dynamic message inserting the selected request's service name
                   Text(
                     l10n.acceptConfirmMessage(widget.request.title),
                     style: const TextStyle(
@@ -182,6 +238,38 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                       height: 1.4,
                     ),
                     textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+
+                  // One-active-booking policy notice
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF3E6),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: const Color(0xFFFED7AA), width: 1),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded,
+                            size: 16, color: NearFixPalette.vividOrange),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'You cannot accept another booking until this service is completed or cancelled.',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                              color: Color(0xFF9A3412),
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 24),
 
@@ -667,38 +755,127 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
                       const SizedBox(height: 24),
 
-                      // Action Buttons: Accept Request (Primary Orange) & Decline
-                      NearFixTapSpotlightTarget(
-                        borderRadius: 16,
-                        isNavigation: true,
-                        onTap: _isAccepting ? null : _handleAcceptRequest,
-                        child: Container(
-                          width: double.infinity,
-                          height: 52,
-                          decoration: BoxDecoration(
-                            color: NearFixPalette.vividOrange,
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: NearFixPalette.vividOrange
-                                    .withValues(alpha: 0.35),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
+                      // Action Buttons: Accept Request (Primary Orange when available; greyed when busy or unavailable) & Decline
+                      AnimatedBuilder(
+                        animation: Listenable.merge([
+                          BookingRepository.bookingsNotifier,
+                          DemoAvailabilityStore.notifier,
+                        ]),
+                        builder: (context, _) {
+                          final providerId =
+                              widget.request.providerId ?? 'ravi_ac_01';
+                          final hasActive =
+                              BookingRepository.hasActiveBookingForProvider(
+                                  providerId);
+                          final isUnavailable =
+                              DemoAvailabilityStore.isUnavailable;
+                          final isDisabled = hasActive || isUnavailable;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (isDisabled)
+                                // Busy / Unavailable banner shown above the disabled Accept button
+                                Container(
+                                  width: double.infinity,
+                                  margin:
+                                      const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: hasActive
+                                        ? const Color(0xFFFFF3E6)
+                                        : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(
+                                      color: hasActive
+                                          ? const Color(0xFFFED7AA)
+                                          : const Color(0xFFCBD5E1),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: hasActive
+                                              ? NearFixPalette.peachCream
+                                              : const Color(0xFFE2E8F0),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Center(
+                                          child: Icon(
+                                            hasActive
+                                                ? Icons.lock_rounded
+                                                : Icons.pause_circle_outline_rounded,
+                                            color: hasActive
+                                                ? NearFixPalette.vividOrange
+                                                : const Color(0xFF64748B),
+                                            size: 20,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Text(
+                                          hasActive
+                                              ? 'Complete your active booking first before accepting another request.'
+                                              : 'You are currently Unavailable. Enable availability in your schedule settings to accept requests.',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w600,
+                                            color: hasActive
+                                                ? const Color(0xFF9A3412)
+                                                : const Color(0xFF475569),
+                                            height: 1.35,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              NearFixTapSpotlightTarget(
+                                borderRadius: 16,
+                                isNavigation: !isDisabled,
+                                onTap: (isDisabled || _isAccepting)
+                                    ? null
+                                    : _handleAcceptRequest,
+                                child: Container(
+                                  width: double.infinity,
+                                  height: 52,
+                                  decoration: BoxDecoration(
+                                    color: isDisabled
+                                        ? const Color(0xFFCBD5E1)
+                                        : NearFixPalette.vividOrange,
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: isDisabled
+                                        ? null
+                                        : [
+                                            BoxShadow(
+                                              color: NearFixPalette.vividOrange
+                                                  .withValues(alpha: 0.35),
+                                              blurRadius: 12,
+                                              offset: const Offset(0, 4),
+                                            ),
+                                          ],
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      l10n.acceptRequest,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 0.3,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ],
-                          ),
-                          child: Center(
-                            child: Text(
-                              l10n.acceptRequest,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ),
-                        ),
+                          );
+                        },
                       ),
 
                       const SizedBox(height: 12),

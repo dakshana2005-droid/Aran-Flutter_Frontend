@@ -16,6 +16,28 @@ import 'package:aran/modules/rescuelink/donations/donor_home_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/volunteer_screens.dart';
 import 'package:aran/rescuelink_preview.dart';
 
+// Scroll the actual control into the usable viewport and fail if it cannot
+// receive a pointer event. Unfocus first to avoid delayed keyboard scrolling.
+Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
+  FocusManager.instance.primaryFocus?.unfocus();
+  await tester.pumpAndSettle();
+  await Scrollable.ensureVisible(tester.element(finder), alignment: 0.5);
+  await tester.pumpAndSettle();
+  expect(finder.hitTestable(), findsOneWidget);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+void _expectRescueLinkBrand() {
+  expect(find.bySemanticsLabel('RescueLink LK'), findsOneWidget);
+  expect(
+    find.image(
+      const AssetImage('assets/images/rescuelink/rescuelink_screen_bg.png'),
+    ),
+    findsOneWidget,
+  );
+}
+
 void main() {
   testWidgets(
     'ARAN application launches into WelcomeScreen with core elements',
@@ -113,14 +135,11 @@ void main() {
         expect(find.text('Drinking water'), findsOneWidget);
         expect(find.text('Clothing Supplies'), findsOneWidget);
 
-        await tester.tap(find.text('Food packs'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Food packs'));
 
-        await tester.tap(find.text('Drinking water'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Drinking water'));
 
-        await tester.tap(find.text('Clothing Supplies'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Clothing Supplies'));
 
         expect(
           find.textContaining(
@@ -159,9 +178,7 @@ void main() {
         await tester.enterText(quantityFields.first, '0');
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Review Donation →'));
-        await tester.tap(find.text('Review Donation →'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Review Donation →'));
 
         expect(find.text('Min 1'), findsOneWidget);
 
@@ -170,9 +187,7 @@ void main() {
         await tester.enterText(quantityFields.first, '');
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Review Donation →'));
-        await tester.tap(find.text('Review Donation →'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Review Donation →'));
 
         expect(find.text('Required'), findsOneWidget);
 
@@ -227,9 +242,7 @@ void main() {
         await tester.enterText(addressField, '');
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Review Donation →'));
-        await tester.tap(find.text('Review Donation →'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Review Donation →'));
 
         expect(
           find.text('Please enter a pickup address in Mannar.'),
@@ -336,9 +349,7 @@ void main() {
         );
 
         // Attempting to proceed with empty phone number warns
-        await tester.ensureVisible(find.text('Review Donation →'));
-        await tester.tap(find.text('Review Donation →'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Review Donation →'));
         expect(
           find.text(
             'Contact number is required for volunteer pick-up coordination.',
@@ -346,14 +357,16 @@ void main() {
           findsOneWidget,
         );
 
+        // Allow the previous validation SnackBar to disappear.
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+
         // Enter valid Sri Lankan phone number into phone field
         await tester.enterText(find.byType(TextFormField).last, '077 123 4567');
         await tester.pumpAndSettle();
 
         // Valid submission navigates to Review
-        await tester.ensureVisible(find.text('Review Donation →'));
-        await tester.tap(find.text('Review Donation →'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Review Donation →'));
         expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
       },
     );
@@ -456,12 +469,9 @@ void main() {
         await tester.pumpAndSettle();
 
         // Uncheck all 3 initially selected items
-        await tester.tap(find.text('Food packs'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Drinking water'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Clothing Supplies'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Food packs'));
+        await _tapVisible(tester, find.text('Drinking water'));
+        await _tapVisible(tester, find.text('Clothing Supplies'));
 
         // Tap Continue Donation with nothing selected
         await tester.ensureVisible(find.text('Continue Donation'));
@@ -498,9 +508,7 @@ void main() {
         await tester.enterText(quantityFields.first, '25');
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Review Donation →'));
-        await tester.tap(find.text('Review Donation →'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Review Donation →'));
 
         expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
 
@@ -532,6 +540,7 @@ void main() {
           findsOneWidget,
         );
 
+        expect(find.text('Donation Draft — Not Submitted'), findsOneWidget);
         expect(find.text('Donation Confirmed'), findsNothing);
         expect(find.text('Successfully Submitted'), findsNothing);
 
@@ -787,7 +796,9 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.fact_check_outlined));
+      final tab = find.byKey(const ValueKey('rescuelink-donor-nav-donations'));
+      expect(tab.hitTestable(), findsOneWidget);
+      await tester.tap(tab);
       await tester.pumpAndSettle();
 
       expect(find.text('My Donations'), findsOneWidget);
@@ -807,7 +818,9 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.person_outline_rounded));
+      final tab = find.byKey(const ValueKey('rescuelink-donor-nav-profile'));
+      expect(tab.hitTestable(), findsOneWidget);
+      await tester.tap(tab);
       await tester.pumpAndSettle();
 
       expect(find.text('Donor Profile'), findsOneWidget);
@@ -970,7 +983,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('RescueLink '), findsOneWidget);
+      _expectRescueLinkBrand();
       expect(find.text('Support'), findsOneWidget);
       expect(find.text('Relief Efforts'), findsOneWidget);
       expect(find.text('Donors'), findsNothing);
@@ -992,7 +1005,7 @@ void main() {
 
       await tester.pumpAndSettle();
 
-      expect(find.text('RescueLink '), findsOneWidget);
+      _expectRescueLinkBrand();
       expect(find.text('Support'), findsOneWidget);
       expect(find.text('Relief Efforts'), findsOneWidget);
       expect(find.text('Donors'), findsNothing);
@@ -1013,7 +1026,7 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        expect(find.text('RescueLink '), findsOneWidget);
+        _expectRescueLinkBrand();
         expect(find.text('Support'), findsOneWidget);
         expect(find.text('Relief Efforts'), findsOneWidget);
         expect(find.text('Donors'), findsNothing);
@@ -1050,7 +1063,7 @@ void main() {
           await tester.pumpAndSettle();
 
           // Verify key elements exist and render with zero exceptions
-          expect(find.text('RescueLink '), findsOneWidget);
+          _expectRescueLinkBrand();
           expect(find.text('Support'), findsOneWidget);
           expect(find.text('Relief Efforts'), findsOneWidget);
           expect(find.text('Donors'), findsNothing);
@@ -1133,7 +1146,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify Header & Hero
-        expect(find.text('RescueLink '), findsOneWidget);
+        _expectRescueLinkBrand();
         expect(find.text('Nearby Needs'), findsOneWidget);
         expect(find.text('Mannar'), findsOneWidget);
 
@@ -1163,15 +1176,16 @@ void main() {
         expect(find.text('1'), findsOneWidget);
 
         // Toggle select 'Sleeping Supplies'
-        await tester.tap(find.text('Sleeping Supplies'));
-        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Sleeping Supplies'));
 
         // Cart count should now be 2
         expect(find.text('2'), findsOneWidget);
 
         // Deselect 'First Aid Kits & Medical Supplies'
-        await tester.tap(find.text('First Aid Kits & Medical Supplies'));
-        await tester.pumpAndSettle();
+        await _tapVisible(
+          tester,
+          find.text('First Aid Kits & Medical Supplies'),
+        );
 
         // Cart count should be 1
         expect(find.text('1'), findsOneWidget);
@@ -1219,8 +1233,7 @@ void main() {
             expect(
               dx,
               equals(expectedDx),
-              reason:
-                  'All 7 dividers must share the identical horizontal alignment',
+              reason: 'All 7 dividers must share the identical horizontal alignment',
             );
           }
 
