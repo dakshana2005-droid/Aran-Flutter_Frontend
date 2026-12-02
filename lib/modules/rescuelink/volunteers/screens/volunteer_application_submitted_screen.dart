@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_registration_chrome.dart';
+import 'volunteer_application_approved_screen.dart';
 
 /// Optional callback invoked when the user confirms "Withdraw & report".
 /// Should return `true` only if withdrawal succeeded (or was intentionally simulated in preview).
@@ -17,6 +18,10 @@ class VolunteerApplicationSubmittedScreen extends StatefulWidget {
   final ValueChanged<VolunteerLanguage>? onLanguageChanged;
   final VoidCallback? onGoToHome;
   final VolunteerWithdrawCallback? onWithdrawApplication;
+  final VoidCallback? onOpenVolunteerDashboard;
+  final VolunteerRoleAuthorizationCheck? onVerifyVolunteerRole;
+  final bool hasApprovedReviewTimeframe;
+  final String? reviewTimeframeText;
 
   const VolunteerApplicationSubmittedScreen({
     super.key,
@@ -25,6 +30,10 @@ class VolunteerApplicationSubmittedScreen extends StatefulWidget {
     this.onLanguageChanged,
     this.onGoToHome,
     this.onWithdrawApplication,
+    this.onOpenVolunteerDashboard,
+    this.onVerifyVolunteerRole,
+    this.hasApprovedReviewTimeframe = false,
+    this.reviewTimeframeText,
   });
 
   @override
@@ -48,22 +57,23 @@ class _VolunteerApplicationSubmittedScreenState
     _record = widget.applicationRecord;
   }
 
+  @override
+  void didUpdateWidget(covariant VolunteerApplicationSubmittedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.applicationRecord != widget.applicationRecord) {
+      _record = widget.applicationRecord;
+    }
+    if (oldWidget.initialLanguage != widget.initialLanguage) {
+      _activeLanguage = widget.initialLanguage;
+    }
+  }
+
   void _handleExitToHome() {
     if (widget.onGoToHome != null) {
       widget.onGoToHome!();
       return;
     }
     Navigator.of(context).popUntil((route) => route.isFirst);
-  }
-
-  String _formatTimestamp(DateTime dt) {
-    final local = dt.toLocal();
-    final yyyy = local.year.toString().padLeft(4, '0');
-    final mm = local.month.toString().padLeft(2, '0');
-    final dd = local.day.toString().padLeft(2, '0');
-    final hh = local.hour.toString().padLeft(2, '0');
-    final min = local.minute.toString().padLeft(2, '0');
-    return '$yyyy-$mm-$dd · $hh:$min';
   }
 
   Future<void> _handleWithdrawTap() async {
@@ -181,16 +191,23 @@ class _VolunteerApplicationSubmittedScreenState
 
   @override
   Widget build(BuildContext context) {
+    if (_record.canOpenApprovedScreen) {
+      return VolunteerApplicationApprovedScreen(
+        applicationRecord: _record,
+        initialLanguage: _activeLanguage,
+        onCloseToHome: widget.onGoToHome,
+        onOpenVolunteerDashboard: widget.onOpenVolunteerDashboard,
+        onVerifyVolunteerRole: widget.onVerifyVolunteerRole,
+      );
+    }
+
     final l10n = _l10n;
     final localizedSkills = _record.selectedSkills
         .map(l10n.skillDisplayLabel)
         .join(', ');
-    final localizedAvailability = [
-      if (_record.availability != null && _record.availability!.isNotEmpty)
-        l10n.availabilityDisplayLabel(_record.availability!),
-      if (_record.travelDistance != null && _record.travelDistance!.isNotEmpty)
-        l10n.travelDistanceDisplayLabel(_record.travelDistance!),
-    ].join(' · ');
+    final maskedPhone = _record.maskedPhoneNumber ?? '••••••••';
+    final maskedIdValue =
+        '${l10n.idShortLabel(_record.idType)} · ${_record.maskedDocumentNumber ?? '••••••••'}';
 
     return PopScope(
       canPop: false,
@@ -220,14 +237,25 @@ class _VolunteerApplicationSubmittedScreenState
                 leadingTooltip: l10n.closeTooltip,
                 leadingButtonKey:
                     const Key('volunteer_submitted_close_button'),
+                showLanguageSelector: false,
               ),
               Expanded(
                 child: ClipRRect(
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(28),
                   ),
-                  child: Container(
-                    color: Colors.white,
+                  child: DecoratedBox(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white,
+                          VolunteerRegPalette.sheetBg,
+                        ],
+                        stops: [0.0, 0.25],
+                      ),
+                    ),
                     child: SingleChildScrollView(
                       physics: const BouncingScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(
@@ -241,21 +269,47 @@ class _VolunteerApplicationSubmittedScreenState
                         children: [
                           Center(
                             child: Container(
-                              width: 68,
-                              height: 68,
+                              key: const Key('volunteer_submitted_clock_icon'),
+                              width: 66,
+                              height: 66,
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
                                 color: VolunteerRegPalette.completedStepBg,
                               ),
                               child: const Icon(
                                 Icons.schedule_rounded,
-                                size: 34,
+                                size: 32,
                                 color: VolunteerRegPalette.accentTeal,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 18),
+                          Text(
+                            l10n.applicationSubmittedHeading,
+                            textAlign: TextAlign.center,
+                            style: l10n.applyStyle(
+                              const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: VolunteerRegPalette.navy,
+                                letterSpacing: -0.4,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            l10n.applicationSubmittedSubtitle,
+                            textAlign: TextAlign.center,
+                            style: l10n.applyStyle(
+                              const TextStyle(
+                                fontSize: 13.5,
+                                color: VolunteerRegPalette.mutedSlate,
+                                height: 1.45,
+                              ),
+                            ),
+                          ),
                           if (_record.isSimulatedPreview) ...[
+                            const SizedBox(height: 12),
                             Center(
                               child: Container(
                                 key: const Key(
@@ -285,41 +339,17 @@ class _VolunteerApplicationSubmittedScreenState
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 12),
                           ],
-                          Text(
-                            l10n.applicationSubmittedHeading,
-                            textAlign: TextAlign.center,
-                            style: l10n.applyStyle(
-                              const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: VolunteerRegPalette.navy,
-                                letterSpacing: -0.4,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            l10n.applicationSubmittedSubtitle,
-                            textAlign: TextAlign.center,
-                            style: l10n.applyStyle(
-                              const TextStyle(
-                                fontSize: 13.5,
-                                color: VolunteerRegPalette.mutedSlate,
-                                height: 1.45,
-                              ),
-                            ),
-                          ),
                           const SizedBox(height: 22),
                           _buildReviewTimelineCard(l10n),
                           const SizedBox(height: 16),
                           _buildSubmittedDetailsCard(
                             l10n: l10n,
+                            maskedPhone: maskedPhone,
                             localizedSkills: localizedSkills,
-                            localizedAvailability: localizedAvailability,
+                            maskedIdValue: maskedIdValue,
                           ),
-                          const SizedBox(height: 18),
+                          const SizedBox(height: 20),
                           Text(
                             l10n.keepUsingRescueLinkMessage,
                             textAlign: TextAlign.center,
@@ -352,7 +382,7 @@ class _VolunteerApplicationSubmittedScreenState
                                 style: l10n.applyStyle(
                                   const TextStyle(
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w600,
                                     color: Colors.white,
                                   ),
                                 ),
@@ -402,45 +432,117 @@ class _VolunteerApplicationSubmittedScreenState
   }
 
   Widget _buildReviewTimelineCard(VolunteerRegistrationL10n l10n) {
+    final timeframe = widget.reviewTimeframeText?.trim();
+    final reviewStatusText = widget.hasApprovedReviewTimeframe &&
+            timeframe != null &&
+            timeframe.isNotEmpty
+        ? '${l10n.timelineAdminReviewSubtitle} · $timeframe'
+        : l10n.timelineAdminReviewSubtitle;
+
     return Container(
-      padding: const EdgeInsets.all(16),
+      key: const Key('volunteer_submitted_timeline_card'),
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       decoration: BoxDecoration(
-        color: VolunteerRegPalette.sheetBg,
-        borderRadius: BorderRadius.circular(16),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: VolunteerRegPalette.cardBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D0A2248),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         children: [
           _TimelineStageRow(
             l10n: l10n,
-            icon: Icons.check_rounded,
-            iconBgColor: VolunteerRegPalette.uploadedCardBorder,
-            iconColor: Colors.white,
+            indicator: Container(
+              key: const Key('volunteer_timeline_check_indicator'),
+              width: 26,
+              height: 26,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: Color(0xFF16A34A),
+              ),
+              child: const Icon(
+                Icons.check_rounded,
+                size: 16,
+                color: Colors.white,
+              ),
+            ),
             title: l10n.timelineSubmittedTitle,
-            subtitle: _formatTimestamp(_record.submittedAt),
+            titleColor: VolunteerRegPalette.navy,
+            titleWeight: FontWeight.w600,
+            subtitle: l10n.formatSubmittedDateTime(_record.submittedAt),
+            subtitleColor: VolunteerRegPalette.mutedSlate,
+            subtitleWeight: FontWeight.w400,
             connectorColor: VolunteerRegPalette.accentTeal,
             isLast: false,
           ),
           _TimelineStageRow(
             l10n: l10n,
-            icon: Icons.manage_search_rounded,
-            iconBgColor: VolunteerRegPalette.accentTeal,
-            iconColor: Colors.white,
+            indicator: Container(
+              key: const Key('volunteer_timeline_review_indicator'),
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                border: Border.all(
+                  color: VolunteerRegPalette.accentTeal,
+                  width: 2,
+                ),
+              ),
+              child: Center(
+                child: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: VolunteerRegPalette.accentTeal,
+                  ),
+                ),
+              ),
+            ),
             title: l10n.timelineAdminReviewTitle,
-            subtitle: l10n.timelineAdminReviewSubtitle,
+            titleColor: VolunteerRegPalette.navy,
+            titleWeight: FontWeight.w600,
+            subtitle: reviewStatusText,
+            subtitleColor: VolunteerRegPalette.accentTeal,
+            subtitleWeight: FontWeight.w600,
             connectorColor: VolunteerRegPalette.stepInactiveBorder,
             isLast: false,
           ),
           _TimelineStageRow(
             l10n: l10n,
-            icon: Icons.lock_outline_rounded,
-            iconBgColor: VolunteerRegPalette.disabledButtonBg,
-            iconColor: VolunteerRegPalette.stepMuted,
+            indicator: Container(
+              key: const Key('volunteer_timeline_locked_indicator'),
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white,
+                border: Border.all(
+                  color: const Color(0xFFCBD5E1),
+                  width: 1.5,
+                ),
+              ),
+              child: const Icon(
+                Icons.lock_outline_rounded,
+                size: 14,
+                color: Color(0xFF64748B),
+              ),
+            ),
             title: l10n.timelineDashboardTitle,
+            titleColor: const Color(0xFF64748B),
+            titleWeight: FontWeight.w600,
             subtitle: l10n.timelineDashboardLockedSubtitle,
+            subtitleColor: VolunteerRegPalette.mutedSlate,
+            subtitleWeight: FontWeight.w400,
             connectorColor: Colors.transparent,
             isLast: true,
-            isMuted: true,
           ),
         ],
       ),
@@ -449,21 +551,26 @@ class _VolunteerApplicationSubmittedScreenState
 
   Widget _buildSubmittedDetailsCard({
     required VolunteerRegistrationL10n l10n,
+    required String maskedPhone,
     required String localizedSkills,
-    required String localizedAvailability,
+    required String maskedIdValue,
   }) {
-    final isWithdrawn = _record.status == VolunteerApplicationStatus.withdrawn;
-    final statusLabel = isWithdrawn
-        ? l10n.statusWithdrawn
-        : l10n.statusPendingAdminReview;
+    const rowDivider = Divider(height: 1, color: Color(0xFFEDF2F7));
 
     return Container(
       key: const Key('volunteer_submitted_details_card'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(color: VolunteerRegPalette.cardBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0D0A2248),
+            blurRadius: 14,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -471,15 +578,15 @@ class _VolunteerApplicationSubmittedScreenState
           Row(
             children: [
               Container(
-                width: 28,
-                height: 28,
+                width: 30,
+                height: 30,
                 decoration: BoxDecoration(
                   color: VolunteerRegPalette.sectionIconBadgeBg,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(9),
                 ),
                 child: const Icon(
                   Icons.badge_outlined,
-                  size: 16,
+                  size: 17,
                   color: VolunteerRegPalette.accentTeal,
                 ),
               ),
@@ -488,7 +595,7 @@ class _VolunteerApplicationSubmittedScreenState
                 l10n.submittedDetailsCardTitle,
                 style: l10n.applyStyle(
                   const TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: VolunteerRegPalette.navy,
                   ),
@@ -496,83 +603,35 @@ class _VolunteerApplicationSubmittedScreenState
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: VolunteerRegPalette.cardBorder),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           _DetailSummaryRow(
             l10n: l10n,
-            label: l10n.summaryApplicantLabel,
+            label: l10n.summaryNameLabel,
             value: _record.applicantName,
           ),
+          rowDivider,
+          _DetailSummaryRow(
+            l10n: l10n,
+            label: l10n.summaryPhoneLabel,
+            value: maskedPhone,
+          ),
+          rowDivider,
           _DetailSummaryRow(
             l10n: l10n,
             label: l10n.summaryLocationLabel,
             value: '${_record.district} · ${_record.dsDivision}',
           ),
+          rowDivider,
           _DetailSummaryRow(
             l10n: l10n,
             label: l10n.summarySkillsLabel,
             value: localizedSkills,
           ),
-          if (localizedAvailability.isNotEmpty)
-            _DetailSummaryRow(
-              l10n: l10n,
-              label: l10n.summaryAvailabilityLabel,
-              value: localizedAvailability,
-            ),
+          rowDivider,
           _DetailSummaryRow(
             l10n: l10n,
-            label: l10n.summaryIdTypeLabel,
-            value: l10n.idTypeDisplayName(_record.idType),
-          ),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                flex: 2,
-                child: Text(
-                  l10n.summaryStatusLabel,
-                  style: l10n.applyStyle(
-                    const TextStyle(
-                      fontSize: 12.5,
-                      color: VolunteerRegPalette.mutedSlate,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                flex: 3,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isWithdrawn
-                          ? const Color(0xFFFEE2E2)
-                          : VolunteerRegPalette.completedStepBg,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      statusLabel,
-                      style: l10n.applyStyle(
-                        TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: isWithdrawn
-                              ? VolunteerRegPalette.requiredRed
-                              : VolunteerRegPalette.accentTeal,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            label: l10n.summaryIdLabel,
+            value: maskedIdValue,
           ),
         ],
       ),
@@ -582,25 +641,27 @@ class _VolunteerApplicationSubmittedScreenState
 
 class _TimelineStageRow extends StatelessWidget {
   final VolunteerRegistrationL10n l10n;
-  final IconData icon;
-  final Color iconBgColor;
-  final Color iconColor;
+  final Widget indicator;
   final String title;
+  final Color titleColor;
+  final FontWeight titleWeight;
   final String subtitle;
+  final Color subtitleColor;
+  final FontWeight subtitleWeight;
   final Color connectorColor;
   final bool isLast;
-  final bool isMuted;
 
   const _TimelineStageRow({
     required this.l10n,
-    required this.icon,
-    required this.iconBgColor,
-    required this.iconColor,
+    required this.indicator,
     required this.title,
+    required this.titleColor,
+    required this.titleWeight,
     required this.subtitle,
+    required this.subtitleColor,
+    required this.subtitleWeight,
     required this.connectorColor,
     required this.isLast,
-    this.isMuted = false,
   });
 
   @override
@@ -611,20 +672,12 @@ class _TimelineStageRow extends StatelessWidget {
         children: [
           Column(
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: iconBgColor,
-                ),
-                child: Icon(icon, size: 16, color: iconColor),
-              ),
+              indicator,
               if (!isLast)
                 Expanded(
                   child: Container(
-                    width: 2,
-                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    width: 1.8,
+                    margin: const EdgeInsets.symmetric(vertical: 3),
                     color: connectorColor,
                   ),
                 ),
@@ -633,7 +686,7 @@ class _TimelineStageRow extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 16),
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -642,10 +695,8 @@ class _TimelineStageRow extends StatelessWidget {
                     style: l10n.applyStyle(
                       TextStyle(
                         fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: isMuted
-                            ? VolunteerRegPalette.mutedSlate
-                            : VolunteerRegPalette.navy,
+                        fontWeight: titleWeight,
+                        color: titleColor,
                       ),
                     ),
                   ),
@@ -653,9 +704,10 @@ class _TimelineStageRow extends StatelessWidget {
                   Text(
                     subtitle,
                     style: l10n.applyStyle(
-                      const TextStyle(
-                        fontSize: 12,
-                        color: VolunteerRegPalette.mutedSlate,
+                      TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: subtitleWeight,
+                        color: subtitleColor,
                         height: 1.35,
                       ),
                     ),
@@ -684,7 +736,7 @@ class _DetailSummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -694,14 +746,14 @@ class _DetailSummaryRow extends StatelessWidget {
               label,
               style: l10n.applyStyle(
                 const TextStyle(
-                  fontSize: 12.5,
-                  color: VolunteerRegPalette.mutedSlate,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                  color: Color(0xFF64748B),
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Expanded(
             flex: 3,
             child: Text(
@@ -709,9 +761,9 @@ class _DetailSummaryRow extends StatelessWidget {
               textAlign: TextAlign.right,
               style: l10n.applyStyle(
                 const TextStyle(
-                  fontSize: 13,
+                  fontSize: 13.5,
                   color: VolunteerRegPalette.navy,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),

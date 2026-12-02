@@ -359,56 +359,125 @@ class VolunteerIdentityVerificationData {
 enum VolunteerApplicationStatus {
   none,
   pendingAdminReview,
+  approved,
+  rejected,
   withdrawn,
 }
 
-/// Non-sensitive summary record shown on VOL-06 Application Submitted.
-/// Deliberately excludes NIC/document numbers, uploaded images, face photo,
-/// and emergency contact phone numbers.
+/// Masks a phone number while keeping only a safe prefix and the last 4 digits
+/// (e.g. `+94 77 123 4521` -> `+94 77 ••• 4521`).
+String maskVolunteerPhone(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '••••••••';
+
+  final digits = trimmed.replaceAll(RegExp(r'\D'), '');
+  if (digits.length >= 11 && digits.startsWith('94')) {
+    final local = digits.substring(2);
+    if (local.length >= 6) {
+      return '+94 ${local.substring(0, 2)} ••• ${local.substring(local.length - 4)}';
+    }
+  } else if (digits.length == 10 && digits.startsWith('0')) {
+    final local = digits.substring(1);
+    return '+94 ${local.substring(0, 2)} ••• ${local.substring(local.length - 4)}';
+  }
+
+  if (digits.length <= 4) {
+    return '••••';
+  }
+  return '${'•' * (digits.length - 4)}${digits.substring(digits.length - 4)}';
+}
+
+/// Masks an identity document number so the complete NIC/Passport/Licence
+/// number is never stored or displayed in summary records (e.g. `••••••••1234`).
+String maskVolunteerDocumentNumber(String raw) {
+  final cleaned = raw.trim().replaceAll(' ', '');
+  if (cleaned.isEmpty) return '••••••••';
+  if (cleaned.length <= 4) {
+    return '••••';
+  }
+  final visibleSuffix = cleaned.substring(cleaned.length - 4);
+  return '${'•' * (cleaned.length - 4)}$visibleSuffix';
+}
+
+/// Non-sensitive summary record shown on VOL-06 Application Submitted and
+/// VOL-07 Application Approved. Deliberately excludes plaintext NIC/document
+/// numbers, uploaded images, face photo, and emergency contact phone numbers.
 class VolunteerApplicationRecord {
   final String applicationId;
   final String applicantName;
+  final String? maskedPhoneNumber;
   final String district;
   final String dsDivision;
   final List<String> selectedSkills;
   final String? availability;
   final String? travelDistance;
   final VolunteerIdType idType;
+  final String? maskedDocumentNumber;
   final DateTime submittedAt;
   final VolunteerApplicationStatus status;
+  final String? volunteerId;
+  final DateTime? approvedAt;
+  final bool hasApprovedVolunteerRole;
   final bool isSimulatedPreview;
 
   const VolunteerApplicationRecord({
     required this.applicationId,
     required this.applicantName,
+    this.maskedPhoneNumber,
     required this.district,
     required this.dsDivision,
     required this.selectedSkills,
     this.availability,
     this.travelDistance,
     required this.idType,
+    this.maskedDocumentNumber,
     required this.submittedAt,
     this.status = VolunteerApplicationStatus.pendingAdminReview,
+    this.volunteerId,
+    this.approvedAt,
+    this.hasApprovedVolunteerRole = false,
     this.isSimulatedPreview = false,
   });
 
-  /// Pending or withdrawn applications NEVER grant Volunteer Dashboard access.
-  bool get canAccessVolunteerDashboard => false;
+  /// True strictly when the application has reached `approved` status with valid
+  /// approval metadata (`approvedAt` and non-empty `volunteerId`).
+  bool get isApproved =>
+      status == VolunteerApplicationStatus.approved &&
+      approvedAt != null &&
+      (volunteerId?.trim().isNotEmpty ?? false);
+
+  /// Only explicitly approved applications may open VOL-07.
+  bool get canOpenApprovedScreen => isApproved;
+
+  /// Volunteer Dashboard access requires both approved status and an
+  /// authorized Volunteer role claim (backend-verified in production).
+  bool get canAccessVolunteerDashboard => isApproved && hasApprovedVolunteerRole;
 
   VolunteerApplicationRecord copyWith({
     VolunteerApplicationStatus? status,
+    String? volunteerId,
+    DateTime? approvedAt,
+    bool? hasApprovedVolunteerRole,
+    String? maskedPhoneNumber,
+    String? maskedDocumentNumber,
   }) {
     return VolunteerApplicationRecord(
       applicationId: applicationId,
       applicantName: applicantName,
+      maskedPhoneNumber: maskedPhoneNumber ?? this.maskedPhoneNumber,
       district: district,
       dsDivision: dsDivision,
       selectedSkills: selectedSkills,
       availability: availability,
       travelDistance: travelDistance,
       idType: idType,
+      maskedDocumentNumber: maskedDocumentNumber ?? this.maskedDocumentNumber,
       submittedAt: submittedAt,
       status: status ?? this.status,
+      volunteerId: volunteerId ?? this.volunteerId,
+      approvedAt: approvedAt ?? this.approvedAt,
+      hasApprovedVolunteerRole:
+          hasApprovedVolunteerRole ?? this.hasApprovedVolunteerRole,
       isSimulatedPreview: isSimulatedPreview,
     );
   }

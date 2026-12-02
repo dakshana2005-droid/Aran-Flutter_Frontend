@@ -3,7 +3,6 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../home/repositories/rescue_profile_repository.dart';
 import '../l10n/volunteer_registration_l10n.dart';
@@ -12,10 +11,9 @@ import '../widgets/volunteer_face_camera_screen.dart';
 import '../widgets/volunteer_registration_chrome.dart';
 import 'volunteer_application_submitted_screen.dart';
 
-/// Optional hook for picking or scanning a front/back document image.
+/// Optional hook for capturing a front/back document photo via live camera.
 typedef VolunteerDocumentPickerCallback = Future<VolunteerPickedImage?> Function(
   VolunteerDocumentSide side,
-  ImageSource source,
 );
 
 /// Optional hook for capturing a live front-camera face photo.
@@ -63,7 +61,6 @@ class VolunteerIdentityVerificationScreen extends StatefulWidget {
 
 class _VolunteerIdentityVerificationScreenState
     extends State<VolunteerIdentityVerificationScreen> {
-  final ImagePicker _imagePicker = ImagePicker();
   late VolunteerLanguage _activeLanguage;
   late VolunteerIdType _idType;
   late TextEditingController _docNumberController;
@@ -194,128 +191,31 @@ class _VolunteerIdentityVerificationScreenState
     );
   }
 
-  Future<void> _showDocumentSourcePicker(VolunteerDocumentSide side) async {
+  Future<void> _handleCaptureDocumentPhoto(VolunteerDocumentSide side) async {
     if (_isSubmitting) return;
-    final currentImage =
-        side == VolunteerDocumentSide.front ? _frontDocument : _backDocument;
-
-    final selectedSource = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        final l10n = _l10n;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.chooseDocumentSourceTitle,
-                  style: l10n.applyStyle(
-                    const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: VolunteerRegPalette.navy,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ListTile(
-                  key: const Key('volunteer_doc_source_camera'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.photo_camera_outlined,
-                    color: VolunteerRegPalette.accentTeal,
-                  ),
-                  title: Text(
-                    l10n.takePhotoWithCameraOption,
-                    style: l10n.applyStyle(
-                      const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: VolunteerRegPalette.navy,
-                      ),
-                    ),
-                  ),
-                  onTap: () => Navigator.of(sheetContext).pop('camera'),
-                ),
-                ListTile(
-                  key: const Key('volunteer_doc_source_gallery'),
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.photo_library_outlined,
-                    color: VolunteerRegPalette.accentTeal,
-                  ),
-                  title: Text(
-                    l10n.chooseFromGalleryOption,
-                    style: l10n.applyStyle(
-                      const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w600,
-                        color: VolunteerRegPalette.navy,
-                      ),
-                    ),
-                  ),
-                  onTap: () => Navigator.of(sheetContext).pop('gallery'),
-                ),
-                if (currentImage != null)
-                  ListTile(
-                    key: const Key('volunteer_doc_source_remove'),
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Icons.delete_outline_rounded,
-                      color: VolunteerRegPalette.requiredRed,
-                    ),
-                    title: Text(
-                      l10n.removeImageOption,
-                      style: l10n.applyStyle(
-                        const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w600,
-                          color: VolunteerRegPalette.requiredRed,
-                        ),
-                      ),
-                    ),
-                    onTap: () => Navigator.of(sheetContext).pop('remove'),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-
-    if (!mounted || selectedSource == null) return;
-
-    if (selectedSource == 'remove') {
-      setState(() {
-        if (side == VolunteerDocumentSide.front) {
-          _frontDocument = null;
-        } else {
-          _backDocument = null;
-        }
-      });
-      _notifyDraftChanged();
-      return;
-    }
-
-    final imageSource = selectedSource == 'camera'
-        ? ImageSource.camera
-        : ImageSource.gallery;
+    final title = side == VolunteerDocumentSide.front
+        ? _l10n.frontDocumentTitle(_idType)
+        : _l10n.backDocumentTitle(_idType);
+    final fileNamePrefix = side == VolunteerDocumentSide.front
+        ? '${_idType.name}_front'
+        : '${_idType.name}_back';
 
     try {
-      final picked = widget.onPickDocumentImage != null
-          ? await widget.onPickDocumentImage!(side, imageSource)
-          : await _defaultPickDocumentImage(imageSource);
+      final captured = widget.onPickDocumentImage != null
+          ? await widget.onPickDocumentImage!(side)
+          : await Navigator.of(context).push<VolunteerPickedImage>(
+              MaterialPageRoute<VolunteerPickedImage>(
+                builder: (_) => VolunteerFaceCameraScreen.document(
+                  l10n: _l10n,
+                  title: title,
+                  fileNamePrefix: fileNamePrefix,
+                ),
+              ),
+            );
 
-      if (!mounted || picked == null) return;
+      if (!mounted || captured == null) return;
 
-      final validationError = validateVolunteerPickedImage(picked);
+      final validationError = validateVolunteerPickedImage(captured);
       if (validationError != VolunteerDocumentValidationError.none) {
         final msg = switch (validationError) {
           VolunteerDocumentValidationError.unsupportedFormat =>
@@ -323,7 +223,7 @@ class _VolunteerIdentityVerificationScreenState
           VolunteerDocumentValidationError.fileTooLarge =>
             _l10n.imageTooLargeError,
           VolunteerDocumentValidationError.emptyOrMissing =>
-            _l10n.imagePickerUnavailableError,
+            _l10n.cameraCaptureFailedError,
           VolunteerDocumentValidationError.none => '',
         };
         _showSnackBar(msg, isError: true);
@@ -333,39 +233,17 @@ class _VolunteerIdentityVerificationScreenState
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       setState(() {
         if (side == VolunteerDocumentSide.front) {
-          _frontDocument = picked;
+          _frontDocument = captured;
         } else {
-          _backDocument = picked;
+          _backDocument = captured;
         }
       });
       _notifyDraftChanged();
     } on PlatformException {
-      _showSnackBar(_l10n.imagePickerUnavailableError, isError: true);
-    } on MissingPluginException {
-      _showSnackBar(_l10n.imagePickerUnavailableError, isError: true);
+      _showSnackBar(_l10n.cameraDocumentPermissionDeniedError, isError: true);
     } catch (_) {
-      _showSnackBar(_l10n.imagePickerUnavailableError, isError: true);
+      _showSnackBar(_l10n.cameraCaptureFailedError, isError: true);
     }
-  }
-
-  Future<VolunteerPickedImage?> _defaultPickDocumentImage(
-    ImageSource source,
-  ) async {
-    final xFile = await _imagePicker.pickImage(
-      source: source,
-      maxWidth: 2048,
-      maxHeight: 2048,
-      imageQuality: 85,
-    );
-    if (xFile == null) return null;
-    final bytes = await xFile.readAsBytes();
-    final fileName =
-        xFile.name.isNotEmpty ? xFile.name : 'document_${DateTime.now().millisecondsSinceEpoch}.jpg';
-    return VolunteerPickedImage(
-      bytes: bytes,
-      fileName: fileName,
-      mimeType: xFile.mimeType ?? 'image/jpeg',
-    );
   }
 
   Future<void> _handleCaptureFacePhoto() async {
@@ -581,7 +459,7 @@ class _VolunteerIdentityVerificationScreenState
                             l10n: l10n,
                             title: l10n.frontDocumentTitle(_idType),
                             image: _frontDocument,
-                            onTap: () => _showDocumentSourcePicker(
+                            onTap: () => _handleCaptureDocumentPhoto(
                               VolunteerDocumentSide.front,
                             ),
                           ),
@@ -593,7 +471,7 @@ class _VolunteerIdentityVerificationScreenState
                             l10n: l10n,
                             title: l10n.backDocumentTitle(_idType),
                             image: _backDocument,
-                            onTap: () => _showDocumentSourcePicker(
+                            onTap: () => _handleCaptureDocumentPhoto(
                               VolunteerDocumentSide.back,
                             ),
                           ),
@@ -678,6 +556,7 @@ class _VolunteerIdentityVerificationScreenState
                   onLeadingPressed: _handleBack,
                   leadingTooltip: l10n.backTooltip,
                   padding: const EdgeInsets.fromLTRB(12, 8, 16, 10),
+                  showLanguageSelector: false,
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
