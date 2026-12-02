@@ -1,0 +1,415 @@
+import 'dart:typed_data';
+
+/// Models supporting RescueLink LK Volunteer Registration (VOL-01..VOL-06).
+class VolunteerAccountSummary {
+  final String fullName;
+  final String phoneNumber;
+  final String email;
+  final bool isEmailVerified;
+
+  const VolunteerAccountSummary({
+    required this.fullName,
+    required this.phoneNumber,
+    required this.email,
+    this.isEmailVerified = false,
+  });
+
+  /// Derives up to two uppercase initials from [fullName].
+  String get initials {
+    final parts = fullName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return '?';
+    if (parts.length == 1) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
+  }
+
+  /// Returns a privacy-masked email string such as `ku•••@gmail.com`.
+  String get maskedEmail {
+    final trimmed = email.trim();
+    if (trimmed.isEmpty) return 'Not added';
+    final atIndex = trimmed.indexOf('@');
+    if (atIndex <= 0 || atIndex == trimmed.length - 1) {
+      return trimmed;
+    }
+    final local = trimmed.substring(0, atIndex);
+    final domain = trimmed.substring(atIndex);
+    if (local.contains('•')) {
+      return trimmed;
+    }
+    final visibleCount = local.length >= 2 ? 2 : 1;
+    final prefix = local.substring(0, visibleCount);
+    return '$prefix•••$domain';
+  }
+
+  VolunteerAccountSummary copyWith({
+    String? fullName,
+    String? phoneNumber,
+    String? email,
+    bool? isEmailVerified,
+  }) {
+    return VolunteerAccountSummary(
+      fullName: fullName ?? this.fullName,
+      phoneNumber: phoneNumber ?? this.phoneNumber,
+      email: email ?? this.email,
+      isEmailVerified: isEmailVerified ?? this.isEmailVerified,
+    );
+  }
+}
+
+/// Validated emergency contact entry captured in VOL-01 / VOL-03 for Step 2/3 handoff.
+class VolunteerEmergencyContactData {
+  final String name;
+  final String relationship;
+  final String? customRelationship;
+  final String phoneNumber;
+
+  const VolunteerEmergencyContactData({
+    required this.name,
+    required this.relationship,
+    this.customRelationship,
+    required this.phoneNumber,
+  });
+
+  String get effectiveRelationship =>
+      relationship == 'Other' && (customRelationship?.trim().isNotEmpty ?? false)
+          ? customRelationship!.trim()
+          : relationship;
+}
+
+/// Validated VOL-01 / VOL-03 Personal Details payload preserved for the next registration step.
+class VolunteerPersonalDetailsData {
+  final VolunteerAccountSummary account;
+  final String district;
+  final String dsDivision;
+  final String currentAddress;
+  final List<VolunteerEmergencyContactData> emergencyContacts;
+  final String languageCode;
+
+  const VolunteerPersonalDetailsData({
+    required this.account,
+    required this.district,
+    required this.dsDivision,
+    required this.currentAddress,
+    required this.emergencyContacts,
+    required this.languageCode,
+  });
+
+  /// Normalizes Sri Lankan mobile numbers consistently with ARAN auth flows (`+947XXXXXXXX`).
+  static String normalizeSriLankanPhone(String raw) {
+    var cleaned = raw.replaceAll(RegExp(r'[\s\-]'), '').trim();
+    if (cleaned.startsWith('+94')) {
+      cleaned = cleaned.substring(3);
+    } else if (cleaned.startsWith('0094')) {
+      cleaned = cleaned.substring(4);
+    } else if (cleaned.startsWith('94')) {
+      cleaned = cleaned.substring(2);
+    } else if (cleaned.startsWith('0')) {
+      cleaned = cleaned.substring(1);
+    }
+    return '+94$cleaned';
+  }
+}
+
+/// Canonical Skills & Availability option keys for VOL-04 (language-independent).
+const List<String> kVolunteerSkillKeys = [
+  'First aid / Medical',
+  'Swimming / Water rescue',
+  'Driving',
+  'Logistics & packing',
+  'Other',
+];
+
+const List<String> kVolunteerAvailabilityKeys = [
+  'Weekdays',
+  'Weekends',
+  'Anytime',
+  'Nights only',
+];
+
+const List<String> kVolunteerTravelDistanceKeys = [
+  'Up to 5 km',
+  'Up to 25 km',
+  'Whole district',
+  'Anywhere',
+];
+
+/// Data model capturing VOL-04 Skills & Availability selections for Step 3 handoff
+/// and preservation when navigating back to Step 1.
+class VolunteerSkillsAvailabilityData {
+  final Set<String> selectedSkills;
+  final String? vehicleAvailable;
+  final String? otherSkillDetail;
+  final String? availability;
+  final String? travelDistance;
+
+  const VolunteerSkillsAvailabilityData({
+    required this.selectedSkills,
+    this.vehicleAvailable,
+    this.otherSkillDetail,
+    this.availability,
+    this.travelDistance,
+  });
+
+  VolunteerSkillsAvailabilityData copyWith({
+    Set<String>? selectedSkills,
+    String? vehicleAvailable,
+    String? otherSkillDetail,
+    String? availability,
+    String? travelDistance,
+  }) {
+    return VolunteerSkillsAvailabilityData(
+      selectedSkills: selectedSkills ?? this.selectedSkills,
+      vehicleAvailable: vehicleAvailable ?? this.vehicleAvailable,
+      otherSkillDetail: otherSkillDetail ?? this.otherSkillDetail,
+      availability: availability ?? this.availability,
+      travelDistance: travelDistance ?? this.travelDistance,
+    );
+  }
+}
+
+/// Supported identity document types in VOL-05.
+enum VolunteerIdType {
+  nic,
+  passport,
+  drivingLicence,
+}
+
+/// Sides of an identity document captured locally in VOL-05.
+enum VolunteerDocumentSide {
+  front,
+  back,
+}
+
+/// Maximum accepted image file size (5 MB) for local document/face uploads.
+const int kVolunteerDocumentMaxBytes = 5 * 1024 * 1024;
+
+/// Allowed image file extensions for Volunteer identity verification.
+const Set<String> kVolunteerAllowedImageExtensions = {
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+};
+
+/// Allowed MIME types for Volunteer identity verification images.
+const Set<String> kVolunteerAllowedImageMimeTypes = {
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+};
+
+/// Validation outcomes for locally picked document or camera images.
+enum VolunteerDocumentValidationError {
+  none,
+  emptyOrMissing,
+  unsupportedFormat,
+  fileTooLarge,
+}
+
+/// Lightweight in-memory image payload picked or captured on VOL-05.
+/// Never logged or persisted to insecure local storage.
+class VolunteerPickedImage {
+  final Uint8List bytes;
+  final String fileName;
+  final String mimeType;
+  final bool isSimulated;
+
+  const VolunteerPickedImage({
+    required this.bytes,
+    required this.fileName,
+    this.mimeType = 'image/jpeg',
+    this.isSimulated = false,
+  });
+
+  int get sizeBytes => bytes.length;
+}
+
+/// Validates a picked image file for non-empty bytes, supported image format,
+/// and 5 MB maximum size.
+VolunteerDocumentValidationError validateVolunteerPickedImage(
+  VolunteerPickedImage? image,
+) {
+  if (image == null || image.bytes.isEmpty) {
+    return VolunteerDocumentValidationError.emptyOrMissing;
+  }
+  if (image.sizeBytes > kVolunteerDocumentMaxBytes) {
+    return VolunteerDocumentValidationError.fileTooLarge;
+  }
+
+  final normalizedName = image.fileName.trim().toLowerCase();
+  final dotIndex = normalizedName.lastIndexOf('.');
+  final extension = dotIndex >= 0 && dotIndex < normalizedName.length - 1
+      ? normalizedName.substring(dotIndex + 1)
+      : '';
+  final normalizedMime = image.mimeType.trim().toLowerCase();
+
+  final hasValidExtension =
+      extension.isNotEmpty && kVolunteerAllowedImageExtensions.contains(extension);
+  final hasValidMime =
+      normalizedMime.isNotEmpty && kVolunteerAllowedImageMimeTypes.contains(normalizedMime);
+
+  if (!hasValidExtension && !hasValidMime) {
+    return VolunteerDocumentValidationError.unsupportedFormat;
+  }
+  if (extension.isNotEmpty && !kVolunteerAllowedImageExtensions.contains(extension)) {
+    return VolunteerDocumentValidationError.unsupportedFormat;
+  }
+  return VolunteerDocumentValidationError.none;
+}
+
+/// Normalizes a Sri Lankan NIC string by trimming whitespace and uppercasing
+/// a trailing `v` or `x`. Leading zeros are strictly preserved.
+String normalizeSriLankanNic(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  final upper = trimmed.toUpperCase();
+  return upper;
+}
+
+/// Validates Sri Lankan NIC formats:
+/// - Old format: 9 digits followed by V or X (case-insensitive)
+/// - New format: 12 digits
+bool isValidSriLankanNic(String raw) {
+  final normalized = normalizeSriLankanNic(raw);
+  return RegExp(r'^(\d{9}[VX]|\d{12})$').hasMatch(normalized);
+}
+
+/// Validates the document number according to [idType].
+/// Applies strict Sri Lankan NIC validation for [VolunteerIdType.nic], and
+/// avoids inventing unverified country regexes for Passport or Driving Licence.
+bool isValidVolunteerDocumentNumber(VolunteerIdType idType, String raw) {
+  switch (idType) {
+    case VolunteerIdType.nic:
+      return isValidSriLankanNic(raw);
+    case VolunteerIdType.passport:
+    case VolunteerIdType.drivingLicence:
+      return raw.trim().isNotEmpty;
+  }
+}
+
+/// In-memory data model capturing VOL-05 Identity Verification form state.
+/// Cleared/held in memory only across Steps 1-3 Back navigation and submission.
+class VolunteerIdentityVerificationData {
+  final VolunteerIdType idType;
+  final String documentNumber;
+  final VolunteerPickedImage? frontDocument;
+  final VolunteerPickedImage? backDocument;
+  final VolunteerPickedImage? facePhoto;
+  final bool isConfirmed;
+
+  const VolunteerIdentityVerificationData({
+    this.idType = VolunteerIdType.nic,
+    this.documentNumber = '',
+    this.frontDocument,
+    this.backDocument,
+    this.facePhoto,
+    this.isConfirmed = false,
+  });
+
+  bool get hasFrontDocument => frontDocument != null;
+  bool get hasBackDocument => backDocument != null;
+  bool get hasFacePhoto => facePhoto != null;
+
+  String get normalizedDocumentNumber => idType == VolunteerIdType.nic
+      ? normalizeSriLankanNic(documentNumber)
+      : documentNumber.trim();
+
+  bool get isDocumentNumberValid =>
+      isValidVolunteerDocumentNumber(idType, documentNumber);
+
+  bool get isComplete =>
+      isDocumentNumberValid &&
+      hasFrontDocument &&
+      hasBackDocument &&
+      hasFacePhoto &&
+      isConfirmed;
+
+  VolunteerIdentityVerificationData copyWith({
+    VolunteerIdType? idType,
+    String? documentNumber,
+    VolunteerPickedImage? frontDocument,
+    bool clearFrontDocument = false,
+    VolunteerPickedImage? backDocument,
+    bool clearBackDocument = false,
+    VolunteerPickedImage? facePhoto,
+    bool clearFacePhoto = false,
+    bool? isConfirmed,
+  }) {
+    return VolunteerIdentityVerificationData(
+      idType: idType ?? this.idType,
+      documentNumber: documentNumber ?? this.documentNumber,
+      frontDocument:
+          clearFrontDocument ? null : (frontDocument ?? this.frontDocument),
+      backDocument:
+          clearBackDocument ? null : (backDocument ?? this.backDocument),
+      facePhoto: clearFacePhoto ? null : (facePhoto ?? this.facePhoto),
+      isConfirmed: isConfirmed ?? this.isConfirmed,
+    );
+  }
+}
+
+/// Lifecycle state of a volunteer application.
+enum VolunteerApplicationStatus {
+  none,
+  pendingAdminReview,
+  withdrawn,
+}
+
+/// Non-sensitive summary record shown on VOL-06 Application Submitted.
+/// Deliberately excludes NIC/document numbers, uploaded images, face photo,
+/// and emergency contact phone numbers.
+class VolunteerApplicationRecord {
+  final String applicationId;
+  final String applicantName;
+  final String district;
+  final String dsDivision;
+  final List<String> selectedSkills;
+  final String? availability;
+  final String? travelDistance;
+  final VolunteerIdType idType;
+  final DateTime submittedAt;
+  final VolunteerApplicationStatus status;
+  final bool isSimulatedPreview;
+
+  const VolunteerApplicationRecord({
+    required this.applicationId,
+    required this.applicantName,
+    required this.district,
+    required this.dsDivision,
+    required this.selectedSkills,
+    this.availability,
+    this.travelDistance,
+    required this.idType,
+    required this.submittedAt,
+    this.status = VolunteerApplicationStatus.pendingAdminReview,
+    this.isSimulatedPreview = false,
+  });
+
+  /// Pending or withdrawn applications NEVER grant Volunteer Dashboard access.
+  bool get canAccessVolunteerDashboard => false;
+
+  VolunteerApplicationRecord copyWith({
+    VolunteerApplicationStatus? status,
+  }) {
+    return VolunteerApplicationRecord(
+      applicationId: applicationId,
+      applicantName: applicantName,
+      district: district,
+      dsDivision: dsDivision,
+      selectedSkills: selectedSkills,
+      availability: availability,
+      travelDistance: travelDistance,
+      idType: idType,
+      submittedAt: submittedAt,
+      status: status ?? this.status,
+      isSimulatedPreview: isSimulatedPreview,
+    );
+  }
+}
