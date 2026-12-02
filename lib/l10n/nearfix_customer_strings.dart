@@ -429,6 +429,7 @@ const _customerTamil = <String, String>{
   "Service has not started yet.": "சேவை இன்னும் தொடங்கவில்லை.",
   "Unpaid": "செலுத்தப்படவில்லை",
   "Paid": "செலுத்தப்பட்டது",
+  "Approved Quoted Amount": "அங்கீகரிக்கப்பட்ட விலைமதிப்பீட்டுத் தொகை",
   "Quoted Amount": "மேற்கோள் தொகை",
   "Final Amount": "இறுதித் தொகை",
   "Paid Amount": "செலுத்திய தொகை",
