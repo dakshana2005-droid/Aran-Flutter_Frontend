@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
 import 'package:aran/modules/aran/authentication/screens/create_account_screen.dart';
+import 'package:aran/modules/aran/authentication/screens/account_success_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/registration_otp_screen.dart';
+import 'package:aran/modules/aran/authentication/screens/verification_pending_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 
 void main() {
@@ -56,7 +59,7 @@ void main() {
           findsNothing,
         );
 
-        // 3. 3-step progress indicator
+        // 3. 2-step progress indicator (Details -> Verify)
         // Details completed: has check icon and green text
         expect(find.byIcon(Icons.check_rounded), findsOneWidget);
         expect(find.text('Details'), findsOneWidget);
@@ -69,12 +72,9 @@ void main() {
         final verifyText = tester.widget<Text>(find.text('Verify'));
         expect(verifyText.style?.color, equals(AppColors.actionBlue));
 
-        // Role pending: has '3' and secondary text color
-        expect(find.text('Role'), findsOneWidget);
-        expect(find.text('3'), findsOneWidget);
-        final roleText = tester.widget<Text>(find.text('Role'));
-        expect(roleText.style?.color, equals(AppColors.secondaryText));
-        expect(verifyText.style?.color, equals(AppColors.actionBlue));
+        // Role step is removed (was step 3, now integrated in CreateAccountScreen)
+        expect(find.text('Role'), findsNothing);
+        expect(find.text('3'), findsNothing);
 
         // 4. Verification header and formatted phone number
         expect(find.text('Enter Verification Code'), findsOneWidget);
@@ -351,6 +351,10 @@ void main() {
           '771234567',
         );
         await tester.enterText(
+          find.byKey(const Key('create_account_email_field')),
+          'saman@example.com',
+        );
+        await tester.enterText(
           find.byKey(const Key('create_account_password_field')),
           'Password123!',
         );
@@ -396,6 +400,120 @@ void main() {
           find.byKey(const Key('create_account_phone_field')),
         );
         expect(phoneField.controller?.text, contains('771234567'));
+      },
+    );
+
+    testWidgets(
+      'navigates Customer to AccountSuccessScreen after OTP verification',
+      (tester) async {
+        final customerDraft = RegistrationDraft(
+          fullName: 'Customer Kamal',
+          phoneNumber: '+94771234567',
+          email: 'kamal@example.com',
+          password: 'Password123!',
+          agreedToTerms: true,
+          selectedRole: 'customer',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp.router(
+            routerConfig: GoRouter(
+              initialLocation: AppRoutes.registrationOtp,
+              routes: [
+                GoRoute(
+                  path: AppRoutes.registrationOtp,
+                  builder: (context, state) =>
+                      RegistrationOtpScreen(draft: customerDraft),
+                ),
+                GoRoute(
+                  path: AppRoutes.accountSuccess,
+                  builder: (context, state) => const AccountSuccessScreen(),
+                ),
+                GoRoute(
+                  path: AppRoutes.verificationPending,
+                  builder: (context, state) =>
+                      const VerificationPendingScreen(),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Enter complete OTP
+        await tester.enterText(
+          find.byKey(const Key('registration_otp_cell_0')),
+          '123456',
+        );
+        await tester.pump();
+
+        final verifyButton =
+            find.byKey(const Key('registration_otp_verify_button'));
+        await tester.ensureVisible(verifyButton);
+        await tester.tap(verifyButton);
+        await tester.pumpAndSettle();
+
+        // Customer navigates to AccountSuccessScreen
+        expect(find.byType(AccountSuccessScreen), findsOneWidget);
+        expect(find.byType(VerificationPendingScreen), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'navigates Service Provider to VerificationPendingScreen after OTP verification',
+      (tester) async {
+        final providerDraft = RegistrationDraft(
+          fullName: 'Provider Nimal',
+          phoneNumber: '+94771234567',
+          email: 'nimal@example.com',
+          password: 'Password123!',
+          agreedToTerms: true,
+          selectedRole: 'service_provider',
+          selectedServices: const {'electrical'},
+          serviceArea: 'Colombo',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp.router(
+            routerConfig: GoRouter(
+              initialLocation: AppRoutes.registrationOtp,
+              routes: [
+                GoRoute(
+                  path: AppRoutes.registrationOtp,
+                  builder: (context, state) =>
+                      RegistrationOtpScreen(draft: providerDraft),
+                ),
+                GoRoute(
+                  path: AppRoutes.accountSuccess,
+                  builder: (context, state) => const AccountSuccessScreen(),
+                ),
+                GoRoute(
+                  path: AppRoutes.verificationPending,
+                  builder: (context, state) =>
+                      const VerificationPendingScreen(),
+                ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Enter complete OTP
+        await tester.enterText(
+          find.byKey(const Key('registration_otp_cell_0')),
+          '123456',
+        );
+        await tester.pump();
+
+        final verifyButton =
+            find.byKey(const Key('registration_otp_verify_button'));
+        await tester.ensureVisible(verifyButton);
+        await tester.tap(verifyButton);
+        await tester.pumpAndSettle();
+
+        // Service Provider navigates to VerificationPendingScreen, NOT AccountSuccessScreen
+        expect(find.byType(VerificationPendingScreen), findsOneWidget);
+        expect(find.byType(AccountSuccessScreen), findsNothing);
       },
     );
 

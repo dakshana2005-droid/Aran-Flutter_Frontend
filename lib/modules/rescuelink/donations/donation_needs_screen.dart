@@ -105,7 +105,6 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   static const _teal = Color(0xFF007C80);
   static const _emeraldTeal = Color(0xFF009B89);
   static const _paleAqua = Color(0xFFD9F5FA);
-  static const _secondary = Color(0xFF4A5568);
 
   // 7 cards matching Reference Image 2 in exact order
   static const List<_Need> _needs = [
@@ -928,9 +927,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
           color: selected ? const Color(0xFFE6F7F8) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected
-                ? const Color(0xFF008C8C)
-                : const Color(0xFFB2E8E8),
+            color: selected ? const Color(0xFF008C8C) : const Color(0xFFB2E8E8),
             width: selected ? 1.5 : 1.0,
           ),
           boxShadow: [
@@ -1049,9 +1046,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: selected
-                          ? const Color(0xFF008C8C)
-                          : Colors.white,
+                      color: selected ? const Color(0xFF008C8C) : Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(
                         color: selected
@@ -1897,8 +1892,8 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
     final profile = DonorProfileData.current;
     final authorizedProfilePhone =
         profile.isAuthenticated && profile.contactPhone.trim().isNotEmpty
-            ? profile.contactPhone.trim()
-            : '';
+        ? profile.contactPhone.trim()
+        : '';
 
     final rng = Random();
     final refNumber = 1000 + rng.nextInt(9000);
@@ -3439,10 +3434,7 @@ class _DonationConfirmationScreenState
                     SizedBox(height: 2),
                     Text(
                       'Find relief centres and view their location on the map.',
-                      style: TextStyle(
-                        color: _secondary,
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: _secondary, fontSize: 12),
                     ),
                   ],
                 ),
@@ -3578,9 +3570,7 @@ class _DonationConfirmationScreenState
               child: Stack(
                 children: [
                   Positioned.fill(
-                    child: CustomPaint(
-                      painter: _ReliefCentreDemoMapPainter(),
-                    ),
+                    child: CustomPaint(painter: _ReliefCentreDemoMapPainter()),
                   ),
                   Positioned(
                     left: 10,
@@ -3598,11 +3588,7 @@ class _DonationConfirmationScreenState
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.map_outlined,
-                            size: 12,
-                            color: _teal,
-                          ),
+                          Icon(Icons.map_outlined, size: 12, color: _teal),
                           SizedBox(width: 4),
                           Text(
                             'Demo Map',
@@ -3630,10 +3616,7 @@ class _DonationConfirmationScreenState
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: const Color(0xFFD4E5E9)),
                         boxShadow: const [
-                          BoxShadow(
-                            color: Colors.black12,
-                            blurRadius: 4,
-                          ),
+                          BoxShadow(color: Colors.black12, blurRadius: 4),
                         ],
                       ),
                       child: Row(
@@ -3669,7 +3652,9 @@ class _DonationConfirmationScreenState
           OutlinedButton.icon(
             onPressed: null,
             icon: const Icon(Icons.directions_rounded, size: 18),
-            label: const Text('Get directions (Disabled for Unverified Centres)'),
+            label: const Text(
+              'Get directions (Disabled for Unverified Centres)',
+            ),
             style: OutlinedButton.styleFrom(
               foregroundColor: _secondary,
               disabledForegroundColor: const Color(0xFF94A3B8),
@@ -4163,7 +4148,11 @@ class _ReliefCentreDemoMapPainter extends CustomPainter {
     final shadowPaint = Paint()
       ..color = const Color(0xFF071B4D).withValues(alpha: 0.2)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    canvas.drawCircle(Offset(markerCenter.dx, markerCenter.dy + 2), 14, shadowPaint);
+    canvas.drawCircle(
+      Offset(markerCenter.dx, markerCenter.dy + 2),
+      14,
+      shadowPaint,
+    );
 
     final markerBgPaint = Paint()
       ..color = const Color(0xFF2ED573)
@@ -6578,7 +6567,6 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
       bottomNavigationBar: RescueLinkDonorBottomNav(
         activeTab: RescueLinkDonorTab.profile,
         area: profile.district,
-        onHomeTap: _openHome,
         onDonationsTap: _openDonations,
         onProfileTap: () {},
       ),
@@ -6786,11 +6774,31 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
   static const _fieldFill = Color(0xFFF7FDFC);
 
   static const List<String> _allDistricts = [
-    'Ampara', 'Anuradhapura', 'Badulla', 'Batticaloa', 'Colombo',
-    'Galle', 'Gampaha', 'Hambantota', 'Jaffna', 'Kalutara',
-    'Kandy', 'Kegalle', 'Kilinochchi', 'Kurunegala', 'Mannar',
-    'Matale', 'Matara', 'Monaragala', 'Mullaitivu', 'Nuwara Eliya',
-    'Polonnaruwa', 'Puttalam', 'Ratnapura', 'Trincomalee', 'Vavuniya',
+    'Ampara',
+    'Anuradhapura',
+    'Badulla',
+    'Batticaloa',
+    'Colombo',
+    'Galle',
+    'Gampaha',
+    'Hambantota',
+    'Jaffna',
+    'Kalutara',
+    'Kandy',
+    'Kegalle',
+    'Kilinochchi',
+    'Kurunegala',
+    'Mannar',
+    'Matale',
+    'Matara',
+    'Monaragala',
+    'Mullaitivu',
+    'Nuwara Eliya',
+    'Polonnaruwa',
+    'Puttalam',
+    'Ratnapura',
+    'Trincomalee',
+    'Vavuniya',
   ];
 
   @override
@@ -6802,9 +6810,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
     _phoneController = TextEditingController(
       text: DonorProfileData.maskPhone(profile.contactPhone),
     );
-    _addressController = TextEditingController(
-      text: profile.personalAddress,
-    );
+    _addressController = TextEditingController(text: profile.personalAddress);
     _selectedDistrict = _allDistricts.contains(profile.district)
         ? profile.district
         : 'Jaffna';
@@ -7134,13 +7140,15 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                               ),
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide:
-                                    const BorderSide(color: _fieldBorder),
+                                borderSide: const BorderSide(
+                                  color: _fieldBorder,
+                                ),
                               ),
                               enabledBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
-                                borderSide:
-                                    const BorderSide(color: _fieldBorder),
+                                borderSide: const BorderSide(
+                                  color: _fieldBorder,
+                                ),
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(10),
@@ -7216,11 +7224,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
             ),
           ],
         ),
-        child: const Icon(
-          Icons.arrow_back_rounded,
-          color: _navy,
-          size: 22,
-        ),
+        child: const Icon(Icons.arrow_back_rounded, color: _navy, size: 22),
       ),
     );
   }

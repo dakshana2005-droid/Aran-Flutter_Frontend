@@ -36,13 +36,13 @@ void main() {
 
   group('PrepareQuoteScreen - Transport Fee Integration Tests', () {
     testWidgets(
-        'Distance-based provider (base 250, rate 60/km) with 2.3 km customer distance populates LKR 388',
+        'Distance-based provider (rate 60/km) with 2.3 km customer distance populates LKR 138 (excludes base fee)',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(400, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
 
-      // Setup ravi_ac_01 settings: distanceBased, base 250, rate 60
+      // Setup ravi_ac_01 settings: distanceBased, rate 60
       TransportFeeRepository.instance.saveSettings(const TransportFeeSettings(
         providerId: 'ravi_ac_01',
         feeType: TransportFeeType.distanceBased,
@@ -69,19 +69,19 @@ void main() {
       await tester.tap(find.text('Add Item'));
       await tester.pumpAndSettle();
 
-      // Travel tile should display calculated amount: 250 + (2.3 * 60) = LKR 388
+      // Travel tile should display calculated amount: 2.3 * 60 = LKR 138
       expect(find.text('Travel'), findsOneWidget);
-      expect(find.textContaining('388'), findsOneWidget);
+      expect(find.textContaining('138'), findsOneWidget);
       expect(find.textContaining('2.3 km'), findsOneWidget);
 
       // Tap Travel to add item
       await tester.tap(find.text('Travel'));
       await tester.pumpAndSettle();
 
-      // Travel item added with 388, Total updates to LKR 3,388
+      // Travel item added with 138, Total updates to LKR 3,138
       expect(find.text('Travel'), findsOneWidget);
-      expect(find.text('388'), findsOneWidget);
-      expect(find.text('LKR 3,388'), findsOneWidget);
+      expect(find.text('138'), findsOneWidget);
+      expect(find.text('LKR 3,138'), findsOneWidget);
     });
 
     testWidgets(
@@ -416,8 +416,8 @@ void main() {
       await tester.tap(find.text('Add Item'));
       await tester.pumpAndSettle();
 
-      // ravi_ac_01 has base 250 + 2.3 * 60 = 388
-      expect(find.text('Distance & transport (2.3 km) • LKR 388'), findsOneWidget);
+      // ravi_ac_01 has 2.3 * 60 = 138 (excludes base fee)
+      expect(find.text('Distance & transport (2.3 km) • LKR 138'), findsOneWidget);
     });
 
     testWidgets(
@@ -620,8 +620,8 @@ void main() {
       await tester.tap(find.text('Travel'));
       await tester.pumpAndSettle();
 
-      // Initial Travel is 388, Total 3,388
-      expect(find.text('LKR 3,388'), findsOneWidget);
+      // Initial Travel is 138, Total 3,138
+      expect(find.text('LKR 3,138'), findsOneWidget);
 
       // Manually edit the Travel item amount to 500
       final travelInputFinder =

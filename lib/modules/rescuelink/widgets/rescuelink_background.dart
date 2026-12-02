@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// Permanent background wrapper for all RescueLink LK screens.
@@ -25,7 +26,8 @@ class RescueLinkBackground extends StatelessWidget {
   final bool removeTopIllustration;
   final bool hideBackgroundAsset;
 
-  static const String asset = 'assets/images/rescuelink/rescuelink_screen_bg.png';
+  static const String asset =
+      'assets/images/rescuelink/rescuelink_screen_bg.png';
   static const double originalWidth = 477.0;
   static const double originalHeight = 1024.0;
   static const double aspectRatio = originalWidth / originalHeight; // ~0.46582
@@ -121,10 +123,7 @@ class RescueLinkBackground extends StatelessWidget {
 /// Features very light cyan / sky-blue edges and a soft off-white centre
 /// without scenic illustrations or decorative waves.
 class RescueLinkSecondaryBackground extends StatelessWidget {
-  const RescueLinkSecondaryBackground({
-    super.key,
-    required this.child,
-  });
+  const RescueLinkSecondaryBackground({super.key, required this.child});
 
   final Widget child;
 
@@ -137,11 +136,7 @@ class RescueLinkSecondaryBackground extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFD6F0FC),
-            Color(0xFFEAF8FE),
-            Color(0xFFD9F2FC),
-          ],
+          colors: [Color(0xFFD6F0FC), Color(0xFFEAF8FE), Color(0xFFD9F2FC)],
           stops: [0.0, 0.5, 1.0],
         ),
       ),
@@ -169,7 +164,8 @@ class RescueLinkSecondaryBackground extends StatelessWidget {
 class RescueLinkHeaderLogo extends StatelessWidget {
   const RescueLinkHeaderLogo({super.key});
 
-  static const String logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
+  static const String logoAsset =
+      'assets/images/rescuelink/rescuelink_logo.png';
   static const Color _navy = Color(0xFF081344);
   static const Color _teal = Color(0xFF007C80);
 
@@ -195,28 +191,27 @@ class RescueLinkHeaderLogo extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'RescueLink ',
-                    style: TextStyle(
-                      color: _navy,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.4,
-                    ),
+              Text.rich(
+                TextSpan(
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.4,
                   ),
-                  Text(
-                    'LK',
-                    style: TextStyle(
-                      color: _teal,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: -0.4,
+                  children: [
+                    TextSpan(
+                      text: 'RescueLink ',
+                      style: TextStyle(color: _navy),
                     ),
-                  ),
-                ],
+                    TextSpan(
+                      text: 'LK',
+                      style: TextStyle(color: _teal),
+                    ),
+                  ],
+                ),
+                semanticsLabel: 'RescueLink LK',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
               Text(
                 'Relief • Donate • Support',

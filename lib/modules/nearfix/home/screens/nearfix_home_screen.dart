@@ -1,3 +1,4 @@
+import '../../feedback/repositories/service_concern_repository.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -371,8 +372,6 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
             builder: (_) => const CustomerLanguageSettingsScreen(),
           ),
         );
-      case CustomerDrawerAction.paymentHistory:
-        _showDrawerComingSoon('Payment History');
       case CustomerDrawerAction.settings:
         openCustomerPage<void>(
           context,
@@ -457,6 +456,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
         await const CustomerSavedAddressRepository().clearPreview();
         await const CustomerNotificationPreferences().clearPreview();
         CustomerChatRepository.instance.endSession();
+        ServiceConcernRepository.clear();
       } catch (_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(

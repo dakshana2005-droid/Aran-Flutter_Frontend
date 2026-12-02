@@ -1,4 +1,6 @@
+import 'package:aran/modules/nearfix/bookings/repositories/customer_booking_workflow.dart';
 import 'package:flutter/material.dart';
+import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:aran/app/theme/app_theme.dart';
@@ -8,6 +10,7 @@ import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.da
 import 'package:aran/modules/nearfix/bookings/screens/booking_confirmation_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/booking_summary_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/my_bookings_screen.dart';
+import 'package:aran/modules/nearfix/bookings/screens/new_requests_screen.dart';
 import 'package:aran/modules/nearfix/bookings/utils/booking_schedule_utils.dart';
 import 'package:aran/modules/nearfix/bookings/widgets/booking_response_dialogs.dart';
 
@@ -101,7 +104,7 @@ void main() {
     }
   }
 
-  group('24-Hour Booking Request & Provider Acceptance Workflow Tests', () {
+  group('One-Hour Booking Request & Provider Acceptance Workflow Tests', () {
     // -------------------------------------------------------------------------
     // Verification 1 & 2 & 3: Confirm Booking creates pending request, shows Popup 1,
     // and "Track My Booking" navigates to My Bookings Pending tab
@@ -116,7 +119,9 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      final futureDate = DateTime.now().add(const Duration(days: 2));
+      final now = DateTime.now();
+      BookingClock.setCustomTime(now);
+      final futureDate = now.add(const Duration(days: 2));
       await tester.pumpWidget(buildWorkflowTestApp(
         initialLocation: '/nearfix/bookings/confirmation',
         confirmationScheduledDate: futureDate,
@@ -144,8 +149,13 @@ void main() {
       // Req 2: Popup 1 (Request Sent Successfully) displayed
       expect(find.byKey(const ValueKey('request_sent_dialog')), findsOneWidget);
       expect(find.text('Request Sent Successfully!'), findsOneWidget);
+      expect(find.text('01:00:00'), findsOneWidget);
       expect(find.text('Awaiting Provider Acceptance'), findsOneWidget);
       expect(find.byKey(const ValueKey('track_my_booking_button')), findsOneWidget);
+
+      BookingClock.setCustomTime(now.add(const Duration(minutes: 15)));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('00:45:00'), findsOneWidget);
 
       // Req 3: Track My Booking opens My Bookings Pending tab
       await tester.tap(find.byKey(const ValueKey('track_my_booking_button')));
@@ -153,6 +163,7 @@ void main() {
 
       expect(find.byType(MyBookingsScreen), findsOneWidget);
       expect(find.text('My Bookings'), findsOneWidget);
+      expect(find.text('00:45:00'), findsWidgets);
       // Pending tab is selected
       expect(find.text('Pending'), findsWidgets);
     });
@@ -220,69 +231,109 @@ void main() {
         estimatedTotal: 4500,
       );
 
-      // Check remaining time at creation (24h)
-      expect(booking.formatRemainingResponseTime(fixedBase), '24:00:00');
+      // Check remaining time at creation
+      expect(booking.formatRemainingResponseTime(fixedBase), '01:00:00');
 
-      // Advance clock by 1 hour 30 minutes 15 seconds
-      final advancedTime = fixedBase.add(const Duration(hours: 1, minutes: 30, seconds: 15));
-      expect(booking.formatRemainingResponseTime(advancedTime), '22:29:45');
+      // Advance clock by 30 minutes 15 seconds
+      final advancedTime = fixedBase.add(const Duration(minutes: 30, seconds: 15));
+      expect(booking.formatRemainingResponseTime(advancedTime), '00:29:45');
 
-      // Advance clock past 24 hours: must return 00:00:00, never negative
-      final pastTime = fixedBase.add(const Duration(hours: 25));
+      // Advance clock past the response deadline: must return 00:00:00, never negative
+      final pastTime = fixedBase.add(const Duration(hours: 2));
       expect(booking.formatRemainingResponseTime(pastTime), '00:00:00');
       expect(booking.remainingResponseTime(pastTime), Duration.zero);
 
-      // Verify persistence via repository
+      expect(booking.responseTimeProgressFraction(fixedBase), 1);
+      expect(
+        booking.responseTimeProgressFraction(advancedTime),
+        closeTo(1785 / 3600, 0.000001),
+      );
+      expect(booking.responseTimeProgressFraction(pastTime), 0);
+
+      // Reload from persisted storage with the clock already advanced.
+      BookingClock.setCustomTime(advancedTime);
+      BookingRepository.forceReload();
       final reloaded = BookingRepository.getBookingById(booking.id);
       expect(reloaded, isNotNull);
       expect(reloaded!.requestExpiryTimestamp, booking.requestExpiryTimestamp);
-      expect(reloaded.formatRemainingResponseTime(advancedTime), '22:29:45');
+      expect(reloaded.formatRemainingResponseTime(advancedTime), '00:29:45');
     });
 
     // -------------------------------------------------------------------------
-    // Verification 7 & 8: 24h deadline rule vs earlier scheduled service time cap
-    // -------------------------------------------------------------------------
-    test('7: Maximum response duration is 24 hours when scheduled start is >24h away',
-        () {
-      final base = DateTime(2026, 11, 25, 10, 0, 0);
-      final scheduledDate = DateTime(2026, 11, 28); // 3 days away
-      const slot = '10:00 AM – 12:00 PM';
-
-      final expiry = BookingScheduleUtils.calculateExpiryDeadline(
-        base,
-        scheduledDate,
-        slot,
-      );
-
-      // Expiry must be exactly base + 24 hours
-      expect(expiry, base.add(const Duration(hours: 24)));
+    test('All providers and categories get the same response deadline', () async {
+      final base = DateTime(2026, 11, 25, 9, 30);
+      BookingClock.setCustomTime(base);
+      for (final (provider, category, date) in [
+        ('ravi_ac_01', 'AC Repair', DateTime(2026, 11, 25)),
+        ('provider_b', 'Plumbing', DateTime(2026, 11, 28)),
+        ('provider_c', 'Electrical', DateTime(2026, 12, 1)),
+      ]) {
+        final booking = await BookingRepository.createBookingRequest(
+          BookingDraft(
+            providerId: provider,
+            serviceNames: [category],
+            location: 'Colombo',
+            scheduledDate: date,
+            timeSlot: '10:00 AM - 12:00 PM',
+          ),
+          providerName: provider,
+          providerAvatar: '',
+          category: category,
+          estimatedTotal: 1000,
+        );
+        expect(booking.requestExpiryTimestamp!.difference(booking.createdAt)
+            .inSeconds, 3600);
+      }
     });
 
-    test('8: Earlier scheduled service start time shortens response deadline',
-        () {
-      final base = DateTime(2026, 11, 25, 10, 0, 0);
-      // Service scheduled in 6 hours (at 16:00 on same day)
-      final scheduledDate = DateTime(2026, 11, 25);
-      const slot = '04:00 PM – 06:00 PM';
+    test('Legacy pending demo bookings retain their original creation time', () {
+      final created = DateTime(2026, 11, 25, 10);
+      final deadline = created.add(bookingResponseTimeout);
+      final legacyJson = <String, dynamic>{
+        'id': 'legacy',
+        'createdAt': created.toIso8601String(),
+        'status': BookingStatus.pendingConfirmation.name,
+        'requestStatus': BookingRequestStatus.pendingAcceptance.name,
+        'requestExpiryTimestamp':
+            created.add(const Duration(days: 1)).toIso8601String(),
+      };
+      final legacy = BookingModel.fromJson(legacyJson);
+      expect(legacy.createdAt, created);
+      expect(legacy.requestExpiryTimestamp, deadline);
+      final historical = BookingModel.fromJson({
+        ...legacyJson,
+        'isSimulated': false,
+      });
+      expect(historical.requestExpiryTimestamp,
+          created.add(const Duration(days: 1)));
 
-      final expiry = BookingScheduleUtils.calculateExpiryDeadline(
-        base,
-        scheduledDate,
-        slot,
-      );
+      BookingRepository.addBooking(legacy);
+      BookingRepository.addBooking(historical.copyWith(id: 'real'));
+      BookingClock.setCustomTime(deadline.add(const Duration(days: 2)));
+      BookingRepository.forceReload();
+      final expired = BookingRepository.getBookingById(legacy.id)!;
+      expect(expired.requestStatus, BookingRequestStatus.expired);
+      expect(expired.cancellationDateTime, deadline);
+      expect(expired.createdAt, created);
+      expect(BookingRepository.getBookingById('real')!.isAwaitingAcceptance,
+          isTrue);
+    });
 
-      // Service start time is 16:00, which is earlier than 10:00 + 24h
-      final scheduledStart = DateTime(2026, 11, 25, 16, 0, 0);
-      expect(expiry, scheduledStart);
-      expect(expiry.difference(base).inHours, 6);
+    test('Response window copy is available in English and Tamil', () {
+      const english =
+          'Your booking request has been submitted. The provider has up to 1 hour to respond.';
+      expect(NearFixLocalizations(const Locale('en')).customerText(english),
+          english);
+      expect(NearFixLocalizations(const Locale('ta')).customerText(english),
+          'உங்கள் முன்பதிவுக் கோரிக்கை அனுப்பப்பட்டது. சேவை வழங்குநர் பதிலளிக்க அதிகபட்சம் 1 மணிநேரம் வழங்கப்படும்.');
     });
 
     // -------------------------------------------------------------------------
     // Verification 9 & 10 & 11: Provider acceptance displays Popup 2, keeps in Pending as
-    // "Service Scheduled", and does not expire even if 24h pass
+    // "Service Scheduled", and does not expire after the deadline
     // -------------------------------------------------------------------------
     testWidgets(
-        '9, 10, 11: Provider acceptance shows Popup 2, status becomes Service Scheduled in Pending tab, does not expire',
+        '9, 10, 11: Provider acceptance shows Popup 2, moves the booking to Active, does not expire',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -334,20 +385,27 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('view_booking_summary_button')));
       await settleWidget(tester);
 
-      // Req 10: Booking remains in Pending tab with status "Service Scheduled" (NOT active yet!)
+      // Req 10: Provider acceptance moves the booking to Active.
       final updated = BookingRepository.getBookingById(booking.id)!;
       expect(updated.status, BookingStatus.confirmed);
       expect(updated.requestStatus, BookingRequestStatus.accepted);
-      expect(updated.isScheduled, isTrue);
+      expect(updated.isScheduled, isFalse);
+      expect(updated.paymentStatus, booking.paymentStatus);
+      expect(updated.hasActualPayment, isFalse);
+      expect(updated.hasSavedBill, isFalse);
+      expect(updated.billReference, isNull);
+      expect(updated.progressTitle, startsWith('Provider Accepted'));
+      expect(updated.remainingResponseTime(), Duration.zero);
+      expect(updated.responseTimeProgressFraction(), 0);
 
-      // Verify it does NOT appear in Active tab
+      // Verify that it appears only in Active.
       final activeList = BookingRepository.getBookingsForTab(BookingFilterTab.active);
-      expect(activeList.any((b) => b.id == booking.id), isFalse);
+      expect(activeList.any((b) => b.id == booking.id), isTrue);
 
       final pendingList = BookingRepository.getBookingsForTab(BookingFilterTab.pending);
-      expect(pendingList.any((b) => b.id == booking.id), isTrue);
+      expect(pendingList.any((b) => b.id == booking.id), isFalse);
 
-      // Req 11: Advance clock by 3 days (well past 24 hours) and check expiry
+      // Req 11: Advance clock by 3 days (well past the response deadline) and check expiry
       BookingClock.setCustomTime(fixedBase.add(const Duration(days: 3)));
       BookingRepository.checkAndExpireRequests();
 
@@ -454,9 +512,13 @@ void main() {
       ));
       await settleWidget(tester);
 
-      // Trigger expiry simulation
-      final expireSuccess = BookingRepository.simulateRequestExpiry(booking.id);
-      expect(expireSuccess, isTrue);
+      // The visible countdown expires the request at the exact deadline.
+      BookingClock.setCustomTime(fixedBase.add(bookingResponseTimeout));
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        BookingRepository.getBookingById(booking.id)!.cancellationDateTime,
+        booking.requestExpiryTimestamp,
+      );
       await settleWidget(tester);
 
       // Req 13: Popup 4 (Request Expired) is shown
@@ -467,6 +529,12 @@ void main() {
       // Req 14: Expired request cannot be accepted
       final acceptAttempt = BookingRepository.simulateProviderAcceptance(booking.id);
       expect(acceptAttempt, isFalse);
+      expect(
+        () => BookingRepository.confirmRequestBooking(
+          NewRequestsScreen.mockRequests.first.copyWith(id: booking.id),
+        ),
+        throwsStateError,
+      );
 
       // Booking moved to Cancelled tab with status 'Expired'
       final cancelledList = BookingRepository.getBookingsForTab(BookingFilterTab.cancelled);
@@ -497,10 +565,7 @@ void main() {
       expect(booking.isAwaitingAcceptance, isTrue);
 
       // Cancel booking
-      final cancelResult = BookingRepository.cancelBooking(
-        booking.id,
-        reason: 'Customer changed their mind',
-      );
+      final cancelResult = CustomerBookingWorkflow.cancelFree(booking.id);
       expect(cancelResult, isTrue);
 
       final cancelledBooking = BookingRepository.getBookingById(booking.id)!;
@@ -540,7 +605,7 @@ void main() {
         timeSlot: '10:00 AM – 12:00 PM',
         status: BookingStatus.cancelled,
         requestStatus: BookingRequestStatus.expired,
-        createdAt: DateTime.now().subtract(const Duration(hours: 25)),
+        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
         estimatedTotal: 4500,
         hasShownResponsePopup: true,
       );
@@ -620,8 +685,9 @@ void main() {
       expect(find.text('Request Sent'), findsOneWidget);
       expect(find.text('Provider Confirmed'), findsOneWidget);
 
-      // Req 20: Payment method displays Not Selected
-      expect(find.text('Not Selected'), findsWidgets);
+      expect(find.text('Payment Method'), findsNothing);
+      expect(find.byKey(const ValueKey('booking_summary_payment_status')),
+          findsNothing);
 
       // Total amount displays Awaiting Quote Approval
       expect(find.text('Awaiting Quote Approval'), findsWidgets);
@@ -748,7 +814,6 @@ void main() {
         timeSlot: '10:00 AM – 12:00 PM',
         status: BookingStatus.pendingConfirmation,
         requestStatus: BookingRequestStatus.pendingAcceptance,
-        requestExpiryTimestamp: DateTime.now().add(const Duration(hours: 23)),
         createdAt: DateTime.now(),
         estimatedTotal: 5000,
       );

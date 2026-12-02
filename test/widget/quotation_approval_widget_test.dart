@@ -302,9 +302,9 @@ void main() {
       // Status banner shows Awaiting Customer Approval
       expect(find.text('Awaiting Customer Approval'), findsOneWidget);
 
-      // Location is accessible to the assigned provider for confirmed active booking
+      // Location is accessible to the assigned provider for confirmed active booking, without Get Directions
       expect(find.text('Customer Location'), findsOneWidget);
-      expect(find.text('Get Directions'), findsOneWidget);
+      expect(find.text('Get Directions'), findsNothing);
 
       // Quotation approval status remains separate and unapproved
       expect(BookingRepository.getBookingById(booking.id)!.isQuoteApproved, isFalse);
@@ -349,9 +349,9 @@ void main() {
       expect(find.text('Quote Approved'), findsOneWidget);
       expect(find.textContaining('Simulated customer approval'), findsOneWidget);
 
-      // Location is unlocked: Customer Location and Get Directions shown
+      // Location is unlocked: Customer Location shown without Get Directions
       expect(find.text('Customer Location'), findsOneWidget);
-      expect(find.text('Get Directions'), findsOneWidget);
+      expect(find.text('Get Directions'), findsNothing);
     });
 
     testWidgets('5. Declined quotation keeps location locked and shows Quotation Declined banner',

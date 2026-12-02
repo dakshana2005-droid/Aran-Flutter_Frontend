@@ -6,7 +6,7 @@ import '../repositories/rescue_profile_repository.dart';
 import 'edit_rescue_profile_screen.dart';
 import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 
-/// Full implementation of My Profile screen matching the reference design.
+/// Full implementation of My Profile screen matching the simplified reference design.
 /// Binds to [RescueProfileRepository] and adheres to all color and styling tokens.
 class MyProfileScreen extends StatelessWidget {
   final VoidCallback? onBack;
@@ -17,6 +17,7 @@ class MyProfileScreen extends StatelessWidget {
   });
 
   static const Color redLogout = Color(0xFFDC2626);
+  static const Color mintBackground = Color(0xFFD0F0F0);
 
   void _showLanguageSelector(
     BuildContext context,
@@ -102,24 +103,33 @@ class MyProfileScreen extends StatelessWidget {
         final l10n =
             RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
 
-        return SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(context),
-              const SizedBox(height: 12),
-              _buildTitle(l10n),
-              const SizedBox(height: 20),
-              _buildAvatarSection(l10n),
-              const SizedBox(height: 20),
-              _buildPersonalDetailsCard(context, profile, l10n),
-              const SizedBox(height: 20),
-              _buildEditProfileButton(context, l10n),
-              const SizedBox(height: 12),
-              _buildLogoutButton(context, l10n),
-            ],
+        return Scaffold(
+          backgroundColor: RescueLinkColors.background,
+          body: SafeArea(
+            top: true,
+            bottom: false,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(context),
+                  const SizedBox(height: 10),
+                  _buildTitle(l10n),
+                  const SizedBox(height: 16),
+                  _buildAvatar(),
+                  const SizedBox(height: 10),
+                  _buildYourProfileLabel(l10n),
+                  const SizedBox(height: 16),
+                  _buildPersonalDetailsCard(context, profile, l10n),
+                  const SizedBox(height: 18),
+                  _buildEditProfileButton(context, l10n),
+                  const SizedBox(height: 12),
+                  _buildLogoutButton(context, l10n),
+                ],
+              ),
+            ),
           ),
         );
       },
@@ -127,12 +137,12 @@ class MyProfileScreen extends StatelessWidget {
   }
 
   // ==========================================================================
-  // HEADER (Primary page: NO back button)
+  // HEADER (Centered logo & branding, no back button, no notification bell)
   // ==========================================================================
 
   Widget _buildHeader(BuildContext context) {
     return SizedBox(
-      height: 52,
+      height: 48,
       child: Center(
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -161,7 +171,7 @@ class MyProfileScreen extends StatelessWidget {
                       TextSpan(
                         text: 'RescueLink ',
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 21,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.4,
                           color: RescueLinkColors.navy,
@@ -170,7 +180,7 @@ class MyProfileScreen extends StatelessWidget {
                       TextSpan(
                         text: 'LK',
                         style: TextStyle(
-                          fontSize: 20,
+                          fontSize: 21,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.4,
                           color: RescueLinkColors.brightTeal,
@@ -198,20 +208,27 @@ class MyProfileScreen extends StatelessWidget {
       children: [
         Text(
           l10n.myProfileTitle,
-          style: const TextStyle(
-            fontSize: 24,
-            fontWeight: FontWeight.w900,
-            color: RescueLinkColors.navy,
-            letterSpacing: -0.4,
+          textAlign: TextAlign.center,
+          style: l10n.applyLocalizedStyle(
+            const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w900,
+              color: RescueLinkColors.navy,
+              letterSpacing: -0.4,
+            ),
+            englishLetterSpacing: -0.4,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           l10n.myProfileSubtitle,
-          style: const TextStyle(
-            fontSize: 13,
-            color: Color(0xFF334A64),
-            fontWeight: FontWeight.w500,
+          textAlign: TextAlign.center,
+          style: l10n.applyLocalizedStyle(
+            const TextStyle(
+              fontSize: 13,
+              color: Color(0xFF526579),
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ),
       ],
@@ -219,45 +236,54 @@ class MyProfileScreen extends StatelessWidget {
   }
 
   // ==========================================================================
-  // PROFILE AVATAR SECTION
+  // SIMPLIFIED PROFILE AVATAR (Centered, no camera button, no banner)
   // ==========================================================================
 
-  Widget _buildAvatarSection(RescueLinkLocalizations l10n) {
-    return Column(
-      children: [
-        Container(
-          width: 104,
-          height: 104,
-          decoration: BoxDecoration(
-            color: const Color(0xFFD5F3EE),
+  Widget _buildAvatar() {
+    const avatarDiameter = 96.0;
+    return Center(
+      child: Container(
+        width: avatarDiameter,
+        height: avatarDiameter,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: RescueLinkColors.navy.withValues(alpha: 0.10),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Container(
+          width: avatarDiameter - 8,
+          height: avatarDiameter - 8,
+          decoration: const BoxDecoration(
+            color: RescueLinkColors.darkTeal,
             shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFBCEBE3), width: 1.5),
           ),
-          alignment: Alignment.center,
-          child: Container(
-            width: 86,
-            height: 86,
-            decoration: const BoxDecoration(
-              color: RescueLinkColors.darkTeal,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.person_rounded,
-              color: Colors.white,
-              size: 48,
-            ),
+          child: const Icon(
+            Icons.person_rounded,
+            color: Colors.white,
+            size: 52,
           ),
         ),
-        const SizedBox(height: 12),
-        Text(
-          l10n.yourProfile,
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-            color: RescueLinkColors.navy,
-          ),
-        ),
-      ],
+      ),
+    );
+  }
+
+  Widget _buildYourProfileLabel(RescueLinkLocalizations l10n) {
+    return Text(
+      l10n.yourProfile,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+        color: RescueLinkColors.navy,
+        letterSpacing: -0.2,
+      ),
     );
   }
 
@@ -417,7 +443,7 @@ class MyProfileScreen extends StatelessWidget {
     RescueLinkLocalizations l10n,
   ) {
     return SizedBox(
-      height: 52,
+      height: 50,
       width: double.infinity,
       child: ElevatedButton.icon(
         onPressed: () {
@@ -456,7 +482,7 @@ class MyProfileScreen extends StatelessWidget {
     RescueLinkLocalizations l10n,
   ) {
     return SizedBox(
-      height: 52,
+      height: 50,
       width: double.infinity,
       child: OutlinedButton.icon(
         onPressed: () => _handleLogout(context, l10n),

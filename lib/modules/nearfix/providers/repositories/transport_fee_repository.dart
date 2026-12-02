@@ -26,15 +26,15 @@ class TransportFeeRepository {
     'default_provider': const TransportFeeSettings(
       providerId: 'default_provider',
       feeType: TransportFeeType.free,
-      fixedFee: 350.0,
-      baseFee: 200.0,
-      chargePerKm: 50.0,
+      fixedFee: 0.0,
+      baseFee: 0.0,
+      chargePerKm: 60.0,
     ),
     'ravi_ac_01': const TransportFeeSettings(
       providerId: 'ravi_ac_01',
       feeType: TransportFeeType.distanceBased,
-      fixedFee: 400.0,
-      baseFee: 250.0,
+      fixedFee: 0.0,
+      baseFee: 0.0,
       chargePerKm: 60.0,
     ),
   };
@@ -87,15 +87,15 @@ class TransportFeeRepository {
     _settingsStore['default_provider'] = const TransportFeeSettings(
       providerId: 'default_provider',
       feeType: TransportFeeType.free,
-      fixedFee: 350.0,
-      baseFee: 200.0,
-      chargePerKm: 50.0,
+      fixedFee: 0.0,
+      baseFee: 0.0,
+      chargePerKm: 60.0,
     );
     _settingsStore['ravi_ac_01'] = const TransportFeeSettings(
       providerId: 'ravi_ac_01',
       feeType: TransportFeeType.distanceBased,
-      fixedFee: 400.0,
-      baseFee: 250.0,
+      fixedFee: 0.0,
+      baseFee: 0.0,
       chargePerKm: 60.0,
     );
     _configuredProviderIds.clear();
