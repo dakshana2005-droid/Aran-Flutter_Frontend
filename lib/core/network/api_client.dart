@@ -232,9 +232,10 @@ class ApiClient {
     final normalizedPath = config.resolveEndpointPath(path);
     final options = Options(
       method: method,
+      contentType: data is FormData ? Headers.multipartFormData : null,
       headers: <String, dynamic>{
         'Accept': 'application/json',
-        if (data != null) 'Content-Type': 'application/json',
+        if (data != null && data is! FormData) 'Content-Type': 'application/json',
         if (_isAuthEndpoint(normalizedPath) || requiresAuth)
           'Cache-Control': 'no-store',
         ...?headers,

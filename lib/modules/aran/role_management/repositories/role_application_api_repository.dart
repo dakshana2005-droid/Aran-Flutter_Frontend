@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'dart:typed_data';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/network/api_client.dart';
@@ -95,6 +96,37 @@ class ProviderOnboardingStatusDto {
   }
 }
 
+class ProviderIdentityDto {
+  final String applicationId;
+  final String status;
+  final bool frontUploaded;
+  final bool backUploaded;
+  final String? reviewReason;
+
+  const ProviderIdentityDto({
+    required this.applicationId,
+    required this.status,
+    required this.frontUploaded,
+    required this.backUploaded,
+    this.reviewReason,
+  });
+
+  factory ProviderIdentityDto.fromJson(dynamic json) {
+    if (json is! Map || json['applicationId'] is! String ||
+        json['status'] is! String || json['frontUploaded'] is! bool ||
+        json['backUploaded'] is! bool) {
+      throw const MalformedResponseException();
+    }
+    return ProviderIdentityDto(
+      applicationId: json['applicationId'] as String,
+      status: json['status'] as String,
+      frontUploaded: json['frontUploaded'] as bool,
+      backUploaded: json['backUploaded'] as bool,
+      reviewReason: json['reviewReason'] as String?,
+    );
+  }
+}
+
 /// Repository connecting ARAN role & NearFix provider applications to `/api/role-applications`.
 class RoleApplicationApiRepository {
   static const String basePath = '/role-applications';
@@ -104,6 +136,46 @@ class RoleApplicationApiRepository {
   final ApiClient _apiClient;
 
   const RoleApplicationApiRepository({required this._apiClient});
+
+  Future<ProviderIdentityDto> getIdentity(String applicationId) async {
+    final response = await _apiClient.get<ProviderIdentityDto>(
+      '$basePath/$applicationId/identity',
+      requiresAuth: true,
+      decoder: ProviderIdentityDto.fromJson,
+    );
+    return response.data ?? (throw const MalformedResponseException());
+  }
+
+  Future<ProviderIdentityDto> uploadIdentity(
+    String applicationId,
+    String side,
+    Uint8List bytes,
+  ) async {
+    if (side != 'front' && side != 'back') {
+      throw ArgumentError.value(side, 'side');
+    }
+    final extension = bytes.length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50
+        ? 'png'
+        : 'jpg';
+    final response = await _apiClient.put<ProviderIdentityDto>(
+      '$basePath/$applicationId/identity/$side',
+      requiresAuth: true,
+      data: FormData.fromMap({
+        'file': MultipartFile.fromBytes(bytes, filename: '$side.$extension'),
+      }),
+      decoder: ProviderIdentityDto.fromJson,
+    );
+    return response.data ?? (throw const MalformedResponseException());
+  }
+
+  Future<ProviderIdentityDto> submitIdentity(String applicationId) async {
+    final response = await _apiClient.post<ProviderIdentityDto>(
+      '$basePath/$applicationId/identity/submit',
+      requiresAuth: true,
+      decoder: ProviderIdentityDto.fromJson,
+    );
+    return response.data ?? (throw const MalformedResponseException());
+  }
 
   Future<RoleApplicationDto> submitApplication({
     required String roleCode,

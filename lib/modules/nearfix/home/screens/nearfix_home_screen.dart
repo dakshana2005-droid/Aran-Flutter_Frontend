@@ -2,6 +2,7 @@ import '../../feedback/repositories/service_concern_repository.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
@@ -793,19 +794,30 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    String? customerName;
+    try {
+      customerName = ProviderScope.containerOf(context, listen: false)
+          .read(authSessionServiceProvider)
+          .state
+          .profile
+          ?.displayName;
+    } catch (_) {
+      // Preview screens can run without the application provider scope.
+    }
+    final showPreviewProfile = widget.isDebugPreview && kDebugMode;
     return Scaffold(
       key: _scaffoldKey,
       drawer: CustomerNavigationDrawer(
         isDebugPreview: kDebugMode,
         selectedItem: 'home',
-        customerName: kDebugMode
+        customerName: showPreviewProfile
             ? (_demoCustomerProfile?.name ?? 'Stefani')
-            : 'Guest Customer · Demo',
-        profileImageBytes: kDebugMode ? _demoCustomerProfile?.photoBytes : null,
+            : (customerName ?? ''),
+        profileImageBytes: showPreviewProfile ? _demoCustomerProfile?.photoBytes : null,
         profilePhotoRemoved:
-            kDebugMode && (_demoCustomerProfile?.photoRemoved ?? false),
-        previewEmail: kDebugMode ? _demoCustomerProfile?.email : null,
-        previewPhone: kDebugMode ? _demoCustomerProfile?.phoneNumber : null,
+            showPreviewProfile && (_demoCustomerProfile?.photoRemoved ?? false),
+        previewEmail: showPreviewProfile ? _demoCustomerProfile?.email : null,
+        previewPhone: showPreviewProfile ? _demoCustomerProfile?.phoneNumber : null,
         onActionSelected: _handleCustomerDrawerAction,
       ),
       backgroundColor: const Color(

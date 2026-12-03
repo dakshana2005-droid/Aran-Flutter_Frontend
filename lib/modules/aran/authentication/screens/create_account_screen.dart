@@ -1,4 +1,5 @@
 import 'dart:ui' as ui;
+import 'package:camera/camera.dart' as camera;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +21,112 @@ import 'terms_privacy_screen.dart';
 enum _NicSide { front, back }
 
 enum _NicImageAction { camera, gallery, remove }
+
+class _NicCameraPreview extends StatefulWidget {
+  const _NicCameraPreview();
+
+  @override
+  State<_NicCameraPreview> createState() => _NicCameraPreviewState();
+}
+
+class _NicCameraPreviewState extends State<_NicCameraPreview> {
+  camera.CameraController? _controller;
+  bool _capturing = false;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _openCamera();
+  }
+
+  Future<void> _openCamera() async {
+    camera.CameraController? controller;
+    try {
+      final cameras = await camera.availableCameras();
+      if (cameras.isEmpty) throw StateError('No camera available');
+      final selected = cameras.firstWhere(
+        (item) => item.lensDirection == camera.CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+      controller = camera.CameraController(
+        selected,
+        camera.ResolutionPreset.medium,
+        enableAudio: false,
+      );
+      await controller.initialize();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } catch (_) {
+      await controller?.dispose();
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  Future<void> _capture() async {
+    final controller = _controller;
+    if (controller == null || _capturing) return;
+    setState(() => _capturing = true);
+    try {
+      final image = await controller.takePicture();
+      final bytes = await image.readAsBytes();
+      if (mounted) Navigator.of(context).pop(bytes);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    } finally {
+      if (mounted) setState(() => _capturing = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Center(
+                child: _failed
+                    ? const Text('Unable to open camera or image picker.')
+                    : controller == null
+                    ? const CircularProgressIndicator()
+                    : AspectRatio(
+                        aspectRatio: controller.value.aspectRatio,
+                        child: camera.CameraPreview(controller),
+                      ),
+              ),
+            ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Cancel'),
+                ),
+                TextButton(
+                  onPressed: controller == null || _capturing || _failed
+                      ? null
+                      : _capture,
+                  child: const Text('Capture'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 /// Screen 05: Create Your Account Screen (Combined Registration)
 ///
@@ -317,6 +424,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   }
 
   Future<void> _handleNicImagePick(_NicSide side) async {
+    if (_pickingImage) return;
     final currentBytes = side == _NicSide.front ? _nicFrontBytes : _nicBackBytes;
     final hasImage = currentBytes != null && currentBytes.isNotEmpty;
     final sideTitle = side == _NicSide.front ? 'NIC Front Side' : 'NIC Back Side';
@@ -410,6 +518,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
     if (!mounted || action == null) return;
 
+    if (_pickingImage) return;
+
     if (action == _NicImageAction.remove) {
       setState(() {
         if (side == _NicSide.front) {
@@ -422,7 +532,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       return;
     }
 
-    if (_pickingImage) return;
     setState(() => _pickingImage = true);
 
     try {
@@ -430,25 +539,33 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
           kIsWeb ||
           defaultTargetPlatform == TargetPlatform.android ||
           defaultTargetPlatform == TargetPlatform.iOS;
-      final source = (action == _NicImageAction.camera && canCapture)
+      if (action == _NicImageAction.camera && !canCapture) {
+        _showNotice('Unable to open camera or image picker.');
+        return;
+      }
+      final source = action == _NicImageAction.camera
           ? ImageSource.camera
           : ImageSource.gallery;
 
-      final XFile? file = await _picker.pickImage(
-        source: source,
-        requestFullMetadata: false,
-      );
-
-      if (file == null || !mounted) return;
-
       const maxBytes = 10 * 1024 * 1024; // 10 MB upload limit
-      final fileLength = await file.length();
-      if (fileLength > maxBytes) {
-        _showNotice('Please select an image smaller than 10 MB.');
-        return;
+      Uint8List? bytes;
+      if (kIsWeb && action == _NicImageAction.camera) {
+        bytes = await Navigator.of(context).push<Uint8List>(
+          MaterialPageRoute(builder: (_) => const _NicCameraPreview()),
+        );
+      } else {
+        final file = await _picker.pickImage(
+          source: source,
+          requestFullMetadata: false,
+        );
+        if (file == null || !mounted) return;
+        if (await file.length() > maxBytes) {
+          _showNotice('Please select an image smaller than 10 MB.');
+          return;
+        }
+        bytes = await file.readAsBytes();
       }
-
-      final bytes = await file.readAsBytes();
+      if (bytes == null || !mounted) return;
       if (bytes.length > maxBytes) {
         _showNotice('Please select an image smaller than 10 MB.');
         return;
