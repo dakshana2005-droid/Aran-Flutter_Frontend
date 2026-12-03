@@ -60,7 +60,7 @@ class VolunteerAvailabilityCard extends StatelessWidget {
           : l10n.onlineAvailabilityBanner;
     } else {
       statusDotColor = VolunteerRegPalette.stepMuted;
-      statusTextColor = VolunteerRegPalette.navy;
+      statusTextColor = const Color(0xFF475569);
       statusLabel = l10n.youreOfflineLabel;
     }
 
@@ -109,7 +109,9 @@ class VolunteerAvailabilityCard extends StatelessWidget {
                   style: l10n.applyStyle(
                     TextStyle(
                       fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: isOnlineOrConfirmingOffline
+                          ? FontWeight.w700
+                          : FontWeight.w600,
                       color: statusTextColor,
                     ),
                   ),
@@ -404,10 +406,10 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
       children: [
         LayoutBuilder(
           builder: (context, constraints) {
-            const thumbSize = 48.0;
+            const thumbSize = 50.0;
             const horizontalPad = 5.0;
             final trackWidth =
-                constraints.maxWidth.clamp(180.0, 320.0).toDouble();
+                constraints.maxWidth.clamp(180.0, 360.0).toDouble();
             final maxDrag =
                 (trackWidth - thumbSize - horizontalPad * 2).clamp(1.0, 400.0);
             final clampedOffset = _dragOffset.clamp(0.0, maxDrag);
@@ -419,26 +421,26 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
               child: Container(
                 key: const Key('volunteer_dashboard_swipe_track'),
                 width: trackWidth,
-                height: 58,
+                height: 60,
                 padding: const EdgeInsets.all(horizontalPad),
                 decoration: BoxDecoration(
                   color: trackColor,
-                  borderRadius: BorderRadius.circular(32),
+                  borderRadius: BorderRadius.circular(30),
                 ),
                 child: Stack(
                   alignment: Alignment.centerLeft,
                   children: [
                     Center(
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 34, right: 12),
+                        padding: const EdgeInsets.symmetric(horizontal: 54),
                         child: Text(
                           promptText,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: l10n.applyStyle(
                             TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                              fontWeight: FontWeight.w600,
                               color: labelColor,
                             ),
                           ),
@@ -514,7 +516,7 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
             );
           },
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         InkWell(
           key: const Key('volunteer_dashboard_swipe_cancel_button'),
           borderRadius: BorderRadius.circular(8),
@@ -526,7 +528,7 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
               style: l10n.applyStyle(
                 const TextStyle(
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                   color: VolunteerRegPalette.navy,
                   decoration: TextDecoration.underline,
                   decorationColor: VolunteerRegPalette.navy,

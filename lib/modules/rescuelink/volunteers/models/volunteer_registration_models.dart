@@ -444,49 +444,136 @@ enum VolunteerTaskCategory {
   fieldAssistance,
 }
 
-/// Task summary shown in Nearby Tasks or Active Task on the Volunteer Home Dashboard.
-/// Exact requester contact/street details stay omitted until explicit acceptance.
+/// Delivery route methods for free volunteer donation & relief tasks.
+enum VolunteerDeliveryMethod {
+  localDelivery,
+  hubTransfer,
+}
+
+/// Lifecycle state of an assistance or relief task.
+enum VolunteerTaskStatus {
+  open,
+  assigned,
+  cancelled,
+  completed,
+}
+
+/// Urgency priority of a nearby task.
+enum VolunteerTaskPriority {
+  normal,
+  urgent,
+}
+
+/// Task summary shown in Nearby Tasks, Task Details (Screen 17), or Active Task.
+/// Exact requester addresses and contact numbers are excluded or locked until
+/// authorized task acceptance succeeds.
 class VolunteerTaskItem {
   final String id;
+  final String? referenceCode;
   final String title;
   final String generalArea;
   final VolunteerTaskCategory category;
   final String? distanceLabel;
   final String? timeAgoLabel;
   final DateTime? createdAt;
+  final String? quantityAndWeightLabel;
+  final VolunteerTaskPriority priority;
+  final VolunteerDeliveryMethod deliveryMethod;
+  final VolunteerTaskStatus status;
+  final List<String> requiredSkills;
+  final String? requiredVehicleLabel;
+  final Duration? completionWindow;
+  final String? completionDeadlineLabel;
   final String? summaryNote;
+  final String? protectedPickupAddress;
+  final String? protectedDropoffAddress;
+  final String? protectedContactPhone;
   final bool isAssigned;
   final bool isCompletedToday;
   final bool isFreeService;
 
   const VolunteerTaskItem({
     required this.id,
+    this.referenceCode,
     required this.title,
     required this.generalArea,
     required this.category,
     this.distanceLabel,
     this.timeAgoLabel,
     this.createdAt,
+    this.quantityAndWeightLabel,
+    this.priority = VolunteerTaskPriority.normal,
+    this.deliveryMethod = VolunteerDeliveryMethod.localDelivery,
+    this.status = VolunteerTaskStatus.open,
+    this.requiredSkills = const [],
+    this.requiredVehicleLabel,
+    this.completionWindow,
+    this.completionDeadlineLabel,
     this.summaryNote,
+    this.protectedPickupAddress,
+    this.protectedDropoffAddress,
+    this.protectedContactPhone,
     this.isAssigned = false,
     this.isCompletedToday = false,
     this.isFreeService = true,
   });
 
+  bool get isOpenForAcceptance =>
+      status == VolunteerTaskStatus.open && !isAssigned;
+
+  bool get requiresVehicle =>
+      requiredVehicleLabel != null && requiredVehicleLabel!.trim().isNotEmpty;
+
+  /// Evaluates skill compatibility against [volunteer]'s approved skills.
+  bool matchesVolunteerSkills(VolunteerApplicationRecord volunteer) {
+    if (requiredSkills.isEmpty) {
+      return volunteer.selectedSkills.isNotEmpty;
+    }
+    return requiredSkills.every(volunteer.selectedSkills.contains);
+  }
+
+  /// Evaluates vehicle eligibility when the task specifies a vehicle need.
+  bool meetsVehicleRequirement(VolunteerApplicationRecord volunteer) {
+    if (!requiresVehicle) return true;
+    return volunteer.selectedSkills.contains('driving');
+  }
+
+  /// Returns true only when both required skills and vehicle needs are satisfied.
+  bool meetsAllRequirements(VolunteerApplicationRecord volunteer) =>
+      matchesVolunteerSkills(volunteer) && meetsVehicleRequirement(volunteer);
+
   VolunteerTaskItem copyWith({
+    VolunteerTaskStatus? status,
     bool? isAssigned,
     bool? isCompletedToday,
   }) {
+    final nextAssigned = isAssigned ?? this.isAssigned;
+    final nextStatus = status ??
+        (nextAssigned && this.status == VolunteerTaskStatus.open
+            ? VolunteerTaskStatus.assigned
+            : this.status);
     return VolunteerTaskItem(
       id: id,
+      referenceCode: referenceCode,
       title: title,
       generalArea: generalArea,
       category: category,
       distanceLabel: distanceLabel,
       timeAgoLabel: timeAgoLabel,
       createdAt: createdAt,
+      quantityAndWeightLabel: quantityAndWeightLabel,
+      priority: priority,
+      deliveryMethod: deliveryMethod,
+      status: nextStatus,
+      requiredSkills: requiredSkills,
+      requiredVehicleLabel: requiredVehicleLabel,
+      completionWindow: completionWindow,
+      completionDeadlineLabel: completionDeadlineLabel,
       summaryNote: summaryNote,
-      isAssigned: isAssigned ?? this.isAssigned,
+      protectedPickupAddress: protectedPickupAddress,
+      protectedDropoffAddress: protectedDropoffAddress,
+      protectedContactPhone: protectedContactPhone,
+      isAssigned: nextAssigned,
       isCompletedToday: isCompletedToday ?? this.isCompletedToday,
       isFreeService: isFreeService,
     );
@@ -715,5 +802,107 @@ class VolunteerApplicationRecord {
       reviewFeedback:
           clearReviewFeedback ? null : (reviewFeedback ?? this.reviewFeedback),
     );
+  }
+}
+
+/// Supported emergency categories on VOL-13 Emergency SOS screen.
+enum VolunteerSosType {
+  medical,
+  accident,
+  trapped,
+  other,
+}
+
+/// Optional situational details supported alongside [RescueRequestModel].
+enum VolunteerSosDetailFlag {
+  twoOrMorePeople,
+  someoneInjured,
+}
+
+/// Location snapshot displayed on VOL-13 Emergency SOS.
+/// Coordinates and GPS accuracy are null unless returned by real GPS/location services.
+class VolunteerSosLocationSnapshot {
+  final String area;
+  final String district;
+  final double? latitude;
+  final double? longitude;
+  final double? accuracyMeters;
+  final DateTime? updatedAt;
+  final bool isManual;
+  final bool isGpsUnavailable;
+  final bool isPermissionDenied;
+
+  const VolunteerSosLocationSnapshot({
+    this.area = '',
+    this.district = '',
+    this.latitude,
+    this.longitude,
+    this.accuracyMeters,
+    this.updatedAt,
+    this.isManual = false,
+    this.isGpsUnavailable = false,
+    this.isPermissionDenied = false,
+  });
+
+  bool get hasValidLocation =>
+      area.trim().isNotEmpty || district.trim().isNotEmpty;
+
+  String get displayTitle => [
+        if (area.trim().isNotEmpty) area.trim(),
+        if (district.trim().isNotEmpty) district.trim(),
+      ].join(', ');
+
+  VolunteerSosLocationSnapshot copyWith({
+    String? area,
+    String? district,
+    double? latitude,
+    double? longitude,
+    double? accuracyMeters,
+    DateTime? updatedAt,
+    bool clearGps = false,
+    bool? isManual,
+    bool? isGpsUnavailable,
+    bool? isPermissionDenied,
+  }) {
+    return VolunteerSosLocationSnapshot(
+      area: area ?? this.area,
+      district: district ?? this.district,
+      latitude: clearGps ? null : (latitude ?? this.latitude),
+      longitude: clearGps ? null : (longitude ?? this.longitude),
+      accuracyMeters: clearGps ? null : (accuracyMeters ?? this.accuracyMeters),
+      updatedAt: updatedAt ?? this.updatedAt,
+      isManual: isManual ?? this.isManual,
+      isGpsUnavailable: isGpsUnavailable ?? this.isGpsUnavailable,
+      isPermissionDenied: isPermissionDenied ?? this.isPermissionDenied,
+    );
+  }
+}
+
+/// Verified national hotline resolution for Volunteer SOS screens based on
+/// the repository's verified disaster emergency contacts.
+String resolveVerifiedSosHotline(VolunteerSosType emergencyType) {
+  // Sri Lanka Disaster Management Centre (DMC) 24/7 hotline (`117`) verified in
+  // DisasterContact.defaultContacts.
+  switch (emergencyType) {
+    case VolunteerSosType.medical:
+    case VolunteerSosType.accident:
+    case VolunteerSosType.trapped:
+    case VolunteerSosType.other:
+      return '117';
+  }
+}
+
+/// Converts stored wire category string (`Medical`, `Accident`, etc.) back
+/// to [VolunteerSosType].
+VolunteerSosType volunteerSosTypeFromWire(String wireValue) {
+  switch (wireValue.trim().toLowerCase()) {
+    case 'medical':
+      return VolunteerSosType.medical;
+    case 'accident':
+      return VolunteerSosType.accident;
+    case 'trapped':
+      return VolunteerSosType.trapped;
+    default:
+      return VolunteerSosType.other;
   }
 }
