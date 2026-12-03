@@ -416,6 +416,13 @@ void main() {
               applicationRecord: buildApprovedRecord(),
               nowProvider: () => currentClock,
               initialState: VolunteerDashboardState(
+                activeTask: VolunteerTaskItem(
+                  id: 'unassigned_nearby_only',
+                  title: 'Unassigned task should stay hidden from Active task',
+                  generalArea: 'Yatinuwara',
+                  category: VolunteerTaskCategory.donationPickup,
+                  isAssigned: false,
+                ),
                 nearbyTasks: [
                   VolunteerTaskItem(
                     id: 'task_water_1',
@@ -431,6 +438,10 @@ void main() {
               onAvailabilityChangeRequested: (_) async =>
                   serverAcceptsAvailability,
               onRequestLiveLocationSharing: () async => locationGranted,
+              onAcceptTask: (task) async => task.copyWith(
+                isAssigned: true,
+                status: VolunteerTaskStatus.assigned,
+              ),
               onReportGroundIncident: () => incidentTapped = true,
               onSosTriggered: () => sosTriggeredCount++,
             ),
@@ -508,6 +519,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Swipe to go online'), findsOneWidget);
         expect(find.text("You're offline"), findsWidgets);
+        expect(
+          find.textContaining('Confirm you are ready to receive'),
+          findsNothing,
+        );
+        final Container swipeTrack = tester.widget<Container>(
+          find.byKey(const Key('volunteer_dashboard_swipe_track')),
+        );
+        final BoxDecoration trackDec = swipeTrack.decoration! as BoxDecoration;
+        expect(trackDec.color, const Color(0xFFD5F0ED));
+        expect(trackDec.border, isNull);
         expect(tester.getSize(cardFinder).height, offlineCardSize.height);
         expect(scrollView.controller!.offset, initialOffset);
 
@@ -575,7 +596,7 @@ void main() {
           findsOneWidget,
         );
 
-        // Nearby tasks render with View button & relative time; View sheet accepts task
+        // Nearby tasks render with View button & relative time; View opens Task Details (Screen 17)
         await tester.ensureVisible(
           find.byKey(const Key('volunteer_dashboard_view_task_task_water_1')),
         );
@@ -587,9 +608,14 @@ void main() {
           find.byKey(const Key('volunteer_dashboard_view_task_task_water_1')),
         );
         await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const Key('volunteer_dashboard_accept_task_task_water_1')),
+        expect(
+          find.byKey(const Key('volunteer_task_details_title')),
+          findsOneWidget,
         );
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_task_accept_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_task_accept_button')));
         await tester.pumpAndSettle();
         expect(find.text('Dry ration pack delivery'), findsOneWidget);
         expect(find.text('None right now'), findsNothing);

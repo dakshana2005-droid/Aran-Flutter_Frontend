@@ -340,6 +340,18 @@ class _RescueLinkVolunteerPreviewAppState
                 category: VolunteerTaskCategory.reliefDelivery,
                 distanceLabel: '2.4 km',
                 timeAgoLabel: '5 min ago',
+                referenceCode: 'Task PREVIEW-4082',
+                quantityAndWeightLabel: '20 packs · about 10 kg',
+                priority: VolunteerTaskPriority.urgent,
+                deliveryMethod: VolunteerDeliveryMethod.localDelivery,
+                requiredSkills: const ['First Aid'],
+                requiredVehicleLabel: 'van or three-wheeler',
+                completionWindow: const Duration(hours: 2),
+                protectedPickupAddress:
+                    'DEV PREVIEW · Collection Point A, $areaLabel',
+                protectedDropoffAddress:
+                    'DEV PREVIEW · Relief Shelter B, $areaLabel',
+                protectedContactPhone: 'DEV PREVIEW · +94 77 000 0000',
               ),
               VolunteerTaskItem(
                 id: 'preview_task_2',
@@ -348,6 +360,17 @@ class _RescueLinkVolunteerPreviewAppState
                 category: VolunteerTaskCategory.donationPickup,
                 distanceLabel: '4.1 km',
                 timeAgoLabel: '12 min ago',
+                referenceCode: 'Task PREVIEW-4091',
+                quantityAndWeightLabel: '12 parcels · about 18 kg',
+                priority: VolunteerTaskPriority.normal,
+                deliveryMethod: VolunteerDeliveryMethod.hubTransfer,
+                requiredSkills: const [],
+                completionWindow: const Duration(hours: 3),
+                protectedPickupAddress:
+                    'DEV PREVIEW · Donor House, ${approvedRecord.district}',
+                protectedDropoffAddress:
+                    'DEV PREVIEW · District Hub, ${approvedRecord.district}',
+                protectedContactPhone: 'DEV PREVIEW · +94 77 000 0001',
               ),
             ],
             unreadNotificationCount: 1,
@@ -358,6 +381,63 @@ class _RescueLinkVolunteerPreviewAppState
             return true;
           },
           onRequestLiveLocationSharing: () async => true,
+          onAcceptTask: (task) async {
+            await Future<void>.delayed(const Duration(milliseconds: 180));
+            return task.copyWith(
+              isAssigned: true,
+              status: VolunteerTaskStatus.assigned,
+            );
+          },
+          onReportTaskProblem: (task, reason) async {
+            await Future<void>.delayed(const Duration(milliseconds: 150));
+            return true;
+          },
+          onDetectSosGpsLocation: () async => VolunteerSosLocationSnapshot(
+            area: areaLabel,
+            district: approvedRecord.district,
+            updatedAt: widget.nowProvider?.call() ?? DateTime.now(),
+            isManual: true,
+          ),
+          onSubmitSos: (draft, isOnline) async {
+            await Future<void>.delayed(const Duration(milliseconds: 250));
+            if (!isOnline) {
+              return draft.copyWith(transmissionStatus: 'Not sent');
+            }
+            return draft.copyWith(
+              serverRequestId: 'RL-SOS-SIM-001',
+              transmissionStatus: 'Received',
+              acknowledgedAt: widget.nowProvider?.call() ?? DateTime.now(),
+            );
+          },
+          onCancelSos: (request) async {
+            await Future<void>.delayed(const Duration(milliseconds: 180));
+            return request.copyWith(transmissionStatus: 'Cancelled');
+          },
+          onCallHotline: (number) async {
+            final navContext = _navKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                SnackBar(
+                  content: Text('DEV PREVIEW · Simulated dialer for $number'),
+                ),
+              );
+            }
+            return true;
+          },
+          verifiedSosSmsRecipient: 'DEV-SMS-GATEWAY',
+          onSendSms: (recipient, body) async {
+            final navContext = _navKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'DEV PREVIEW · Simulated SMS preview to $recipient: $body',
+                  ),
+                ),
+              );
+            }
+            return true;
+          },
           onExitUnauthorized: _handlePreviewGoToHome,
         ),
       ),

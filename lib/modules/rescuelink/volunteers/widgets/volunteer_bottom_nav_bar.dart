@@ -20,6 +20,7 @@ enum VolunteerNavTab {
 /// requires a continuous 3-second hold before triggering [onSosTriggered].
 class VolunteerBottomNavBar extends StatefulWidget {
   final VolunteerNavTab activeTab;
+  final bool isSosActive;
   final VolunteerRegistrationL10n l10n;
   final ValueChanged<VolunteerNavTab> onTabSelected;
   final VoidCallback onSosTriggered;
@@ -28,6 +29,7 @@ class VolunteerBottomNavBar extends StatefulWidget {
   const VolunteerBottomNavBar({
     super.key,
     required this.activeTab,
+    this.isSosActive = false,
     required this.l10n,
     required this.onTabSelected,
     required this.onSosTriggered,
@@ -128,11 +130,13 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                 children: [
                   _NavBarTabItem(
                     key: const Key('volunteer_nav_home'),
-                    icon: widget.activeTab == VolunteerNavTab.home
+                    icon: !widget.isSosActive &&
+                            widget.activeTab == VolunteerNavTab.home
                         ? Icons.home_rounded
                         : Icons.home_outlined,
                     label: l10n.volunteerNavHome,
-                    selected: widget.activeTab == VolunteerNavTab.home,
+                    selected: !widget.isSosActive &&
+                        widget.activeTab == VolunteerNavTab.home,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,
                     onTap: () => widget.onTabSelected(VolunteerNavTab.home),
@@ -141,7 +145,8 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                     key: const Key('volunteer_nav_tasks'),
                     icon: Icons.assignment_outlined,
                     label: l10n.volunteerNavMyTasks,
-                    selected: widget.activeTab == VolunteerNavTab.myTasks,
+                    selected: !widget.isSosActive &&
+                        widget.activeTab == VolunteerNavTab.myTasks,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,
                     onTap: () => widget.onTabSelected(VolunteerNavTab.myTasks),
@@ -152,7 +157,9 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                       child: Padding(
                         padding: const EdgeInsets.only(bottom: 7),
                         child: Text(
-                          l10n.volunteerNavHold3s,
+                          widget.isSosActive
+                              ? l10n.volunteerNavActive
+                              : l10n.volunteerNavHold3s,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: l10n.applyStyle(
@@ -170,7 +177,8 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                     key: const Key('volunteer_nav_map'),
                     icon: Icons.location_on_outlined,
                     label: l10n.volunteerNavMap,
-                    selected: widget.activeTab == VolunteerNavTab.map,
+                    selected: !widget.isSosActive &&
+                        widget.activeTab == VolunteerNavTab.map,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,
                     onTap: () => widget.onTabSelected(VolunteerNavTab.map),
@@ -179,7 +187,8 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                     key: const Key('volunteer_nav_profile'),
                     icon: Icons.person_outline_rounded,
                     label: l10n.volunteerNavProfile,
-                    selected: widget.activeTab == VolunteerNavTab.profile,
+                    selected: !widget.isSosActive &&
+                        widget.activeTab == VolunteerNavTab.profile,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,
                     onTap: () => widget.onTabSelected(VolunteerNavTab.profile),
@@ -218,6 +227,19 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                                   ),
                                 );
                               },
+                            ),
+                          if (widget.isSosActive)
+                            Container(
+                              key: const Key('volunteer_nav_sos_active_ring'),
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: const Color(0xFFFCA5A5),
+                                  width: 2.5,
+                                ),
+                              ),
                             ),
                           AnimatedScale(
                             scale: _isHoldingSos ? 0.94 : 1.0,

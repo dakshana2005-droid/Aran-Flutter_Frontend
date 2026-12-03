@@ -9,8 +9,15 @@ import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_availability_card.dart';
 import '../widgets/volunteer_bottom_nav_bar.dart';
 import '../widgets/volunteer_registration_chrome.dart';
+import '../widgets/volunteer_sos_countdown_sheet.dart'
+    show VolunteerSosPersistOfflineCallback, VolunteerSosSubmitCallback;
 import 'volunteer_application_approved_screen.dart'
     show VolunteerRoleAuthorizationCheck;
+import 'volunteer_emergency_sos_screen.dart';
+import 'volunteer_offline_sos_screen.dart' show VolunteerSmsComposerCallback;
+import 'volunteer_sos_sent_screen.dart'
+    show VolunteerPhoneDialCallback, VolunteerSosCancelCallback;
+import 'volunteer_task_details_screen.dart';
 
 /// Async callback to persist volunteer availability change (`true` = online,
 /// `false` = offline) with backend/service confirmation.
@@ -42,6 +49,17 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
   final ValueChanged<VolunteerAlertSummary>? onAlertTap;
   final VoidCallback? onNotificationsPressed;
   final VoidCallback? onSosTriggered;
+  final VolunteerSosGpsDetector? onDetectSosGpsLocation;
+  final VolunteerSosSubmitCallback? onSubmitSos;
+  final VolunteerSosPersistOfflineCallback? onPersistOfflineSos;
+  final VolunteerPhoneDialCallback? onCallHotline;
+  final VolunteerSosCancelCallback? onCancelSos;
+  final VolunteerSmsComposerCallback? onSendSms;
+  final String? verifiedSosSmsRecipient;
+  final bool isCoordinatorNotifiedForSos;
+  final bool isMatchingActiveForSos;
+  final VolunteerTaskProblemReportCallback? onReportTaskProblem;
+  final ValueChanged<VolunteerTaskItem>? onTaskAcceptedNavigate;
   final ValueChanged<VolunteerNavTab>? onTabSelected;
   final VoidCallback? onExitUnauthorized;
   final DateTime Function()? nowProvider;
@@ -60,6 +78,17 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
     this.onAlertTap,
     this.onNotificationsPressed,
     this.onSosTriggered,
+    this.onDetectSosGpsLocation,
+    this.onSubmitSos,
+    this.onPersistOfflineSos,
+    this.onCallHotline,
+    this.onCancelSos,
+    this.onSendSms,
+    this.verifiedSosSmsRecipient,
+    this.isCoordinatorNotifiedForSos = false,
+    this.isMatchingActiveForSos = false,
+    this.onReportTaskProblem,
+    this.onTaskAcceptedNavigate,
     this.onTabSelected,
     this.onExitUnauthorized,
     this.nowProvider,
@@ -77,7 +106,7 @@ class _VolunteerHomeDashboardScreenState
   late VolunteerDashboardState _dashboardState;
   VolunteerNavTab _activeTab = VolunteerNavTab.home;
   bool _isUpdatingAvailability = false;
-  bool _isAcceptingTask = false;
+  bool _isOpeningSos = false;
   late bool _isRoleVerified;
   bool _isVerifyingRole = false;
 
@@ -300,47 +329,6 @@ class _VolunteerHomeDashboardScreenState
     }
   }
 
-  Future<void> _handleAcceptTask(VolunteerTaskItem task) async {
-    if (_isAcceptingTask || !_dashboardState.isAvailableForTasks) return;
-    final l10n = _l10n;
-
-    setState(() {
-      _isAcceptingTask = true;
-    });
-
-    VolunteerTaskItem? assignedTask;
-    try {
-      if (widget.onAcceptTask != null) {
-        assignedTask = await widget.onAcceptTask!(task);
-      } else {
-        assignedTask = task.copyWith(isAssigned: true);
-      }
-    } catch (_) {
-      assignedTask = null;
-    }
-
-    if (!mounted) return;
-    if (assignedTask == null) {
-      setState(() {
-        _isAcceptingTask = false;
-      });
-      _showSnackBar(l10n.availabilityUpdateFailedError, isError: true);
-      return;
-    }
-
-    final updatedList = _dashboardState.nearbyTasks
-        .where((item) => item.id != assignedTask!.id)
-        .toList(growable: false);
-
-    setState(() {
-      _isAcceptingTask = false;
-      _dashboardState = _dashboardState.copyWith(
-        activeTask: assignedTask,
-        nearbyTasks: updatedList,
-      );
-    });
-  }
-
   void _handleReportGroundIncident() {
     if (widget.onReportGroundIncident != null) {
       widget.onReportGroundIncident!();
@@ -434,16 +422,52 @@ class _VolunteerHomeDashboardScreenState
     );
   }
 
-  void _handleSosTriggered() {
+  void _applyAcceptedTask(VolunteerTaskItem assignedTask) {
+    final updatedList = _dashboardState.nearbyTasks
+        .where((item) => item.id != assignedTask.id)
+        .toList(growable: false);
+
+    setState(() {
+      _dashboardState = _dashboardState.copyWith(
+        activeTask: assignedTask,
+        nearbyTasks: updatedList,
+      );
+    });
+  }
+
+  Future<void> _handleSosTriggered() async {
+    if (_isOpeningSos) return;
     if (widget.onSosTriggered != null) {
       widget.onSosTriggered!();
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const RequestHelpScreen(),
-      ),
-    );
+    _isOpeningSos = true;
+    try {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/volunteer-emergency-sos'),
+          builder: (_) => VolunteerEmergencySosScreen(
+            applicationRecord: widget.applicationRecord,
+            initialLanguage: widget.initialLanguage,
+            hasInternetConnection: _dashboardState.hasInternetConnection,
+            unreadNotificationCount: _dashboardState.unreadNotificationCount,
+            onDetectGpsLocation: widget.onDetectSosGpsLocation,
+            onSubmitSos: widget.onSubmitSos,
+            onPersistOfflineSos: widget.onPersistOfflineSos,
+            onCallHotline: widget.onCallHotline,
+            onCancelSos: widget.onCancelSos,
+            onSendSms: widget.onSendSms,
+            verifiedSmsRecipient: widget.verifiedSosSmsRecipient,
+            isCoordinatorNotified: widget.isCoordinatorNotifiedForSos,
+            isMatchingActive: widget.isMatchingActiveForSos,
+            onNotificationsPressed: widget.onNotificationsPressed,
+            nowProvider: widget.nowProvider,
+          ),
+        ),
+      );
+    } finally {
+      _isOpeningSos = false;
+    }
   }
 
   void _handleTabSelected(VolunteerNavTab tab) {
@@ -810,8 +834,10 @@ class _VolunteerHomeDashboardScreenState
   }
 
   Widget _buildStatsRow(VolunteerRegistrationL10n l10n) {
+    final activeTask = _dashboardState.activeTask;
+    final hasAssignedActiveTask = activeTask != null && activeTask.isAssigned;
     final activeTitle =
-        _dashboardState.activeTask?.title ?? l10n.noneRightNowLabel;
+        hasAssignedActiveTask ? activeTask.title : l10n.noneRightNowLabel;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -822,6 +848,7 @@ class _VolunteerHomeDashboardScreenState
               label: l10n.completedTodayLabel,
               value: '${_dashboardState.completedToday}',
               valueFontSize: 22,
+              valueFontWeight: FontWeight.w800,
               l10n: l10n,
             ),
           ),
@@ -831,7 +858,8 @@ class _VolunteerHomeDashboardScreenState
               key: const Key('volunteer_dashboard_active_task_card'),
               label: l10n.activeTaskLabel,
               value: activeTitle,
-              valueFontSize: 15,
+              valueFontSize: 14.5,
+              valueFontWeight: FontWeight.w700,
               l10n: l10n,
             ),
           ),
@@ -845,6 +873,7 @@ class _VolunteerHomeDashboardScreenState
     required String label,
     required String value,
     required double valueFontSize,
+    required FontWeight valueFontWeight,
     required VolunteerRegistrationL10n l10n,
   }) {
     return Container(
@@ -886,7 +915,7 @@ class _VolunteerHomeDashboardScreenState
             style: l10n.applyStyle(
               TextStyle(
                 fontSize: valueFontSize,
-                fontWeight: FontWeight.w800,
+                fontWeight: valueFontWeight,
                 color: VolunteerRegPalette.navy,
               ),
             ),
@@ -1052,123 +1081,34 @@ class _VolunteerHomeDashboardScreenState
     );
   }
 
-  void _handleViewTask(VolunteerRegistrationL10n l10n, VolunteerTaskItem task) {
+  Future<void> _handleViewTask(
+    VolunteerRegistrationL10n l10n,
+    VolunteerTaskItem task,
+  ) async {
     if (widget.onViewTask != null) {
       widget.onViewTask!(task);
       return;
     }
-    final relativeTime = task.timeAgoLabel ??
-        (task.createdAt != null
-            ? l10n.formatRelativeTimeAgo(task.createdAt!, _now())
-            : null);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    final acceptedTask = await Navigator.of(context).push<VolunteerTaskItem>(
+      MaterialPageRoute<VolunteerTaskItem>(
+        settings: const RouteSettings(name: '/volunteer-task-details'),
+        builder: (_) => VolunteerTaskDetailsScreen(
+          applicationRecord: widget.applicationRecord,
+          task: task,
+          isVolunteerAvailable: _dashboardState.isAvailableForTasks,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          onAcceptTask: widget.onAcceptTask,
+          onTaskAcceptedNavigate: widget.onTaskAcceptedNavigate,
+          onReportProblem: widget.onReportTaskProblem,
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onSosTriggered: _handleSosTriggered,
+          nowProvider: widget.nowProvider,
+        ),
       ),
-      builder: (sheetContext) {
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  l10n.taskCategoryLabel(task.category),
-                  style: l10n.applyStyle(
-                    const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: VolunteerRegPalette.accentTeal,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  task.title,
-                  style: l10n.applyStyle(
-                    const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: VolunteerRegPalette.navy,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  [
-                    task.generalArea,
-                    ?task.distanceLabel,
-                    ?relativeTime,
-                  ].join(' · '),
-                  style: l10n.applyStyle(
-                    const TextStyle(
-                      fontSize: 13,
-                      color: VolunteerRegPalette.mutedSlate,
-                    ),
-                  ),
-                ),
-                if (task.summaryNote != null &&
-                    task.summaryNote!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    task.summaryNote!.trim(),
-                    style: l10n.applyStyle(
-                      const TextStyle(
-                        fontSize: 13.5,
-                        color: VolunteerRegPalette.fieldLabel,
-                        height: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Text(
-                  l10n.freeVolunteerServiceLabel,
-                  style: l10n.applyStyle(
-                    const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: VolunteerRegPalette.accentTeal,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  key: Key('volunteer_dashboard_accept_task_${task.id}'),
-                  onPressed: _isAcceptingTask
-                      ? null
-                      : () async {
-                          Navigator.of(sheetContext).pop();
-                          await _handleAcceptTask(task);
-                        },
-                  style: ElevatedButton.styleFrom(
-                    elevation: 0,
-                    backgroundColor: VolunteerRegPalette.accentTeal,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(
-                    l10n.acceptTaskButton,
-                    style: l10n.applyStyle(
-                      const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
     );
+    if (!mounted || acceptedTask == null || !acceptedTask.isAssigned) return;
+    _applyAcceptedTask(acceptedTask);
   }
 
   Widget _buildTaskCard(
@@ -1263,9 +1203,7 @@ class _VolunteerHomeDashboardScreenState
           const SizedBox(width: 10),
           ElevatedButton(
             key: Key('volunteer_dashboard_view_task_${task.id}'),
-            onPressed: _isAcceptingTask
-                ? null
-                : () => _handleViewTask(l10n, task),
+            onPressed: () => _handleViewTask(l10n, task),
             style: ElevatedButton.styleFrom(
               elevation: 0,
               backgroundColor: VolunteerRegPalette.accentTeal,
