@@ -1435,7 +1435,6 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
 
   List<Widget> _lifecycleActions(BookingModel booking) {
     final lifecycle = booking.customerLifecycle!;
-    final id = Uri.encodeComponent(booking.id);
     return [
       if (lifecycle.awaitingStart && booking.isActive && !booking.isCancellationPending)
         OutlinedButton(
@@ -1446,11 +1445,6 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         OutlinedButton(
           onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
           child: const NearFixCustomerText('Review Quotation'),
-        ),
-      if (booking.canConfirmCustomerCompletion)
-        ElevatedButton(
-          onPressed: () => context.push('/nearfix/bookings/completion?id=$id'),
-          child: const NearFixCustomerText('Confirm Completion'),
         ),
       if (booking.isFinalAmountConfirmed && booking.isActive)
         ElevatedButton(
