@@ -1,4 +1,5 @@
 import 'package:aran/modules/nearfix/bookings/repositories/customer_booking_workflow.dart';
+import 'package:aran/modules/nearfix/bookings/screens/customer_booking_workflow_screen.dart';
 import 'package:aran/modules/nearfix/feedback/screens/booking_review_screens.dart';
 import 'package:aran/modules/nearfix/feedback/screens/report_service_concern_screen.dart';
 import 'package:aran/modules/nearfix/earnings/services/demo_earnings_store.dart';
@@ -276,6 +277,13 @@ void main() {
           },
         ),
         GoRoute(
+          path: '/nearfix/bookings/workflow',
+          builder: (context, state) => CustomerBookingWorkflowScreen(
+            bookingId: state.uri.queryParameters['id']!,
+            stage: state.uri.queryParameters['stage']!,
+          ),
+        ),
+        GoRoute(
           path: '/nearfix/bookings/completion',
           builder: (context, state) => ServiceCompletionScreen(
             bookingId: state.uri.queryParameters['id'],
@@ -438,6 +446,8 @@ void main() {
     expect(tester.widget<BookingSummaryScreen>(
       find.byType(BookingSummaryScreen),
     ).bookingId, cash.id);
+    expect(find.text('Confirm Completion'), findsNothing);
+    await tap(find.byKey(const ValueKey('track_booking_button')));
     await tap(find.text('Confirm Completion'));
     await tap(find.text('Report a Concern'));
     expect(tester.widget<ReportServiceConcernScreen>(
@@ -488,6 +498,7 @@ void main() {
     }
 
     expect(find.text('Choose Payment Method'), findsNothing);
+    await tap(find.byKey(const ValueKey('track_booking_button')));
     await tap(find.text('Confirm Completion'));
     expect(find.text('Cash Payment'), findsNothing);
     await tap(find.byKey(const ValueKey('confirm_completion_button')));
@@ -499,6 +510,8 @@ void main() {
     expect(BookingRepository.getBookingById(online.id)!.selectedPaymentMethod, isNull);
 
     GoRouter.of(tester.element(find.byType(ServiceCompletionScreen))).pop();
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.byType(CustomerBookingWorkflowScreen))).pop();
     await tester.pumpAndSettle();
     await tap(find.text('Choose Payment Method'));
     await tap(find.byKey(const ValueKey('payment_tile_Online Payment')));
