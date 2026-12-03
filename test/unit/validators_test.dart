@@ -42,6 +42,22 @@ void main() {
       expect(AppValidators.password('ValidPass1'), isNull);
     });
 
+    test('registrationPassword enforces 8 to 128 characters without conflicting composition rules', () {
+      expect(AppValidators.registrationPassword(null), isNotNull);
+      expect(AppValidators.registrationPassword('1234567'), isNotNull); // 7 chars
+      expect(AppValidators.registrationPassword('12345678'), isNull); // 8 chars
+      expect(AppValidators.registrationPassword('abcdefgh'), isNull); // 8 chars letters-only
+      expect(AppValidators.registrationPassword('a' * 128), isNull); // 128 chars
+      expect(AppValidators.registrationPassword('a' * 129), isNotNull); // 129 chars
+    });
+
+    test('email and name enforce backend maximum lengths (254 and 100)', () {
+      expect(AppValidators.email('${'a' * 242}@example.com'), isNull); // 242 + 12 = 254
+      expect(AppValidators.email('${'a' * 243}@example.com'), isNotNull); // 255 > 254
+      expect(AppValidators.name('A' * 100), isNull);
+      expect(AppValidators.name('A' * 101), isNotNull);
+    });
+
     test('confirmPassword validator enforces password equality', () {
       expect(AppValidators.confirmPassword('Pass1234', 'Pass1234'), isNull);
       expect(AppValidators.confirmPassword('Pass1234', 'Different'), isNotNull);

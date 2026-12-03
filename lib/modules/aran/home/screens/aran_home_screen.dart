@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/security/role_permission_service.dart';
 import '../../../nearfix/home/screens/nearfix_home_screen.dart';
 import '../../../nearfix/home/screens/provider_dashboard_screen.dart';
 import '../../../rescuelink/home/screens/rescuelink_home_screen.dart';
+import '../../authentication/models/auth_models.dart';
 import '../../authentication/models/registration_draft.dart';
 import '../widgets/aran_service_card.dart';
 import '../widgets/sos_swipe_control.dart';
@@ -29,6 +32,8 @@ import 'aran_sos_emergency_screen.dart';
 class AranHomeScreen extends StatefulWidget {
   final RegistrationDraft? draft;
   final bool isGuest;
+  final AuthSessionState? sessionState;
+  final RolePermissionService rolePermissionService;
   final VoidCallback? onBackPressed;
   final VoidCallback? onRescueLinkPressed;
   final VoidCallback? onNearFixPressed;
@@ -38,6 +43,8 @@ class AranHomeScreen extends StatefulWidget {
     super.key,
     this.draft,
     this.isGuest = false,
+    this.sessionState,
+    this.rolePermissionService = const RolePermissionService(),
     this.onBackPressed,
     this.onRescueLinkPressed,
     this.onNearFixPressed,
@@ -89,8 +96,23 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
     }
   }
 
+  AuthSessionState _resolveSessionState() {
+    if (widget.sessionState != null) {
+      return widget.sessionState!;
+    }
+    try {
+      return ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(authSessionServiceProvider).state;
+    } catch (_) {
+      return const AuthSessionState.unauthenticated();
+    }
+  }
+
   void _handleNearFix() {
-    if (widget.isGuest) {
+    final sessionState = _resolveSessionState();
+    if (widget.isGuest || sessionState.isGuest) {
       _showGuestRestrictedDialog();
       return;
     }
@@ -100,24 +122,10 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
       return;
     }
 
-    final isProvider =
-        widget.draft?.role == RegistrationRole.serviceProvider;
-
+    final permissions = widget.rolePermissionService;
     final router = GoRouter.maybeOf(context);
 
-    if (isProvider) {
-      // NearFix Service Provider flow
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          behavior: SnackBarBehavior.floating,
-          content: Text(
-            'Provider verification is pending review by NearFix operations. Opening NearFix provider preview.',
-          ),
-          duration: Duration(seconds: 3),
-        ),
-      );
-
+    if (permissions.canAccessNearFixProvider(sessionState)) {
       if (router != null) {
         router.push(AppRoutes.nearfixProviderDashboard);
       } else {
@@ -127,8 +135,10 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
           ),
         );
       }
-    } else {
-      // Customer flow (default)
+      return;
+    }
+
+    if (permissions.canAccessNearFixCustomer(sessionState)) {
       if (router != null) {
         router.push(AppRoutes.nearfixHome);
       } else {
@@ -138,7 +148,10 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
           ),
         );
       }
+      return;
     }
+
+    _showGuestRestrictedDialog();
   }
 
   void _showGuestRestrictedDialog() {

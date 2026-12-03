@@ -3,9 +3,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
-import '../../home/screens/aran_home_screen.dart';
 import '../models/registration_draft.dart';
+import '../models/registration_models.dart';
 import '../widgets/aran_logo.dart';
+import 'login_screen.dart';
 
 /// Screen 08: Account Created Successfully Screen
 ///
@@ -21,11 +22,12 @@ import '../widgets/aran_logo.dart';
 ///   surrounded by six festive blue and gold celebration shapes).
 /// - "Account Created Successfully!" heading across two lines.
 /// - Supporting description text.
-/// - Full-width "Go to ARAN Home" primary gradient button with responsive containment.
+/// - Full-width "Return to Login" primary gradient button with responsive containment.
 /// - Explicitly excludes any profile information card.
 /// - Truthful preview notice when backend account creation is pending.
 class AccountSuccessScreen extends StatefulWidget {
   final RegistrationDraft? draft;
+  final RegistrationContext? registrationContext;
   final VoidCallback? onBackPressed;
   final VoidCallback? onGoHome;
   final bool isGenuineCreation;
@@ -33,6 +35,7 @@ class AccountSuccessScreen extends StatefulWidget {
   const AccountSuccessScreen({
     super.key,
     this.draft,
+    this.registrationContext,
     this.onBackPressed,
     this.onGoHome,
     this.isGenuineCreation = false,
@@ -69,7 +72,7 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Registration completed. Please proceed to ARAN Home.'),
+          content: Text('Registration completed. Please log in to continue.'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -83,31 +86,26 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
     }
 
     if (!widget.isGenuineCreation) {
-      final isProvider = widget.draft?.role == RegistrationRole.serviceProvider;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           behavior: SnackBarBehavior.floating,
-          content: Text(
-            isProvider
-                ? 'Provider Dashboard is unavailable from registration preview.'
-                : 'ARAN Home is unavailable from registration preview.',
-          ),
-          duration: const Duration(seconds: 3),
+          content: Text('Return to Login is unavailable from registration preview.'),
+          duration: Duration(seconds: 3),
         ),
       );
       return;
     }
 
-    final draft = widget.draft?.sanitized();
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      context.go(AppRoutes.aranHome, extra: draft);
+      context.go(AppRoutes.login);
     } else {
-      Navigator.of(context).pushReplacement(
+      Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(
-          builder: (context) => AranHomeScreen(draft: draft),
+          builder: (context) => const LoginScreen(),
         ),
+        (route) => false,
       );
     }
   }
@@ -302,7 +300,7 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
                             // Supporting Description
                             Text(
                               widget.isGenuineCreation
-                                  ? 'Your ARAN account has been created.\nYou can now explore the app.'
+                                  ? 'Your ARAN account has been verified.\nPlease log in to continue.'
                                   : 'No ARAN account was created or signed in.\nThis is a frontend preview only.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -608,10 +606,7 @@ class _AccountSuccessScreenState extends State<AccountSuccessScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    !widget.isGenuineCreation &&
-                            widget.draft?.role == RegistrationRole.serviceProvider
-                        ? 'Go to Provider Dashboard'
-                        : 'Go to ARAN Home',
+                    'Return to Login',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 17.0,

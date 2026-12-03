@@ -2,6 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/core/security/auth_session_service.dart';
+import 'package:aran/core/security/role_permission_service.dart';
+import 'package:aran/core/storage/secure_storage_service.dart';
+import 'package:aran/modules/aran/authentication/models/auth_models.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
@@ -462,7 +466,18 @@ void main() {
           agreedToTerms: true,
         );
 
-        final router = createRouter(initialLocation: AppRoutes.aranHome);
+        final authSession = AuthSessionService(
+          secureStorage: SecureStorageService(isWebOverride: true),
+          initialState: const AuthSessionState(
+            status: AuthStatus.authenticated,
+            userId: 'test-user',
+            roles: [AranRoles.normalUser],
+          ),
+        );
+        final router = createRouter(
+          initialLocation: AppRoutes.aranHome,
+          authSessionService: authSession,
+        );
         router.go(AppRoutes.aranHome, extra: draft);
 
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));

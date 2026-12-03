@@ -8,6 +8,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/core/security/auth_session_service.dart';
+import 'package:aran/core/security/role_permission_service.dart';
+import 'package:aran/core/storage/secure_storage_service.dart';
+import 'package:aran/modules/aran/authentication/models/auth_models.dart';
 import 'package:aran/modules/nearfix/home/models/customer_demo_profile.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_account_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/customer_saved_addresses_screen.dart';
@@ -25,11 +29,21 @@ import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  AuthSessionService authenticatedCustomerSession() => AuthSessionService(
+    secureStorage: SecureStorageService(isWebOverride: true),
+    initialState: const AuthSessionState(
+      status: AuthStatus.authenticated,
+      userId: 'test-user',
+      roles: [AranRoles.normalUser],
+    ),
+  );
+
   Widget buildHomePreview() {
     return ProviderScope(
       child: AranApp(
         routerConfig: createRouter(
           initialLocation: AppRoutes.nearfixHomePreview,
+          authSessionService: authenticatedCustomerSession(),
         ),
       ),
     );
@@ -392,6 +406,7 @@ void main() {
     ) async {
       final router = createRouter(
         initialLocation: AppRoutes.nearfixHomePreview,
+        authSessionService: authenticatedCustomerSession(),
       );
       await tester.pumpWidget(
         ProviderScope(child: AranApp(routerConfig: router)),

@@ -45,6 +45,9 @@ class _CustomerNotificationsScreenState
   @override
   void initState() {
     super.initState();
+    CustomerNotificationRepository.instance
+        .syncFromBackend()
+        .then((_) {}, onError: (_) {});
     if (widget.initialFilter == NotificationFilter.all) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chipContext = _initialFilterChip.currentContext;

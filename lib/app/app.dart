@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,17 +12,52 @@ import '../l10n/nearfix_localizations.dart';
 /// Root application widget for ARAN.
 ///
 /// Integrates Riverpod for state management, GoRouter for declarative routing,
-/// the centralized light theme, and multi-language localizations.
-class AranApp extends ConsumerWidget {
+/// startup session restoration, the centralized light theme, and multi-language
+/// localizations.
+class AranApp extends ConsumerStatefulWidget {
   /// Optional router override (useful for testing and previews).
   final GoRouter? routerConfig;
   final NearFixCustomerLocale? customerLocale;
 
-  const AranApp({super.key, this.routerConfig, this.customerLocale});
+  /// Whether to run startup session restoration automatically when using the
+  /// default [appRouterProvider]. Disabled automatically when [routerConfig]
+  /// is overridden in isolated widget tests.
+  final bool restoreSessionOnStart;
+
+  const AranApp({
+    super.key,
+    this.routerConfig,
+    this.customerLocale,
+    this.restoreSessionOnStart = true,
+  });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final effectiveRouter = routerConfig ?? ref.watch(appRouterProvider);
+  ConsumerState<AranApp> createState() => _AranAppState();
+}
+
+class _AranAppState extends ConsumerState<AranApp> {
+  bool _restorationTriggered = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_restorationTriggered &&
+        widget.routerConfig == null &&
+        widget.restoreSessionOnStart) {
+      _restorationTriggered = true;
+      // Initialize repository & trigger startup session restoration without
+      // blocking initial frame rendering or altering startup UI.
+      ref.read(authRepositoryProvider);
+      final sessionService = ref.read(authSessionServiceProvider);
+      if (sessionService.state.isInitializing) {
+        unawaited(sessionService.restoreSession());
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveRouter = widget.routerConfig ?? ref.watch(appRouterProvider);
 
     return MaterialApp.router(
       title: 'ARAN',
@@ -28,7 +65,7 @@ class AranApp extends ConsumerWidget {
       theme: AppTheme.lightTheme,
       routerConfig: effectiveRouter,
       builder: (context, child) => NearFixCustomerLocaleScope(
-        locale: customerLocale ?? NearFixCustomerLocale.instance,
+        locale: widget.customerLocale ?? NearFixCustomerLocale.instance,
         child: child!,
       ),
       localizationsDelegates: const [

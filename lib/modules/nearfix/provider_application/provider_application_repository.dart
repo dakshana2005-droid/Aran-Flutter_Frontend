@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../aran/role_management/repositories/role_application_api_repository.dart';
 import '../bookings/models/customer_chat.dart';
 import '../service_discovery/screens/choose_service_screen.dart';
 
@@ -105,6 +106,12 @@ class ProviderApplicationRepository extends ChangeNotifier {
   }) : _accountId = accountId ?? (() => CustomerChatSession.id);
 
   static final instance = ProviderApplicationRepository();
+  RoleApplicationApiRepository? _apiRepository;
+
+  void attachApiRepository(RoleApplicationApiRepository repository) {
+    _apiRepository = repository;
+  }
+
   final bool enabled;
   final String Function() _accountId;
   String? _loadedOwner;
@@ -198,8 +205,28 @@ class ProviderApplicationRepository extends ChangeNotifier {
         12,
         (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
       ).join().toUpperCase();
+      String recordId = 'NF-DEMO-$id';
+      if (_apiRepository != null) {
+        try {
+          final apiResult = await _apiRepository!.submitApplication(
+            roleCode: 'nearfix_provider',
+            reason: draft.text('title').trim(),
+            specialization: draft.choices('categories').join(', '),
+            experienceYears: int.tryParse(
+              draft.text('experience').replaceAll(RegExp(r'\D'), ''),
+            ),
+            serviceArea: '${draft.text('city').trim()}, ${draft.text('district').trim()}',
+            professionalDescription: draft.text('about').trim(),
+          );
+          if (apiResult.applicationId.isNotEmpty) {
+            recordId = apiResult.applicationId;
+          }
+        } catch (_) {
+          // Non-fatal fallback when unauthenticated or offline.
+        }
+      }
       final application = ProviderApplication._({
-        'id': 'NF-DEMO-$id',
+        'id': recordId,
         'owner': owner,
         'fields': fields,
         'status': ProviderApplicationStatus.underReview.name,

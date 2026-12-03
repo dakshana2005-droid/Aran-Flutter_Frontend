@@ -12,9 +12,65 @@ import 'package:flutter/scheduler.dart';
 import '../../bookings/models/customer_chat.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../models/customer_notification.dart';
+import 'notification_api_repository.dart';
 
 /// Repository managing NearFix customer demo notifications and read states.
 class CustomerNotificationRepository {
+  static const String _apiNotificationPrefix = 'api:';
+  NotificationApiRepository? _apiRepository;
+
+  void attachApiRepository(NotificationApiRepository repository) {
+    _apiRepository = repository;
+  }
+
+  /// Syncs notifications from `GET /api/notifications` when an API repository
+  /// is attached and an authenticated session exists.
+  Future<void> syncFromBackend() async {
+    final repo = _apiRepository;
+    if (repo == null) return;
+    try {
+      final page = await repo.getNotifications(page: 1, pageSize: 50);
+      final mapped = page.items.map(_mapBackendNotification).toList();
+      _notifications.removeWhere((n) => n.id.startsWith(_apiNotificationPrefix));
+      _notifications.insertAll(0, mapped);
+      _notify();
+    } catch (_) {
+      // Non-fatal: keep existing local notifications when unauthenticated/offline.
+    }
+  }
+
+  CustomerNotification _mapBackendNotification(BackendNotificationDto dto) {
+    final now = DateTime.now();
+    final createdLocal = dto.createdAt.toLocal();
+    final isToday = createdLocal.year == now.year &&
+        createdLocal.month == now.month &&
+        createdLocal.day == now.day;
+    final lowerType = dto.notificationType.toLowerCase();
+    final category = lowerType.contains('message') || lowerType.contains('chat')
+        ? NotificationFilter.messages
+        : lowerType.contains('reminder')
+            ? NotificationFilter.reminders
+            : lowerType.contains('booking')
+                ? NotificationFilter.bookings
+                : NotificationFilter.updates;
+    return CustomerNotification(
+      id: '$_apiNotificationPrefix${dto.notificationId}',
+      title: dto.title,
+      description: dto.message,
+      time: DateFormat('h:mm a').format(createdLocal),
+      dateGroup: isToday
+          ? NotificationDateGroup.today
+          : NotificationDateGroup.yesterday,
+      primaryCategory: category,
+      applicableCategories: {category},
+      isRead: dto.isRead,
+      icon: Icons.notifications_active_outlined,
+      iconColor: const Color(0xFF0284C7),
+      iconBackgroundColor: const Color(0xFFE0F2FE),
+      bookingId: dto.referenceId,
+      messageTimestamp: createdLocal,
+    );
+  }
   CustomerNotificationRepository._() {
     _initDefaultNotifications();
     BookingRepository.repositoryRevision.addListener(_syncLifecycle);
@@ -393,6 +449,9 @@ class CustomerNotificationRepository {
       if (id.startsWith('customer-lifecycle:')) {
         _lifecycleReads.add(id);
         _saveLifecycleReads();
+      } else if (id.startsWith(_apiNotificationPrefix)) {
+        final rawId = id.substring(_apiNotificationPrefix.length);
+        _apiRepository?.markAsRead(rawId).then((_) {}, onError: (_) {});
       }
       _notify();
     }
@@ -511,6 +570,7 @@ class CustomerNotificationRepository {
     }
     if (changed) {
       _saveLifecycleReads();
+      _apiRepository?.markAllAsRead().then((_) {}, onError: (_) {});
       _notify();
     }
   }

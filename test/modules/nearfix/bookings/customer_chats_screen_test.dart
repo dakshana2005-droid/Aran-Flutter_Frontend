@@ -1,6 +1,10 @@
 import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/core/security/auth_session_service.dart';
+import 'package:aran/core/security/role_permission_service.dart';
+import 'package:aran/core/storage/secure_storage_service.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+import 'package:aran/modules/aran/authentication/models/auth_models.dart';
 import 'package:aran/modules/nearfix/bookings/models/customer_chat.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/customer_chat_repository.dart';
@@ -33,12 +37,24 @@ void main() {
     notifications.resetDemoState();
   });
 
+  AuthSessionService authenticatedCustomerSession() => AuthSessionService(
+    secureStorage: SecureStorageService(isWebOverride: true),
+    initialState: const AuthSessionState(
+      status: AuthStatus.authenticated,
+      userId: 'test-user',
+      roles: [AranRoles.normalUser],
+    ),
+  );
+
   Widget app({
     String initial = AppRoutes.nearfixHomePreview,
     NearFixCustomerLocale? locale,
   }) => ProviderScope(
     child: AranApp(
-      routerConfig: createRouter(initialLocation: initial),
+      routerConfig: createRouter(
+        initialLocation: initial,
+        authSessionService: authenticatedCustomerSession(),
+      ),
       customerLocale: locale,
     ),
   );
@@ -283,7 +299,10 @@ void main() {
   ) async {
     BookingRepository.clear();
     notifications.resetDemoState();
-    final router = createRouter(initialLocation: AppRoutes.chats);
+    final router = createRouter(
+      initialLocation: AppRoutes.chats,
+      authSessionService: authenticatedCustomerSession(),
+    );
     await tester.pumpWidget(ProviderScope(child: AranApp(routerConfig: router)));
     await tester.pumpAndSettle();
     expect(find.text('No conversations yet.'), findsOneWidget);

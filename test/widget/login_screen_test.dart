@@ -1,7 +1,15 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:aran/app/app.dart';
+import 'package:aran/app/config/app_config.dart';
 import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/core/network/api_client.dart';
+import 'package:aran/core/security/auth_session_service.dart';
+import 'package:aran/core/security/role_permission_service.dart';
+import 'package:aran/core/storage/secure_storage_service.dart';
+import 'package:aran/modules/aran/authentication/repositories/auth_repository.dart';
 import 'package:aran/modules/aran/authentication/screens/create_account_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/forgot_password_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
@@ -10,6 +18,38 @@ import 'package:aran/modules/aran/authentication/screens/phone_login_screen.dart
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
+import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class _MockLoginAdapter implements HttpClientAdapter {
+  final Future<ResponseBody> Function(RequestOptions options) handler;
+  _MockLoginAdapter(this.handler);
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => handler(options);
+}
+
+ResponseBody _loginJson(Object body, int statusCode) {
+  return ResponseBody.fromString(
+    jsonEncode(body),
+    statusCode,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+}
 
 void main() {
   Widget buildTestableLoginScreen({
@@ -143,7 +183,7 @@ void main() {
         expect(find.text('Please enter your password'), findsOneWidget);
         expect(submittedEmail, isNull);
 
-        // 2. Reject phone number as login identifier
+        // 2. Reject phone number as login identifier (non-empty short password allowed on login)
         await tester.enterText(
           find.byKey(const Key('login_email_field')),
           '0771234567',
@@ -156,10 +196,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Please enter a valid email address'), findsOneWidget);
-        expect(
-          find.text('Password must be at least 6 characters'),
-          findsOneWidget,
-        );
+        expect(find.text('Please enter your password'), findsNothing);
         expect(submittedEmail, isNull);
 
         // 3. Reject invalid email format
@@ -172,7 +209,7 @@ void main() {
         expect(find.text('Please enter a valid email address'), findsOneWidget);
         expect(submittedEmail, isNull);
 
-        // 4. Valid email with whitespace and valid password
+        // 4. Valid email with whitespace and valid password invokes callback without fake SnackBar
         await tester.enterText(
           find.byKey(const Key('login_email_field')),
           '  test@example.com  ',
@@ -187,18 +224,12 @@ void main() {
         expect(find.text('Please enter your email address'), findsNothing);
         expect(find.text('Please enter a valid email address'), findsNothing);
         expect(find.text('Please enter your password'), findsNothing);
-        expect(
-          find.text('Password must be at least 6 characters'),
-          findsNothing,
-        );
         expect(submittedEmail, equals('test@example.com'));
-
-        // Clearly indicates backend authentication service is pending
         expect(
           find.text(
             'Authentication service is not connected yet. Backend integration is pending.',
           ),
-          findsOneWidget,
+          findsNothing,
         );
       },
     );
@@ -437,6 +468,177 @@ void main() {
               tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
           expect(homeWidget.isGuest, isTrue);
           expect(homeWidget.draft, isNull);
+        },
+      );
+    });
+
+    group('Backend Session Login & Navigation Tests', () {
+      setUp(() {
+        SharedPreferences.setMockInitialValues({});
+      });
+
+      testWidgets(
+        'shows loading, prevents duplicate submission, authenticates normal_user -> ARAN Home -> NearFix Customer, and redirects on logout',
+        (tester) async {
+          var loginCalls = 0;
+          final loginCompleter = Completer<ResponseBody>();
+          final config = AppConfig.resolve(
+            environment: AppEnvironment.development,
+            apiBaseUrlOverride: 'https://localhost:7193',
+          );
+          final sessionService = AuthSessionService(
+            secureStorage: SecureStorageService(isWebOverride: true),
+          );
+          final apiClient = ApiClient(
+            config: config,
+            accessTokenProvider: sessionService.getValidAccessToken,
+            onRefreshToken: sessionService.refreshSession,
+            onSessionInvalidated: sessionService.handleSessionInvalidated,
+          );
+          apiClient.setHttpClientAdapter(
+            _MockLoginAdapter((options) async {
+              if (options.path == '/auth/login') {
+                loginCalls++;
+                return loginCompleter.future;
+              }
+              if (options.path == '/profiles/me') {
+                return _loginJson({
+                  'displayName': 'Kamal',
+                  'profileImageUrl': null,
+                  'createdAt': '2026-12-01T00:00:00Z',
+                  'updatedAt': '2026-12-02T00:00:00Z',
+                }, 200);
+              }
+              if (options.path == '/auth/logout') {
+                return ResponseBody.fromString('', 204);
+              }
+              return _loginJson({}, 404);
+            }),
+          );
+          final authRepo = AuthRepository(apiClient: apiClient);
+          sessionService.attachRepository(authRepo);
+
+          final router = createRouter(
+            initialLocation: AppRoutes.login,
+            authSessionService: sessionService,
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authSessionServiceProvider.overrideWithValue(sessionService),
+                authRepositoryProvider.overrideWithValue(authRepo),
+              ],
+              child: AranApp(routerConfig: router),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.enterText(
+            find.byKey(const Key('login_email_field')),
+            'kamal@example.com',
+          );
+          await tester.enterText(
+            find.byKey(const Key('login_password_field')),
+            'Password123',
+          );
+
+          final submitBtn = find.byKey(const Key('login_submit_button'));
+          await tester.ensureVisible(submitBtn);
+          await tester.tap(submitBtn);
+          await tester.pump();
+
+          expect(find.byType(CircularProgressIndicator), findsOneWidget);
+          // Duplicate tap while loading is ignored.
+          await tester.tap(submitBtn);
+          await tester.pump(const Duration(milliseconds: 10));
+          expect(loginCalls, 1);
+
+          loginCompleter.complete(
+            _loginJson({
+              'userId': 'u-cust-1',
+              'accessToken': 'jwt-cust-1',
+              'tokenType': 'Bearer',
+              'expiresAtUtc': '2026-12-03T10:15:00Z',
+              'roles': [AranRoles.normalUser],
+              'refreshToken': 'mobile.r1',
+              'absoluteExpiresAtUtc': '2027-01-02T10:00:00Z',
+            }, 200),
+          );
+          await tester.pumpAndSettle();
+
+          expect(find.byType(AranHomeScreen), findsOneWidget);
+          expect(sessionService.state.isAuthenticated, isTrue);
+
+          // Customer opens NearFix Customer Home
+          final nearfixBtn = find.byKey(const Key('nearfix_card_button'));
+          await tester.ensureVisible(nearfixBtn);
+          await tester.tap(nearfixBtn);
+          await tester.pumpAndSettle();
+          expect(find.byType(NearfixHomeScreen), findsOneWidget);
+          expect(find.byType(ProviderDashboardScreen), findsNothing);
+
+          // Logout redirects back to LoginScreen and clears session
+          await tester.runAsync(() => sessionService.logout());
+          await tester.pumpAndSettle();
+          expect(find.byType(LoginScreen), findsOneWidget);
+          expect(find.byType(NearfixHomeScreen), findsNothing);
+        },
+      );
+
+      testWidgets(
+        'failed login (401) stays on LoginScreen, displays error, and preserves email',
+        (tester) async {
+          final config = AppConfig.resolve(
+            environment: AppEnvironment.development,
+            apiBaseUrlOverride: 'https://localhost:7193',
+          );
+          final sessionService = AuthSessionService(
+            secureStorage: SecureStorageService(isWebOverride: true),
+          );
+          final apiClient = ApiClient(config: config);
+          apiClient.setHttpClientAdapter(
+            _MockLoginAdapter((_) async {
+              return _loginJson({'message': 'Invalid email or password.'}, 401);
+            }),
+          );
+          final authRepo = AuthRepository(apiClient: apiClient);
+          sessionService.attachRepository(authRepo);
+
+          final router = createRouter(
+            initialLocation: AppRoutes.login,
+            authSessionService: sessionService,
+          );
+
+          await tester.pumpWidget(
+            ProviderScope(
+              overrides: [
+                authSessionServiceProvider.overrideWithValue(sessionService),
+                authRepositoryProvider.overrideWithValue(authRepo),
+              ],
+              child: AranApp(routerConfig: router),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.enterText(
+            find.byKey(const Key('login_email_field')),
+            'kamal@example.com',
+          );
+          await tester.enterText(
+            find.byKey(const Key('login_password_field')),
+            'WrongPassword',
+          );
+
+          final submitBtn = find.byKey(const Key('login_submit_button'));
+          await tester.ensureVisible(submitBtn);
+          await tester.tap(submitBtn);
+          await tester.pumpAndSettle();
+
+          expect(find.byType(LoginScreen), findsOneWidget);
+          expect(find.byType(AranHomeScreen), findsNothing);
+          expect(find.text('Invalid email or password.'), findsOneWidget);
+          expect(sessionService.state.isAuthenticated, isFalse);
         },
       );
     });

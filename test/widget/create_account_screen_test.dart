@@ -287,7 +287,7 @@ void main() {
         findsOneWidget,
       );
 
-      // Only letters
+      // Letters-only >= 8 chars is valid under backend 8-128 policy; > 128 chars is rejected
       await tester.enterText(
         find.byKey(const Key('create_account_password_field')),
         'onlyletters',
@@ -300,7 +300,20 @@ void main() {
       await tester.pump();
 
       expect(
-        find.text('Password must contain both letters and numbers'),
+        find.text('Password must be at least 8 characters'),
+        findsNothing,
+      );
+
+      await tester.enterText(
+        find.byKey(const Key('create_account_password_field')),
+        'a' * 129,
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('create_account_next_button')));
+      await tester.pump();
+
+      expect(
+        find.text('Password must be 128 characters or fewer'),
         findsOneWidget,
       );
     });

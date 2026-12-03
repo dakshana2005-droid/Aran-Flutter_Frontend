@@ -6,7 +6,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/constants/app_constants.dart';
+import '../../core/network/api_client.dart';
+import '../../core/security/auth_session_service.dart';
+import '../../core/security/role_permission_service.dart';
+import '../../core/storage/secure_storage_service.dart';
+import '../config/app_config.dart';
+import '../../modules/aran/authentication/models/auth_models.dart';
+import '../../modules/aran/authentication/repositories/auth_repository.dart';
+import '../../modules/aran/authentication/repositories/guest_repository.dart';
+import '../../modules/aran/role_management/repositories/role_application_api_repository.dart';
+import '../../modules/nearfix/notifications/repositories/customer_notification_repository.dart';
+import '../../modules/nearfix/notifications/repositories/notification_api_repository.dart';
+import '../../modules/nearfix/provider_application/provider_application_repository.dart';
 import '../../modules/aran/authentication/models/registration_draft.dart';
+import '../../modules/aran/authentication/models/registration_models.dart';
 import '../../modules/aran/authentication/screens/create_account_screen.dart';
 import '../../modules/aran/authentication/screens/forgot_password_otp_screen.dart';
 import '../../modules/aran/authentication/screens/forgot_password_screen.dart';
@@ -28,6 +41,7 @@ import '../../modules/aran/onboarding/screens/welcome_screen.dart';
 
 import '../../modules/nearfix/bookings/models/booking_model.dart';
 import '../../modules/nearfix/bookings/repositories/booking_repository.dart';
+import '../../modules/nearfix/bookings/repositories/nearfix_booking_api_repository.dart';
 import '../../modules/nearfix/bookings/screens/booking_confirmation_screen.dart';
 import '../../modules/nearfix/bookings/screens/booking_summary_screen.dart';
 import '../../modules/nearfix/bookings/screens/cancellation_details_screen.dart';
@@ -39,6 +53,7 @@ import '../../modules/nearfix/bookings/models/customer_chat.dart';
 import '../../modules/nearfix/feedback/screens/report_service_concern_screen.dart';
 import '../../modules/nearfix/feedback/screens/booking_review_screens.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
+import '../../modules/nearfix/home/repositories/nearfix_provider_api_repository.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
 import '../../modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import '../../modules/nearfix/notifications/models/customer_notification.dart';
@@ -47,6 +62,7 @@ import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart
 import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
 import '../../modules/nearfix/providers/screens/provider_profile_screen.dart';
 import '../../modules/nearfix/providers/screens/service_details_screen.dart';
+import '../../modules/nearfix/service_discovery/repositories/nearfix_discovery_api_repository.dart';
 import '../../modules/nearfix/service_discovery/screens/choose_service_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/set_location_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
@@ -108,20 +124,253 @@ class AppRoutes {
 class AppRouter {
   AppRouter._();
 
-  static const String initialRoute = '/nearfix/home';
+  static const String initialRoute = AppRoutes.welcome;
 
   static final GoRouter router = createRouter();
 }
 
-/// Riverpod provider delivering the application's GoRouter configuration.
-final appRouterProvider = Provider<GoRouter>((ref) {
-  return AppRouter.router;
+/// Application configuration provider.
+final appConfigProvider = Provider<AppConfig>((ref) {
+  return AppConfig.fromEnvironment();
 });
 
-/// Creates a GoRouter instance for ARAN.
-GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
+/// Secure credential storage provider.
+final secureStorageServiceProvider = Provider<SecureStorageService>((ref) {
+  return SecureStorageService();
+});
+
+/// Role and permission evaluator provider.
+final rolePermissionServiceProvider = Provider<RolePermissionService>((ref) {
+  return const RolePermissionService();
+});
+
+/// Shared observable authentication session service provider.
+///
+/// Wires [ApiClient] and [AuthRepository] cleanly without circular
+/// initialization dependencies and disposes listeners on teardown.
+final authSessionServiceProvider = Provider<AuthSessionService>((ref) {
+  final storage = ref.watch(secureStorageServiceProvider);
+  final service = AuthSessionService(secureStorage: storage);
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+/// Shared Dio API client provider wired to [authSessionServiceProvider].
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final config = ref.watch(appConfigProvider);
+  final sessionService = ref.watch(authSessionServiceProvider);
+  return ApiClient(
+    config: config,
+    accessTokenProvider: sessionService.getValidAccessToken,
+    onRefreshToken: sessionService.refreshSession,
+    onSessionInvalidated: sessionService.handleSessionInvalidated,
+  );
+});
+
+/// Authentication repository provider bound to [apiClientProvider] and attached
+/// to [authSessionServiceProvider].
+final authRepositoryProvider = Provider<AuthRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  final sessionService = ref.watch(authSessionServiceProvider);
+  final repository = AuthRepository(apiClient: apiClient);
+  sessionService.attachRepository(repository);
+  return repository;
+});
+
+/// Password recovery service provider bound to [apiClientProvider].
+final passwordRecoveryServiceProvider = Provider<PasswordRecoveryService>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  return ApiPasswordRecoveryService(apiClient: apiClient);
+});
+
+/// Guest repository provider bound to [apiClientProvider].
+final guestRepositoryProvider = Provider<GuestRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  return GuestRepository(apiClient: apiClient);
+});
+
+/// Guest session coordinator provider for optional backend guest tracking.
+final guestSessionCoordinatorProvider =
+    Provider<GuestSessionCoordinator>((ref) {
+  final repo = ref.watch(guestRepositoryProvider);
+  final coordinator = GuestSessionCoordinator(repository: repo);
+  ref.onDispose(coordinator.dispose);
+  return coordinator;
+});
+
+/// Notification API repository provider bound to [apiClientProvider].
+final notificationApiRepositoryProvider =
+    Provider<NotificationApiRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  final repo = NotificationApiRepository(apiClient: apiClient);
+  CustomerNotificationRepository.instance.attachApiRepository(repo);
+  return repo;
+});
+
+/// Role application API repository provider bound to [apiClientProvider].
+final roleApplicationApiRepositoryProvider =
+    Provider<RoleApplicationApiRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  final repo = RoleApplicationApiRepository(apiClient: apiClient);
+  ProviderApplicationRepository.instance.attachApiRepository(repo);
+  return repo;
+});
+
+/// NearFix service discovery & provider lookup API repository provider.
+final nearFixDiscoveryApiRepositoryProvider =
+    Provider<NearFixDiscoveryApiRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  return NearFixDiscoveryApiRepository(apiClient: apiClient);
+});
+
+/// NearFix customer booking, job, payment & review API repository provider.
+final nearFixBookingApiRepositoryProvider =
+    Provider<NearFixBookingApiRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  return NearFixBookingApiRepository(apiClient: apiClient);
+});
+
+/// NearFix provider operations API repository provider.
+final nearFixProviderApiRepositoryProvider =
+    Provider<NearFixProviderApiRepository>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  return NearFixProviderApiRepository(apiClient: apiClient);
+});
+
+/// Riverpod provider delivering the application's GoRouter configuration.
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final sessionService = ref.watch(authSessionServiceProvider);
+  final permissionService = ref.watch(rolePermissionServiceProvider);
+  final passwordRecoveryService = ref.watch(passwordRecoveryServiceProvider);
+  // Ensure repository & API client are initialized and attached to sessionService.
+  ref.watch(authRepositoryProvider);
+  ref.watch(notificationApiRepositoryProvider);
+  ref.watch(roleApplicationApiRepositoryProvider);
+
+  final router = createRouter(
+    authSessionService: sessionService,
+    rolePermissionService: permissionService,
+    passwordRecoveryService: passwordRecoveryService,
+  );
+  ref.onDispose(router.dispose);
+  return router;
+});
+
+/// Evaluates route access against the current [AuthSessionState] and
+/// [RolePermissionService], returning a redirect path or `null` if permitted.
+String? evaluateRouteGuard({
+  required String matchedPath,
+  required Uri uri,
+  required AuthSessionState sessionState,
+  required RolePermissionService permissions,
+}) {
+  // Public, auth, onboarding, and humanitarian/SOS routes are always accessible.
+  if (_isPublicOrAuthPath(matchedPath) ||
+      _isHumanitarianOrSosPath(matchedPath)) {
+    return null;
+  }
+
+  // Debug preview route remains strictly gated by kDebugMode in its builder.
+  if (matchedPath == AppRoutes.nearfixHomePreview) {
+    return null;
+  }
+
+  // ARAN Home: requires authenticated session OR explicit Guest mode (including
+  // existing LoginScreen guest entry `?guest=true` when not authenticated).
+  if (matchedPath == AppRoutes.aranHome) {
+    final isGuestParam = uri.queryParameters['guest'] == 'true';
+    if (permissions.canAccessAranHome(sessionState) ||
+        (!sessionState.isAuthenticated && isGuestParam)) {
+      return null;
+    }
+    return AppRoutes.login;
+  }
+
+  // Provider Dashboard: requires authenticated session with server-confirmed
+  // `service_provider` role.
+  if (matchedPath == AppRoutes.nearfixProviderDashboard) {
+    if (!sessionState.isAuthenticated) {
+      return AppRoutes.login;
+    }
+    if (!permissions.canAccessNearFixProvider(sessionState)) {
+      return AppRoutes.aranHome;
+    }
+    return null;
+  }
+
+  // All NearFix commercial customer, booking, payment, and application routes
+  // require an authenticated session with customer/provider role; `?guest=true`
+  // cannot bypass this guard.
+  if (_isNearFixProtectedPath(matchedPath)) {
+    if (!permissions.canAccessNearFixCustomer(sessionState)) {
+      return AppRoutes.login;
+    }
+    return null;
+  }
+
+  return null;
+}
+
+bool _isPublicOrAuthPath(String path) {
+  return path == AppRoutes.welcome ||
+      path == AppRoutes.login ||
+      path == AppRoutes.phoneLogin ||
+      path == AppRoutes.otpVerification ||
+      path == AppRoutes.register ||
+      path == AppRoutes.registrationOtp ||
+      path == AppRoutes.roleSelection ||
+      path == AppRoutes.accountSuccess ||
+      path == AppRoutes.verificationPending ||
+      path == AppRoutes.providerApprovalSuccess ||
+      path == AppRoutes.termsPrivacy ||
+      path == AppRoutes.providerProfileOnboarding ||
+      path == AppRoutes.createAccount ||
+      path == AppRoutes.forgotPassword ||
+      path == AppRoutes.forgotPasswordVerify ||
+      path == AppRoutes.forgotPasswordReset ||
+      path == AppRoutes.forgotPasswordSuccess;
+}
+
+bool _isHumanitarianOrSosPath(String path) {
+  return path == AppRoutes.aranSos ||
+      path == AppRoutes.rescueLinkHome ||
+      path == AppRoutes.rescueLinkSos;
+}
+
+bool _isNearFixProtectedPath(String path) {
+  return path == providerApplicationPath || path.startsWith('/nearfix/');
+}
+
+/// Creates a GoRouter instance for ARAN with route guards bound to
+/// [authSessionService] and [rolePermissionService].
+GoRouter createRouter({
+  String initialLocation = AppRoutes.welcome,
+  AuthSessionService? authSessionService,
+  RolePermissionService? rolePermissionService,
+  PasswordRecoveryService? passwordRecoveryService,
+}) {
+  final effectiveSession =
+      authSessionService ??
+      AuthSessionService(
+        secureStorage: SecureStorageService(),
+        initialState: const AuthSessionState.unauthenticated(),
+      );
+  final effectivePermissions =
+      rolePermissionService ?? const RolePermissionService();
+  final effectiveRecoveryService =
+      passwordRecoveryService ?? const PendingPasswordRecoveryService();
+
   return GoRouter(
     initialLocation: initialLocation,
+    refreshListenable: effectiveSession,
+    redirect: (context, state) {
+      return evaluateRouteGuard(
+        matchedPath: state.uri.path,
+        uri: state.uri,
+        sessionState: effectiveSession.state,
+        permissions: effectivePermissions,
+      );
+    },
     routes: [
       GoRoute(
         path: AppRoutes.welcome,
@@ -157,16 +406,16 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         path: AppRoutes.registrationOtp,
         name: 'registration-otp',
         builder: (context, state) {
+          final regContext = state.extra is RegistrationContext
+              ? state.extra as RegistrationContext
+              : null;
           final draft = state.extra is RegistrationDraft
               ? state.extra as RegistrationDraft
-              : RegistrationDraft(
-                  fullName: '',
-                  phoneNumber:
-                      state.uri.queryParameters['phone'] ?? '+94 77 123 4567',
-                  password: '',
-                  agreedToTerms: true,
-                );
-          return RegistrationOtpScreen(draft: draft);
+              : null;
+          return RegistrationOtpScreen(
+            registrationContext: regContext,
+            draft: draft,
+          );
         },
       ),
       GoRoute(
@@ -190,14 +439,16 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         path: AppRoutes.accountSuccess,
         name: 'account-success',
         builder: (context, state) {
+          final regContext = state.extra is RegistrationContext
+              ? state.extra as RegistrationContext
+              : null;
           final draft = state.extra is RegistrationDraft
-              ? state.extra as RegistrationDraft
+              ? (state.extra as RegistrationDraft).sanitized()
               : null;
           return AccountSuccessScreen(
+            registrationContext: regContext,
             draft: draft,
-            onGoHome: kDebugMode && draft?.role == RegistrationRole.customer
-                ? () => context.go('${AppRoutes.aranHome}?guest=true')
-                : null,
+            isGenuineCreation: regContext != null,
           );
         },
       ),
@@ -262,8 +513,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         path: AppRoutes.aranHome,
         name: 'aran-home',
         builder: (context, state) {
-          final isGuest = state.uri.queryParameters['guest'] == 'true';
-          final draft = !isGuest && state.extra is RegistrationDraft
+          final sessionState = effectiveSession.state;
+          final isGuest =
+              !sessionState.isAuthenticated &&
+              (sessionState.isGuest ||
+                  state.uri.queryParameters['guest'] == 'true');
+          final draft = state.extra is RegistrationDraft
               ? state.extra as RegistrationDraft
               : null;
           return AranHomeScreen(draft: draft, isGuest: isGuest);
@@ -294,6 +549,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         name: 'forgot-password',
         builder: (context, state) => ForgotPasswordScreen(
           initialEmail: state.extra is String ? state.extra as String : null,
+          service: effectiveRecoveryService,
         ),
       ),
       GoRoute(
@@ -309,6 +565,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
         builder: (context, state) => ForgotPasswordOtpScreen(
           session: state.extra as PasswordRecoverySession,
+          service: effectiveRecoveryService,
         ),
       ),
       GoRoute(
@@ -324,6 +581,7 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
         builder: (context, state) => ResetPasswordScreen(
           session: state.extra as PasswordRecoverySession,
+          service: effectiveRecoveryService,
         ),
       ),
       GoRoute(

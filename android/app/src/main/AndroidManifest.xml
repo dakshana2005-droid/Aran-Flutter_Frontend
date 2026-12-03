@@ -1,6 +1,9 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Network permission for ARAN backend API communication -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <!-- Microphone permission for RescueLink LK voice recording -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 

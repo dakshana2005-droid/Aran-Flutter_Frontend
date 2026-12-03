@@ -21,12 +21,15 @@ class AppValidators {
     return null;
   }
 
-  /// Validates standard email addresses.
+  /// Validates standard email addresses (backend max length: 254).
   static String? email(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter your email address';
     }
     final trimmed = value.trim();
+    if (trimmed.length > 254) {
+      return 'Email address must be 254 characters or fewer';
+    }
     if (!_emailRegExp.hasMatch(trimmed)) {
       return 'Please enter a valid email address';
     }
@@ -78,6 +81,25 @@ class AppValidators {
     return null;
   }
 
+  /// Validates registration passwords against the backend 8–128 character policy
+  /// without imposing conflicting frontend-only composition rules.
+  static String? registrationPassword(
+    String? value, {
+    int minLength = 8,
+    int maxLength = 128,
+  }) {
+    if (value == null || value.isEmpty) {
+      return 'Please enter a password';
+    }
+    if (value.length < minLength) {
+      return 'Password must be at least $minLength characters';
+    }
+    if (value.length > maxLength) {
+      return 'Password must be $maxLength characters or fewer';
+    }
+    return null;
+  }
+
   /// Validates confirmation password match.
   static String? confirmPassword(String? value, String? originalPassword) {
     if (value == null || value.isEmpty) {
@@ -89,13 +111,17 @@ class AppValidators {
     return null;
   }
 
-  /// Validates full user name.
+  /// Validates full user name (backend DisplayName max length: 100).
   static String? name(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter your full name';
     }
-    if (value.trim().length < 2) {
+    final trimmed = value.trim();
+    if (trimmed.length < 2) {
       return 'Name must be at least 2 characters';
+    }
+    if (trimmed.length > 100) {
+      return 'Name must be 100 characters or fewer';
     }
     return null;
   }

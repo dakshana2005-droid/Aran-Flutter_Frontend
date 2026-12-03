@@ -1,0 +1,186 @@
+import 'package:dio/dio.dart';
+
+import '../../../../core/network/api_client.dart';
+
+/// Repository connecting NearFix service discovery and provider lookup to
+/// the live ASP.NET Core backend.
+class NearFixDiscoveryApiRepository {
+  static const String categoriesPath = '/service-discovery/categories';
+  static const String nearfixCategoriesPath = '/nearfix/service-categories';
+  static const String searchPath = '/service-discovery/search';
+  static const String servicesPath = '/services';
+  static const String providersPath = '/providers';
+  static const String nearbyProvidersPath = '/providers/nearby';
+  static const String transportChargePath = '/nearfix/settings/transport-charge';
+
+  final ApiClient _apiClient;
+
+  const NearFixDiscoveryApiRepository({required this._apiClient});
+
+  List<Map<String, dynamic>> _decodeList(dynamic json) {
+    if (json is List) {
+      return json
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    if (json is Map && json['items'] is List) {
+      return (json['items'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    return const <Map<String, dynamic>>[];
+  }
+
+  Future<List<Map<String, dynamic>>> getCategories({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      categoriesPath,
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
+  Future<List<Map<String, dynamic>>> getServiceCategories({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      nearfixCategoriesPath,
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
+  Future<List<Map<String, dynamic>>> searchServices({
+    String? query,
+    String? categoryId,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      searchPath,
+      queryParameters: {
+        if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+        if (categoryId != null && categoryId.trim().isNotEmpty)
+          'categoryId': categoryId.trim(),
+      },
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
+  Future<List<Map<String, dynamic>>> getServices({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      servicesPath,
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
+  Future<List<Map<String, dynamic>>> getProviders({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      providersPath,
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
+  Future<List<Map<String, dynamic>>> getNearbyProviders({
+    double? latitude,
+    double? longitude,
+    double? radiusKm,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      nearbyProvidersPath,
+      queryParameters: {
+        'latitude': ?latitude,
+        'longitude': ?longitude,
+        'radiusKm': ?radiusKm,
+      },
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
+  Future<Map<String, dynamic>> getProviderById(
+    String providerId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '$providersPath/$providerId',
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: (json) => Map<String, dynamic>.from(json as Map),
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> getProviderServices(
+    String providerId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      '$providersPath/$providerId/services',
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
+  Future<Map<String, dynamic>> getProviderAvailability(
+    String providerId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '$providersPath/$providerId/availability',
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: (json) => Map<String, dynamic>.from(json as Map),
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<List<Map<String, dynamic>>> getProviderReviews(
+    String providerId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      '/nearfix/providers/$providerId/reviews',
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
+  Future<Map<String, dynamic>> getTransportChargeSettings({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      transportChargePath,
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      decoder: (json) => Map<String, dynamic>.from(json as Map),
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+}

@@ -1,16 +1,48 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_test/flutter_test.dart';
-import 'package:go_router/go_router.dart';
+import 'dart:convert';
 
+import 'package:aran/app/config/app_config.dart';
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/constants/app_constants.dart';
+import 'package:aran/core/network/api_client.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
-import 'package:aran/modules/aran/authentication/screens/create_account_screen.dart';
+import 'package:aran/modules/aran/authentication/models/registration_models.dart';
 import 'package:aran/modules/aran/authentication/screens/account_success_screen.dart';
+import 'package:aran/modules/aran/authentication/screens/create_account_screen.dart';
+import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/registration_otp_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/verification_pending_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+
+class _MockOtpAdapter implements HttpClientAdapter {
+  final Future<ResponseBody> Function(RequestOptions options) handler;
+  _MockOtpAdapter(this.handler);
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) => handler(options);
+}
+
+ResponseBody _jsonResponse(Object body, int statusCode) {
+  return ResponseBody.fromString(
+    jsonEncode(body),
+    statusCode,
+    headers: {
+      Headers.contentTypeHeader: [Headers.jsonContentType],
+    },
+  );
+}
 
 void main() {
   final sampleDraft = RegistrationDraft(
@@ -23,15 +55,17 @@ void main() {
 
   Widget buildTestableRegistrationOtpScreen({
     RegistrationDraft? draft,
+    RegistrationContext? registrationContext,
     VoidCallback? onBackPressed,
     VoidCallback? onChangeNumberPressed,
     void Function(String otpCode)? onVerify,
     VoidCallback? onResend,
-    int cooldownSeconds = 30,
+    int cooldownSeconds = 60,
   }) {
     return MaterialApp(
       home: RegistrationOtpScreen(
         draft: draft ?? sampleDraft,
+        registrationContext: registrationContext,
         onBackPressed: onBackPressed,
         onChangeNumberPressed: onChangeNumberPressed,
         onVerify: onVerify,
@@ -76,10 +110,10 @@ void main() {
         expect(find.text('Role'), findsNothing);
         expect(find.text('3'), findsNothing);
 
-        // 4. Verification header and formatted phone number
+        // 4. Verification header and email OTP wording
         expect(find.text('Enter Verification Code'), findsOneWidget);
         expect(
-          find.text('(Registration SMS integration is pending)'),
+          find.text('Enter the 6-digit verification code sent to your email.'),
           findsOneWidget,
         );
         expect(find.byType(RichText), findsWidgets);
@@ -102,10 +136,10 @@ void main() {
         expect(find.text('Verify & Continue'), findsOneWidget);
         expect(find.byIcon(Icons.arrow_forward_rounded), findsOneWidget);
 
-        // 7. Resend OTP and Change Number row
+        // 7. Resend OTP and Change Email row
         expect(find.text('Resend OTP'), findsOneWidget);
-        expect(find.text('(30s)'), findsOneWidget);
-        expect(find.text('Change Number'), findsOneWidget);
+        expect(find.text('(60s)'), findsOneWidget);
+        expect(find.text('Change Email'), findsOneWidget);
       },
     );
 
@@ -239,7 +273,7 @@ void main() {
     );
 
     testWidgets(
-      'shows pending integration SnackBar when onVerify is omitted',
+      'shows unavailable error without navigating when controller and onVerify are omitted',
       (tester) async {
         await tester.pumpWidget(buildTestableRegistrationOtpScreen());
 
@@ -256,9 +290,7 @@ void main() {
         await tester.pump();
 
         expect(
-          find.text(
-            'Registration OTP verification service is pending backend integration. No account created.',
-          ),
+          find.text('Verification service is currently unavailable.'),
           findsOneWidget,
         );
       },
@@ -307,7 +339,7 @@ void main() {
       },
     );
 
-    testWidgets('triggers Back button and Change Number callbacks', (
+    testWidgets('triggers Back button and Change Email callbacks', (
       tester,
     ) async {
       bool backTapped = false;
@@ -325,18 +357,53 @@ void main() {
       await tester.pump();
       expect(backTapped, isTrue);
 
-      // Tap Change Number
-      await tester.ensureVisible(find.text('Change Number'));
-      await tester.tap(find.text('Change Number'));
+      // Tap Change Email
+      await tester.ensureVisible(find.text('Change Email'));
+      await tester.tap(find.text('Change Email'));
       await tester.pump();
       expect(changeNumberTapped, isTrue);
     });
 
     testWidgets(
-      'navigates from CreateAccountScreen to RegistrationOtpScreen and back via GoRouter',
+      'full customer registration -> email OTP -> account success -> login flow via GoRouter',
       (tester) async {
+        final config = AppConfig.resolve(
+          environment: AppEnvironment.development,
+          apiBaseUrlOverride: 'https://localhost:7193',
+        );
+        final mockClient = ApiClient(config: config);
+        mockClient.setHttpClientAdapter(
+          _MockOtpAdapter((options) async {
+            if (options.path == '/auth/register') {
+              return _jsonResponse({
+                'userId': 'u-reg-flow',
+                'role': 'normal_user',
+                'accountStatus': 'pending',
+                'verificationRequired': true,
+              }, 201);
+            }
+            if (options.path == '/auth/register/verify-otp') {
+              final body = options.data as Map<String, dynamic>;
+              if (body['otp'] == '123456') {
+                return _jsonResponse({
+                  'message': 'Email verified. You can now log in if your account is approved.',
+                }, 200);
+              }
+              return _jsonResponse({
+                'message': 'The registration code is invalid or expired.',
+              }, 400);
+            }
+            return _jsonResponse({}, 404);
+          }),
+        );
+
         final router = createRouter(initialLocation: AppRoutes.register);
-        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [apiClientProvider.overrideWithValue(mockClient)],
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
         await tester.pumpAndSettle();
 
         expect(find.byType(CreateAccountScreen), findsOneWidget);
@@ -372,7 +439,7 @@ void main() {
         );
         await tester.pump();
 
-        // Tap Next
+        // Tap Next -> calls POST /api/auth/register -> opens RegistrationOtpScreen
         await tester.ensureVisible(
           find.byKey(const Key('create_account_next_button')),
         );
@@ -381,60 +448,106 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Assert RegistrationOtpScreen is now displayed
         expect(find.byType(RegistrationOtpScreen), findsOneWidget);
+        expect(find.text('(60s)'), findsOneWidget);
 
-        // Assert dynamic phone number is displayed
-        expect(find.byType(RichText), findsWidgets);
-
-        // Tap Change Number to return to CreateAccountScreen
-        await tester.pump(const Duration(seconds: 4));
-        await tester.pumpAndSettle();
-        await tester.ensureVisible(find.text('Change Number'));
-        await tester.tap(find.text('Change Number'));
-        await tester.pumpAndSettle();
-
-        // Verify return to CreateAccountScreen with phone number preserved
-        expect(find.byType(CreateAccountScreen), findsOneWidget);
-        final phoneField = tester.widget<TextFormField>(
-          find.byKey(const Key('create_account_phone_field')),
+        // Invalid OTP stays on RegistrationOtpScreen
+        for (var i = 0; i < 6; i++) {
+          await tester.enterText(
+            find.byKey(Key('registration_otp_cell_$i')),
+            '0',
+          );
+        }
+        await tester.ensureVisible(
+          find.byKey(const Key('registration_otp_verify_button')),
         );
-        expect(phoneField.controller?.text, contains('771234567'));
+        await tester.tap(
+          find.byKey(const Key('registration_otp_verify_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(RegistrationOtpScreen), findsOneWidget);
+        expect(
+          find.text('The registration code is invalid or expired.'),
+          findsOneWidget,
+        );
+
+        // Valid OTP opens AccountSuccessScreen -> Return to Login -> LoginScreen
+        const validOtp = '123456';
+        for (var i = 0; i < 6; i++) {
+          await tester.enterText(
+            find.byKey(Key('registration_otp_cell_$i')),
+            validOtp[i],
+          );
+        }
+        await tester.tap(
+          find.byKey(const Key('registration_otp_verify_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AccountSuccessScreen), findsOneWidget);
+        expect(find.text('Return to Login'), findsOneWidget);
+
+        await tester.ensureVisible(
+          find.byKey(const Key('account_success_home_button')),
+        );
+        await tester.tap(
+          find.byKey(const Key('account_success_home_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(LoginScreen), findsOneWidget);
       },
     );
 
     testWidgets(
-      'navigates Customer to AccountSuccessScreen after OTP verification',
+      'navigates Customer to AccountSuccessScreen after confirmed backend OTP verification',
       (tester) async {
-        final customerDraft = RegistrationDraft(
-          fullName: 'Customer Kamal',
-          phoneNumber: '+94771234567',
+        final config = AppConfig.resolve(
+          environment: AppEnvironment.development,
+          apiBaseUrlOverride: 'https://localhost:7193',
+        );
+        final mockClient = ApiClient(config: config);
+        mockClient.setHttpClientAdapter(
+          _MockOtpAdapter((options) async {
+            return _jsonResponse({
+              'message': 'Email verified. You can now log in if your account is approved.',
+            }, 200);
+          }),
+        );
+
+        const customerContext = RegistrationContext(
+          userId: 'u-1',
           email: 'kamal@example.com',
-          password: 'Password123!',
-          agreedToTerms: true,
-          selectedRole: 'customer',
+          displayName: 'Customer Kamal',
+          mobileNumber: '+94771234567',
         );
 
         await tester.pumpWidget(
-          MaterialApp.router(
-            routerConfig: GoRouter(
-              initialLocation: AppRoutes.registrationOtp,
-              routes: [
-                GoRoute(
-                  path: AppRoutes.registrationOtp,
-                  builder: (context, state) =>
-                      RegistrationOtpScreen(draft: customerDraft),
-                ),
-                GoRoute(
-                  path: AppRoutes.accountSuccess,
-                  builder: (context, state) => const AccountSuccessScreen(),
-                ),
-                GoRoute(
-                  path: AppRoutes.verificationPending,
-                  builder: (context, state) =>
-                      const VerificationPendingScreen(),
-                ),
-              ],
+          ProviderScope(
+            overrides: [apiClientProvider.overrideWithValue(mockClient)],
+            child: MaterialApp.router(
+              routerConfig: GoRouter(
+                initialLocation: AppRoutes.registrationOtp,
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.registrationOtp,
+                    builder: (context, state) => const RegistrationOtpScreen(
+                      registrationContext: customerContext,
+                    ),
+                  ),
+                  GoRoute(
+                    path: AppRoutes.accountSuccess,
+                    builder: (context, state) => const AccountSuccessScreen(
+                      isGenuineCreation: true,
+                    ),
+                  ),
+                  GoRoute(
+                    path: AppRoutes.verificationPending,
+                    builder: (context, state) =>
+                        const VerificationPendingScreen(),
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -460,48 +573,57 @@ void main() {
     );
 
     testWidgets(
-      'navigates Service Provider to VerificationPendingScreen after OTP verification',
+      'rejected backend OTP stays on RegistrationOtpScreen without opening AccountSuccessScreen',
       (tester) async {
-        final providerDraft = RegistrationDraft(
-          fullName: 'Provider Nimal',
-          phoneNumber: '+94771234567',
-          email: 'nimal@example.com',
-          password: 'Password123!',
-          agreedToTerms: true,
-          selectedRole: 'service_provider',
-          selectedServices: const {'electrical'},
-          serviceArea: 'Colombo',
+        final config = AppConfig.resolve(
+          environment: AppEnvironment.development,
+          apiBaseUrlOverride: 'https://localhost:7193',
+        );
+        final mockClient = ApiClient(config: config);
+        mockClient.setHttpClientAdapter(
+          _MockOtpAdapter((options) async {
+            return _jsonResponse({
+              'message': 'The registration code is invalid or expired.',
+            }, 400);
+          }),
+        );
+
+        const customerContext = RegistrationContext(
+          userId: 'u-1',
+          email: 'kamal@example.com',
+          displayName: 'Customer Kamal',
+          mobileNumber: '+94771234567',
         );
 
         await tester.pumpWidget(
-          MaterialApp.router(
-            routerConfig: GoRouter(
-              initialLocation: AppRoutes.registrationOtp,
-              routes: [
-                GoRoute(
-                  path: AppRoutes.registrationOtp,
-                  builder: (context, state) =>
-                      RegistrationOtpScreen(draft: providerDraft),
-                ),
-                GoRoute(
-                  path: AppRoutes.accountSuccess,
-                  builder: (context, state) => const AccountSuccessScreen(),
-                ),
-                GoRoute(
-                  path: AppRoutes.verificationPending,
-                  builder: (context, state) =>
-                      const VerificationPendingScreen(),
-                ),
-              ],
+          ProviderScope(
+            overrides: [apiClientProvider.overrideWithValue(mockClient)],
+            child: MaterialApp.router(
+              routerConfig: GoRouter(
+                initialLocation: AppRoutes.registrationOtp,
+                routes: [
+                  GoRoute(
+                    path: AppRoutes.registrationOtp,
+                    builder: (context, state) => const RegistrationOtpScreen(
+                      registrationContext: customerContext,
+                    ),
+                  ),
+                  GoRoute(
+                    path: AppRoutes.accountSuccess,
+                    builder: (context, state) => const AccountSuccessScreen(
+                      isGenuineCreation: true,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );
         await tester.pumpAndSettle();
 
-        // Enter complete OTP
         await tester.enterText(
           find.byKey(const Key('registration_otp_cell_0')),
-          '123456',
+          '999999',
         );
         await tester.pump();
 
@@ -511,8 +633,7 @@ void main() {
         await tester.tap(verifyButton);
         await tester.pumpAndSettle();
 
-        // Service Provider navigates to VerificationPendingScreen, NOT AccountSuccessScreen
-        expect(find.byType(VerificationPendingScreen), findsOneWidget);
+        expect(find.byType(RegistrationOtpScreen), findsOneWidget);
         expect(find.byType(AccountSuccessScreen), findsNothing);
       },
     );

@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -9,8 +10,11 @@ import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/validators.dart';
 import '../../onboarding/models/provider_profile_draft.dart';
+import '../controllers/registration_controller.dart';
+import '../controllers/registration_state.dart';
 import '../models/registration_draft.dart';
 import '../widgets/aran_logo.dart';
+import 'registration_otp_screen.dart';
 import 'terms_privacy_screen.dart';
 
 enum _NicSide { front, back }
@@ -49,6 +53,7 @@ class CreateAccountScreen extends StatefulWidget {
   final void Function(RegistrationDraft draft)? onNext;
   final RegistrationDraft? initialDraft;
   final ImagePicker? imagePicker;
+  final RegistrationController? controller;
 
   const CreateAccountScreen({
     super.key,
@@ -57,6 +62,7 @@ class CreateAccountScreen extends StatefulWidget {
     this.onNext,
     this.initialDraft,
     this.imagePicker,
+    this.controller,
   });
 
   /// Normalizes a Sri Lankan phone number to +947XXXXXXXX format.
@@ -122,6 +128,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
   Uint8List? _nicFrontBytes;
   Uint8List? _nicBackBytes;
   bool _pickingImage = false;
+  bool _isSubmitting = false;
+  ProviderSubscription<RegistrationController>? _controllerSub;
 
   String? _servicesError;
   String? _experienceError;
@@ -183,6 +191,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
   @override
   void dispose() {
+    _controllerSub?.close();
     _nameFocus.removeListener(_onFocusChange);
     _phoneFocus.removeListener(_onFocusChange);
     _emailFocus.removeListener(_onFocusChange);
@@ -507,7 +516,24 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _handleNext() {
+  RegistrationController? _resolveController() {
+    if (widget.controller != null) {
+      return widget.controller;
+    }
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      _controllerSub ??= container.listen(
+        registrationControllerProvider,
+        (_, _) {},
+      );
+      return _controllerSub!.read();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _handleNext() async {
+    if (_isSubmitting) return;
     final isFormValid = _formKey.currentState?.validate() ?? false;
 
     // Validate provider-specific fields if Service Provider is selected
@@ -582,7 +608,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       _hasPhoneError = AppValidators.phone(_phoneController.text) != null;
       _hasEmailError = AppValidators.email(_emailController.text) != null;
       _hasPasswordError =
-          AppValidators.password(_passwordController.text) != null;
+          AppValidators.registrationPassword(_passwordController.text) != null;
       _hasConfirmPasswordError = AppValidators.confirmPassword(
             _confirmPasswordController.text,
             _passwordController.text,
@@ -636,18 +662,70 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       return;
     }
 
-    final router = GoRouter.maybeOf(context);
-    if (router != null) {
-      context.push(AppRoutes.registrationOtp, extra: draft);
+    if (_selectedRole == RegistrationRole.serviceProvider) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Service Provider registration and NIC verification are pending backend integration. Please register as a Customer first.',
+          ),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
     }
 
+    final controller = _resolveController();
+    if (controller == null) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Registration service is currently unavailable.'),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final regContext = await controller.submitCustomerRegistration(
+      email: emailText,
+      password: _passwordController.text,
+      displayName: _nameController.text.trim(),
+      mobileNumber: normalizedPhone,
+      acceptTerms: _agreedToTerms,
+      acceptPrivacy: _agreedToTerms,
+    );
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (regContext != null &&
+        controller.state.status == RegistrationStatus.verificationRequired) {
+      _passwordController.clear();
+      _confirmPasswordController.clear();
+
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        context.push(AppRoutes.registrationOtp, extra: regContext);
+      } else {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (context) =>
+                RegistrationOtpScreen(registrationContext: regContext),
+          ),
+        );
+      }
+      return;
+    }
+
+    final errorMessage =
+        controller.state.errorMessage ??
+        'Registration could not be completed. Please try again.';
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Registration draft saved in memory. SMS verification is pending backend integration.',
-        ),
-        duration: Duration(seconds: 3),
+      SnackBar(
+        content: Text(errorMessage),
+        duration: const Duration(seconds: 4),
       ),
     );
   }
@@ -2331,11 +2409,12 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 14.0),
               ),
-              validator: AppValidators.password,
+              validator: AppValidators.registrationPassword,
               onChanged: (val) {
                 if (_hasPasswordError) {
                   setState(() {
-                    _hasPasswordError = AppValidators.password(val) != null;
+                    _hasPasswordError =
+                        AppValidators.registrationPassword(val) != null;
                   });
                 }
               },
@@ -2550,29 +2629,38 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
         color: Colors.transparent,
         child: InkWell(
           key: const Key('create_account_next_button'),
-          onTap: _handleNext,
+          onTap: _isSubmitting ? null : _handleNext,
           borderRadius: BorderRadius.circular(999.0),
-          child: const Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Next',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 17.0,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.2,
+          child: Center(
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 22.0,
+                    height: 22.0,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Next',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17.0,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      SizedBox(width: 8.0),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Colors.white,
+                        size: 20.0,
+                      ),
+                    ],
                   ),
-                ),
-                SizedBox(width: 8.0),
-                Icon(
-                  Icons.arrow_forward_rounded,
-                  color: Colors.white,
-                  size: 20.0,
-                ),
-              ],
-            ),
           ),
         ),
       ),

@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/core/security/auth_session_service.dart';
+import 'package:aran/core/security/role_permission_service.dart';
+import 'package:aran/core/storage/secure_storage_service.dart';
+import 'package:aran/modules/aran/authentication/models/auth_models.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
@@ -29,7 +33,17 @@ void main() {
       child: home != null
           ? MaterialApp(home: home)
           : AranApp(
-              routerConfig: createRouter(initialLocation: initialLocation),
+              routerConfig: createRouter(
+                initialLocation: initialLocation,
+                authSessionService: AuthSessionService(
+                  secureStorage: SecureStorageService(isWebOverride: true),
+                  initialState: const AuthSessionState(
+                    status: AuthStatus.authenticated,
+                    userId: 'test-user',
+                    roles: [AranRoles.normalUser],
+                  ),
+                ),
+              ),
             ),
     );
   }

@@ -3,6 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/constants/app_constants.dart';
+import 'package:aran/core/security/auth_session_service.dart';
+import 'package:aran/core/security/role_permission_service.dart';
+import 'package:aran/core/storage/secure_storage_service.dart';
+import 'package:aran/modules/aran/authentication/models/auth_models.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 import 'package:aran/modules/aran/home/screens/aran_sos_emergency_screen.dart';
@@ -30,8 +34,27 @@ void main() {
     selectedRole: 'service_provider',
   );
 
+  const customerSessionState = AuthSessionState(
+    status: AuthStatus.authenticated,
+    userId: 'user-customer',
+    roles: [AranRoles.normalUser],
+  );
+
+  const providerSessionState = AuthSessionState(
+    status: AuthStatus.authenticated,
+    userId: 'user-provider',
+    roles: [AranRoles.serviceProvider],
+  );
+
+  const multiRoleSessionState = AuthSessionState(
+    status: AuthStatus.authenticated,
+    userId: 'user-multi',
+    roles: [AranRoles.normalUser, AranRoles.serviceProvider],
+  );
+
   Widget buildTestableAranHomeScreen({
     RegistrationDraft? draft,
+    AuthSessionState? sessionState,
     VoidCallback? onBackPressed,
     VoidCallback? onRescueLinkPressed,
     VoidCallback? onNearFixPressed,
@@ -40,6 +63,7 @@ void main() {
     return MaterialApp(
       home: AranHomeScreen(
         draft: draft ?? sampleCustomerDraft,
+        sessionState: sessionState ?? customerSessionState,
         onBackPressed: onBackPressed,
         onRescueLinkPressed: onRescueLinkPressed,
         onNearFixPressed: onNearFixPressed,
@@ -165,11 +189,38 @@ void main() {
     });
 
     testWidgets(
-      'navigates Service Provider to NearFix Provider Dashboard with notice',
+      'normal_user with provider RegistrationDraft opens Customer Home without provider privilege',
       (tester) async {
         await tester.pumpWidget(
           buildTestableAranHomeScreen(
             draft: sampleProviderDraft,
+            sessionState: customerSessionState,
+          ),
+        );
+
+        final button = find.byKey(const Key('nearfix_card_button'));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(NearfixHomeScreen), findsOneWidget);
+        expect(find.byType(ProviderDashboardScreen), findsNothing);
+        expect(
+          find.text(
+            'Provider verification is pending review by NearFix operations. Opening NearFix provider preview.',
+          ),
+          findsNothing,
+        );
+      },
+    );
+
+    testWidgets(
+      'authenticated verified service_provider opens Provider Dashboard',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestableAranHomeScreen(
+            draft: sampleCustomerDraft,
+            sessionState: providerSessionState,
           ),
         );
 
@@ -179,12 +230,51 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(ProviderDashboardScreen), findsOneWidget);
-        expect(
-          find.text(
-            'Provider verification is pending review by NearFix operations. Opening NearFix provider preview.',
+      },
+    );
+
+    testWidgets(
+      'multi-role normal_user and service_provider opens Provider Dashboard',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestableAranHomeScreen(
+            sessionState: multiRoleSessionState,
           ),
-          findsOneWidget,
         );
+
+        final button = find.byKey(const Key('nearfix_card_button'));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ProviderDashboardScreen), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'unknown role and unauthenticated user cannot open NearFix via Navigator fallback',
+      (tester) async {
+        const unknownRoleSession = AuthSessionState(
+          status: AuthStatus.authenticated,
+          userId: 'u-unknown',
+          roles: ['unknown_role'],
+        );
+
+        await tester.pumpWidget(
+          buildTestableAranHomeScreen(
+            draft: sampleProviderDraft,
+            sessionState: unknownRoleSession,
+          ),
+        );
+
+        final button = find.byKey(const Key('nearfix_card_button'));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Account Required'), findsOneWidget);
+        expect(find.byType(ProviderDashboardScreen), findsNothing);
+        expect(find.byType(NearfixHomeScreen), findsNothing);
       },
     );
 
@@ -244,7 +334,18 @@ void main() {
     testWidgets('navigates to modules via GoRouter integration', (
       tester,
     ) async {
-      final router = createRouter(initialLocation: AppRoutes.aranHome);
+      final authSession = AuthSessionService(
+        secureStorage: SecureStorageService(isWebOverride: true),
+        initialState: const AuthSessionState(
+          status: AuthStatus.authenticated,
+          userId: 'test-user',
+          roles: [AranRoles.normalUser],
+        ),
+      );
+      final router = createRouter(
+        initialLocation: AppRoutes.aranHome,
+        authSessionService: authSession,
+      );
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
 

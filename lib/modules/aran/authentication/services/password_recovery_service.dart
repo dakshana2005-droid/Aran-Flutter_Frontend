@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+import '../../../../core/errors/app_exception.dart';
+import '../../../../core/network/api_client.dart';
+
 /// In-memory session state for the ARAN password recovery flow.
 ///
 /// Sensitive values such as [recoveryToken] are kept strictly in memory,
@@ -239,5 +242,203 @@ class PendingPasswordRecoveryService implements PasswordRecoveryService {
       message:
           'Password update service is pending backend integration. Your password was not changed.',
     );
+  }
+}
+
+/// Live API-backed implementation of [PasswordRecoveryService] using [ApiClient].
+class ApiPasswordRecoveryService implements PasswordRecoveryService {
+  static const String _forgotPasswordPath = '/auth/forgot-password';
+  static const String _resendOtpPath = '/auth/forgot-password/resend-otp';
+  static const String _verifyOtpPath = '/auth/forgot-password/verify-otp';
+  static const String _resetPasswordPath = '/auth/reset-password';
+
+  final ApiClient _apiClient;
+
+  const ApiPasswordRecoveryService({required this._apiClient});
+
+  @override
+  bool get isBackendIntegrated => true;
+
+  @override
+  Future<PasswordRecoveryRequestResult> requestOtp(String email) async {
+    try {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        _forgotPasswordPath,
+        data: {'email': email.trim()},
+        requiresAuth: false,
+      );
+      final message = response.data?['message'] as String? ??
+          'If the address is eligible, a recovery code will be sent.';
+      return PasswordRecoveryRequestResult(
+        status: PasswordRecoveryRequestStatus.accepted,
+        message: message,
+      );
+    } on RateLimitException catch (e) {
+      return PasswordRecoveryRequestResult(
+        status: PasswordRecoveryRequestStatus.error,
+        message: e.message,
+      );
+    } on AppException catch (e) {
+      if (e.statusCode == 503) {
+        return PasswordRecoveryRequestResult(
+          status: PasswordRecoveryRequestStatus.unavailable,
+          message: e.message,
+        );
+      }
+      return PasswordRecoveryRequestResult(
+        status: PasswordRecoveryRequestStatus.error,
+        message: e.message,
+      );
+    } catch (_) {
+      return const PasswordRecoveryRequestResult(
+        status: PasswordRecoveryRequestStatus.error,
+        message: 'Unable to send recovery code right now. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Future<PasswordRecoveryVerifyResult> verifyOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        _verifyOtpPath,
+        data: {
+          'email': email.trim(),
+          'otp': otp.trim(),
+        },
+        requiresAuth: false,
+      );
+      final token = response.data?['resetToken'] as String?;
+      if (token == null || token.trim().isEmpty) {
+        return const PasswordRecoveryVerifyResult(
+          status: PasswordRecoveryVerifyStatus.error,
+          message: 'Verification succeeded without a valid reset token.',
+        );
+      }
+      return PasswordRecoveryVerifyResult(
+        status: PasswordRecoveryVerifyStatus.verified,
+        recoveryToken: token,
+        message: 'Recovery code verified.',
+      );
+    } on UnauthorizedException catch (e) {
+      final lower = e.message.toLowerCase();
+      final status = lower.contains('expired')
+          ? PasswordRecoveryVerifyStatus.expiredCode
+          : PasswordRecoveryVerifyStatus.invalidCode;
+      return PasswordRecoveryVerifyResult(
+        status: status,
+        message: e.message,
+      );
+    } on RateLimitException catch (e) {
+      return PasswordRecoveryVerifyResult(
+        status: PasswordRecoveryVerifyStatus.tooManyAttempts,
+        message: e.message,
+      );
+    } on AppException catch (e) {
+      if (e.statusCode == 503) {
+        return PasswordRecoveryVerifyResult(
+          status: PasswordRecoveryVerifyStatus.unavailable,
+          message: e.message,
+        );
+      }
+      return PasswordRecoveryVerifyResult(
+        status: PasswordRecoveryVerifyStatus.error,
+        message: e.message,
+      );
+    } catch (_) {
+      return const PasswordRecoveryVerifyResult(
+        status: PasswordRecoveryVerifyStatus.error,
+        message: 'Unable to verify recovery code right now. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Future<PasswordRecoveryResendResult> resendOtp(String email) async {
+    try {
+      final response = await _apiClient.post<Map<String, dynamic>>(
+        _resendOtpPath,
+        data: {'email': email.trim()},
+        requiresAuth: false,
+      );
+      final message = response.data?['message'] as String? ??
+          'If the address is eligible, a recovery code will be sent.';
+      return PasswordRecoveryResendResult(
+        status: PasswordRecoveryResendStatus.sent,
+        message: message,
+      );
+    } on RateLimitException catch (e) {
+      return PasswordRecoveryResendResult(
+        status: PasswordRecoveryResendStatus.rateLimited,
+        message: e.message,
+      );
+    } on AppException catch (e) {
+      if (e.statusCode == 503) {
+        return PasswordRecoveryResendResult(
+          status: PasswordRecoveryResendStatus.unavailable,
+          message: e.message,
+        );
+      }
+      return PasswordRecoveryResendResult(
+        status: PasswordRecoveryResendStatus.error,
+        message: e.message,
+      );
+    } catch (_) {
+      return const PasswordRecoveryResendResult(
+        status: PasswordRecoveryResendStatus.error,
+        message: 'Unable to resend recovery code right now. Please try again.',
+      );
+    }
+  }
+
+  @override
+  Future<PasswordRecoveryResetResult> resetPassword({
+    required String email,
+    required String recoveryToken,
+    required String newPassword,
+  }) async {
+    try {
+      await _apiClient.post<void>(
+        _resetPasswordPath,
+        data: {
+          'resetToken': recoveryToken,
+          'newPassword': newPassword,
+        },
+        requiresAuth: false,
+      );
+      return const PasswordRecoveryResetResult(
+        status: PasswordRecoveryResetStatus.success,
+        message: 'Your password has been updated.',
+      );
+    } on UnauthorizedException catch (e) {
+      return PasswordRecoveryResetResult(
+        status: PasswordRecoveryResetStatus.unauthorized,
+        message: e.message,
+      );
+    } on ValidationException catch (e) {
+      return PasswordRecoveryResetResult(
+        status: PasswordRecoveryResetStatus.invalidPassword,
+        message: e.message,
+      );
+    } on AppException catch (e) {
+      if (e.statusCode == 503) {
+        return PasswordRecoveryResetResult(
+          status: PasswordRecoveryResetStatus.unavailable,
+          message: e.message,
+        );
+      }
+      return PasswordRecoveryResetResult(
+        status: PasswordRecoveryResetStatus.error,
+        message: e.message,
+      );
+    } catch (_) {
+      return const PasswordRecoveryResetResult(
+        status: PasswordRecoveryResetStatus.error,
+        message: 'Unable to update password right now. Please try again.',
+      );
+    }
   }
 }

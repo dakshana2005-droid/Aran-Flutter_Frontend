@@ -1,23 +1,30 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../controllers/registration_otp_controller.dart';
+import '../controllers/registration_otp_state.dart';
 import '../models/registration_draft.dart';
+import '../models/registration_models.dart';
 import '../widgets/aran_logo.dart';
+import 'account_success_screen.dart';
 
-/// Screen 06: Registration OTP Verification Screen
+/// Screen 06: Registration Email OTP Verification Screen
 ///
-/// Implements phone number OTP verification specifically for the user
+/// Implements email OTP verification specifically for the user
 /// registration flow. Features ARAN branding with custom Tamil wordmark,
 /// 2-step progress indicator (Details completed with green check mark,
-/// Verify active), dynamic phone number display, 6 discrete
+/// Verify active), dynamic masked email display, 6 discrete
 /// single-border OTP cells, primary "Verify & Continue" action button,
-/// 30-second resend cooldown timer, and Change Number navigation back to Screen 05.
+/// 60-second resend cooldown timer, and Change Email navigation back to Screen 05.
 class RegistrationOtpScreen extends StatefulWidget {
-  final RegistrationDraft draft;
+  final RegistrationDraft? draft;
+  final RegistrationContext? registrationContext;
+  final RegistrationOtpController? controller;
   final VoidCallback? onBackPressed;
   final VoidCallback? onChangeNumberPressed;
   final void Function(String otpCode)? onVerify;
@@ -26,12 +33,14 @@ class RegistrationOtpScreen extends StatefulWidget {
 
   const RegistrationOtpScreen({
     super.key,
-    required this.draft,
+    this.draft,
+    this.registrationContext,
+    this.controller,
     this.onBackPressed,
     this.onChangeNumberPressed,
     this.onVerify,
     this.onResend,
-    this.cooldownSeconds = 30,
+    this.cooldownSeconds = 60,
   });
 
   /// Formats a raw or normalized phone number into standard display format:
@@ -63,6 +72,25 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
   late int _secondsRemaining;
   String? _errorMessage;
   bool _isSubmitting = false;
+  RegistrationOtpController? _controller;
+  ProviderSubscription<RegistrationOtpController>? _controllerSub;
+
+  String get _effectiveEmail =>
+      (widget.registrationContext?.email ?? widget.draft?.email ?? '').trim();
+
+  String get _maskedEmail {
+    if (widget.registrationContext != null) {
+      return widget.registrationContext!.maskedEmail;
+    }
+    final email = _effectiveEmail;
+    if (email.isEmpty) return 'your email';
+    return RegistrationContext(
+      userId: '',
+      email: email,
+      displayName: '',
+      mobileNumber: '',
+    ).maskedEmail;
+  }
 
   @override
   void initState() {
@@ -76,16 +104,52 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
       _otpLength,
       (index) => FocusNode(),
     );
-    _startCountdown();
+    _controller = widget.controller;
+    if (_controller != null) {
+      _controller!.addListener(_syncFromController);
+      _syncFromController();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+      if (!mounted) return;
+      if (_controller == null) {
+        try {
+          final container = ProviderScope.containerOf(context, listen: false);
+          _controllerSub = container.listen(
+            registrationOtpControllerProvider(widget.cooldownSeconds),
+            (_, _) {},
+          );
+          _controller = _controllerSub!.read();
+          _controller!.addListener(_syncFromController);
+          _syncFromController();
+        } catch (_) {
+          // Isolated widget test without ProviderScope: run local countdown only.
+          _startCountdown();
+        }
+      }
+      ScaffoldMessenger.maybeOf(context)?.hideCurrentSnackBar();
+    });
+  }
+
+  void _syncFromController() {
+    final controller = _controller;
+    if (controller == null || !mounted) return;
+    final otpState = controller.state;
+    setState(() {
+      _secondsRemaining = otpState.secondsRemaining;
+      _isSubmitting = otpState.isBusy;
+      if (otpState.status == RegistrationOtpStatus.failed) {
+        _errorMessage = otpState.errorMessage;
+      } else if (otpState.status == RegistrationOtpStatus.verified ||
+          otpState.status == RegistrationOtpStatus.verifying) {
+        _errorMessage = null;
       }
     });
   }
 
   @override
   void dispose() {
+    _controller?.removeListener(_syncFromController);
+    _controllerSub?.close();
     _countdownTimer?.cancel();
     for (final controller in _controllers) {
       controller.dispose();
@@ -150,26 +214,45 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
     }
   }
 
-  void _handleResend() {
-    if (_secondsRemaining > 0) return;
+  Future<void> _handleResend() async {
+    if (_secondsRemaining > 0 || _isSubmitting) return;
 
     for (final c in _controllers) {
       c.clear();
     }
-    _startCountdown();
 
     if (widget.onResend != null) {
+      _startCountdown();
       widget.onResend!();
       return;
     }
 
+    final controller = _controller;
+    if (controller == null) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Verification resend service is currently unavailable.'),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
+    final accepted = await controller.resendOtp(email: _effectiveEmail);
+    if (!mounted) return;
+
+    final message = accepted
+        ? (controller.state.infoMessage ??
+            'If the address is eligible, a registration code will be sent.')
+        : (controller.state.errorMessage ??
+            'Could not request a new code. Please try again.');
+
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Registration OTP resend service is pending backend integration. No SMS sent.',
-        ),
-        duration: Duration(seconds: 3),
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 4),
       ),
     );
   }
@@ -223,7 +306,7 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
     }
   }
 
-  void _handleVerify() {
+  Future<void> _handleVerify() async {
     if (_isSubmitting) return;
 
     final enteredCode = _controllers.map((c) => c.text.trim()).join();
@@ -235,53 +318,68 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
       return;
     }
 
+    if (widget.onVerify != null) {
+      setState(() {
+        _errorMessage = null;
+        _isSubmitting = true;
+      });
+      widget.onVerify!(enteredCode);
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+      return;
+    }
+
+    final controller = _controller;
+    if (controller == null) {
+      setState(() {
+        _errorMessage = 'Verification service is currently unavailable.';
+      });
+      return;
+    }
+
     setState(() {
       _errorMessage = null;
       _isSubmitting = true;
     });
 
-    if (widget.onVerify != null) {
-      widget.onVerify!(enteredCode);
-      setState(() => _isSubmitting = false);
+    final verified = await controller.verifyOtp(
+      email: _effectiveEmail,
+      otp: enteredCode,
+    );
+    if (!mounted) return;
+
+    setState(() => _isSubmitting = false);
+    if (!verified) {
+      setState(() {
+        _errorMessage =
+            controller.state.errorMessage ??
+            'The registration code is invalid or expired.';
+      });
       return;
     }
 
-    final isProvider =
-        widget.draft.role == RegistrationRole.serviceProvider ||
-        widget.draft.selectedRole == 'service_provider';
-    final targetRoute =
-        isProvider ? AppRoutes.verificationPending : AppRoutes.accountSuccess;
+    for (final c in _controllers) {
+      c.clear();
+    }
 
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      context.push(
-        targetRoute,
-        extra: widget.draft,
+      context.go(
+        AppRoutes.accountSuccess,
+        extra: widget.registrationContext ?? widget.draft?.sanitized(),
+      );
+    } else {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (context) => AccountSuccessScreen(
+            registrationContext: widget.registrationContext,
+            draft: widget.draft?.sanitized(),
+            isGenuineCreation: true,
+          ),
+        ),
       );
     }
-
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text(
-          'Registration OTP verification service is pending backend integration. No account created.',
-        ),
-        action: SnackBarAction(
-          label: 'Preview (Debug)',
-          onPressed: () {
-            if (router != null) {
-              context.push(
-                targetRoute,
-                extra: widget.draft,
-              );
-            }
-          },
-        ),
-        duration: const Duration(seconds: 4),
-      ),
-    );
-
-    setState(() => _isSubmitting = false);
   }
 
   static double _lerp(double a, double b, double t) => a + (b - a) * t;
@@ -598,12 +696,8 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
     );
   }
 
-  /// Enter Verification Code heading and dynamic phone number subtitle.
+  /// Enter Verification Code heading and dynamic masked email subtitle.
   Widget _buildVerificationHeader() {
-    final formattedPhone = RegistrationOtpScreen.formatPhoneNumber(
-      widget.draft.phoneNumber,
-    );
-
     return Column(
       children: [
         const Text(
@@ -628,7 +722,7 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
             children: [
               const TextSpan(text: 'We sent a 6-digit code to '),
               TextSpan(
-                text: formattedPhone,
+                text: _maskedEmail,
                 style: const TextStyle(
                   color: AppColors.darkNavy,
                   fontWeight: FontWeight.w600,
@@ -639,11 +733,10 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
         ),
         const SizedBox(height: 3.0),
         const Text(
-          '(Registration SMS integration is pending)',
+          'Enter the 6-digit verification code sent to your email.',
           style: TextStyle(
             color: AppColors.secondaryText,
             fontSize: 12.0,
-            fontStyle: FontStyle.italic,
           ),
           textAlign: TextAlign.center,
         ),
@@ -759,32 +852,41 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
         color: Colors.transparent,
         child: InkWell(
           key: const Key('registration_otp_verify_button'),
-          onTap: _handleVerify,
+          onTap: _isSubmitting ? null : _handleVerify,
           borderRadius: BorderRadius.circular(999.0),
-          child: const Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'Verify & Continue',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 17.0,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: 0.2,
+          child: Center(
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 22.0,
+                    height: 22.0,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Verify & Continue',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 17.0,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                        SizedBox(width: 8.0),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          color: Colors.white,
+                          size: 20.0,
+                        ),
+                      ],
                     ),
                   ),
-                  SizedBox(width: 8.0),
-                  Icon(
-                    Icons.arrow_forward_rounded,
-                    color: Colors.white,
-                    size: 20.0,
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
       ),
@@ -846,14 +948,14 @@ class _RegistrationOtpScreenState extends State<RegistrationOtpScreen> {
             color: AppColors.border,
           ),
 
-          // Right: Change Number text link
+          // Right: Change Email text link
           GestureDetector(
             onTap: _handleChangeNumber,
             behavior: HitTestBehavior.opaque,
             child: const Padding(
               padding: EdgeInsets.symmetric(vertical: 4.0),
               child: Text(
-                'Change Number',
+                'Change Email',
                 style: TextStyle(
                   color: AppColors.actionBlue,
                   fontSize: 14.0,

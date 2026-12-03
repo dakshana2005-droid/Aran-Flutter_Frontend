@@ -4,6 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:aran/app/app.dart';
 import 'package:aran/app/routes/app_router.dart';
+import 'package:aran/core/security/auth_session_service.dart';
+import 'package:aran/core/security/role_permission_service.dart';
+import 'package:aran/core/storage/secure_storage_service.dart';
+import 'package:aran/modules/aran/authentication/models/auth_models.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
@@ -29,10 +33,22 @@ import 'package:aran/modules/nearfix/service_discovery/screens/top_professionals
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
+  AuthSessionService authenticatedCustomerSession() => AuthSessionService(
+    secureStorage: SecureStorageService(isWebOverride: true),
+    initialState: const AuthSessionState(
+      status: AuthStatus.authenticated,
+      userId: 'test-user',
+      roles: [AranRoles.normalUser],
+    ),
+  );
+
   Widget buildTestApp() {
     return ProviderScope(
       child: AranApp(
-        routerConfig: createRouter(initialLocation: '/nearfix/home'),
+        routerConfig: createRouter(
+          initialLocation: '/nearfix/home',
+          authSessionService: authenticatedCustomerSession(),
+        ),
       ),
     );
   }
@@ -42,6 +58,7 @@ void main() {
       child: AranApp(
         routerConfig: createRouter(
           initialLocation: AppRoutes.nearfixHomePreview,
+          authSessionService: authenticatedCustomerSession(),
         ),
       ),
     );
@@ -264,6 +281,7 @@ void main() {
       (WidgetTester tester) async {
         final router = createRouter(
           initialLocation: AppRoutes.nearfixHomePreview,
+          authSessionService: authenticatedCustomerSession(),
         );
         await tester.pumpWidget(
           ProviderScope(child: AranApp(routerConfig: router)),
@@ -643,6 +661,7 @@ void main() {
     ) async {
       final router = createRouter(
         initialLocation: AppRoutes.nearfixHomePreview,
+        authSessionService: authenticatedCustomerSession(),
       );
       await tester.pumpWidget(
         ProviderScope(child: AranApp(routerConfig: router)),
@@ -815,6 +834,7 @@ void main() {
       addTearDown(notifications.resetDemoState);
       final router = createRouter(
         initialLocation: AppRoutes.nearfixHomePreview,
+        authSessionService: authenticatedCustomerSession(),
       );
       await tester.pumpWidget(
         ProviderScope(child: AranApp(routerConfig: router)),

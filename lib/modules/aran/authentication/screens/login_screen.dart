@@ -1,10 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/utils/validators.dart';
 import '../../home/screens/aran_home_screen.dart';
+import '../controllers/login_controller.dart';
 import '../widgets/aran_logo.dart';
 import '../widgets/guest_auth_button.dart';
 
@@ -21,6 +25,7 @@ class LoginScreen extends StatefulWidget {
   final VoidCallback? onGuestPressed;
   final void Function(String identifier, String password, bool rememberMe)?
       onLoginSubmit;
+  final LoginController? controller;
 
   const LoginScreen({
     super.key,
@@ -30,6 +35,7 @@ class LoginScreen extends StatefulWidget {
     this.onRegisterPressed,
     this.onGuestPressed,
     this.onLoginSubmit,
+    this.controller,
   });
 
   @override
@@ -42,9 +48,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _isSubmitting = false;
+  ProviderSubscription<LoginController>? _controllerSub;
 
   @override
   void dispose() {
+    _controllerSub?.close();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -62,7 +71,24 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  void _handleLogin() {
+  LoginController? _resolveController() {
+    if (widget.controller != null) {
+      return widget.controller;
+    }
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      _controllerSub ??= container.listen(
+        loginControllerProvider,
+        (_, _) {},
+      );
+      return _controllerSub!.read();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _handleLogin() async {
+    if (_isSubmitting) return;
     final isValid = _formKey.currentState?.validate() ?? false;
     if (!isValid) return;
 
@@ -73,15 +99,52 @@ class _LoginScreenState extends State<LoginScreen> {
         _passwordController.text,
         false,
       );
+      return;
     }
 
-    // Backend is not yet connected; clearly notify without simulating login
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Authentication service is not connected yet. Backend integration is pending.',
+    final controller = _resolveController();
+    if (controller == null) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Authentication service is currently unavailable.'),
+          duration: Duration(seconds: 3),
         ),
-        duration: Duration(seconds: 3),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+    final ok = await controller.login(
+      email: trimmedEmail,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (ok) {
+      _passwordController.clear();
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        context.go(AppRoutes.aranHome);
+      } else {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(
+            builder: (context) => const AranHomeScreen(),
+          ),
+        );
+      }
+      return;
+    }
+
+    final errorMessage =
+        controller.state.errorMessage ??
+        'Login could not be completed. Please try again.';
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(errorMessage),
+        duration: const Duration(seconds: 4),
       ),
     );
   }
@@ -99,6 +162,16 @@ class _LoginScreenState extends State<LoginScreen> {
     if (widget.onGuestPressed != null) {
       widget.onGuestPressed!();
       return;
+    }
+    try {
+      final container = ProviderScope.containerOf(
+        context,
+        listen: false,
+      );
+      container.read(authSessionServiceProvider).enterGuestMode();
+      unawaited(container.read(guestSessionCoordinatorProvider).ensureSession());
+    } catch (_) {
+      // Isolated widget tests without ProviderScope rely on ?guest=true / isGuest.
     }
     final router = GoRouter.maybeOf(context);
     if (router != null) {
@@ -428,9 +501,6 @@ class _LoginScreenState extends State<LoginScreen> {
           if (value == null || value.isEmpty) {
             return 'Please enter your password';
           }
-          if (value.length < 6) {
-            return 'Password must be at least 6 characters';
-          }
           return null;
         },
       ),
@@ -463,29 +533,39 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: _handleLogin,
+          key: const Key('login_submit_button'),
+          onTap: _isSubmitting ? null : _handleLogin,
           borderRadius: BorderRadius.circular(999.0),
-          child: const Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Log In',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 17.0,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.2,
+          child: Center(
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 22.0,
+                    height: 22.0,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                    ),
+                  )
+                : const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Log In',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17.0,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                      SizedBox(width: 8.0),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        color: Colors.white,
+                        size: 20.0,
+                      ),
+                    ],
                   ),
-                ),
-                SizedBox(width: 8.0),
-                Icon(
-                  Icons.arrow_forward_rounded,
-                  color: Colors.white,
-                  size: 20.0,
-                ),
-              ],
-            ),
           ),
         ),
       ),

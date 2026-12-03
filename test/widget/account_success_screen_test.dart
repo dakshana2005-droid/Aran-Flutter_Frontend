@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/modules/aran/authentication/models/registration_draft.dart';
+import 'package:aran/modules/aran/authentication/models/registration_models.dart';
 import 'package:aran/modules/aran/authentication/screens/account_success_screen.dart';
+import 'package:aran/modules/aran/authentication/screens/login_screen.dart';
 import 'package:aran/modules/aran/authentication/screens/role_selection_screen.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
@@ -84,7 +86,7 @@ void main() {
           find.byKey(const Key('account_success_home_button')),
           findsOneWidget,
         );
-        expect(find.text('Go to ARAN Home'), findsOneWidget);
+        expect(find.text('Return to Login'), findsOneWidget);
       },
     );
 
@@ -116,7 +118,7 @@ void main() {
       expect(find.text('Account Created\nSuccessfully!'), findsOneWidget);
       expect(
         find.text(
-          'Your ARAN account has been created.\nYou can now explore the app.',
+          'Your ARAN account has been verified.\nPlease log in to continue.',
         ),
         findsOneWidget,
       );
@@ -152,15 +154,16 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(
-          find.text('ARAN Home is unavailable from registration preview.'),
+          find.text('Return to Login is unavailable from registration preview.'),
           findsOneWidget,
         );
         expect(find.byType(AranHomeScreen), findsNothing);
+        expect(find.byType(LoginScreen), findsNothing);
       },
     );
 
     testWidgets(
-      'customer success route navigates to ARAN Home in unauthenticated preview mode and preserves guest restrictions',
+      'customer success preview stays on confirmation without entering ARAN Home or NearFix',
       (tester) async {
         final router = createRouter(initialLocation: AppRoutes.roleSelection);
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));
@@ -175,52 +178,43 @@ void main() {
         await tester.tap(button);
         await tester.pumpAndSettle();
 
-        // Must land on AranHomeScreen, NOT automatically on NearfixHomeScreen
-        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(find.byType(AccountSuccessScreen), findsOneWidget);
+        expect(find.byType(AranHomeScreen), findsNothing);
         expect(find.byType(NearfixHomeScreen), findsNothing);
-        expect(find.text('RescueLink LK'), findsWidgets);
-        expect(find.text('NearFix'), findsWidgets);
-
-        final home = tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
-        expect(home.isGuest, isTrue);
-        expect(home.draft, isNull);
-
-        // Selecting NearFix in preview mode preserves guest restrictions
-        final nearfixBtn = find.byKey(const Key('nearfix_card_button'));
-        await tester.ensureVisible(nearfixBtn);
-        await tester.tap(nearfixBtn);
-        await tester.pumpAndSettle();
-        expect(find.text('Account Required'), findsOneWidget);
-        expect(find.byType(NearfixHomeScreen), findsNothing);
+        expect(
+          find.text('Return to Login is unavailable from registration preview.'),
+          findsOneWidget,
+        );
       },
     );
 
     testWidgets(
-      'genuine customer opens ARAN Home and enters NearFix only after explicit selection',
+      'genuine customer returns to Login without automatic login or NearFix access',
       (tester) async {
-        await tester.pumpWidget(
-          buildTestableAccountSuccessScreen(
-            draft: sampleCustomerDraft,
-            isGenuineCreation: true,
-          ),
+        const regContext = RegistrationContext(
+          userId: 'u-reg-1',
+          email: 'kamal@example.lk',
+          displayName: 'Kamal Perera',
+          mobileNumber: '+94771234567',
         );
+        final router = createRouter(initialLocation: AppRoutes.roleSelection);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+
+        router.push(AppRoutes.accountSuccess, extra: regContext);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Account Created\nSuccessfully!'), findsOneWidget);
+        expect(find.text('Return to Login'), findsOneWidget);
 
         final button = find.byKey(const Key('account_success_home_button'));
         await tester.ensureVisible(button);
         await tester.tap(button);
         await tester.pumpAndSettle();
 
-        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(find.byType(LoginScreen), findsOneWidget);
+        expect(find.byType(AranHomeScreen), findsNothing);
         expect(find.byType(NearfixHomeScreen), findsNothing);
-        expect(find.text('RescueLink LK'), findsWidgets);
-        expect(find.text('NearFix'), findsWidgets);
-
-        final nearfixBtn = find.byKey(const Key('nearfix_card_button'));
-        await tester.ensureVisible(nearfixBtn);
-        await tester.tap(nearfixBtn);
-        await tester.pumpAndSettle();
-
-        expect(find.byType(NearfixHomeScreen), findsOneWidget);
       },
     );
 
@@ -233,7 +227,7 @@ void main() {
 
       router.push(AppRoutes.accountSuccess, extra: sampleProviderDraft);
       await tester.pumpAndSettle();
-      expect(find.text('Go to Provider Dashboard'), findsOneWidget);
+      expect(find.text('Return to Login'), findsOneWidget);
       final button = find.byKey(const Key('account_success_home_button'));
       await tester.ensureVisible(button);
       await tester.tap(button);
@@ -244,7 +238,7 @@ void main() {
       expect(find.byType(AranHomeScreen), findsNothing);
       expect(
         find.text(
-          'Provider Dashboard is unavailable from registration preview.',
+          'Return to Login is unavailable from registration preview.',
         ),
         findsOneWidget,
       );
@@ -283,36 +277,34 @@ void main() {
 
         expect(find.byType(AranHomeScreen), findsNothing);
         expect(
-          find.text('Provider Dashboard is unavailable from registration preview.'),
+          find.text('Return to Login is unavailable from registration preview.'),
           findsOneWidget,
         );
       },
     );
 
-    for (final draft in [sampleCustomerDraft, sampleProviderDraft]) {
-      testWidgets(
-        'genuine ${draft.selectedRole} confirmation opens ARAN Home',
-        (tester) async {
-          await tester.pumpWidget(
-            buildTestableAccountSuccessScreen(
-              draft: draft,
-              isGenuineCreation: true,
-            ),
-          );
+    testWidgets(
+      'genuine confirmation Navigator fallback returns to LoginScreen without automatic login',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestableAccountSuccessScreen(
+            draft: sampleCustomerDraft,
+            isGenuineCreation: true,
+          ),
+        );
 
-          final button = find.byKey(const Key('account_success_home_button'));
-          expect(find.text('Go to ARAN Home'), findsOneWidget);
-          await tester.ensureVisible(button);
-          await tester.tap(button);
-          await tester.pumpAndSettle();
+        final button = find.byKey(const Key('account_success_home_button'));
+        expect(find.text('Return to Login'), findsOneWidget);
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
 
-          expect(find.byType(AccountSuccessScreen), findsNothing);
-          final home = tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
-          expect(home.draft?.role, draft.role);
-          expect(home.draft?.password, isEmpty);
-        },
-      );
-    }
+        expect(find.byType(AccountSuccessScreen), findsNothing);
+        expect(find.byType(LoginScreen), findsOneWidget);
+        expect(find.byType(AranHomeScreen), findsNothing);
+        expect(find.byType(NearfixHomeScreen), findsNothing);
+      },
+    );
 
     testWidgets('back navigation behaves safely in preview mode', (
       tester,
@@ -343,7 +335,7 @@ void main() {
         await tester.pump();
 
         expect(
-          find.text('Registration completed. Please proceed to ARAN Home.'),
+          find.text('Registration completed. Please log in to continue.'),
           findsOneWidget,
         );
       },
