@@ -725,7 +725,7 @@ void main() {
           items: [
             DonationItemPledge(
               title: 'Hygiene Kits',
-              asset: 'assets/images/hygiene_equipment.png',
+              asset: 'assets/images/rescuelink/need_hygiene_final.png',
               fallback: Icons.soap_outlined,
               unit: 'kits',
               targetQuantity: 'Demo Item',

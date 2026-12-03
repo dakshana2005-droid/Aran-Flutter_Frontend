@@ -1,4 +1,5 @@
 import 'package:aran/modules/nearfix/bookings/repositories/customer_booking_workflow.dart';
+import 'package:aran/modules/nearfix/bookings/screens/customer_booking_workflow_screen.dart';
 import 'package:aran/modules/nearfix/feedback/screens/booking_review_screens.dart';
 import 'package:aran/modules/nearfix/feedback/screens/report_service_concern_screen.dart';
 import 'package:aran/modules/nearfix/earnings/services/demo_earnings_store.dart';
@@ -13,6 +14,7 @@ import 'package:aran/modules/nearfix/bookings/screens/booking_summary_screen.dar
 import 'package:aran/modules/nearfix/bookings/screens/cancellation_details_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
+import 'package:aran/modules/nearfix/home/widgets/nearfix_bottom_nav_bar.dart';
 import 'package:aran/modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/service_completion_screen.dart';
 import 'package:aran/modules/nearfix/payments/screens/online_payment_screen.dart';
@@ -275,6 +277,13 @@ void main() {
           },
         ),
         GoRoute(
+          path: '/nearfix/bookings/workflow',
+          builder: (context, state) => CustomerBookingWorkflowScreen(
+            bookingId: state.uri.queryParameters['id']!,
+            stage: state.uri.queryParameters['stage']!,
+          ),
+        ),
+        GoRoute(
           path: '/nearfix/bookings/completion',
           builder: (context, state) => ServiceCompletionScreen(
             bookingId: state.uri.queryParameters['id'],
@@ -323,9 +332,14 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    expect(find.text('Final Amount'), findsNWidgets(3));
+    expect(find.text('Approved Quoted Amount'), findsNWidgets(3));
     expect(find.text('Unpaid'), findsNWidgets(3));
     expect(find.text('LKR 4,800'), findsNWidgets(3));
+    expect(find.text('Work in Progress'), findsOneWidget);
+    expect(find.text('Work Finished'), findsNWidgets(2));
+    for (final booking in demos) {
+      expect(find.byKey(ValueKey('view_summary_button_${booking.id}')), findsOneWidget);
+    }
     expect(find.text('Paid Amount'), findsNothing);
     expect(demos.every((booking) => booking.selectedPaymentMethod == null), isTrue);
 
@@ -354,7 +368,7 @@ void main() {
 
     await BookingRepository.resetWorkflowDemoFixtures();
     await tester.pumpAndSettle();
-    expect(find.text('Final Amount'), findsNWidgets(3));
+    expect(find.text('Approved Quoted Amount'), findsNWidgets(3));
     expect(find.text('Unpaid'), findsNWidgets(3));
     expect(find.text('Paid Amount'), findsNothing);
     expect(find.text('Paid (Demo)'), findsNothing);
@@ -362,8 +376,40 @@ void main() {
     locale.value = const Locale('ta');
     tester.view.physicalSize = const Size(412, 2300);
     await tester.pumpAndSettle();
-    expect(find.text('இறுதித் தொகை'), findsNWidgets(3));
+    expect(find.text('அங்கீகரிக்கப்பட்ட விலைமதிப்பீட்டுத் தொகை'), findsNWidgets(3));
     expect(find.text('செலுத்தப்படவில்லை'), findsNWidgets(3));
+  });
+
+  testWidgets('Active demo cards scroll above fixed navigation and open their own summaries',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await BookingRepository.resetWorkflowDemoFixtures();
+    final demos = BookingRepository.getBookingsForTab('active');
+    await tester.pumpWidget(buildTestApp(initialLocation: '/nearfix/bookings'));
+    await tester.pumpAndSettle();
+
+    final navigation = find.byType(NearFixBottomNavBar);
+    final navigationPosition = tester.getTopLeft(navigation);
+    final list = find.byKey(const ValueKey('my_bookings_list'));
+    final scrollable = find.descendant(of: list, matching: find.byType(Scrollable));
+    for (final booking in demos) {
+      final summary = find.byKey(ValueKey('view_summary_button_${booking.id}'));
+      await tester.scrollUntilVisible(summary, 180, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(navigation), navigationPosition);
+      expect(tester.getBottomRight(summary).dy, lessThanOrEqualTo(navigationPosition.dy));
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(summary);
+      await tester.pumpAndSettle();
+      expect(tester.widget<BookingSummaryScreen>(find.byType(BookingSummaryScreen)).bookingId,
+          booking.id);
+      GoRouter.of(tester.element(find.byType(BookingSummaryScreen))).pop();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('Cash workflow demo opens its summary, concern and completion',
@@ -400,6 +446,8 @@ void main() {
     expect(tester.widget<BookingSummaryScreen>(
       find.byType(BookingSummaryScreen),
     ).bookingId, cash.id);
+    expect(find.text('Confirm Completion'), findsNothing);
+    await tap(find.byKey(const ValueKey('track_booking_button')));
     await tap(find.text('Confirm Completion'));
     await tap(find.text('Report a Concern'));
     expect(tester.widget<ReportServiceConcernScreen>(
@@ -450,6 +498,7 @@ void main() {
     }
 
     expect(find.text('Choose Payment Method'), findsNothing);
+    await tap(find.byKey(const ValueKey('track_booking_button')));
     await tap(find.text('Confirm Completion'));
     expect(find.text('Cash Payment'), findsNothing);
     await tap(find.byKey(const ValueKey('confirm_completion_button')));
@@ -461,6 +510,8 @@ void main() {
     expect(BookingRepository.getBookingById(online.id)!.selectedPaymentMethod, isNull);
 
     GoRouter.of(tester.element(find.byType(ServiceCompletionScreen))).pop();
+    await tester.pumpAndSettle();
+    GoRouter.of(tester.element(find.byType(CustomerBookingWorkflowScreen))).pop();
     await tester.pumpAndSettle();
     await tap(find.text('Choose Payment Method'));
     await tap(find.byKey(const ValueKey('payment_tile_Online Payment')));
@@ -1095,32 +1146,21 @@ void main() {
       expect(find.text('AC Repair & Service'), findsOneWidget);
       expect(find.text('Ravi AC Service'), findsOneWidget);
 
-      // 2. Small green Active status badge
-      final activeBadge = find.descendant(
-        of: find.byKey(const ValueKey('booking_card_NF-88241')),
-        matching: find.text('Active'),
-      );
-      expect(activeBadge, findsOneWidget);
-
-      // 3. Soft light-green information container
-      expect(find.byKey(const ValueKey('active_info_container_NF-88241')), findsOneWidget);
-      expect(find.byIcon(Icons.check_circle_rounded), findsWidgets);
-      expect(find.text('Provider Accepted Your Booking'), findsOneWidget);
-      expect(find.byIcon(Icons.build_rounded), findsOneWidget);
-      expect(find.textContaining('Current status: '), findsOneWidget);
-      expect(find.textContaining('Work in Progress'), findsOneWidget);
-      expect(
-          find.text('The technician has started the service. Work is not finished yet.'),
-          findsOneWidget);
-
-      // 4. Chat with Provider button is COMPLETELY REMOVED
+      final card = find.byKey(const ValueKey('booking_card_NF-88241'));
+      expect(find.text('Work in Progress'), findsOneWidget);
+      expect(find.text('Approved Quoted Amount'), findsOneWidget);
+      expect(find.text('LKR 4,800'), findsOneWidget);
+      expect(find.text('Unpaid'), findsOneWidget);
+      expect(find.text('Scheduled Date & Time'), findsOneWidget);
+      expect(find.text('Service Location'), findsOneWidget);
+      expect(find.byKey(const ValueKey('active_info_container_NF-88241')), findsNothing);
+      expect(find.text('Track Booking'), findsNothing);
       expect(find.text('Chat with Provider'), findsNothing);
-      expect(find.byKey(const ValueKey('chat_with_provider_button')), findsNothing);
-
-      // 5. Only the single full-width View Summary button appears at the bottom
+      expect(find.text('Call Provider'), findsNothing);
+      expect(find.text('Cancel Booking'), findsNothing);
+      expect(find.descendant(of: card, matching: find.byType(ElevatedButton)), findsOneWidget);
       expect(find.byKey(const ValueKey('view_summary_button_NF-88241')), findsOneWidget);
       expect(find.text('View Summary'), findsOneWidget);
-      expect(find.byKey(const ValueKey('cancel_button_NF-88241')), findsNothing);
     });
 
     testWidgets(
@@ -1159,9 +1199,9 @@ void main() {
       await tester.pumpWidget(buildTestApp(initialLocation: '/nearfix/bookings?tab=active'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Provider Accepted Your Booking'), findsOneWidget);
+      expect(find.text('Provider Accepted Your Booking'), findsNothing);
       expect(find.textContaining('On the Way'), findsOneWidget);
-      expect(find.text('Your provider is on the way.'), findsOneWidget);
+      expect(find.text('Your provider is on the way.'), findsNothing);
       expect(find.text('The technician has started the service. Work is not finished yet.'),
           findsNothing);
 
@@ -1178,7 +1218,7 @@ void main() {
 
       expect(find.textContaining('Provider Confirmed'), findsOneWidget);
       expect(find.text('Your provider has accepted the booking. Work has not started yet.'),
-          findsOneWidget);
+          findsNothing);
     });
 
     testWidgets(
@@ -1296,7 +1336,7 @@ void main() {
     });
 
     testWidgets(
-        'Active booking without payment displays Quoted Amount and Unpaid; View Summary hides the payment section',
+        'Active booking without payment displays Approved Quoted Amount and Unpaid; View Summary hides the payment section',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 900 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -1344,8 +1384,8 @@ void main() {
       // 1. Paid (Demo) badge MUST NOT be displayed
       expect(find.text('Paid (Demo)'), findsNothing);
 
-      // 2. Quoted Amount label, amount, and supporting text are displayed
-      expect(find.text('Quoted Amount'), findsOneWidget);
+      // 2. Approved Quoted Amount label, amount, and supporting text are displayed
+      expect(find.text('Approved Quoted Amount'), findsOneWidget);
       expect(find.text('Unpaid'), findsOneWidget);
       expect(find.text('LKR 4,800'), findsWidgets);
 
@@ -1424,12 +1464,12 @@ void main() {
       expect(find.text('Cash Payment'), findsNothing);
       expect(find.text('Unpaid'), findsNothing);
 
-      // 9. Back returns to Active tab preserving Quoted Amount and Unpaid
+      // 9. Back returns to Active tab preserving Approved Quoted Amount and Unpaid
       await tester.tap(find.byKey(const ValueKey('booking_summary_back_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('My Bookings'), findsOneWidget);
-      expect(find.text('Quoted Amount'), findsOneWidget);
+      expect(find.text('Approved Quoted Amount'), findsOneWidget);
       expect(find.text('Unpaid'), findsOneWidget);
       expect(find.text('Paid (Demo)'), findsNothing);
     });
