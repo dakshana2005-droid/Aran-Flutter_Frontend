@@ -509,8 +509,13 @@ class _VolunteerHomeDashboardScreenState
     final l10n = _l10n;
     final record = widget.applicationRecord;
     final locationParts = [
-      if (record.dsDivision.trim().isNotEmpty) record.dsDivision.trim(),
-      if (record.district.trim().isNotEmpty) record.district.trim(),
+      if (record.dsDivision.trim().isNotEmpty)
+        l10n.dsDivisionDisplayName(
+          record.dsDivision.trim(),
+          district: record.district.trim(),
+        ),
+      if (record.district.trim().isNotEmpty)
+        l10n.districtDisplayName(record.district.trim()),
     ];
     final locationText = locationParts.join(', ');
 
@@ -554,7 +559,9 @@ class _VolunteerHomeDashboardScreenState
                                 children: [
                                   Text(
                                     l10n.helloVolunteerGreeting(
-                                      record.firstName,
+                                      record.applicantName.trim().isEmpty
+                                          ? l10n.volunteerDefaultName
+                                          : record.firstName,
                                     ),
                                     key: const Key(
                                       'volunteer_dashboard_greeting_text',
@@ -975,8 +982,11 @@ class _VolunteerHomeDashboardScreenState
     if (!_dashboardState.isAvailableForTasks) {
       final waitingCount = _dashboardState.nearbyTasks.length;
       final areaLabel = widget.applicationRecord.dsDivision.trim().isNotEmpty
-          ? widget.applicationRecord.dsDivision.trim()
-          : widget.applicationRecord.district;
+          ? l10n.dsDivisionDisplayName(
+              widget.applicationRecord.dsDivision.trim(),
+              district: widget.applicationRecord.district.trim(),
+            )
+          : l10n.districtDisplayName(widget.applicationRecord.district);
 
       return Container(
         key: const Key('volunteer_dashboard_offline_tasks_card'),
@@ -1175,7 +1185,7 @@ class _VolunteerHomeDashboardScreenState
                 const SizedBox(height: 3),
                 Text(
                   [
-                    task.generalArea,
+                    l10n.areaOrLocationDisplayName(task.generalArea),
                     ?task.distanceLabel,
                     ?relativeTime,
                   ].join(' · '),

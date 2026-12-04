@@ -236,6 +236,7 @@ class _RescueLinkVolunteerPreviewAppState
     if (navContext != null && navContext.mounted) {
       ScaffoldMessenger.maybeOf(navContext)?.clearSnackBars();
     }
+    RescueLinkHomeScreen.selectTab(0);
     _navKey.currentState?.popUntil((route) => route.isFirst);
   }
 

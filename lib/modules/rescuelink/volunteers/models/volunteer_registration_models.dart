@@ -100,19 +100,46 @@ class VolunteerPersonalDetailsData {
     required this.languageCode,
   });
 
+  /// Extracts up to 9 national digits (`7XXXXXXXX`) from raw/pasted Sri Lankan
+  /// local (`07XXXXXXXX`), international (`+947XXXXXXXX`, `00947XXXXXXXX`,
+  /// `947XXXXXXXX`), or duplicate-prefixed input.
+  static String normalizeSriLankanNationalDigits(String raw) {
+    var cleaned = raw.replaceAll(RegExp(r'[\s\-()]'), '').trim();
+    while (true) {
+      if (cleaned.startsWith('+94')) {
+        cleaned = cleaned.substring(3);
+      } else if (cleaned.startsWith('0094')) {
+        cleaned = cleaned.substring(4);
+      } else {
+        break;
+      }
+    }
+    var digits = cleaned.replaceAll(RegExp(r'\D'), '');
+    while (digits.startsWith('94') &&
+        (digits.length > 9 ||
+            digits.startsWith('947') ||
+            digits.startsWith('940'))) {
+      digits = digits.substring(2);
+    }
+    while (digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    if (digits.length > 9) {
+      digits = digits.substring(0, 9);
+    }
+    return digits;
+  }
+
+  /// Validates the 9-digit national Sri Lankan mobile number (`7XXXXXXXX`).
+  static bool isValidSriLankanNationalDigits(String raw) {
+    return RegExp(r'^7[0-9]{8}$').hasMatch(raw.trim());
+  }
+
   /// Normalizes Sri Lankan mobile numbers consistently with ARAN auth flows (`+947XXXXXXXX`).
   static String normalizeSriLankanPhone(String raw) {
-    var cleaned = raw.replaceAll(RegExp(r'[\s\-]'), '').trim();
-    if (cleaned.startsWith('+94')) {
-      cleaned = cleaned.substring(3);
-    } else if (cleaned.startsWith('0094')) {
-      cleaned = cleaned.substring(4);
-    } else if (cleaned.startsWith('94')) {
-      cleaned = cleaned.substring(2);
-    } else if (cleaned.startsWith('0')) {
-      cleaned = cleaned.substring(1);
-    }
-    return '+94$cleaned';
+    final national = normalizeSriLankanNationalDigits(raw);
+    if (national.isEmpty) return '';
+    return '+94$national';
   }
 }
 

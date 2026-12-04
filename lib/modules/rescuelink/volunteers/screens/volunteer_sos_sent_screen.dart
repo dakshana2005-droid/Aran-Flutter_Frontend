@@ -235,8 +235,8 @@ class _VolunteerSosSentScreenState extends State<VolunteerSosSentScreen> {
     final acknowledgedAt = _request.acknowledgedAt ?? _request.createdAt;
     final isServerConfirmed = _request.isReceived || _isCancelledByServer;
     final areaLabel = _request.location.trim().isNotEmpty
-        ? _request.location.trim()
-        : widget.applicationRecord.district;
+        ? l10n.areaOrLocationDisplayName(_request.location.trim())
+        : l10n.districtDisplayName(widget.applicationRecord.district);
 
     return Scaffold(
       backgroundColor: VolunteerRegPalette.headerTeal,

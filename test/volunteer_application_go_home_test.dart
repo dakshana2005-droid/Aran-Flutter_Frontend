@@ -3,7 +3,10 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:aran/app/routes/app_router.dart' show AppRoutes;
 import 'package:aran/modules/rescuelink/home/models/rescue_user_profile_model.dart';
+import 'package:aran/modules/rescuelink/home/repositories/rescue_notification_repository.dart';
 import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'package:aran/modules/rescuelink/home/screens/my_profile_screen.dart';
 import 'package:aran/modules/rescuelink/home/screens/my_requests_screen.dart';
@@ -17,7 +20,9 @@ import 'package:aran/rescuelink_volunteer_preview.dart';
 
 void main() {
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     RescueProfileRepository.instance.reset();
+    RescueNotificationRepository.instance.reset();
   });
 
   VolunteerApplicationRecord buildPendingRecord() {
@@ -85,8 +90,14 @@ void main() {
           findsNothing,
         );
         expect(find.textContaining('RescueLink LK'), findsWidgets);
-        expect(find.textContaining('Stay Informed'), findsOneWidget);
-        expect(find.textContaining('Stay Safe'), findsOneWidget);
+        expect(find.text('Hello! How Can We Help?'), findsOneWidget);
+        expect(find.text('Stay Alert,\nStay Prepared'), findsOneWidget);
+        expect(
+          find.byKey(const Key('rescuelink_home_back_button')),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
+        expect(find.byIcon(Icons.person_rounded), findsOneWidget);
         expect(find.text('Request\nHelp'), findsOneWidget);
         expect(find.text('Disaster\nUpdates'), findsOneWidget);
         expect(find.text('Find\nShelters'), findsOneWidget);
@@ -115,7 +126,8 @@ void main() {
 
         await tester.tap(find.text('Home'));
         await tester.pumpAndSettle();
-        expect(find.textContaining('Stay Informed'), findsOneWidget);
+        expect(find.text('Hello! How Can We Help?'), findsOneWidget);
+        expect(find.text('Stay Alert,\nStay Prepared'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -141,7 +153,7 @@ void main() {
               ),
             ),
             GoRoute(
-              path: '/rescuelink-home',
+              path: AppRoutes.rescueLinkHome,
               builder: (_, _) => const RescueLinkHomeScreen(),
             ),
           ],

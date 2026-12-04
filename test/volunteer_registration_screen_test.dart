@@ -12,6 +12,8 @@ import 'package:aran/modules/rescuelink/volunteers/l10n/volunteer_registration_l
 import 'package:aran/modules/rescuelink/volunteers/models/volunteer_registration_models.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_application_approved_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_application_submitted_screen.dart';
+import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_emergency_sos_screen.dart';
+import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_home_dashboard_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_identity_verification_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_registration_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_skills_availability_screen.dart';
@@ -551,8 +553,8 @@ void main() {
         expect(find.text('TA'), findsOneWidget);
         expect(find.text(taL10n.personalDetailsTitle), findsOneWidget);
         expect(find.text(taL10n.locationSectionTitle), findsOneWidget);
-        // Entered values survive language change
-        expect(find.text('Colombo'), findsOneWidget);
+        // Entered values survive language change; district label translates
+        expect(find.text(taL10n.districtDisplayName('Colombo')), findsOneWidget);
         expect(find.text('No 10 Main Street'), findsOneWidget);
         expect(tester.takeException(), isNull);
 
@@ -566,8 +568,8 @@ void main() {
         expect(find.text('SI'), findsOneWidget);
         expect(find.text(siL10n.personalDetailsTitle), findsOneWidget);
         expect(find.text(siL10n.locationSectionTitle), findsOneWidget);
-        // Entered values still preserved
-        expect(find.text('Colombo'), findsOneWidget);
+        // Entered values still preserved; district label translates
+        expect(find.text(siL10n.districtDisplayName('Colombo')), findsOneWidget);
         expect(find.text('No 10 Main Street'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
@@ -1250,6 +1252,17 @@ void main() {
         expect(find.text('Step 3 of 3 · Identity verification'), findsOneWidget);
         expect(find.text('Front of NIC'), findsOneWidget);
         expect(find.text('Back of NIC'), findsOneWidget);
+
+        // Straight light-teal header (no wavy ClipPath) and no encrypted ID banner/lock icon
+        expect(find.byType(ClipPath), findsNothing);
+        expect(
+          find.text(
+            'Your ID and photo are encrypted and used only to confirm you are a real volunteer. They are never shown publicly.',
+          ),
+          findsNothing,
+        );
+        expect(find.byIcon(Icons.lock_outline_rounded), findsNothing);
+        expect(find.text('Identity Document'), findsOneWidget);
 
         // Initial "Still needed" summary lists all 5 required items
         expect(
@@ -2349,7 +2362,8 @@ void main() {
         // Lands directly on the real RescueLink LK normal User Home UI (no DEV PREVIEW placeholder)
         expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
         expect(find.text('RescueLink Home (DEV PREVIEW)'), findsNothing);
-        expect(find.textContaining('Stay Informed'), findsOneWidget);
+        expect(find.text('Hello! How Can We Help?'), findsOneWidget);
+        expect(find.text('Stay Alert,\nStay Prepared'), findsOneWidget);
         expect(find.text('Home'), findsOneWidget);
         expect(find.text('My Requests'), findsOneWidget);
         expect(find.text('Profile'), findsOneWidget);
@@ -3057,6 +3071,531 @@ void main() {
         expect(confirmedResult, isNotNull);
         expect(confirmedResult!.bytes, equals(samplePngBytes));
         expect(disposeCount, 4);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  });
+
+  group('Complete Volunteer Localization & Fixed +94 Phone Input', () {
+    const localVerifiedAccount = VolunteerAccountSummary(
+      fullName: 'Suresh Kumar',
+      phoneNumber: '+94 77 123 4521',
+      email: 'kumar@gmail.com',
+      isEmailVerified: true,
+    );
+    final localSamplePngBytes = Uint8List.fromList([
+      0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+      0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+    ]);
+
+    test(
+      'All 25 districts and all DS divisions have non-empty Tamil and Sinhala translations',
+      () {
+        const taL10n = VolunteerRegistrationL10n(VolunteerLanguage.ta);
+        const siL10n = VolunteerRegistrationL10n(VolunteerLanguage.si);
+
+        expect(kSriLankaDistricts.length, 25);
+        for (final district in kSriLankaDistricts) {
+          final taDistrict = taL10n.districtDisplayName(district);
+          final siDistrict = siL10n.districtDisplayName(district);
+          expect(taDistrict.trim(), isNotEmpty, reason: 'Missing TA for $district');
+          expect(siDistrict.trim(), isNotEmpty, reason: 'Missing SI for $district');
+          expect(taDistrict, isNot(district), reason: 'Untranslated TA for $district');
+          expect(siDistrict, isNot(district), reason: 'Untranslated SI for $district');
+
+          final divisions = kSriLankaDsDivisionsByDistrict[district] ?? const [];
+          expect(divisions, isNotEmpty, reason: 'Missing divisions for $district');
+          for (final division in divisions) {
+            final taDivision = taL10n.dsDivisionDisplayName(
+              division,
+              district: district,
+            );
+            final siDivision = siL10n.dsDivisionDisplayName(
+              division,
+              district: district,
+            );
+            expect(
+              taDivision.trim(),
+              isNotEmpty,
+              reason: 'Missing TA for DS $division ($district)',
+            );
+            expect(
+              siDivision.trim(),
+              isNotEmpty,
+              reason: 'Missing SI for DS $division ($district)',
+            );
+            expect(
+              taDivision,
+              isNot(division),
+              reason: 'Untranslated TA for DS $division ($district)',
+            );
+            expect(
+              siDivision,
+              isNot(division),
+              reason: 'Untranslated SI for DS $division ($district)',
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'Sri Lankan phone normalization strips local 0, +94, 0094, 94, and duplicate prefixes',
+      () {
+        expect(
+          VolunteerPersonalDetailsData.normalizeSriLankanNationalDigits('771234567'),
+          '771234567',
+        );
+        expect(
+          VolunteerPersonalDetailsData.normalizeSriLankanNationalDigits('077 123 4567'),
+          '771234567',
+        );
+        expect(
+          VolunteerPersonalDetailsData.normalizeSriLankanNationalDigits('+94 77 123 4567'),
+          '771234567',
+        );
+        expect(
+          VolunteerPersonalDetailsData.normalizeSriLankanNationalDigits('0094771234567'),
+          '771234567',
+        );
+        expect(
+          VolunteerPersonalDetailsData.normalizeSriLankanNationalDigits('+94 +94 0771234567'),
+          '771234567',
+        );
+        expect(
+          VolunteerPersonalDetailsData.normalizeSriLankanNationalDigits('94771234567'),
+          '771234567',
+        );
+        expect(
+          VolunteerPersonalDetailsData.normalizeSriLankanPhone('077 123 4567'),
+          '+94771234567',
+        );
+        expect(
+          VolunteerPersonalDetailsData.normalizeSriLankanPhone('+94 +94 712223344'),
+          '+94712223344',
+        );
+      },
+    );
+
+    testWidgets(
+      'Fixed +94 prefix is non-editable, enforces 9 numeric digits, normalizes pastes, applies to added contacts, and shows localized errors',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        RescueProfileRepository.instance.reset();
+        VolunteerPersonalDetailsData? capturedPayload;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerRegistrationScreen(
+              account: localVerifiedAccount,
+              onContinue: (payload) => capturedPayload = payload,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Authenticated account phone remains read-only (not a TextField)
+        expect(find.text('+94 77 123 4521'), findsOneWidget);
+
+        // Switch to Tamil to verify localized phone validation message too
+        await tester.tap(find.byKey(const Key('volunteer_reg_language_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('தமிழ் — TA'));
+        await tester.pumpAndSettle();
+        const taL10n = VolunteerRegistrationL10n(VolunteerLanguage.ta);
+
+        // Verify fixed +94 prefix widget exists and TextField uses numeric keyboard
+        expect(
+          find.byKey(const Key('volunteer_emergency_phone_prefix_0')),
+          findsOneWidget,
+        );
+        expect(find.text('+94'), findsOneWidget);
+
+        final phoneFinder0 = find.byKey(
+          const Key('volunteer_emergency_phone_field_0'),
+        );
+        final phoneWidget0 = tester.widget<TextField>(phoneFinder0);
+        expect(phoneWidget0.keyboardType, TextInputType.number);
+
+        // Typing a non-digit character is rejected via formatter
+        final formatter = phoneWidget0.inputFormatters!.first;
+        final afterAlpha = formatter.formatEditUpdate(
+          const TextEditingValue(text: '77'),
+          const TextEditingValue(
+            text: '77a',
+            selection: TextSelection.collapsed(offset: 3),
+          ),
+        );
+        expect(afterAlpha.text, '77');
+
+        // Typing more than 9 digits is blocked
+        final afterTenDigits = formatter.formatEditUpdate(
+          const TextEditingValue(text: '771234567'),
+          const TextEditingValue(
+            text: '7712345678',
+            selection: TextSelection.collapsed(offset: 10),
+          ),
+        );
+        expect(afterTenDigits.text, '771234567');
+
+        // Typing a single leading 0 is stripped so national number starts cleanly
+        final afterLeadingZero = formatter.formatEditUpdate(
+          TextEditingValue.empty,
+          const TextEditingValue(
+            text: '0',
+            selection: TextSelection.collapsed(offset: 1),
+          ),
+        );
+        expect(afterLeadingZero.text, '');
+
+        // Invalid short number displays Tamil validation error
+        await tester.ensureVisible(phoneFinder0);
+        await tester.enterText(phoneFinder0, '77123');
+        await tester.pumpAndSettle();
+        expect(find.text(taL10n.contactPhoneRequiredError), findsOneWidget);
+
+        // Paste international +94 +94 local/0 number -> normalized to 771234567
+        await tester.enterText(phoneFinder0, '+94 +94 077 123 4567');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(phoneFinder0).controller!.text,
+          '771234567',
+        );
+        expect(find.text(taL10n.contactPhoneRequiredError), findsNothing);
+
+        // Add 2nd emergency contact -> verify identical fixed +94 & normalization
+        final addBtn = find.byKey(const Key('volunteer_add_contact_button'));
+        await tester.ensureVisible(addBtn);
+        await tester.tap(addBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('volunteer_emergency_phone_prefix_1')),
+          findsOneWidget,
+        );
+        final phoneFinder1 = find.byKey(
+          const Key('volunteer_emergency_phone_field_1'),
+        );
+        final phoneWidget1 = tester.widget<TextField>(phoneFinder1);
+        expect(phoneWidget1.keyboardType, TextInputType.number);
+        await tester.ensureVisible(phoneFinder1);
+        await tester.enterText(phoneFinder1, '0094 71 987 6543');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(phoneFinder1).controller!.text,
+          '719876543',
+        );
+
+        // Fill remaining required fields and continue -> payload gets +94771234567 & +94719876543
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_district_dropdown')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_district_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(taL10n.districtDisplayName('Colombo')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('volunteer_ds_division_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(taL10n.dsDivisionDisplayName('Maharagama')));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byKey(const Key('volunteer_current_address_field')),
+          'No 12 Station Rd',
+        );
+        await tester.pumpAndSettle();
+        final name0 = find.byKey(const Key('volunteer_emergency_name_field_0'));
+        await tester.ensureVisible(name0);
+        await tester.pumpAndSettle();
+        await tester.enterText(name0, 'Kamala');
+        await tester.pumpAndSettle();
+        final rel0 = find.byKey(
+          const Key('volunteer_emergency_relationship_dropdown_0'),
+        );
+        await tester.ensureVisible(rel0);
+        await tester.pumpAndSettle();
+        await tester.tap(rel0);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(taL10n.relationshipDisplayLabel('Mother')));
+        await tester.pumpAndSettle();
+
+        final name1 = find.byKey(const Key('volunteer_emergency_name_field_1'));
+        await tester.ensureVisible(name1);
+        await tester.pumpAndSettle();
+        await tester.enterText(name1, 'Ravi');
+        await tester.pumpAndSettle();
+        final rel1 = find.byKey(
+          const Key('volunteer_emergency_relationship_dropdown_1'),
+        );
+        await tester.ensureVisible(rel1);
+        await tester.pumpAndSettle();
+        await tester.tap(rel1);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(taL10n.relationshipDisplayLabel('Brother')));
+        await tester.pumpAndSettle();
+
+        final contBtn = find.byKey(const Key('volunteer_continue_button'));
+        await tester.ensureVisible(contBtn);
+        await tester.tap(contBtn);
+        await tester.pumpAndSettle();
+
+        expect(capturedPayload, isNotNull);
+        expect(capturedPayload!.district, 'Colombo');
+        expect(capturedPayload!.dsDivision, 'Maharagama');
+        expect(capturedPayload!.emergencyContacts[0].phoneNumber, '+94771234567');
+        expect(capturedPayload!.emergencyContacts[1].phoneNumber, '+94719876543');
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'District and DS Division bottom sheets translate cleanly in Tamil and Sinhala, preserve selections & propagate language across Steps 1->2->3->Submitted',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        RescueProfileRepository.instance.reset();
+        addTearDown(() => RescueProfileRepository.instance.reset());
+
+        const taL10n = VolunteerRegistrationL10n(VolunteerLanguage.ta);
+        const siL10n = VolunteerRegistrationL10n(VolunteerLanguage.si);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerRegistrationScreen(
+              account: localVerifiedAccount,
+              onPickDocumentImage: (_) async => VolunteerPickedImage(
+                bytes: localSamplePngBytes,
+                fileName: 'id_doc.png',
+                mimeType: 'image/png',
+              ),
+              onCaptureFacePhoto: () async => VolunteerPickedImage(
+                bytes: localSamplePngBytes,
+                fileName: 'face.png',
+                mimeType: 'image/png',
+              ),
+              onSubmitApplication: (personal, skills, identity) async {
+                return VolunteerApplicationRecord(
+                  applicationId: 'APP-L10N-01',
+                  applicantName: personal.account.fullName,
+                  maskedPhoneNumber: maskVolunteerPhone(personal.account.phoneNumber),
+                  district: personal.district,
+                  dsDivision: personal.dsDivision,
+                  selectedSkills: skills.selectedSkills.toList(),
+                  availability: skills.availability,
+                  travelDistance: skills.travelDistance,
+                  idType: identity.idType,
+                  maskedDocumentNumber: '••••••••5678',
+                  submittedAt: DateTime(2026, 12, 4, 10, 30),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Switch to Tamil -> open District sheet -> see Tamil district name
+        await tester.tap(find.byKey(const Key('volunteer_reg_language_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('தமிழ் — TA'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('volunteer_district_dropdown')));
+        await tester.pumpAndSettle();
+        expect(find.text(taL10n.selectDistrictModalTitle), findsWidgets);
+        expect(find.text(taL10n.districtDisplayName('Colombo')), findsOneWidget);
+        await tester.tap(find.text(taL10n.districtDisplayName('Colombo')));
+        await tester.pumpAndSettle();
+
+        // Open DS Division sheet -> see Tamil DS division names
+        await tester.tap(find.byKey(const Key('volunteer_ds_division_dropdown')));
+        await tester.pumpAndSettle();
+        expect(find.text(taL10n.dsDivisionDisplayName('Dehiwala')), findsOneWidget);
+        await tester.tap(find.text(taL10n.dsDivisionDisplayName('Maharagama')));
+        await tester.pumpAndSettle();
+
+        // Switch to Sinhala -> selected District & DS Division immediately translate
+        await tester.tap(find.byKey(const Key('volunteer_reg_language_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('සිංහල — SI'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(siL10n.districtDisplayName('Colombo')), findsOneWidget);
+        expect(find.text(siL10n.dsDivisionDisplayName('Maharagama')), findsOneWidget);
+
+        // Fill remaining fields and move Step 1 -> Step 2 -> Step 3 -> Submitted
+        await tester.enterText(
+          find.byKey(const Key('volunteer_current_address_field')),
+          'No 45 Galle Rd',
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_emergency_name_field_0')),
+        );
+        await tester.enterText(
+          find.byKey(const Key('volunteer_emergency_name_field_0')),
+          'Nimal',
+        );
+        final rel0 = find.byKey(
+          const Key('volunteer_emergency_relationship_dropdown_0'),
+        );
+        await tester.ensureVisible(rel0);
+        await tester.tap(rel0);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(siL10n.relationshipDisplayLabel('Father')));
+        await tester.pumpAndSettle();
+
+        final phone0 = find.byKey(const Key('volunteer_emergency_phone_field_0'));
+        await tester.ensureVisible(phone0);
+        await tester.enterText(phone0, '771234567');
+        await tester.pumpAndSettle();
+
+        final cont1 = find.byKey(const Key('volunteer_continue_button'));
+        await tester.ensureVisible(cont1);
+        await tester.tap(cont1);
+        await tester.pumpAndSettle();
+
+        // Step 2 stays in Sinhala, no language selector
+        expect(find.byKey(const Key('volunteer_reg_language_button')), findsNothing);
+        expect(find.text(siL10n.skillsAvailabilityTitle), findsOneWidget);
+        await tester.tap(find.text(siL10n.skillDisplayLabel('First aid / Medical')));
+        await tester.pumpAndSettle();
+        final availPill = find.text(siL10n.availabilityDisplayLabel('Weekends'));
+        await tester.ensureVisible(availPill);
+        await tester.tap(availPill);
+        await tester.pumpAndSettle();
+        final cont2 = find.byKey(const Key('volunteer_continue_button'));
+        await tester.ensureVisible(cont2);
+        await tester.tap(cont2);
+        await tester.pumpAndSettle();
+
+        // Step 3 stays in Sinhala, no language selector
+        expect(find.byKey(const Key('volunteer_reg_language_button')), findsNothing);
+        expect(find.text(siL10n.step3Subtitle), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const Key('volunteer_document_number_field')),
+          '200012345678',
+        );
+        await tester.ensureVisible(find.byKey(const Key('volunteer_doc_front_card')));
+        await tester.tap(find.byKey(const Key('volunteer_doc_front_card')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('volunteer_doc_back_card')));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_take_face_photo_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_take_face_photo_button')));
+        await tester.pumpAndSettle();
+        final confirmBox = find.byKey(const Key('volunteer_confirmation_checkbox'));
+        await tester.ensureVisible(confirmBox);
+        await tester.tap(confirmBox);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('volunteer_submit_button')));
+        await tester.pumpAndSettle();
+
+        // Submitted screen stays in Sinhala with localized District & DS Division
+        expect(find.text(siL10n.applicationSubmittedHeading), findsWidgets);
+        expect(
+          find.text(
+            '${siL10n.districtDisplayName('Colombo')} · ${siL10n.dsDivisionDisplayName('Maharagama')}',
+          ),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Dashboard & Emergency SOS render localized locations and status cleanly in Tamil at 393x852 without overflow',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        const taL10n = VolunteerRegistrationL10n(VolunteerLanguage.ta);
+        final approvedRecord = VolunteerApplicationRecord(
+          applicationId: 'APP-TA-1',
+          applicantName: 'Suresh Kumar',
+          maskedPhoneNumber: '+94 77 ••• 4521',
+          district: 'Jaffna',
+          dsDivision: 'Nallur',
+          selectedSkills: const ['First aid / Medical'],
+          availability: 'Anytime',
+          travelDistance: 'Whole district',
+          idType: VolunteerIdType.nic,
+          maskedDocumentNumber: '••••••••5678',
+          submittedAt: DateTime(2026, 12, 1),
+          status: VolunteerApplicationStatus.approved,
+          approvedAt: DateTime(2026, 12, 2),
+          volunteerId: 'RL-TA-01',
+          hasApprovedVolunteerRole: true,
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerHomeDashboardScreen(
+              applicationRecord: approvedRecord,
+              initialLanguage: VolunteerLanguage.ta,
+              initialState: VolunteerDashboardState(
+                availability: VolunteerAvailabilityStatus.online,
+                onlineSessionStartedAt: DateTime(2026, 12, 4, 11, 0),
+                isCoordinatorServiceConnected: true,
+                hasLocationPermission: true,
+                isLiveLocationSharingActive: true,
+              ),
+              nowProvider: () => DateTime(2026, 12, 4, 12, 20),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            '${taL10n.dsDivisionDisplayName('Nallur')}, ${taL10n.districtDisplayName('Jaffna')}',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(taL10n.volunteerNavHome), findsOneWidget);
+        expect(find.text(taL10n.volunteerNavMyTasks), findsOneWidget);
+        expect(find.text(taL10n.onlineStatusLabel), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerEmergencySosScreen(
+              applicationRecord: approvedRecord,
+              initialLanguage: VolunteerLanguage.ta,
+              initialLocation: const VolunteerSosLocationSnapshot(
+                area: 'Nallur',
+                district: 'Jaffna',
+                isManual: true,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text(
+            '${taL10n.dsDivisionDisplayName('Nallur')}, ${taL10n.districtDisplayName('Jaffna')}',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(taL10n.sosTypeLabel(VolunteerSosType.medical)), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

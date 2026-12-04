@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/sri_lanka_location_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 
 /// Supported languages for RescueLink LK Volunteer Registration (VOL-01..VOL-06).
@@ -285,7 +286,69 @@ class VolunteerRegistrationL10n {
   );
   String get contactNumberLabel =>
       _pick('Contact number', 'தொடர்பு எண்', 'දුරකථන අංකය');
-  String get contactNumberPlaceholder => '+94 7X XXX XXXX';
+  String get contactNumberPlaceholder => '7X XXX XXXX';
+
+  String get accountHolderFallback => _pick(
+        'Account Holder',
+        'கணக்கு வைத்திருப்பவர்',
+        'ගිණුම් හිමියා',
+      );
+  String get notAddedFallback =>
+      _pick('Not added', 'சேர்க்கப்படவில்லை', 'එක් කර නැත');
+  String get volunteerDefaultName =>
+      _pick('Volunteer', 'தன்னார்வலர்', 'ස්වේච්ඡා සේවකයා');
+
+  String districtDisplayName(String canonicalDistrict) {
+    final trimmed = canonicalDistrict.trim();
+    if (trimmed.isEmpty || isEnglish) return trimmed;
+    final entry = kSriLankaDistrictTranslations[trimmed];
+    if (entry == null) return trimmed;
+    return isTamil ? entry.ta : entry.si;
+  }
+
+  String dsDivisionDisplayName(
+    String canonicalDivision, {
+    String? district,
+  }) {
+    final trimmed = canonicalDivision.trim();
+    if (trimmed.isEmpty || isEnglish) return trimmed;
+    final entry = kSriLankaDsDivisionTranslations[trimmed] ??
+        kSriLankaDistrictTranslations[trimmed];
+    if (entry == null) return trimmed;
+    return isTamil ? entry.ta : entry.si;
+  }
+
+  String areaOrLocationDisplayName(String rawLocation) {
+    final trimmed = rawLocation.trim();
+    if (trimmed.isEmpty || isEnglish) return trimmed;
+    final direct = kSriLankaDsDivisionTranslations[trimmed] ??
+        kSriLankaDistrictTranslations[trimmed];
+    if (direct != null) {
+      return isTamil ? direct.ta : direct.si;
+    }
+    if (trimmed.contains(' · ')) {
+      return trimmed
+          .split(' · ')
+          .map((part) => dsDivisionDisplayName(part))
+          .join(' · ');
+    }
+    if (trimmed.contains(', ')) {
+      return trimmed
+          .split(', ')
+          .map((part) => dsDivisionDisplayName(part))
+          .join(', ');
+    }
+    return trimmed;
+  }
+
+  String sosLocationDisplayTitle(VolunteerSosLocationSnapshot location) {
+    return [
+      if (location.area.trim().isNotEmpty)
+        areaOrLocationDisplayName(location.area.trim()),
+      if (location.district.trim().isNotEmpty)
+        districtDisplayName(location.district.trim()),
+    ].join(', ');
+  }
   String get addAnotherContact => _pick(
     'Add another contact',
     'மற்றொரு தொடர்பைச் சேர்க்கவும்',
@@ -423,6 +486,8 @@ class VolunteerRegistrationL10n {
           'முதலுதவி / மருத்துவம்',
           'ප්‍රථමාධාර / වෛද්‍ය',
         );
+      case 'First Aid':
+        return _pick('First Aid', 'முதலுதவி', 'ප්‍රථමාධාර');
       case 'Swimming / Water rescue':
         return _pick(
           'Swimming / Water rescue',
@@ -441,6 +506,32 @@ class VolunteerRegistrationL10n {
         return _pick('Other', 'மற்றவை', 'වෙනත්');
       default:
         return canonicalKey;
+    }
+  }
+
+  String vehicleDisplayLabel(String rawVehicle) {
+    final trimmed = rawVehicle.trim();
+    if (trimmed.isEmpty || isEnglish) return trimmed;
+    switch (trimmed.toLowerCase()) {
+      case 'van or three-wheeler':
+        return _pick(
+          trimmed,
+          'வேன் அல்லது முச்சக்கர வண்டி',
+          'වෑන් රථයක් හෝ ත්‍රිරෝද රථයක්',
+        );
+      case 'three-wheeler':
+        return _pick(trimmed, 'முச்சக்கர வண்டி', 'ත්‍රිරෝද රථය');
+      case 'van':
+        return _pick(trimmed, 'வேன்', 'වෑන් රථය');
+      case 'lorry':
+        return _pick(trimmed, 'லாரி', 'ලොරිය');
+      case 'car':
+        return _pick(trimmed, 'கார்', 'මෝටර් රථය');
+      case 'motorbike':
+      case 'motorcycle':
+        return _pick(trimmed, 'மோட்டார் சைக்கிள்', 'යතුරුපැදිය');
+      default:
+        return trimmed;
     }
   }
 
@@ -977,25 +1068,34 @@ class VolunteerRegistrationL10n {
 
   String formatSubmittedDateTime(DateTime dt) {
     final local = dt.toLocal();
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final monthName = months[local.month - 1];
     final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
     final minute = local.minute.toString().padLeft(2, '0');
-    final period = local.hour >= 12 ? 'PM' : 'AM';
-    return '${local.day} $monthName ${local.year} · $hour12:$minute $period';
+    if (isEnglish) {
+      const months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      final monthName = months[local.month - 1];
+      final period = local.hour >= 12 ? 'PM' : 'AM';
+      return '${local.day} $monthName ${local.year} · $hour12:$minute $period';
+    }
+    final yyyy = local.year.toString().padLeft(4, '0');
+    final mm = local.month.toString().padLeft(2, '0');
+    final dd = local.day.toString().padLeft(2, '0');
+    final period = isTamil
+        ? (local.hour >= 12 ? 'பி.ப' : 'மு.ப')
+        : (local.hour >= 12 ? 'ප.ව.' : 'පෙ.ව.');
+    return '$yyyy-$mm-$dd · $hour12:$minute $period';
   }
 
   String get summaryStatusLabel => _pick('Status', 'நிலை', 'තත්ත්වය');
@@ -1317,12 +1417,16 @@ class VolunteerRegistrationL10n {
     final totalMinutes = duration.inMinutes.clamp(0, 100000);
     final hours = totalMinutes ~/ 60;
     final mins = totalMinutes % 60;
-    final formatted = hours > 0 ? '${hours}h ${mins}m' : '${mins}m';
-    return _pick(
-      'Online for $formatted',
-      '$formatted நேரம் ஆன்லைனில்',
-      '$formatted ක් සබැඳිව',
-    );
+    if (isEnglish) {
+      final formatted = hours > 0 ? '${hours}h ${mins}m' : '${mins}m';
+      return 'Online for $formatted';
+    }
+    if (isTamil) {
+      final formatted = hours > 0 ? '$hoursம $minsநி' : '$minsநி';
+      return '$formatted ஆன்லைனில்';
+    }
+    final formatted = hours > 0 ? 'පැය $hours මි. $mins' : 'මි. $mins';
+    return '$formatted සබැඳිව';
   }
 
   String get sharingLiveLocationText => _pick(

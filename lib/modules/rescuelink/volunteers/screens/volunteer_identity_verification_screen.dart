@@ -408,14 +408,12 @@ class _VolunteerIdentityVerificationScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildWaveHeader(l10n),
+              _buildHeader(l10n),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 6, 18, 24),
+                padding: const EdgeInsets.fromLTRB(18, 18, 18, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _buildSecurityBanner(l10n),
-                    const SizedBox(height: 18),
                     _buildSectionHeading(
                       l10n: l10n,
                       icon: Icons.badge_outlined,
@@ -522,141 +520,94 @@ class _VolunteerIdentityVerificationScreenState
     );
   }
 
-  Widget _buildWaveHeader(VolunteerRegistrationL10n l10n) {
+  Widget _buildHeader(VolunteerRegistrationL10n l10n) {
     return Container(
-      color: Colors.white,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: ClipPath(
-              clipper: _VolunteerHeaderWaveClipper(),
-              child: const ColoredBox(color: VolunteerRegPalette.headerTeal),
+      color: VolunteerRegPalette.headerTeal,
+      child: SafeArea(
+        bottom: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            VolunteerTopHeaderBar(
+              l10n: l10n,
+              activeLanguage: _activeLanguage,
+              onLanguageChanged: (lang) {
+                setState(() {
+                  _activeLanguage = lang;
+                });
+                final currentProfile =
+                    RescueProfileRepository.instance.currentProfile;
+                RescueProfileRepository.instance.updateProfile(
+                  currentProfile.copyWith(
+                    preferredLanguage: lang.profileLanguageName,
+                  ),
+                );
+              },
+              onLeadingPressed: _handleBack,
+              leadingTooltip: l10n.backTooltip,
+              padding: const EdgeInsets.fromLTRB(12, 8, 16, 10),
+              showLanguageSelector: false,
             ),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                VolunteerTopHeaderBar(
-                  l10n: l10n,
-                  activeLanguage: _activeLanguage,
-                  onLanguageChanged: (lang) {
-                    setState(() {
-                      _activeLanguage = lang;
-                    });
-                    final currentProfile =
-                        RescueProfileRepository.instance.currentProfile;
-                    RescueProfileRepository.instance.updateProfile(
-                      currentProfile.copyWith(
-                        preferredLanguage: lang.profileLanguageName,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.volunteerRegistrationHeadline,
+                    style: l10n.applyStyle(
+                      const TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w800,
+                        color: VolunteerRegPalette.navy,
+                        letterSpacing: -0.4,
                       ),
-                    );
-                  },
-                  onLeadingPressed: _handleBack,
-                  leadingTooltip: l10n.backTooltip,
-                  padding: const EdgeInsets.fromLTRB(12, 8, 16, 10),
-                  showLanguageSelector: false,
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    l10n.step3Subtitle,
+                    style: l10n.applyStyle(
+                      const TextStyle(
+                        fontSize: 13,
+                        color: VolunteerRegPalette.mutedSlate,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
                     children: [
-                      Text(
-                        l10n.volunteerRegistrationHeadline,
-                        style: l10n.applyStyle(
-                          const TextStyle(
-                            fontSize: 23,
-                            fontWeight: FontWeight.w800,
-                            color: VolunteerRegPalette.navy,
-                            letterSpacing: -0.4,
-                          ),
+                      Expanded(
+                        child: _ProgressBarSegment(
+                          label: l10n.stepPersonal,
+                          l10n: l10n,
+                          isCompleted: true,
                         ),
                       ),
-                      const SizedBox(height: 3),
-                      Text(
-                        l10n.step3Subtitle,
-                        style: l10n.applyStyle(
-                          const TextStyle(
-                            fontSize: 13,
-                            color: VolunteerRegPalette.mutedSlate,
-                            fontWeight: FontWeight.w500,
-                          ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ProgressBarSegment(
+                          label: l10n.stepSkills,
+                          l10n: l10n,
+                          isCompleted: true,
                         ),
                       ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _ProgressBarSegment(
-                              label: l10n.stepPersonal,
-                              l10n: l10n,
-                              isCompleted: true,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _ProgressBarSegment(
-                              label: l10n.stepSkills,
-                              l10n: l10n,
-                              isCompleted: true,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _ProgressBarSegment(
-                              label: l10n.stepVerify,
-                              l10n: l10n,
-                              isCompleted: true,
-                            ),
-                          ),
-                        ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _ProgressBarSegment(
+                          label: l10n.stepVerify,
+                          l10n: l10n,
+                          isCompleted: true,
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSecurityBanner(VolunteerRegistrationL10n l10n) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: VolunteerRegPalette.securityBannerBg,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(
-              Icons.lock_outline_rounded,
-              size: 18,
-              color: VolunteerRegPalette.securityBannerInk,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              l10n.idSecurityNotice,
-              style: l10n.applyStyle(
-                const TextStyle(
-                  fontSize: 12.5,
-                  color: VolunteerRegPalette.securityBannerInk,
-                  height: 1.4,
-                  fontWeight: FontWeight.w500,
-                ),
+                ],
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1395,32 +1346,6 @@ class _DocumentUploadCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _VolunteerHeaderWaveClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path()
-      ..lineTo(0, size.height - 16)
-      ..quadraticBezierTo(
-        size.width * 0.25,
-        size.height,
-        size.width * 0.52,
-        size.height - 10,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.78,
-        size.height - 20,
-        size.width,
-        size.height - 6,
-      )
-      ..lineTo(size.width, 0)
-      ..close();
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
 class _DashedRoundedRectPainter extends CustomPainter {

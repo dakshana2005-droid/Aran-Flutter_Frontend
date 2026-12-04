@@ -694,7 +694,7 @@ class _VolunteerTaskDetailsScreenState
                   [
                     if (relativeTime != null) l10n.postedTimeLabel(relativeTime),
                     if (_task.generalArea.trim().isNotEmpty)
-                      _task.generalArea.trim(),
+                      l10n.areaOrLocationDisplayName(_task.generalArea.trim()),
                   ].join(' · '),
                   style: l10n.applyStyle(
                     const TextStyle(
@@ -815,7 +815,11 @@ class _VolunteerTaskDetailsScreenState
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    l10n.vehicleNeededText(_task.requiredVehicleLabel!.trim()),
+                    l10n.vehicleNeededText(
+                      l10n.vehicleDisplayLabel(
+                        _task.requiredVehicleLabel!.trim(),
+                      ),
+                    ),
                     key: const Key('volunteer_task_vehicle_needed_text'),
                     style: l10n.applyStyle(
                       const TextStyle(
