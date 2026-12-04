@@ -5,7 +5,6 @@ import '../../disaster_info/screens/disaster_updates_screen.dart';
 import '../../disaster_info/screens/safety_guide_screen.dart';
 import '../../shelters/screens/find_shelters_screen.dart';
 import '../../sos/screens/request_help_screen.dart';
-import '../../widgets/rescuelink_background.dart';
 import 'my_profile_screen.dart';
 import 'my_requests_screen.dart';
 
@@ -245,45 +244,43 @@ class _RescueLinkHomeScreenState
 
         return SingleChildScrollView(
           physics: const BouncingScrollPhysics(),
-          child: RescueLinkBackground(
-            padding: EdgeInsets.fromLTRB(
-              horizontalPadding,
-              8,
-              horizontalPadding,
-              24,
-            ),
-            child: Column(
-              crossAxisAlignment:
-                  CrossAxisAlignment.stretch,
-              children: [
-                // Header and logo
-                _buildHeader(context),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            8,
+            horizontalPadding,
+            24,
+          ),
+          child: Column(
+            crossAxisAlignment:
+                CrossAxisAlignment.stretch,
+            children: [
+              // Header and logo
+              _buildHeader(context),
 
-                const SizedBox(height: 10),
+              const SizedBox(height: 10),
 
-                // Page title
-                _buildHeading(width),
+              // Page title
+              _buildHeading(width),
 
-                const SizedBox(height: 10),
+              const SizedBox(height: 10),
 
-                // Flood banner
-                _buildFloodBanner(heroHeight, width),
+              // Flood banner
+              _buildFloodBanner(heroHeight, width),
 
-                const SizedBox(height: 14),
+              const SizedBox(height: 14),
 
-                // Four feature cards
-                _buildFeatureGrid(
-                  context,
-                  singleColumn: singleColumn,
-                  textScale: textScale,
-                ),
+              // Four feature cards
+              _buildFeatureGrid(
+                context,
+                singleColumn: singleColumn,
+                textScale: textScale,
+              ),
 
-                const SizedBox(height: 14),
+              const SizedBox(height: 14),
 
-                // Relief banner
-                _buildReliefBanner(),
-              ],
-            ),
+              // Relief banner
+              _buildReliefBanner(),
+            ],
           ),
         );
       },
@@ -328,51 +325,57 @@ class _RescueLinkHomeScreenState
       child: Stack(
         alignment: Alignment.center,
         children: [
-          // Centered RescueLink LK branding
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Image.asset(
-                RescueLinkAssets.logo,
-                width: 38,
-                height: 38,
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
-                errorBuilder:
-                    (context, error, stackTrace) {
-                  return const Icon(
-                    Icons.health_and_safety_rounded,
-                    size: 34,
-                    color: RescueLinkColors.darkTeal,
-                  );
-                },
-              ),
+          // Centered RescueLink LK branding (cleared from right-aligned action icons)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 92),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    RescueLinkAssets.logo,
+                    width: 38,
+                    height: 38,
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder:
+                        (context, error, stackTrace) {
+                      return const Icon(
+                        Icons.health_and_safety_rounded,
+                        size: 34,
+                        color: RescueLinkColors.darkTeal,
+                      );
+                    },
+                  ),
 
-              const SizedBox(width: 8),
+                  const SizedBox(width: 8),
 
-              const Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: 'RescueLink '),
+                  const Text.rich(
                     TextSpan(
-                      text: 'LK',
-                      style: TextStyle(
-                        color: RescueLinkColors.brightTeal,
-                      ),
+                      children: [
+                        TextSpan(text: 'RescueLink '),
+                        TextSpan(
+                          text: 'LK',
+                          style: TextStyle(
+                            color: RescueLinkColors.brightTeal,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                  color: RescueLinkColors.navy,
-                ),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.5,
+                      color: RescueLinkColors.navy,
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
 
           // Notification and Profile buttons

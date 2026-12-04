@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
 import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
+import 'package:aran/modules/rescuelink/widgets/rescuelink_background.dart';
 
 void main() {
   const List<Size> mobileViewports = [
@@ -26,12 +27,28 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 1. Header: verify logo, RescueLink LK branding, notification bell, and profile icon
+        // 1. Header: verify single logo, non-overlapping branding, notification bell, and profile alignment
         expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        expect(find.byType(RescueLinkBackground), findsNothing);
         expect(find.textContaining('RescueLink'), findsWidgets);
         expect(find.byIcon(Icons.person_rounded), findsOneWidget);
         expect(find.byIcon(Icons.notifications_outlined), findsOneWidget);
         expect(find.text('3'), findsOneWidget);
+        final bellRect = tester.getRect(
+          find.byIcon(Icons.notifications_outlined),
+        );
+        final profileRect = tester.getRect(find.byIcon(Icons.person_rounded));
+        expect(bellRect.center.dy, closeTo(profileRect.center.dy, 1.0));
+        expect(bellRect.right, lessThan(profileRect.left));
+        final headerTitleFinder = find.textContaining('RescueLink LK').first;
+        expect(
+          tester.getRect(headerTitleFinder).right,
+          lessThanOrEqualTo(bellRect.left),
+        );
+        expect(
+          find.text('Notifications screen is not connected yet.'),
+          findsNothing,
+        );
 
         // 2. Hero Banner: verify headline text
         expect(find.text('Stay Informed,\nStay Safe'), findsOneWidget);

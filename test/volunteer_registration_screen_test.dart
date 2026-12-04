@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
+import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/data/sri_lanka_ds_divisions.dart';
 import 'package:aran/modules/rescuelink/volunteers/l10n/volunteer_registration_l10n.dart';
 import 'package:aran/modules/rescuelink/volunteers/models/volunteer_registration_models.dart';
@@ -2345,7 +2346,21 @@ void main() {
         await tester.tap(goHomeBtn);
         await tester.pumpAndSettle();
 
-        // Preview Home shows pending lock & DEV ONLY approval simulator (strictly outside VOL-06/VOL-07)
+        // Lands directly on the real RescueLink LK normal User Home UI (no DEV PREVIEW placeholder)
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        expect(find.text('RescueLink Home (DEV PREVIEW)'), findsNothing);
+        expect(find.textContaining('Stay Informed'), findsOneWidget);
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('My Requests'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+
+        // On desktop preview width, DEV ONLY approval sidebar renders strictly outside User Home UI
+        tester.view.physicalSize = const Size(1000 * 2, 852 * 2);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('volunteer_preview_dev_sidebar')),
+          findsOneWidget,
+        );
         expect(find.textContaining('LOCKED'), findsOneWidget);
         await tester.tap(
           find.byKey(const Key('volunteer_preview_simulate_approval_button')),
@@ -2369,11 +2384,12 @@ void main() {
           findsNothing,
         );
 
-        // Close X returns to Preview Home with Approved status preserved
+        // Close X returns to User Home while separate desktop dev sidebar shows Simulated Approved
         await tester.tap(
           find.byKey(const Key('volunteer_approved_close_button')),
         );
         await tester.pumpAndSettle();
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
         expect(find.textContaining('Simulated Approved'), findsOneWidget);
         expect(
           find.text('Open Application Approved (VOL-07)'),
