@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aran/modules/rescuelink/disaster_info/screens/disaster_updates_screen.dart';
 import 'package:aran/modules/rescuelink/disaster_info/screens/safety_guide_screen.dart';
+import 'package:aran/modules/rescuelink/home/repositories/rescue_notification_repository.dart';
 import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'package:aran/modules/rescuelink/home/screens/edit_rescue_profile_screen.dart';
 import 'package:aran/modules/rescuelink/home/screens/my_profile_screen.dart';
@@ -71,6 +72,7 @@ void main() {
 
   group('Requirement 1: Bottom Navigation Bar Restriction', () {
     testWidgets('1. Bottom nav is displayed on RescueLink Home screen, and header shows notification bell with badge 3', (tester) async {
+      RescueNotificationRepository.instance.setUnreadCount(3);
       await tester.pumpWidget(
         const MaterialApp(home: RescueLinkHomeScreen(initialIndex: 0)),
       );
@@ -480,7 +482,7 @@ void main() {
 
       // Info card fields matching reference image 2
       expect(find.text('Request ID'), findsOneWidget);
-      expect(find.text('RL-DEMO-4829'), findsOneWidget);
+      expect(find.text('RL-DEMO-4829'), findsWidgets);
       expect(find.text('Help Type'), findsOneWidget);
       expect(find.text('Rescue / Evacuation'), findsOneWidget);
       expect(find.text('Location'), findsOneWidget);
@@ -489,22 +491,25 @@ void main() {
       expect(find.text('Current Status'), findsOneWidget);
       expect(find.text('Not sent'), findsOneWidget);
 
-      // Request Tracking 4 stages
-      expect(find.text('Request Tracking'), findsOneWidget);
-      expect(find.text('Request Submitted'), findsOneWidget);
-      expect(find.text('Your request details are ready — not sent yet.'), findsOneWidget);
-      expect(find.text('Under Review'), findsOneWidget);
-      expect(find.text('Awaiting review.'), findsOneWidget);
-      expect(find.text('In Progress'), findsOneWidget);
-      expect(find.text('Awaiting assignment.'), findsOneWidget);
-      expect(find.text('Completed'), findsOneWidget);
-      expect(find.text('Not completed.'), findsOneWidget);
+      // Request QR Code card replaces old tracking timeline
+      expect(find.text('Request QR Code'), findsOneWidget);
+      expect(
+        find.text(
+          'Show this QR code to emergency responders to verify your request.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(CustomPaint), findsWidgets);
 
-      // Unsent request does NOT have a green checkmark
-      expect(find.byIcon(Icons.check_rounded), findsNothing);
+      // Offline request must not fabricate server receipt
+      expect(find.text('Received'), findsNothing);
+      expect(find.text('Request Tracking'), findsNothing);
+      expect(find.text('Under Review'), findsNothing);
+      expect(find.text('In Progress'), findsNothing);
+      expect(find.text('Completed'), findsNothing);
     });
 
-    testWidgets('Server acknowledged request marks Request Submitted with green checkmark', (tester) async {
+    testWidgets('Server acknowledged request displays Received badge without equating receipt to rescue dispatch', (tester) async {
       final request = createSampleRequest(
         category: 'Flood',
         location: 'Kelaniya River Road',
@@ -520,12 +525,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('RLK-20261114-0047'), findsOneWidget);
-      expect(find.text('Request Submitted'), findsNWidgets(2)); // Badge and Stage 1 title
-      expect(find.text('Your request was received by the server.'), findsOneWidget);
-
-      // Green checkmark is displayed for completed Request Submitted stage
-      expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+      expect(find.text('RLK-20261114-0047'), findsNWidgets(2));
+      expect(find.text('Received'), findsOneWidget);
+      expect(find.text('Not sent'), findsNothing);
+      expect(find.text('Request QR Code'), findsOneWidget);
+      expect(find.byType(CustomPaint), findsWidgets);
     });
 
     testWidgets('Multi-request selection lets user switch active request', (tester) async {
