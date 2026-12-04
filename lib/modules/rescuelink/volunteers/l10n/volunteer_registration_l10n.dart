@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/sri_lanka_location_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 
 /// Supported languages for RescueLink LK Volunteer Registration (VOL-01..VOL-06).
@@ -285,7 +286,69 @@ class VolunteerRegistrationL10n {
   );
   String get contactNumberLabel =>
       _pick('Contact number', 'தொடர்பு எண்', 'දුරකථන අංකය');
-  String get contactNumberPlaceholder => '+94 7X XXX XXXX';
+  String get contactNumberPlaceholder => '7X XXX XXXX';
+
+  String get accountHolderFallback => _pick(
+        'Account Holder',
+        'கணக்கு வைத்திருப்பவர்',
+        'ගිණුම් හිමියා',
+      );
+  String get notAddedFallback =>
+      _pick('Not added', 'சேர்க்கப்படவில்லை', 'එක් කර නැත');
+  String get volunteerDefaultName =>
+      _pick('Volunteer', 'தன்னார்வலர்', 'ස්වේච්ඡා සේවකයා');
+
+  String districtDisplayName(String canonicalDistrict) {
+    final trimmed = canonicalDistrict.trim();
+    if (trimmed.isEmpty || isEnglish) return trimmed;
+    final entry = kSriLankaDistrictTranslations[trimmed];
+    if (entry == null) return trimmed;
+    return isTamil ? entry.ta : entry.si;
+  }
+
+  String dsDivisionDisplayName(
+    String canonicalDivision, {
+    String? district,
+  }) {
+    final trimmed = canonicalDivision.trim();
+    if (trimmed.isEmpty || isEnglish) return trimmed;
+    final entry = kSriLankaDsDivisionTranslations[trimmed] ??
+        kSriLankaDistrictTranslations[trimmed];
+    if (entry == null) return trimmed;
+    return isTamil ? entry.ta : entry.si;
+  }
+
+  String areaOrLocationDisplayName(String rawLocation) {
+    final trimmed = rawLocation.trim();
+    if (trimmed.isEmpty || isEnglish) return trimmed;
+    final direct = kSriLankaDsDivisionTranslations[trimmed] ??
+        kSriLankaDistrictTranslations[trimmed];
+    if (direct != null) {
+      return isTamil ? direct.ta : direct.si;
+    }
+    if (trimmed.contains(' · ')) {
+      return trimmed
+          .split(' · ')
+          .map((part) => dsDivisionDisplayName(part))
+          .join(' · ');
+    }
+    if (trimmed.contains(', ')) {
+      return trimmed
+          .split(', ')
+          .map((part) => dsDivisionDisplayName(part))
+          .join(', ');
+    }
+    return trimmed;
+  }
+
+  String sosLocationDisplayTitle(VolunteerSosLocationSnapshot location) {
+    return [
+      if (location.area.trim().isNotEmpty)
+        areaOrLocationDisplayName(location.area.trim()),
+      if (location.district.trim().isNotEmpty)
+        districtDisplayName(location.district.trim()),
+    ].join(', ');
+  }
   String get addAnotherContact => _pick(
     'Add another contact',
     'மற்றொரு தொடர்பைச் சேர்க்கவும்',
@@ -423,6 +486,8 @@ class VolunteerRegistrationL10n {
           'முதலுதவி / மருத்துவம்',
           'ප්‍රථමාධාර / වෛද්‍ය',
         );
+      case 'First Aid':
+        return _pick('First Aid', 'முதலுதவி', 'ප්‍රථමාධාර');
       case 'Swimming / Water rescue':
         return _pick(
           'Swimming / Water rescue',
@@ -441,6 +506,32 @@ class VolunteerRegistrationL10n {
         return _pick('Other', 'மற்றவை', 'වෙනත්');
       default:
         return canonicalKey;
+    }
+  }
+
+  String vehicleDisplayLabel(String rawVehicle) {
+    final trimmed = rawVehicle.trim();
+    if (trimmed.isEmpty || isEnglish) return trimmed;
+    switch (trimmed.toLowerCase()) {
+      case 'van or three-wheeler':
+        return _pick(
+          trimmed,
+          'வேன் அல்லது முச்சக்கர வண்டி',
+          'වෑන් රථයක් හෝ ත්‍රිරෝද රථයක්',
+        );
+      case 'three-wheeler':
+        return _pick(trimmed, 'முச்சக்கர வண்டி', 'ත්‍රිරෝද රථය');
+      case 'van':
+        return _pick(trimmed, 'வேன்', 'වෑන් රථය');
+      case 'lorry':
+        return _pick(trimmed, 'லாரி', 'ලොරිය');
+      case 'car':
+        return _pick(trimmed, 'கார்', 'මෝටර් රථය');
+      case 'motorbike':
+      case 'motorcycle':
+        return _pick(trimmed, 'மோட்டார் சைக்கிள்', 'යතුරුපැදිය');
+      default:
+        return trimmed;
     }
   }
 
@@ -549,9 +640,13 @@ class VolunteerRegistrationL10n {
           'උදා. 200012345678',
         );
       case VolunteerIdType.passport:
-        return _pick('e.g. N1234567', 'எ.கா. N1234567', 'උදා. N1234567');
+        return _pick('e.g. P1234567', 'எ.கா. P1234567', 'උදා. P1234567');
       case VolunteerIdType.drivingLicence:
-        return _pick('e.g. B1234567', 'எ.கா. B1234567', 'උදා. B1234567');
+        return _pick(
+          'e.g. B1234567 or 1234567',
+          'எ.கா. B1234567 அல்லது 1234567',
+          'උදා. B1234567 හෝ 1234567',
+        );
     }
   }
 
@@ -565,15 +660,15 @@ class VolunteerRegistrationL10n {
         );
       case VolunteerIdType.passport:
         return _pick(
-          'Enter the passport number exactly as printed',
-          'கடவுச்சீட்டில் உள்ளவாறு இலக்கத்தை உள்ளிடவும்',
-          'ගමන් බලපත්‍රයේ මුද්‍රිත අංකය ඇතුළත් කරන්න',
+          'Ordinary: P + 7 digits · Official: OL + digits · Diplomatic: D + digits',
+          'சாதாரணம்: P + 7 இலக்கங்கள் · அலுவல்: OL + இலக்கங்கள் · இராஜதந்திர: D + இலக்கங்கள்',
+          'සාමාන්‍ය: P + ඉලක්කම් 7 · නිල: OL + ඉලක්කම් · රාජ්‍යතාන්ත්‍රික: D + ඉලක්කම්',
         );
       case VolunteerIdType.drivingLicence:
         return _pick(
-          'Enter your driving licence number',
-          'உங்கள் சாரதி அனுமதிப்பத்திர இலக்கத்தை உள்ளிடவும்',
-          'ඔබේ රියදුරු බලපත්‍ර අංකය ඇතුළත් කරන්න',
+          'Old format: 7 digits · Smart card: 1 letter + 7 digits',
+          'பழைய வடிவம்: 7 இலக்கங்கள் · ஸ்மார்ட் அட்டை: 1 எழுத்து + 7 இலக்கங்கள்',
+          'පැරණි ආකෘතිය: ඉලක්කම් 7 · ස්මාර්ට් කාඩ්: අකුරු 1 + ඉලක්කම් 7',
         );
     }
   }
@@ -587,11 +682,16 @@ class VolunteerRegistrationL10n {
           'වලංගු NIC අංකයක් ඇතුළත් කරන්න (ඉලක්කම් 9 + V/X හෝ ඉලක්කම් 12)',
         );
       case VolunteerIdType.passport:
+        return _pick(
+          'Please enter a valid passport number.',
+          'தயவுசெய்து சரியான கடவுச்சீட்டு இலக்கத்தை உள்ளிடவும்.',
+          'කරුණාකර වලංගු ගමන් බලපත්‍ර අංකයක් ඇතුළත් කරන්න.',
+        );
       case VolunteerIdType.drivingLicence:
         return _pick(
-          'Please enter a valid document number',
-          'தயவுசெய்து ஆவண இலக்கத்தை உள்ளிடவும்',
-          'කරුණාකර වලංගු ලේඛන අංකයක් ඇතුළත් කරන්න',
+          'Please enter a valid driving licence number.',
+          'தயவுசெய்து சரியான சாரதி அனுமதிப்பத்திர இலக்கத்தை உள்ளிடவும்.',
+          'කරුණාකර වලංගු රියදුරු බලපත්‍ර අංකයක් ඇතුළත් කරන්න.',
         );
     }
   }
@@ -977,25 +1077,34 @@ class VolunteerRegistrationL10n {
 
   String formatSubmittedDateTime(DateTime dt) {
     final local = dt.toLocal();
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final monthName = months[local.month - 1];
     final hour12 = local.hour % 12 == 0 ? 12 : local.hour % 12;
     final minute = local.minute.toString().padLeft(2, '0');
-    final period = local.hour >= 12 ? 'PM' : 'AM';
-    return '${local.day} $monthName ${local.year} · $hour12:$minute $period';
+    if (isEnglish) {
+      const months = [
+        'Jan',
+        'Feb',
+        'Mar',
+        'Apr',
+        'May',
+        'Jun',
+        'Jul',
+        'Aug',
+        'Sep',
+        'Oct',
+        'Nov',
+        'Dec',
+      ];
+      final monthName = months[local.month - 1];
+      final period = local.hour >= 12 ? 'PM' : 'AM';
+      return '${local.day} $monthName ${local.year} · $hour12:$minute $period';
+    }
+    final yyyy = local.year.toString().padLeft(4, '0');
+    final mm = local.month.toString().padLeft(2, '0');
+    final dd = local.day.toString().padLeft(2, '0');
+    final period = isTamil
+        ? (local.hour >= 12 ? 'பி.ப' : 'மு.ப')
+        : (local.hour >= 12 ? 'ප.ව.' : 'පෙ.ව.');
+    return '$yyyy-$mm-$dd · $hour12:$minute $period';
   }
 
   String get summaryStatusLabel => _pick('Status', 'நிலை', 'තත්ත්වය');
@@ -1317,12 +1426,16 @@ class VolunteerRegistrationL10n {
     final totalMinutes = duration.inMinutes.clamp(0, 100000);
     final hours = totalMinutes ~/ 60;
     final mins = totalMinutes % 60;
-    final formatted = hours > 0 ? '${hours}h ${mins}m' : '${mins}m';
-    return _pick(
-      'Online for $formatted',
-      '$formatted நேரம் ஆன்லைனில்',
-      '$formatted ක් සබැඳිව',
-    );
+    if (isEnglish) {
+      final formatted = hours > 0 ? '${hours}h ${mins}m' : '${mins}m';
+      return 'Online for $formatted';
+    }
+    if (isTamil) {
+      final formatted = hours > 0 ? '$hoursம $minsநி' : '$minsநி';
+      return '$formatted ஆன்லைனில்';
+    }
+    final formatted = hours > 0 ? 'පැය $hours මි. $mins' : 'මි. $mins';
+    return '$formatted සබැඳිව';
   }
 
   String get sharingLiveLocationText => _pick(
@@ -1543,6 +1656,30 @@ class VolunteerRegistrationL10n {
         "Tell us what's happening. Share your location with your emergency request.",
         'என்ன நடக்கிறது என்று சொல்லுங்கள். அவசர கோரிக்கையுடன் உங்கள் இடத்தைப் பகிரவும்.',
         'සිදුවන්නේ කුමක්දැයි අපට කියන්න. ඔබේ හදිසි ඉල්ලීම සමඟ ඔබේ ස්ථානය බෙදාගන්න.',
+      );
+
+  String get selectEmergencyTypeSubtitle => _pick(
+        'Select emergency type',
+        'அவசர வகையைத் தேர்ந்தெடுக்கவும்',
+        'හදිසි වර්ගය තෝරන්න',
+      );
+
+  String get specifyEmergencyOptionalLabel => _pick(
+        'Specify emergency (optional)',
+        'அவசர நிலையைக் குறிப்பிடவும் (விருப்பத்தேர்வு)',
+        'හදිසි තත්ත්වය සඳහන් කරන්න (විකල්ප)',
+      );
+
+  String get specifyEmergencyPlaceholder => _pick(
+        'Briefly describe your emergency...',
+        'உங்கள் அவசர நிலையைச் சுருக்கமாக விவரிக்கவும்...',
+        'ඔබේ හදිසි තත්ත්වය කෙටියෙන් විස්තර කරන්න...',
+      );
+
+  String get simulatedPreviewSosLabel => _pick(
+        'Preview Simulation · Simulated SOS request (no live dispatch)',
+        'முன்னோட்ட உருவகப்படுத்துதல் · மாதிரி SOS கோரிக்கை (நேரடி அனுப்புதல் இல்லை)',
+        'පෙරදසුන් අනුකරණය · ආදර්ශ SOS ඉල්ලීම (සජීවී යැවීමක් නැත)',
       );
 
   String get emergencyTypeEyebrow => _pick(
@@ -2138,5 +2275,224 @@ class VolunteerRegistrationL10n {
         'Go online from Dashboard before accepting this task.',
         'பணியை ஏற்கும் முன் ஆன்லைன் செல்லவும்.',
         'පිළිගැනීමට පෙර සබැඳි වන්න.',
+      );
+
+  // --- VOL-18, VOL-19 & VOL-20 Donor Pickup & Volunteer ID ---
+
+  String get donorPickupTitle => _pick(
+        'Donor pickup',
+        'நன்கொடையாளர் சேகரிப்பு',
+        'දායක භාරගැනීම',
+      );
+
+  String pickupStageLabel(VolunteerPickupStage stage) {
+    switch (stage) {
+      case VolunteerPickupStage.accepted:
+        return _pick('Accepted', 'ஏற்றுக்கொண்டது', 'පිළිගත්තා');
+      case VolunteerPickupStage.arrived:
+        return _pick('Arrived', 'வந்தடைந்தார்', 'පැමිණියා');
+      case VolunteerPickupStage.verified:
+        return _pick('Verified', 'சரிபார்க்கப்பட்டது', 'තහවුරු කළා');
+      case VolunteerPickupStage.collected:
+        return _pick('Collected', 'சேகரிக்கப்பட்டது', 'එකතු කළා');
+    }
+  }
+
+  String get donorSectionEyebrow => _pick(
+        'DONOR',
+        'நன்கொடையாளர்',
+        'දායකයා',
+      );
+
+  String get callButtonLabel => _pick(
+        'Call',
+        'அழை',
+        'අමතන්න',
+      );
+
+  String get collectFieldLabel => _pick(
+        'Collect',
+        'சேகரிக்கவும்',
+        'එකතු කිරීම',
+      );
+
+  String get pickupWindowFieldLabel => _pick(
+        'Pickup window',
+        'சேகரிப்பு நேரம்',
+        'ලබාගන්නා වේලාව',
+      );
+
+  String get thenDeliverToFieldLabel => _pick(
+        'Then deliver to',
+        'பின்னர் வழங்கும் இடம்',
+        'පසුව භාරදෙන ස්ථානය',
+      );
+
+  String get havingTroubleReportProblemLink => _pick(
+        'Having trouble? Report a problem',
+        'சிக்கல் உள்ளதா? புகாரளி',
+        'ගැටලුවක්ද? ගැටලුවක් වාර්තා කරන්න',
+      );
+
+  String get navigateToPickupButton => _pick(
+        'Navigate to pickup',
+        'சேகரிப்பு இடத்திற்குச் செல்',
+        'ලබාගන්නා ස්ථානයට මඟපෙන්වන්න',
+      );
+
+  String get navigateAgainButton => _pick(
+        'Navigate again',
+        'மீண்டும் வழிசெலுத்து',
+        'නැවත මඟපෙන්වන්න',
+      );
+
+  String get iveArrivedButton => _pick(
+        "I've arrived",
+        'நான் வந்துவிட்டேன்',
+        'මම පැමිණියා',
+      );
+
+  String get unlocksWithin100mHelper => _pick(
+        "Unlocks when you're within 100 m of the pickup point.",
+        'சேகரிப்பு இடத்திலிருந்து 100 மீட்டருக்குள் வந்ததும் திறக்கும்.',
+        'ලබාගන්නා ස්ථානයට මීටර් 100 ක් ඇතුළත විවෘත වේ.',
+      );
+
+  String get arrivalPermissionDeniedHelper => _pick(
+        'Location permission denied. Enable location access to verify pickup range.',
+        'இட அனுமதி மறுக்கப்பட்டது. வரம்பை உறுதிப்படுத்த இட அணுகலை இயக்கவும்.',
+        'ස්ථාන අවසරය ප්‍රතික්ෂේප විය. දුර තහවුරු කිරීමට ස්ථාන ප්‍රවේශය සබල කරන්න.',
+      );
+
+  String get arrivalLocationUnavailableHelper => _pick(
+        'GPS signal or pickup coordinates unavailable. Arrival cannot be verified.',
+        'GPS அல்லது சேகரிப்பு ஆயத்தொலைவுகள் இல்லை. வருகையை உறுதிப்படுத்த முடியவில்லை.',
+        'GPS හෝ ස්ථාන දත්ත නොමැත. පැමිණීම තහවුරු කළ නොහැක.',
+      );
+
+  String get mapNavigationUnavailableError => _pick(
+        'Pickup map coordinates unavailable for external navigation.',
+        'வழிசெலுத்தலுக்கு சேகரிப்பு ஆயத்தொலைவுகள் இல்லை.',
+        'මඟපෙන්වීම සඳහා ස්ථාන දත්ත නොමැත.',
+      );
+
+  String get arrivalUpdateFailedError => _pick(
+        'Could not confirm arrival right now. Please try again.',
+        'வருகையை இப்போது உறுதிப்படுத்த முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+        'දැන් පැමිණීම තහවුරු කළ නොහැක. නැවත උත්සාහ කරන්න.',
+      );
+
+  String get simulatedMapPreviewBadge => _pick(
+        'DEV PREVIEW · Simulated map',
+        'முன்னோட்டம் · மாதிரி வரைபடம்',
+        'පෙරදසුන · ආදර්ශ සිතියම',
+      );
+
+  String get simulatedArrivalNotice => _pick(
+        'DEV PREVIEW · Simulated within-100m arrival location',
+        'முன்னோட்டம் · 100மீ வருகை உருவகப்படுத்துதல்',
+        'පෙරදසුන · මීටර් 100 ඇතුළත ආදර්ශ ස්ථානය',
+      );
+
+  String get donorPickupUnauthorizedTitle => _pick(
+        'Task details unavailable',
+        'பணி விவரங்கள் கிடைக்கவில்லை',
+        'කාර්ය විස්තර ලබාගත නොහැක',
+      );
+
+  String get donorPickupUnauthorizedBody => _pick(
+        'Donor contact and pickup details are only visible for your authorized assigned task.',
+        'அங்கீகரிக்கப்பட்ட ஒதுக்கப்பட்ட பணிக்கு மட்டுமே நன்கொடையாளர் விவரங்கள் காட்டப்படும்.',
+        'දායක විස්තර පෙන්වනුයේ ඔබට පැවරුණු වලංගු කාර්යය සඳහා පමණි.',
+      );
+
+  String get yourVolunteerIdTitle => _pick(
+        'Your volunteer ID',
+        'உங்கள் தன்னார்வலர் அடையாளம்',
+        'ඔබේ ස්වේච්ඡා හැඳුනුම්පත',
+      );
+
+  String get verifiedVolunteerBadge => _pick(
+        'Verified volunteer',
+        'சரிபார்க்கப்பட்ட தன்னார்வலர்',
+        'තහවුරු කළ ස්වේච්ඡා සේවක',
+      );
+
+  String volunteerIdLine(String volunteerId) => _pick(
+        'Volunteer ID · $volunteerId',
+        'தன்னார்வலர் ஐடி · $volunteerId',
+        'ස්වේච්ඡා අංකය · $volunteerId',
+      );
+
+  String get assignedTaskEyebrow => _pick(
+        'ASSIGNED TASK',
+        'ஒதுக்கப்பட்ட பணி',
+        'පැවරුණු කාර්යය',
+      );
+
+  String get qrValidForThisTaskOnly => _pick(
+        'Valid for this task only',
+        'இந்தப் பணிக்கு மட்டுமே செல்லுபடியாகும்',
+        'මෙම කාර්යය සඳහා පමණක් වලංගු වේ',
+      );
+
+  String codeRefreshesInText(String countdownMmSs) => _pick(
+        'Code refreshes in $countdownMmSs.',
+        '$countdownMmSs இல் குறியீடு புதுப்பிக்கப்படும்.',
+        'කේතය $countdownMmSs කින් අලුත් වේ.',
+      );
+
+  String get expiredOrUsedCodesNote => _pick(
+        'Expired or already-used codes will not work.',
+        'காலாவதியான அல்லது பயன்படுத்திய குறியீடுகள் வேலை செய்யாது.',
+        'කල් ඉකුත් වූ හෝ භාවිත කළ කේත ක්‍රියා නොකරයි.',
+      );
+
+  String get simulatedQrPreviewBadge => _pick(
+        'DEV PREVIEW · Simulated QR',
+        'முன்னோட்டம் · மாதிரி QR',
+        'පෙරදසුන · ආදර්ශ QR',
+      );
+
+  String get qrUnavailableError => _pick(
+        'Verification QR unavailable without server token service.',
+        'சர்வர் டோக்கன் சேவை இன்றி QR கிடைக்காது.',
+        'සේවාදායක ටෝකන් සේවාව නොමැතිව QR ලබාගත නොහැක.',
+      );
+
+  String get qrExpiredLabel => _pick(
+        'Code expired · Refreshing...',
+        'குறியீடு காலாவதியானது · புதுப்பிக்கிறது...',
+        'කේතය කල් ඉකුත් විය · අලුත් වෙමින්...',
+      );
+
+  String get refreshQrButton => _pick(
+        'Refresh code',
+        'குறியீட்டைப் புதுப்பி',
+        'කේතය අලුත් කරන්න',
+      );
+
+  String get showVolunteerIdToDonorInfo => _pick(
+        'Show this to the donor. They check your name and photo or scan the QR, then give you a 4-digit code.',
+        'இதை நன்கொடையாளரிடம் காட்டுங்கள். அவர்கள் உங்கள் பெயர் மற்றும் புகைப்படத்தைச் சரிபார்த்து அல்லது QR ஐ ஸ்கேன் செய்து 4 இலக்க குறியீட்டைத் தருவார்கள்.',
+        'මෙය දායකයාට පෙන්වන්න. ඔවුන් ඔබේ නම සහ ඡායාරූපය පරීක්ෂා කර හෝ QR කේතය ස්කෑන් කර අංක 4ක කේතයක් ලබා දෙනු ඇත.',
+      );
+
+  String get nextEnterDonorCodeButton => _pick(
+        'Next: Enter donor code',
+        'அடுத்து: நன்கொடையாளர் குறியீட்டை உள்ளிடுக',
+        'ඊළඟට: දායක කේතය ඇතුළත් කරන්න',
+      );
+
+  String get donorNotHereLink => _pick(
+        'Donor not here?',
+        'நன்கொடையாளர் இங்கே இல்லையா?',
+        'දායකයා මෙහි නැද්ද?',
+      );
+
+  String get donorCodeScreenMissingNotice => _pick(
+        'Donor code entry screen (Screen 21) is not connected yet.',
+        'நன்கொடையாளர் குறியீடு உள்ளீட்டுத் திரை இன்னும் இணைக்கப்படவில்லை.',
+        'දායක කේත ඇතුළත් කිරීමේ තිරය තවම සම්බන්ධ කර නැත.',
       );
 }

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/routes/app_router.dart' show AppRoutes;
+import '../../home/screens/rescuelink_home_screen.dart';
 import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_registration_chrome.dart';
@@ -74,11 +77,24 @@ class _VolunteerApplicationSubmittedScreenState
   }
 
   void _handleExitToHome() {
+    ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+    RescueLinkHomeScreen.selectTab(0);
     if (widget.onGoToHome != null) {
       widget.onGoToHome!();
       return;
     }
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.go(AppRoutes.rescueLinkHome);
+      return;
+    }
+    Navigator.of(context).pushAndRemoveUntil<void>(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/rescuelink-home'),
+        builder: (_) => const RescueLinkHomeScreen(),
+      ),
+      (route) => false,
+    );
   }
 
   Future<void> _handleWithdrawTap() async {
@@ -637,7 +653,8 @@ class _VolunteerApplicationSubmittedScreenState
           _DetailSummaryRow(
             l10n: l10n,
             label: l10n.summaryLocationLabel,
-            value: '${_record.district} · ${_record.dsDivision}',
+            value:
+                '${l10n.districtDisplayName(_record.district)} · ${l10n.dsDivisionDisplayName(_record.dsDivision, district: _record.district)}',
           ),
           rowDivider,
           _DetailSummaryRow(

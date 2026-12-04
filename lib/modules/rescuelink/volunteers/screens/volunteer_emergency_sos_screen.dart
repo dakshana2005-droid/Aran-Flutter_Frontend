@@ -274,7 +274,7 @@ class _VolunteerEmergencySosScreenState
       context: context,
       l10n: l10n,
       emergencyType: selectedType,
-      locationSummary: _location.displayTitle,
+      locationSummary: l10n.sosLocationDisplayTitle(_location),
       draftRequest: draft,
       hasInternetConnection: widget.hasInternetConnection,
       onSubmitRequest: widget.onSubmitSos,
@@ -707,40 +707,42 @@ class _VolunteerEmergencySosScreenState
     bool requiredMark = false,
     String? optionalSuffix,
   }) {
-    return Row(
-      children: [
-        Text(
-          text,
-          style: l10n.applyStyle(
-            const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 0.6,
-              color: VolunteerRegPalette.mutedSlate,
-            ),
-          ),
-        ),
-        if (requiredMark)
-          const Text(
-            ' *',
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
-              color: VolunteerRegPalette.requiredRed,
-            ),
-          ),
-        if (optionalSuffix != null)
-          Text(
-            ' $optionalSuffix',
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: text,
             style: l10n.applyStyle(
               const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: VolunteerRegPalette.stepMuted,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+                color: VolunteerRegPalette.mutedSlate,
               ),
             ),
           ),
-      ],
+          if (requiredMark)
+            const TextSpan(
+              text: ' *',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: VolunteerRegPalette.requiredRed,
+              ),
+            ),
+          if (optionalSuffix != null)
+            TextSpan(
+              text: ' $optionalSuffix',
+              style: l10n.applyStyle(
+                const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: VolunteerRegPalette.stepMuted,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -972,7 +974,7 @@ class _VolunteerEmergencySosScreenState
                     children: [
                       Text(
                         hasLoc
-                            ? _location.displayTitle
+                            ? l10n.sosLocationDisplayTitle(_location)
                             : l10n.locationNotSetLabel,
                         key: const Key('volunteer_sos_location_title'),
                         style: l10n.applyStyle(
@@ -1064,15 +1066,17 @@ class _VolunteerEmergencySosScreenState
                     ),
                     const SizedBox(width: 6),
                   ],
-                  Text(
-                    l10n.sosDetailLabel(flag),
-                    style: l10n.applyStyle(
-                      TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: selected
-                            ? const Color(0xFF991B1B)
-                            : VolunteerRegPalette.navy,
+                  Flexible(
+                    child: Text(
+                      l10n.sosDetailLabel(flag),
+                      style: l10n.applyStyle(
+                        TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: selected
+                              ? const Color(0xFF991B1B)
+                              : VolunteerRegPalette.navy,
+                        ),
                       ),
                     ),
                   ),
@@ -1297,7 +1301,16 @@ class _SosChangeLocationSheetState extends State<_SosChangeLocationSheet> {
                 ),
               ),
               items: kSriLankaDistricts
-                  .map((d) => DropdownMenuItem(value: d, child: Text(d)))
+                  .map(
+                    (d) => DropdownMenuItem(
+                      value: d,
+                      child: Text(
+                        l10n.districtDisplayName(d),
+                        overflow: TextOverflow.ellipsis,
+                        style: l10n.applyStyle(const TextStyle()),
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: (value) {
                 if (value == null) return;
@@ -1322,7 +1335,19 @@ class _SosChangeLocationSheetState extends State<_SosChangeLocationSheet> {
                 ),
               ),
               items: divisions
-                  .map((ds) => DropdownMenuItem(value: ds, child: Text(ds)))
+                  .map(
+                    (ds) => DropdownMenuItem(
+                      value: ds,
+                      child: Text(
+                        l10n.dsDivisionDisplayName(
+                          ds,
+                          district: _chosenDistrict,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                        style: l10n.applyStyle(const TextStyle()),
+                      ),
+                    ),
+                  )
                   .toList(),
               onChanged: divisions.isEmpty
                   ? null

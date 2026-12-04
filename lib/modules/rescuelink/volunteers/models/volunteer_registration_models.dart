@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// Models supporting RescueLink LK Volunteer Registration (VOL-01..VOL-06).
@@ -100,19 +101,46 @@ class VolunteerPersonalDetailsData {
     required this.languageCode,
   });
 
+  /// Extracts up to 9 national digits (`7XXXXXXXX`) from raw/pasted Sri Lankan
+  /// local (`07XXXXXXXX`), international (`+947XXXXXXXX`, `00947XXXXXXXX`,
+  /// `947XXXXXXXX`), or duplicate-prefixed input.
+  static String normalizeSriLankanNationalDigits(String raw) {
+    var cleaned = raw.replaceAll(RegExp(r'[\s\-()]'), '').trim();
+    while (true) {
+      if (cleaned.startsWith('+94')) {
+        cleaned = cleaned.substring(3);
+      } else if (cleaned.startsWith('0094')) {
+        cleaned = cleaned.substring(4);
+      } else {
+        break;
+      }
+    }
+    var digits = cleaned.replaceAll(RegExp(r'\D'), '');
+    while (digits.startsWith('94') &&
+        (digits.length > 9 ||
+            digits.startsWith('947') ||
+            digits.startsWith('940'))) {
+      digits = digits.substring(2);
+    }
+    while (digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    if (digits.length > 9) {
+      digits = digits.substring(0, 9);
+    }
+    return digits;
+  }
+
+  /// Validates the 9-digit national Sri Lankan mobile number (`7XXXXXXXX`).
+  static bool isValidSriLankanNationalDigits(String raw) {
+    return RegExp(r'^7[0-9]{8}$').hasMatch(raw.trim());
+  }
+
   /// Normalizes Sri Lankan mobile numbers consistently with ARAN auth flows (`+947XXXXXXXX`).
   static String normalizeSriLankanPhone(String raw) {
-    var cleaned = raw.replaceAll(RegExp(r'[\s\-]'), '').trim();
-    if (cleaned.startsWith('+94')) {
-      cleaned = cleaned.substring(3);
-    } else if (cleaned.startsWith('0094')) {
-      cleaned = cleaned.substring(4);
-    } else if (cleaned.startsWith('94')) {
-      cleaned = cleaned.substring(2);
-    } else if (cleaned.startsWith('0')) {
-      cleaned = cleaned.substring(1);
-    }
-    return '+94$cleaned';
+    final national = normalizeSriLankanNationalDigits(raw);
+    if (national.isEmpty) return '';
+    return '+94$national';
   }
 }
 
@@ -281,16 +309,65 @@ bool isValidSriLankanNic(String raw) {
   return RegExp(r'^(\d{9}[VX]|\d{12})$').hasMatch(normalized);
 }
 
+/// Normalizes a Passport number by trimming outer whitespace and converting
+/// ASCII lowercase letters to uppercase without removing internal characters.
+String normalizeVolunteerPassport(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  return trimmed.toUpperCase();
+}
+
+/// Validates app-configured Passport formats (based on supplied UI specs, not
+/// represented as officially verified government document standards):
+/// - Ordinary Passport: `P` followed by exactly 7 digits (e.g. `P1234567`)
+/// - Official Passport: `OL` followed by digits (e.g. `OL1234567`)
+/// - Diplomatic Passport: `D` followed by digits (e.g. `D1234567`)
+bool isValidVolunteerPassport(String raw) {
+  final normalized = normalizeVolunteerPassport(raw);
+  return RegExp(r'^(P\d{7}|OL\d+|D\d+)$').hasMatch(normalized);
+}
+
+/// Normalizes a Driving Licence number by trimming outer whitespace and
+/// converting ASCII lowercase letters to uppercase without removing internal
+/// characters.
+String normalizeVolunteerDrivingLicence(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  return trimmed.toUpperCase();
+}
+
+/// Validates app-configured Driving Licence formats (based on supplied UI specs,
+/// not represented as officially verified government document standards):
+/// - Old driving licence: exactly 7 digits (e.g. `1234567`)
+/// - New smart card driving licence: 1 English letter followed by 7 digits
+///   (e.g. `B1234567`)
+bool isValidVolunteerDrivingLicence(String raw) {
+  final normalized = normalizeVolunteerDrivingLicence(raw);
+  return RegExp(r'^(\d{7}|[A-Z]\d{7})$').hasMatch(normalized);
+}
+
+/// Normalizes [raw] according to [idType] without silently stripping invalid
+/// internal characters.
+String normalizeVolunteerDocumentNumber(VolunteerIdType idType, String raw) {
+  switch (idType) {
+    case VolunteerIdType.nic:
+      return normalizeSriLankanNic(raw);
+    case VolunteerIdType.passport:
+      return normalizeVolunteerPassport(raw);
+    case VolunteerIdType.drivingLicence:
+      return normalizeVolunteerDrivingLicence(raw);
+  }
+}
+
 /// Validates the document number according to [idType].
-/// Applies strict Sri Lankan NIC validation for [VolunteerIdType.nic], and
-/// avoids inventing unverified country regexes for Passport or Driving Licence.
 bool isValidVolunteerDocumentNumber(VolunteerIdType idType, String raw) {
   switch (idType) {
     case VolunteerIdType.nic:
       return isValidSriLankanNic(raw);
     case VolunteerIdType.passport:
+      return isValidVolunteerPassport(raw);
     case VolunteerIdType.drivingLicence:
-      return raw.trim().isNotEmpty;
+      return isValidVolunteerDrivingLicence(raw);
   }
 }
 
@@ -317,9 +394,8 @@ class VolunteerIdentityVerificationData {
   bool get hasBackDocument => backDocument != null;
   bool get hasFacePhoto => facePhoto != null;
 
-  String get normalizedDocumentNumber => idType == VolunteerIdType.nic
-      ? normalizeSriLankanNic(documentNumber)
-      : documentNumber.trim();
+  String get normalizedDocumentNumber =>
+      normalizeVolunteerDocumentNumber(idType, documentNumber);
 
   bool get isDocumentNumberValid =>
       isValidVolunteerDocumentNumber(idType, documentNumber);
@@ -464,6 +540,143 @@ enum VolunteerTaskPriority {
   urgent,
 }
 
+/// Collection progress stages for authorized volunteer donor pickup workflows.
+enum VolunteerPickupStage {
+  accepted,
+  arrived,
+  verified,
+  collected,
+}
+
+/// Maximum distance (in metres) from an authorized pickup point that unlocks
+/// arrival confirmation.
+const double kVolunteerPickupArrivalRadiusMeters = 100.0;
+
+/// Maximum GPS age accepted for confirming arrival within 100 metres.
+const Duration kVolunteerPickupMaxGpsAge = Duration(minutes: 2);
+
+/// Maximum reported GPS horizontal uncertainty (in metres) trusted for the
+/// 100-metre geofence check.
+const double kVolunteerPickupMaxGpsAccuracyMeters = 100.0;
+
+/// GPS sample evaluated against a pickup point for Screen 18/19 arrival gating.
+class VolunteerPickupLocationSample {
+  final double? latitude;
+  final double? longitude;
+  final double? accuracyMeters;
+  final DateTime? recordedAt;
+  final bool isPermissionDenied;
+  final bool isUnavailable;
+  final bool isSimulated;
+
+  const VolunteerPickupLocationSample({
+    this.latitude,
+    this.longitude,
+    this.accuracyMeters,
+    this.recordedAt,
+    this.isPermissionDenied = false,
+    this.isUnavailable = false,
+    this.isSimulated = false,
+  });
+
+  bool get hasCoordinates =>
+      !isPermissionDenied &&
+      !isUnavailable &&
+      latitude != null &&
+      longitude != null;
+}
+
+/// Time-limited Volunteer ID QR token bound to an assigned task and volunteer.
+class VolunteerPickupQrToken {
+  final String qrPayload;
+  final String taskId;
+  final String volunteerId;
+  final DateTime issuedAt;
+  final DateTime expiresAt;
+  final bool isRedeemed;
+  final bool isSimulated;
+
+  const VolunteerPickupQrToken({
+    required this.qrPayload,
+    required this.taskId,
+    required this.volunteerId,
+    required this.issuedAt,
+    required this.expiresAt,
+    this.isRedeemed = false,
+    this.isSimulated = false,
+  });
+
+  bool isValidFor({
+    required String activeTaskId,
+    required String activeVolunteerId,
+    required DateTime now,
+  }) {
+    if (qrPayload.trim().isEmpty || isRedeemed) return false;
+    if (taskId != activeTaskId || volunteerId != activeVolunteerId) {
+      return false;
+    }
+    return now.isBefore(expiresAt);
+  }
+}
+
+/// Computes great-circle distance in metres between two WGS-84 coordinates.
+double calculateDistanceMeters(
+  double startLatitude,
+  double startLongitude,
+  double endLatitude,
+  double endLongitude,
+) {
+  const double earthRadiusMeters = 6371000.0;
+  final dLat = _degToRad(endLatitude - startLatitude);
+  final dLon = _degToRad(endLongitude - startLongitude);
+  final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+      math.cos(_degToRad(startLatitude)) *
+          math.cos(_degToRad(endLatitude)) *
+          math.sin(dLon / 2) *
+          math.sin(dLon / 2);
+  final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  return earthRadiusMeters * c;
+}
+
+double _degToRad(double degrees) => degrees * (math.pi / 180.0);
+
+/// Returns `true` only when [sample] provides sufficiently recent and reliable
+/// location coordinates within [radiusMeters] of [task]'s authorized pickup
+/// coordinates. Never fabricates arrival when GPS is missing/denied/stale.
+bool isWithinPickupArrivalRange({
+  required VolunteerTaskItem task,
+  required VolunteerPickupLocationSample? sample,
+  required DateTime now,
+  double radiusMeters = kVolunteerPickupArrivalRadiusMeters,
+  Duration maxAge = kVolunteerPickupMaxGpsAge,
+  double maxAccuracyMeters = kVolunteerPickupMaxGpsAccuracyMeters,
+}) {
+  final targetLat = task.pickupLatitude;
+  final targetLon = task.pickupLongitude;
+  if (targetLat == null || targetLon == null) return false;
+  if (sample == null || !sample.hasCoordinates) return false;
+
+  final recordedAt = sample.recordedAt;
+  if (recordedAt == null) return false;
+  final age = now.difference(recordedAt);
+  if (age < const Duration(seconds: -5) || age > maxAge) {
+    return false;
+  }
+
+  final accuracy = sample.accuracyMeters;
+  if (accuracy == null || accuracy < 0 || accuracy > maxAccuracyMeters) {
+    return false;
+  }
+
+  final distance = calculateDistanceMeters(
+    sample.latitude!,
+    sample.longitude!,
+    targetLat,
+    targetLon,
+  );
+  return distance <= radiusMeters;
+}
+
 /// Task summary shown in Nearby Tasks, Task Details (Screen 17), or Active Task.
 /// Exact requester addresses and contact numbers are excluded or locked until
 /// authorized task acceptance succeeds.
@@ -485,12 +698,19 @@ class VolunteerTaskItem {
   final Duration? completionWindow;
   final String? completionDeadlineLabel;
   final String? summaryNote;
+  final String? protectedDonorName;
   final String? protectedPickupAddress;
   final String? protectedDropoffAddress;
   final String? protectedContactPhone;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final String? pickupWindowLabel;
+  final VolunteerPickupStage pickupStage;
+  final DateTime? arrivedAt;
   final bool isAssigned;
   final bool isCompletedToday;
   final bool isFreeService;
+  final bool isSimulatedPreviewData;
 
   const VolunteerTaskItem({
     required this.id,
@@ -510,12 +730,19 @@ class VolunteerTaskItem {
     this.completionWindow,
     this.completionDeadlineLabel,
     this.summaryNote,
+    this.protectedDonorName,
     this.protectedPickupAddress,
     this.protectedDropoffAddress,
     this.protectedContactPhone,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.pickupWindowLabel,
+    this.pickupStage = VolunteerPickupStage.accepted,
+    this.arrivedAt,
     this.isAssigned = false,
     this.isCompletedToday = false,
     this.isFreeService = true,
+    this.isSimulatedPreviewData = false,
   });
 
   bool get isOpenForAcceptance =>
@@ -523,6 +750,9 @@ class VolunteerTaskItem {
 
   bool get requiresVehicle =>
       requiredVehicleLabel != null && requiredVehicleLabel!.trim().isNotEmpty;
+
+  bool get hasPickupCoordinates =>
+      pickupLatitude != null && pickupLongitude != null;
 
   /// Evaluates skill compatibility against [volunteer]'s approved skills.
   bool matchesVolunteerSkills(VolunteerApplicationRecord volunteer) {
@@ -544,6 +774,8 @@ class VolunteerTaskItem {
 
   VolunteerTaskItem copyWith({
     VolunteerTaskStatus? status,
+    VolunteerPickupStage? pickupStage,
+    DateTime? arrivedAt,
     bool? isAssigned,
     bool? isCompletedToday,
   }) {
@@ -570,12 +802,19 @@ class VolunteerTaskItem {
       completionWindow: completionWindow,
       completionDeadlineLabel: completionDeadlineLabel,
       summaryNote: summaryNote,
+      protectedDonorName: protectedDonorName,
       protectedPickupAddress: protectedPickupAddress,
       protectedDropoffAddress: protectedDropoffAddress,
       protectedContactPhone: protectedContactPhone,
+      pickupLatitude: pickupLatitude,
+      pickupLongitude: pickupLongitude,
+      pickupWindowLabel: pickupWindowLabel,
+      pickupStage: pickupStage ?? this.pickupStage,
+      arrivedAt: arrivedAt ?? this.arrivedAt,
       isAssigned: nextAssigned,
       isCompletedToday: isCompletedToday ?? this.isCompletedToday,
       isFreeService: isFreeService,
+      isSimulatedPreviewData: isSimulatedPreviewData,
     );
   }
 }

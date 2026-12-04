@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../disaster_info/screens/disaster_updates_screen.dart';
@@ -8,15 +9,16 @@ import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_availability_card.dart';
 import '../widgets/volunteer_bottom_nav_bar.dart';
+import '../widgets/volunteer_emergency_sos_popup.dart';
 import '../widgets/volunteer_registration_chrome.dart';
 import '../widgets/volunteer_sos_countdown_sheet.dart'
     show VolunteerSosPersistOfflineCallback, VolunteerSosSubmitCallback;
 import 'volunteer_application_approved_screen.dart'
     show VolunteerRoleAuthorizationCheck;
-import 'volunteer_emergency_sos_screen.dart';
+import 'volunteer_donor_pickup_screen.dart';
+import 'volunteer_emergency_sos_screen.dart' show VolunteerSosGpsDetector;
 import 'volunteer_offline_sos_screen.dart' show VolunteerSmsComposerCallback;
-import 'volunteer_sos_sent_screen.dart'
-    show VolunteerPhoneDialCallback, VolunteerSosCancelCallback;
+import 'volunteer_sos_sent_screen.dart';
 import 'volunteer_task_details_screen.dart';
 
 /// Async callback to persist volunteer availability change (`true` = online,
@@ -60,6 +62,15 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
   final bool isMatchingActiveForSos;
   final VolunteerTaskProblemReportCallback? onReportTaskProblem;
   final ValueChanged<VolunteerTaskItem>? onTaskAcceptedNavigate;
+  final VolunteerPickupLocationDetector? onDetectPickupLocation;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedPickupLocationListenable;
+  final VolunteerPickupNavigateCallback? onNavigateToPickup;
+  final VolunteerPickupArrivedCallback? onMarkArrived;
+  final VolunteerPhoneDialCallback? onCallDonor;
+  final VolunteerIssuePickupQrTokenCallback? onIssueQrToken;
+  final VolunteerNextEnterDonorCodeCallback? onNextEnterDonorCode;
+  final Uint8List? volunteerPhotoBytes;
   final ValueChanged<VolunteerNavTab>? onTabSelected;
   final VoidCallback? onExitUnauthorized;
   final DateTime Function()? nowProvider;
@@ -89,6 +100,14 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
     this.isMatchingActiveForSos = false,
     this.onReportTaskProblem,
     this.onTaskAcceptedNavigate,
+    this.onDetectPickupLocation,
+    this.simulatedPickupLocationListenable,
+    this.onNavigateToPickup,
+    this.onMarkArrived,
+    this.onCallDonor,
+    this.onIssueQrToken,
+    this.onNextEnterDonorCode,
+    this.volunteerPhotoBytes,
     this.onTabSelected,
     this.onExitUnauthorized,
     this.nowProvider,
@@ -443,25 +462,33 @@ class _VolunteerHomeDashboardScreenState
     }
     _isOpeningSos = true;
     try {
+      final acknowledged = await showVolunteerEmergencySosPopup(
+        context: context,
+        applicationRecord: widget.applicationRecord,
+        l10n: _l10n,
+        hasInternetConnection: _dashboardState.hasInternetConnection,
+        onDetectGpsLocation: widget.onDetectSosGpsLocation,
+        onSubmitSos: widget.onSubmitSos,
+        onPersistOfflineSos: widget.onPersistOfflineSos,
+        onCallHotline: widget.onCallHotline,
+        nowProvider: widget.nowProvider,
+      );
+      if (!mounted || acknowledged == null || !acknowledged.isReceived) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          settings: const RouteSettings(name: '/volunteer-emergency-sos'),
-          builder: (_) => VolunteerEmergencySosScreen(
+          settings: const RouteSettings(name: '/volunteer-sos-sent'),
+          builder: (_) => VolunteerSosSentScreen(
             applicationRecord: widget.applicationRecord,
+            sosRequest: acknowledged,
             initialLanguage: widget.initialLanguage,
             hasInternetConnection: _dashboardState.hasInternetConnection,
-            unreadNotificationCount: _dashboardState.unreadNotificationCount,
-            onDetectGpsLocation: widget.onDetectSosGpsLocation,
-            onSubmitSos: widget.onSubmitSos,
-            onPersistOfflineSos: widget.onPersistOfflineSos,
-            onCallHotline: widget.onCallHotline,
-            onCancelSos: widget.onCancelSos,
-            onSendSms: widget.onSendSms,
-            verifiedSmsRecipient: widget.verifiedSosSmsRecipient,
             isCoordinatorNotified: widget.isCoordinatorNotifiedForSos,
             isMatchingActive: widget.isMatchingActiveForSos,
+            unreadNotificationCount: _dashboardState.unreadNotificationCount,
+            onCallHotline: widget.onCallHotline,
+            onCancelSos: widget.onCancelSos,
             onNotificationsPressed: widget.onNotificationsPressed,
-            nowProvider: widget.nowProvider,
+            onTabSelected: widget.onTabSelected,
           ),
         ),
       );
@@ -509,8 +536,13 @@ class _VolunteerHomeDashboardScreenState
     final l10n = _l10n;
     final record = widget.applicationRecord;
     final locationParts = [
-      if (record.dsDivision.trim().isNotEmpty) record.dsDivision.trim(),
-      if (record.district.trim().isNotEmpty) record.district.trim(),
+      if (record.dsDivision.trim().isNotEmpty)
+        l10n.dsDivisionDisplayName(
+          record.dsDivision.trim(),
+          district: record.district.trim(),
+        ),
+      if (record.district.trim().isNotEmpty)
+        l10n.districtDisplayName(record.district.trim()),
     ];
     final locationText = locationParts.join(', ');
 
@@ -554,7 +586,9 @@ class _VolunteerHomeDashboardScreenState
                                 children: [
                                   Text(
                                     l10n.helloVolunteerGreeting(
-                                      record.firstName,
+                                      record.applicantName.trim().isEmpty
+                                          ? l10n.volunteerDefaultName
+                                          : record.firstName,
                                     ),
                                     key: const Key(
                                       'volunteer_dashboard_greeting_text',
@@ -854,13 +888,23 @@ class _VolunteerHomeDashboardScreenState
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: _buildStatCard(
-              key: const Key('volunteer_dashboard_active_task_card'),
-              label: l10n.activeTaskLabel,
-              value: activeTitle,
-              valueFontSize: 14.5,
-              valueFontWeight: FontWeight.w700,
-              l10n: l10n,
+            child: InkWell(
+              key: const Key('volunteer_dashboard_active_task_tap_target'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: hasAssignedActiveTask &&
+                      activeTask.category ==
+                          VolunteerTaskCategory.donationPickup &&
+                      _hasAccess
+                  ? () => _openDonorPickupScreen(activeTask)
+                  : null,
+              child: _buildStatCard(
+                key: const Key('volunteer_dashboard_active_task_card'),
+                label: l10n.activeTaskLabel,
+                value: activeTitle,
+                valueFontSize: 14.5,
+                valueFontWeight: FontWeight.w700,
+                l10n: l10n,
+              ),
             ),
           ),
         ],
@@ -975,8 +1019,11 @@ class _VolunteerHomeDashboardScreenState
     if (!_dashboardState.isAvailableForTasks) {
       final waitingCount = _dashboardState.nearbyTasks.length;
       final areaLabel = widget.applicationRecord.dsDivision.trim().isNotEmpty
-          ? widget.applicationRecord.dsDivision.trim()
-          : widget.applicationRecord.district;
+          ? l10n.dsDivisionDisplayName(
+              widget.applicationRecord.dsDivision.trim(),
+              district: widget.applicationRecord.district.trim(),
+            )
+          : l10n.districtDisplayName(widget.applicationRecord.district);
 
       return Container(
         key: const Key('volunteer_dashboard_offline_tasks_card'),
@@ -1100,6 +1147,16 @@ class _VolunteerHomeDashboardScreenState
           unreadNotificationCount: _dashboardState.unreadNotificationCount,
           onAcceptTask: widget.onAcceptTask,
           onTaskAcceptedNavigate: widget.onTaskAcceptedNavigate,
+          openDonorPickupOnAccept: false,
+          onDetectPickupLocation: widget.onDetectPickupLocation,
+          simulatedPickupLocationListenable:
+              widget.simulatedPickupLocationListenable,
+          onNavigateToPickup: widget.onNavigateToPickup,
+          onMarkArrived: widget.onMarkArrived,
+          onCallDonor: widget.onCallDonor,
+          onIssueQrToken: widget.onIssueQrToken,
+          onNextEnterDonorCode: widget.onNextEnterDonorCode,
+          volunteerPhotoBytes: widget.volunteerPhotoBytes,
           onReportProblem: widget.onReportTaskProblem,
           onNotificationsPressed: widget.onNotificationsPressed,
           onSosTriggered: _handleSosTriggered,
@@ -1109,6 +1166,47 @@ class _VolunteerHomeDashboardScreenState
     );
     if (!mounted || acceptedTask == null || !acceptedTask.isAssigned) return;
     _applyAcceptedTask(acceptedTask);
+    if (acceptedTask.category == VolunteerTaskCategory.donationPickup &&
+        _hasAccess) {
+      await _openDonorPickupScreen(acceptedTask);
+    }
+  }
+
+  Future<void> _openDonorPickupScreen(VolunteerTaskItem activeTask) async {
+    final updated = await Navigator.of(context).push<VolunteerTaskItem>(
+      MaterialPageRoute<VolunteerTaskItem>(
+        settings: const RouteSettings(name: '/volunteer-donor-pickup'),
+        builder: (_) => VolunteerDonorPickupScreen(
+          applicationRecord: widget.applicationRecord,
+          task: activeTask,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          simulatedLocationListenable: widget.simulatedPickupLocationListenable,
+          onDetectPickupLocation: widget.onDetectPickupLocation,
+          onNavigateToPickup: widget.onNavigateToPickup,
+          onMarkArrived: widget.onMarkArrived,
+          onTaskUpdated: (nextTask) {
+            if (!mounted) return;
+            setState(() {
+              _dashboardState = _dashboardState.copyWith(activeTask: nextTask);
+            });
+          },
+          onCallDonor: widget.onCallDonor,
+          onReportProblem: widget.onReportTaskProblem,
+          onIssueQrToken: widget.onIssueQrToken,
+          onNextEnterDonorCode: widget.onNextEnterDonorCode,
+          volunteerPhotoBytes: widget.volunteerPhotoBytes,
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: widget.onTabSelected,
+          onSosTriggered: _handleSosTriggered,
+          nowProvider: widget.nowProvider,
+        ),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _dashboardState = _dashboardState.copyWith(activeTask: updated);
+    });
   }
 
   Widget _buildTaskCard(
@@ -1175,7 +1273,7 @@ class _VolunteerHomeDashboardScreenState
                 const SizedBox(height: 3),
                 Text(
                   [
-                    task.generalArea,
+                    l10n.areaOrLocationDisplayName(task.generalArea),
                     ?task.distanceLabel,
                     ?relativeTime,
                   ].join(' · '),

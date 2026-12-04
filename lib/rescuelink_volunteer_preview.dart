@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app/theme/app_theme.dart';
 import 'modules/rescuelink/home/repositories/rescue_profile_repository.dart';
+import 'modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 import 'modules/rescuelink/volunteers/l10n/volunteer_registration_l10n.dart';
 import 'modules/rescuelink/volunteers/models/volunteer_registration_models.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_application_approved_screen.dart';
@@ -100,6 +102,11 @@ class RescueLinkVolunteerPreviewApp extends StatefulWidget {
 class _RescueLinkVolunteerPreviewAppState
     extends State<RescueLinkVolunteerPreviewApp> {
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
+  final ValueNotifier<VolunteerApplicationRecord?> _submittedRecordNotifier =
+      ValueNotifier<VolunteerApplicationRecord?>(null);
+  final ValueNotifier<VolunteerPickupLocationSample?>
+      _simulatedPickupLocationNotifier =
+      ValueNotifier<VolunteerPickupLocationSample?>(null);
   late final _PreviewSimulatedOtpController _previewOtpController;
   VolunteerApplicationRecord? _submittedRecord;
 
@@ -110,6 +117,20 @@ class _RescueLinkVolunteerPreviewAppState
       otpValidity: widget.otpValidityDuration,
       nowProvider: widget.nowProvider,
     );
+  }
+
+  @override
+  void dispose() {
+    _submittedRecordNotifier.dispose();
+    _simulatedPickupLocationNotifier.dispose();
+    super.dispose();
+  }
+
+  void _setSubmittedRecord(VolunteerApplicationRecord? record) {
+    _submittedRecordNotifier.value = record;
+    setState(() {
+      _submittedRecord = record;
+    });
   }
 
   Future<bool> _openSimulatedOtpPopup(
@@ -188,9 +209,18 @@ class _RescueLinkVolunteerPreviewAppState
       isSimulatedPreview: true,
     );
     if (mounted) {
-      setState(() {
-        _submittedRecord = record;
-      });
+      final currentProfile = RescueProfileRepository.instance.currentProfile;
+      RescueProfileRepository.instance.updateProfile(
+        currentProfile.copyWith(
+          name: currentProfile.hasName
+              ? currentProfile.name
+              : personal.account.fullName,
+          contactNumber: currentProfile.hasContactNumber
+              ? currentProfile.contactNumber
+              : personal.account.phoneNumber,
+        ),
+      );
+      _setSubmittedRecord(record);
     }
     return record;
   }
@@ -200,15 +230,18 @@ class _RescueLinkVolunteerPreviewAppState
   ) async {
     await Future<void>.delayed(const Duration(milliseconds: 200));
     if (mounted) {
-      setState(() {
-        _submittedRecord = null;
-      });
+      _setSubmittedRecord(null);
     }
     _navKey.currentState?.popUntil((route) => route.isFirst);
     return true;
   }
 
   void _handlePreviewGoToHome() {
+    final navContext = _navKey.currentContext;
+    if (navContext != null && navContext.mounted) {
+      ScaffoldMessenger.maybeOf(navContext)?.clearSnackBars();
+    }
+    RescueLinkHomeScreen.selectTab(0);
     _navKey.currentState?.popUntil((route) => route.isFirst);
   }
 
@@ -221,9 +254,7 @@ class _RescueLinkVolunteerPreviewAppState
       hasApprovedVolunteerRole: true,
       clearReviewFeedback: true,
     );
-    setState(() {
-      _submittedRecord = approvedRecord;
-    });
+    _setSubmittedRecord(approvedRecord);
     _openApprovedPreviewScreen(approvedRecord);
   }
 
@@ -247,9 +278,7 @@ class _RescueLinkVolunteerPreviewAppState
         ],
       ),
     );
-    setState(() {
-      _submittedRecord = correctionRecord;
-    });
+    _setSubmittedRecord(correctionRecord);
     _openCorrectionPreviewScreen(correctionRecord);
   }
 
@@ -264,9 +293,7 @@ class _RescueLinkVolunteerPreviewAppState
       clearReviewFeedback: true,
     );
     if (mounted) {
-      setState(() {
-        _submittedRecord = pendingAgain;
-      });
+      _setSubmittedRecord(pendingAgain);
     }
     return pendingAgain;
   }
@@ -335,23 +362,27 @@ class _RescueLinkVolunteerPreviewAppState
             nearbyTasks: [
               VolunteerTaskItem(
                 id: 'preview_task_1',
-                title: 'DEV PREVIEW · Drinking water pack delivery',
+                title: 'DEV PREVIEW · Food packs',
                 generalArea: areaLabel,
-                category: VolunteerTaskCategory.reliefDelivery,
+                category: VolunteerTaskCategory.donationPickup,
                 distanceLabel: '2.4 km',
                 timeAgoLabel: '5 min ago',
-                referenceCode: 'Task PREVIEW-4082',
-                quantityAndWeightLabel: '20 packs · about 10 kg',
+                referenceCode: 'Task DN-4082',
+                quantityAndWeightLabel: '20 food packs · about 10 kg',
                 priority: VolunteerTaskPriority.urgent,
                 deliveryMethod: VolunteerDeliveryMethod.localDelivery,
                 requiredSkills: const ['First Aid'],
                 requiredVehicleLabel: 'van or three-wheeler',
                 completionWindow: const Duration(hours: 2),
+                pickupWindowLabel: 'Today, 10 AM – 12 PM',
+                protectedDonorName: 'DEV PREVIEW · R. Thivakaran',
                 protectedPickupAddress:
                     'DEV PREVIEW · Collection Point A, $areaLabel',
-                protectedDropoffAddress:
-                    'DEV PREVIEW · Relief Shelter B, $areaLabel',
-                protectedContactPhone: 'DEV PREVIEW · +94 77 000 0000',
+                protectedDropoffAddress: '$areaLabel area',
+                protectedContactPhone: 'DEV PREVIEW · 077 456 7890',
+                pickupLatitude: 9.6615,
+                pickupLongitude: 80.0255,
+                isSimulatedPreviewData: true,
               ),
               VolunteerTaskItem(
                 id: 'preview_task_2',
@@ -366,16 +397,75 @@ class _RescueLinkVolunteerPreviewAppState
                 deliveryMethod: VolunteerDeliveryMethod.hubTransfer,
                 requiredSkills: const [],
                 completionWindow: const Duration(hours: 3),
+                pickupWindowLabel: 'Today, 2 PM – 4 PM',
+                protectedDonorName: 'DEV PREVIEW · M. Silva',
                 protectedPickupAddress:
                     'DEV PREVIEW · Donor House, ${approvedRecord.district}',
                 protectedDropoffAddress:
                     'DEV PREVIEW · District Hub, ${approvedRecord.district}',
                 protectedContactPhone: 'DEV PREVIEW · +94 77 000 0001',
+                pickupLatitude: 9.6650,
+                pickupLongitude: 80.0300,
+                isSimulatedPreviewData: true,
               ),
             ],
             unreadNotificationCount: 1,
           ),
           nowProvider: widget.nowProvider,
+          simulatedPickupLocationListenable: _simulatedPickupLocationNotifier,
+          onDetectPickupLocation: () async =>
+              _simulatedPickupLocationNotifier.value ??
+              VolunteerPickupLocationSample(
+                latitude: 9.6710,
+                longitude: 80.0350,
+                accuracyMeters: 15,
+                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                isSimulated: true,
+              ),
+          onNavigateToPickup: (task) async {
+            final navContext = _navKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'DEV PREVIEW · Simulated map navigation for ${task.referenceCode ?? task.id}',
+                  ),
+                ),
+              );
+            }
+            return true;
+          },
+          onMarkArrived: (task) async {
+            await Future<void>.delayed(const Duration(milliseconds: 180));
+            return task.copyWith(
+              pickupStage: VolunteerPickupStage.arrived,
+              arrivedAt: widget.nowProvider?.call() ?? DateTime.now(),
+            );
+          },
+          onCallDonor: (phone) async {
+            final navContext = _navKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                SnackBar(
+                  content: Text('DEV PREVIEW · Simulated dialer for $phone'),
+                ),
+              );
+            }
+            return true;
+          },
+          onIssueQrToken: (volunteer, task) async {
+            await Future<void>.delayed(const Duration(milliseconds: 120));
+            final now = widget.nowProvider?.call() ?? DateTime.now();
+            return VolunteerPickupQrToken(
+              qrPayload:
+                  'RESCUELINK:PREVIEW:VOL:${volunteer.volunteerId}:TASK:${task.id}:${now.millisecondsSinceEpoch}',
+              taskId: task.id,
+              volunteerId: volunteer.volunteerId ?? 'RL-SIM-0482',
+              issuedAt: now,
+              expiresAt: now.add(const Duration(seconds: 45)),
+              isSimulated: true,
+            );
+          },
           onAvailabilityChangeRequested: (_) async {
             await Future<void>.delayed(const Duration(milliseconds: 120));
             return true;
@@ -444,6 +534,34 @@ class _RescueLinkVolunteerPreviewAppState
     );
   }
 
+  void _openSubmittedPreviewScreen(VolunteerApplicationRecord currentRecord) {
+    final activeLanguage = VolunteerLanguage.fromProfileName(
+      RescueProfileRepository.instance.currentProfile.preferredLanguage,
+    );
+    if (currentRecord.requiresCorrection) {
+      _openCorrectionPreviewScreen(currentRecord);
+      return;
+    }
+    if (currentRecord.canOpenApprovedScreen) {
+      _openApprovedPreviewScreen(currentRecord);
+      return;
+    }
+    _navKey.currentState?.push<void>(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-application-submitted'),
+        builder: (_) => VolunteerApplicationSubmittedScreen(
+          applicationRecord: currentRecord,
+          initialLanguage: activeLanguage,
+          onGoToHome: _handlePreviewGoToHome,
+          onWithdrawApplication: _withdrawApplicationInPreview,
+          onResubmitCorrections: _resubmitCorrectionsInPreview,
+          onOpenVolunteerDashboard: () =>
+              _openDashboardPreviewScreen(currentRecord),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -451,55 +569,16 @@ class _RescueLinkVolunteerPreviewAppState
       debugShowCheckedModeBanner: false,
       title: 'RescueLink LK - Volunteer Registration Preview',
       theme: AppTheme.lightTheme,
-      home: Builder(
-        builder: (homeContext) {
-          final currentRecord = _submittedRecord;
+      routes: {
+        '/rescuelink-home': (_) => const RescueLinkHomeScreen(),
+      },
+      home: ValueListenableBuilder<VolunteerApplicationRecord?>(
+        valueListenable: _submittedRecordNotifier,
+        builder: (homeContext, currentRecord, _) {
           if (currentRecord != null) {
-            final activeLanguage = VolunteerLanguage.fromProfileName(
-              RescueProfileRepository
-                  .instance.currentProfile.preferredLanguage,
-            );
-            return _PreviewPendingHomeScreen(
-              record: currentRecord,
-              onViewApplicationStatus: () {
-                if (currentRecord.requiresCorrection) {
-                  _openCorrectionPreviewScreen(currentRecord);
-                  return;
-                }
-                if (currentRecord.canOpenApprovedScreen) {
-                  _openApprovedPreviewScreen(currentRecord);
-                  return;
-                }
-                _navKey.currentState?.push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => VolunteerApplicationSubmittedScreen(
-                      applicationRecord: currentRecord,
-                      initialLanguage: activeLanguage,
-                      onGoToHome: _handlePreviewGoToHome,
-                      onWithdrawApplication: _withdrawApplicationInPreview,
-                      onResubmitCorrections: _resubmitCorrectionsInPreview,
-                      onOpenVolunteerDashboard: () =>
-                          _openDashboardPreviewScreen(currentRecord),
-                    ),
-                  ),
-                );
-              },
-              onSimulateCorrectionRequest: currentRecord.status ==
-                      VolunteerApplicationStatus.pendingAdminReview
-                  ? () => _simulateCorrectionRequestInPreview(currentRecord)
-                  : null,
-              onSimulateAdminApproval: (currentRecord.status ==
-                          VolunteerApplicationStatus.pendingAdminReview ||
-                      currentRecord.status ==
-                          VolunteerApplicationStatus.correctionRequired)
-                  ? () => _simulateAdminApprovalInPreview(currentRecord)
-                  : null,
-              onResetPreview: () {
-                setState(() {
-                  _submittedRecord = null;
-                });
-              },
-            );
+            // Preserve user session & pending status while showing the real
+            // RescueLink LK normal User Home UI (never a preview placeholder).
+            return const RescueLinkHomeScreen();
           }
 
           return VolunteerRegistrationScreen(
@@ -530,22 +609,87 @@ class _RescueLinkVolunteerPreviewAppState
             const previewWidth = 393.0;
             final previewHeight = screenHeight < 852.0 ? screenHeight : 852.0;
 
+            final phoneFrame = SizedBox(
+              width: previewWidth,
+              height: previewHeight,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(size: Size(previewWidth, previewHeight)),
+                  child: child,
+                ),
+              ),
+            );
+
+            final currentRecord = _submittedRecord;
+            final showDesktopDevPanel =
+                currentRecord != null && screenWidth >= 760;
+
             return ColoredBox(
               color: const Color(0xFF06152B),
               child: Center(
-                child: SizedBox(
-                  width: previewWidth,
-                  height: previewHeight,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: MediaQuery(
-                      data: MediaQuery.of(
-                        context,
-                      ).copyWith(size: Size(previewWidth, previewHeight)),
-                      child: child,
-                    ),
-                  ),
-                ),
+                child: showDesktopDevPanel
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          phoneFrame,
+                          const SizedBox(width: 24),
+                          _PreviewDevStatusSidebar(
+                            record: currentRecord,
+                            onViewApplicationStatus: () =>
+                                _openSubmittedPreviewScreen(currentRecord),
+                            onSimulateCorrectionRequest: currentRecord.status ==
+                                    VolunteerApplicationStatus
+                                        .pendingAdminReview
+                                ? () => _simulateCorrectionRequestInPreview(
+                                      currentRecord,
+                                    )
+                                : null,
+                            onSimulateAdminApproval: (currentRecord.status ==
+                                        VolunteerApplicationStatus
+                                            .pendingAdminReview ||
+                                    currentRecord.status ==
+                                        VolunteerApplicationStatus
+                                            .correctionRequired)
+                                ? () => _simulateAdminApprovalInPreview(
+                                      currentRecord,
+                                    )
+                                : null,
+                            simulatedPickupLocationListenable:
+                                _simulatedPickupLocationNotifier,
+                            onToggleSimulateWithinPickupRange: currentRecord
+                                    .canAccessVolunteerDashboard
+                                ? () {
+                                    final isSimulating =
+                                        _simulatedPickupLocationNotifier.value !=
+                                            null;
+                                    _simulatedPickupLocationNotifier.value =
+                                        isSimulating
+                                            ? null
+                                            : VolunteerPickupLocationSample(
+                                                latitude: 9.6615,
+                                                longitude: 80.0255,
+                                                accuracyMeters: 10,
+                                                recordedAt: widget.nowProvider
+                                                        ?.call() ??
+                                                    DateTime.now(),
+                                                isSimulated: true,
+                                              );
+                                  }
+                                : null,
+                            onResetPreview: () {
+                              _simulatedPickupLocationNotifier.value = null;
+                              _setSubmittedRecord(null);
+                              _navKey.currentState
+                                  ?.popUntil((route) => route.isFirst);
+                            },
+                          ),
+                        ],
+                      )
+                    : phoneFrame,
               ),
             );
           },
@@ -555,18 +699,26 @@ class _RescueLinkVolunteerPreviewAppState
   }
 }
 
-class _PreviewPendingHomeScreen extends StatelessWidget {
+/// Separate development-only volunteer simulation panel rendered strictly
+/// outside the phone frame on wide desktop preview viewports, keeping the
+/// RescueLink LK User Home UI completely unmodified.
+class _PreviewDevStatusSidebar extends StatelessWidget {
   final VolunteerApplicationRecord record;
   final VoidCallback onViewApplicationStatus;
   final VoidCallback? onSimulateCorrectionRequest;
   final VoidCallback? onSimulateAdminApproval;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedPickupLocationListenable;
+  final VoidCallback? onToggleSimulateWithinPickupRange;
   final VoidCallback onResetPreview;
 
-  const _PreviewPendingHomeScreen({
+  const _PreviewDevStatusSidebar({
     required this.record,
     required this.onViewApplicationStatus,
     this.onSimulateCorrectionRequest,
     this.onSimulateAdminApproval,
+    this.simulatedPickupLocationListenable,
+    this.onToggleSimulateWithinPickupRange,
     required this.onResetPreview,
   });
 
@@ -574,119 +726,146 @@ class _PreviewPendingHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final isApproved = record.canOpenApprovedScreen;
     final needsCorrection = record.requiresCorrection;
-    return Scaffold(
-      backgroundColor: VolunteerRegPalette.headerTeal,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: VolunteerRegPalette.cardBorder),
+    return Material(
+      key: const Key('volunteer_preview_dev_sidebar'),
+      color: Colors.transparent,
+      child: SizedBox(
+        width: 280,
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: VolunteerRegPalette.cardBorder),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Icon(
+                isApproved
+                    ? Icons.verified_rounded
+                    : (needsCorrection
+                        ? Icons.warning_amber_rounded
+                        : Icons.verified_user_outlined),
+                size: 36,
+                color: isApproved
+                    ? const Color(0xFF16A34A)
+                    : (needsCorrection
+                        ? const Color(0xFFB45309)
+                        : VolunteerRegPalette.accentTeal),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Icon(
-                    isApproved
-                        ? Icons.verified_rounded
-                        : (needsCorrection
-                            ? Icons.warning_amber_rounded
-                            : Icons.verified_user_outlined),
-                    size: 42,
-                    color: isApproved
-                        ? const Color(0xFF16A34A)
-                        : (needsCorrection
-                            ? const Color(0xFFB45309)
-                            : VolunteerRegPalette.accentTeal),
+              const SizedBox(height: 10),
+              const Text(
+                'DEV ONLY · Volunteer Controls',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: VolunteerRegPalette.navy,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                isApproved
+                    ? 'Application ${record.applicationId} is Simulated Approved (ID: ${record.volunteerId}).\n'
+                        'Volunteer Dashboard: ${record.canAccessVolunteerDashboard ? "GRANTED (PREVIEW)" : "LOCKED"}.'
+                    : (needsCorrection
+                        ? 'Application ${record.applicationId} needs correction.\n'
+                            'Volunteer Dashboard: LOCKED.'
+                        : 'Application ${record.applicationId} is Pending Admin Review.\n'
+                            'Volunteer Dashboard: ${!record.canAccessVolunteerDashboard ? "LOCKED" : "OPEN"}.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: VolunteerRegPalette.mutedSlate,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton(
+                key: const Key('volunteer_preview_view_status_button'),
+                onPressed: onViewApplicationStatus,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: VolunteerRegPalette.accentTeal,
+                  foregroundColor: Colors.white,
+                ),
+                child: Text(
+                  isApproved
+                      ? 'Open Application Approved (VOL-07)'
+                      : (needsCorrection
+                          ? 'Open Application Correction (VOL-08)'
+                          : 'View Application Status (VOL-06)'),
+                ),
+              ),
+              if (onSimulateCorrectionRequest != null) ...[
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  key: const Key(
+                    'volunteer_preview_simulate_correction_button',
                   ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'RescueLink Home (DEV PREVIEW)',
+                  onPressed: onSimulateCorrectionRequest,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD97706),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text(
+                    'DEV ONLY: Simulate Correction Request → VOL-08',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 19,
-                      fontWeight: FontWeight.w800,
-                      color: VolunteerRegPalette.navy,
-                    ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    isApproved
-                        ? 'DEV PREVIEW: Application ${record.applicationId} is Simulated Approved (ID: ${record.volunteerId}).\n'
-                            'Approved Volunteer role check: ${record.canAccessVolunteerDashboard ? "GRANTED (PREVIEW)" : "LOCKED"}.'
-                        : (needsCorrection
-                            ? 'DEV PREVIEW: Application ${record.applicationId} needs correction.\n'
-                                'Volunteer Dashboard access remains locked: LOCKED.'
-                            : 'Application ${record.applicationId} is Pending Admin Review.\n'
-                                'Volunteer Dashboard access remains locked: ${!record.canAccessVolunteerDashboard ? "LOCKED" : "OPEN"}.'),
+                ),
+              ],
+              if (onSimulateAdminApproval != null) ...[
+                const SizedBox(height: 8),
+                ElevatedButton(
+                  key: const Key(
+                    'volunteer_preview_simulate_approval_button',
+                  ),
+                  onPressed: onSimulateAdminApproval,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF16A34A),
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text(
+                    'DEV ONLY: Simulate Admin Approval → VOL-07',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: VolunteerRegPalette.mutedSlate,
-                      height: 1.45,
-                    ),
                   ),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    key: const Key('volunteer_preview_view_status_button'),
-                    onPressed: onViewApplicationStatus,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: VolunteerRegPalette.accentTeal,
-                      foregroundColor: Colors.white,
-                    ),
-                    child: Text(
-                      isApproved
-                          ? 'Open Application Approved (VOL-07)'
-                          : (needsCorrection
-                              ? 'Open Application Correction (VOL-08)'
-                              : 'View Application Status (VOL-06)'),
-                    ),
-                  ),
-                  if (onSimulateCorrectionRequest != null) ...[
-                    const SizedBox(height: 8),
-                    ElevatedButton(
+                ),
+              ],
+              if (onToggleSimulateWithinPickupRange != null &&
+                  simulatedPickupLocationListenable != null) ...[
+                const SizedBox(height: 8),
+                ValueListenableBuilder<VolunteerPickupLocationSample?>(
+                  valueListenable: simulatedPickupLocationListenable!,
+                  builder: (_, sample, _) {
+                    final active = sample != null;
+                    return ElevatedButton(
                       key: const Key(
-                        'volunteer_preview_simulate_correction_button',
+                        'volunteer_preview_simulate_arrival_button',
                       ),
-                      onPressed: onSimulateCorrectionRequest,
+                      onPressed: onToggleSimulateWithinPickupRange,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFD97706),
+                        backgroundColor: active
+                            ? const Color(0xFF0A4D48)
+                            : const Color(0xFF007671),
                         foregroundColor: Colors.white,
                       ),
-                      child: const Text(
-                        'DEV ONLY: Simulate Correction Request → VOL-08',
+                      child: Text(
+                        active
+                            ? 'DEV ONLY: Clear Simulated <100m GPS'
+                            : 'DEV ONLY: Simulate Within 100m Arrival',
+                        textAlign: TextAlign.center,
                       ),
-                    ),
-                  ],
-                  if (onSimulateAdminApproval != null) ...[
-                    const SizedBox(height: 8),
-                    ElevatedButton(
-                      key: const Key(
-                        'volunteer_preview_simulate_approval_button',
-                      ),
-                      onPressed: onSimulateAdminApproval,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF16A34A),
-                        foregroundColor: Colors.white,
-                      ),
-                      child: const Text(
-                        'DEV ONLY: Simulate Admin Approval → VOL-07',
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  OutlinedButton(
-                    onPressed: onResetPreview,
-                    child: const Text('Reset Preview Flow'),
-                  ),
-                ],
+                    );
+                  },
+                ),
+              ],
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: onResetPreview,
+                child: const Text('Reset Preview Flow'),
               ),
-            ),
+            ],
           ),
         ),
       ),
