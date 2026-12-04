@@ -9,9 +9,6 @@ import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/nearfix_home_screen.dart';
 import 'package:aran/modules/nearfix/home/screens/provider_dashboard_screen.dart';
-import 'package:aran/modules/nearfix/service_discovery/screens/choose_service_screen.dart';
-import 'package:aran/modules/nearfix/service_discovery/screens/set_location_screen.dart';
-import 'package:aran/modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
 
 void main() {
   final sampleCustomerDraft = RegistrationDraft(
@@ -163,7 +160,7 @@ void main() {
     );
 
     testWidgets(
-      'customer success route navigates to isolated NearFix preview in debug builds',
+      'customer success route navigates to ARAN Home in unauthenticated preview mode and preserves guest restrictions',
       (tester) async {
         final router = createRouter(initialLocation: AppRoutes.roleSelection);
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));
@@ -178,26 +175,52 @@ void main() {
         await tester.tap(button);
         await tester.pumpAndSettle();
 
+        // Must land on AranHomeScreen, NOT automatically on NearfixHomeScreen
+        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(find.byType(NearfixHomeScreen), findsNothing);
+        expect(find.text('RescueLink LK'), findsWidgets);
+        expect(find.text('NearFix'), findsWidgets);
+
+        final home = tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
+        expect(home.isGuest, isTrue);
+        expect(home.draft, isNull);
+
+        // Selecting NearFix in preview mode preserves guest restrictions
+        final nearfixBtn = find.byKey(const Key('nearfix_card_button'));
+        await tester.ensureVisible(nearfixBtn);
+        await tester.tap(nearfixBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Account Required'), findsOneWidget);
+        expect(find.byType(NearfixHomeScreen), findsNothing);
+      },
+    );
+
+    testWidgets(
+      'genuine customer opens ARAN Home and enters NearFix only after explicit selection',
+      (tester) async {
+        await tester.pumpWidget(
+          buildTestableAccountSuccessScreen(
+            draft: sampleCustomerDraft,
+            isGenuineCreation: true,
+          ),
+        );
+
+        final button = find.byKey(const Key('account_success_home_button'));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(find.byType(NearfixHomeScreen), findsNothing);
+        expect(find.text('RescueLink LK'), findsWidgets);
+        expect(find.text('NearFix'), findsWidgets);
+
+        final nearfixBtn = find.byKey(const Key('nearfix_card_button'));
+        await tester.ensureVisible(nearfixBtn);
+        await tester.tap(nearfixBtn);
+        await tester.pumpAndSettle();
+
         expect(find.byType(NearfixHomeScreen), findsOneWidget);
-        expect(
-          find.byKey(const Key('nearfix_debug_preview_banner')),
-          findsOneWidget,
-        );
-
-        await tester.tap(find.text('Book a Service'));
-        await tester.pumpAndSettle();
-        expect(find.byType(ChooseServiceScreen), findsOneWidget);
-
-        await tester.tap(find.byKey(const ValueKey('category_card_Plumbing')));
-        await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
-        expect(find.byType(SetLocationScreen), findsOneWidget);
-
-        await tester.tap(
-          find.byKey(const ValueKey('set_location_next_button')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(TopProfessionalsScreen), findsOneWidget);
       },
     );
 

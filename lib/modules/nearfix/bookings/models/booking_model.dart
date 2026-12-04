@@ -1,3 +1,5 @@
+import 'customer_booking_lifecycle.dart';
+import '../../feedback/models/booking_review.dart';
 import '../utils/booking_schedule_utils.dart';
 
 /// Status of a NearFix customer booking lifecycle.
@@ -16,6 +18,45 @@ enum BookingRequestStatus {
   declined,
   expired,
   cancelled,
+}
+
+/// Method used when cancelling an accepted booking.
+enum CancellationMethod {
+  none,
+  directWithinTwoHours,
+  adminPermission,
+  validReason,
+}
+
+/// Pending cancellation workflow state awaiting Admin or Valid Reason verification.
+enum CancellationPendingType {
+  none,
+  adminPermission,
+  validReason,
+}
+
+/// Customer confirmation state for provider arrival before starting work.
+enum ArrivalConfirmationStatus {
+  none,
+  awaitingCustomer,
+  confirmed,
+  rejected,
+}
+
+/// Customer confirmation state for service completion before closing job.
+enum CompletionConfirmationStatus {
+  none,
+  awaitingCustomer,
+  confirmed,
+  rejected,
+}
+
+enum BookingPaymentState {
+  unpaid,
+  pending,
+  paid,
+  failed,
+  refunded,
 }
 
 /// Model representing a submitted customer booking request.
@@ -49,7 +90,7 @@ class BookingModel {
     this.cancellationReason,
     this.refundStatus,
     BookingRequestStatus? requestStatus,
-    this.requestExpiryTimestamp,
+    DateTime? requestExpiryTimestamp,
     this.providerResponseTimestamp,
     bool? hasShownResponsePopup,
     this.customerId,
@@ -62,14 +103,38 @@ class BookingModel {
     this.isContactAuthorized = true,
     this.isLocationAuthorized = true,
     this.completionDateTime,
+    this.demoPaymentConfirmedAt,
+    this.customerLifecycle,
+    this.customerCompletionNotes,
+    this.customerReview,
+    this.approvedBillItems,
     this.serviceCharge,
     this.transportFee,
+    this.acceptanceTimestamp,
+    this.cancellationPendingType = CancellationPendingType.none,
+    this.cancellationMethod = CancellationMethod.none,
+    this.cancellationRejectionReason,
+    this.selectedValidReasonCategory,
+    this.cancellationExplanation,
+    this.arrivalConfirmationStatus = ArrivalConfirmationStatus.none,
+    this.arrivalRequestedAt,
+    this.jobStartTimestamp,
+    this.arrivalRejectionMessage,
+    this.completionConfirmationStatus = CompletionConfirmationStatus.none,
+    this.completionRequestedAt,
+    this.completionRejectionMessage,
   })  : requestStatus = requestStatus ??
             ((status == BookingStatus.confirmed ||
                     status == BookingStatus.inProgress ||
                     status == BookingStatus.completed)
                 ? BookingRequestStatus.accepted
                 : BookingRequestStatus.pendingAcceptance),
+        requestExpiryTimestamp = isSimulated &&
+                status == BookingStatus.pendingConfirmation &&
+                (requestStatus == null ||
+                    requestStatus == BookingRequestStatus.pendingAcceptance)
+            ? createdAt.add(bookingResponseTimeout)
+            : requestExpiryTimestamp,
         hasShownResponsePopup = hasShownResponsePopup ??
             (status == BookingStatus.confirmed ||
                 status == BookingStatus.inProgress ||
@@ -116,45 +181,170 @@ class BookingModel {
   final bool isContactAuthorized;
   final bool isLocationAuthorized;
   final DateTime? completionDateTime;
+  final DateTime? demoPaymentConfirmedAt;
+  final CustomerBookingLifecycle? customerLifecycle;
+  final String? customerCompletionNotes;
+  final BookingReview? customerReview;
+  final Map<String, num>? approvedBillItems;
   final num? serviceCharge;
   final num? transportFee;
+  final DateTime? acceptanceTimestamp;
+  final CancellationPendingType cancellationPendingType;
+  final CancellationMethod cancellationMethod;
+  final String? cancellationRejectionReason;
+  final String? selectedValidReasonCategory;
+  final String? cancellationExplanation;
+  final ArrivalConfirmationStatus arrivalConfirmationStatus;
+  final DateTime? arrivalRequestedAt;
+  final DateTime? jobStartTimestamp;
+  final String? arrivalRejectionMessage;
+  final CompletionConfirmationStatus completionConfirmationStatus;
+  final DateTime? completionRequestedAt;
+  final String? completionRejectionMessage;
 
-  /// Returns true only if a successful payment transaction was genuinely recorded for this booking.
-  bool get hasActualPayment {
-    final status = paymentStatus.trim().toLowerCase();
-    if (status == 'not paid' ||
-        status == 'payment pending' ||
-        status == 'pending' ||
-        status.isEmpty) {
+  DateTime? get effectiveAcceptanceTimestamp =>
+      acceptanceTimestamp ?? providerResponseTimestamp;
+
+  /// Direct 2-hour cancellation deadline measured from acceptance timestamp.
+  DateTime? get directCancellationDeadline =>
+      effectiveAcceptanceTimestamp?.add(const Duration(hours: 2));
+
+  bool get isCancellationPending =>
+      cancellationPendingType != CancellationPendingType.none ||
+      customerLifecycle?.cancellationPending == true;
+
+  bool get isAwaitingArrivalConfirmation =>
+      status == BookingStatus.confirmed &&
+      (customerLifecycle?.awaitingStart ??
+          (arrivalConfirmationStatus == ArrivalConfirmationStatus.awaitingCustomer));
+
+  bool get isAwaitingCompletionConfirmation =>
+      status == BookingStatus.inProgress &&
+      (customerLifecycle?.awaitingCompletion ??
+          (completionConfirmationStatus == CompletionConfirmationStatus.awaitingCustomer));
+
+  /// True only while the booking is confirmed (not started), not awaiting
+  /// cancellation/arrival confirmation, and strictly before the 2-hour deadline.
+  bool canCancelDirectly([DateTime? now]) {
+    if (status != BookingStatus.confirmed) return false;
+    if (isCancellationPending) return false;
+    if (arrivalConfirmationStatus ==
+        ArrivalConfirmationStatus.awaitingCustomer) {
       return false;
     }
-    return status == 'paid' ||
-        status == 'paid (demo)' ||
-        status == 'paid (simulated)';
+    final deadline = directCancellationDeadline;
+    if (deadline == null) return false;
+    final current = now ?? BookingClock.now();
+    return current.isBefore(deadline);
   }
 
-  /// True if payment is pending (e.g. eligible or explicitly pending, but not paid).
-  bool get isPaymentPending =>
+  /// Remaining time before the 2-hour direct cancellation window expires.
+  Duration remainingDirectCancellationTime([DateTime? now]) {
+    final deadline = directCancellationDeadline;
+    if (deadline == null || !canCancelDirectly(now)) return Duration.zero;
+    final current = now ?? BookingClock.now();
+    final diff = deadline.difference(current);
+    return diff.isNegative ? Duration.zero : diff;
+  }
+
+  bool get canRequestArrival =>
+      status == BookingStatus.confirmed &&
+      isQuoteApproved &&
+      !isCancellationPending &&
+      !isAwaitingArrivalConfirmation &&
+      customerLifecycle?.arrivalConfirmedAt == null;
+
+  bool get canRequestCompletion =>
+      status == BookingStatus.inProgress &&
+      !isCancellationPending &&
+      !isAwaitingCompletionConfirmation &&
+      (customerLifecycle == null || !isWorkFinished);
+
+  BookingPaymentState get paymentState {
+    final value = paymentStatus.trim().toLowerCase();
+    switch (value) {
+      case 'paid':
+      case 'paid (demo)':
+      case 'paid (simulated)':
+        // Old demo data could contain a paid label before job completion.
+        // Preserve completed and post-acceptance cancellation history.
+        if ((isSimulated && demoPaymentConfirmedAt != null &&
+                isActive && isWorkFinished) ||
+            status == BookingStatus.completed ||
+            (status == BookingStatus.cancelled &&
+                requestStatus == BookingRequestStatus.accepted)) {
+          return BookingPaymentState.paid;
+        }
+        return BookingPaymentState.unpaid;
+      case 'failed':
+      case 'payment failed':
+        return BookingPaymentState.failed;
+      case 'refunded':
+        return BookingPaymentState.refunded;
+      case 'payment pending':
+        return usesOnlinePayment
+            ? BookingPaymentState.pending
+            : BookingPaymentState.unpaid;
+      case 'pending':
+        return BookingPaymentState.unpaid;
+      default:
+        return BookingPaymentState.unpaid;
+    }
+  }
+
+  bool get hasActualPayment => paymentState == BookingPaymentState.paid;
+
+  bool get hasUnconfirmedPaidLabel =>
       !hasActualPayment &&
-      (paymentStatus == 'Payment Pending' ||
-          (isWorkFinished &&
-              isQuoteApproved &&
-              status != BookingStatus.cancelled));
+      const {'paid', 'paid (demo)', 'paid (simulated)'}
+          .contains(paymentStatus.trim().toLowerCase());
 
-  /// True if payment is not paid.
-  bool get isNotPaid => !hasActualPayment && !isPaymentPending;
+  bool get isPaymentPending => paymentState == BookingPaymentState.pending;
 
-  /// User-facing display status for payment.
-  String get displayPaymentStatus {
-    if (hasActualPayment) return 'Paid (Demo)';
-    if (isPaymentPending) return 'Payment Pending';
-    return 'Not Paid';
+  bool get isNotPaid => paymentState == BookingPaymentState.unpaid;
+
+  String get displayPaymentStatus => switch (paymentState) {
+        BookingPaymentState.unpaid => 'Unpaid',
+        BookingPaymentState.pending => 'Payment Pending',
+        BookingPaymentState.paid => isSimulated ? 'Paid (Demo)' : 'Paid',
+        BookingPaymentState.failed => 'Payment Failed',
+        BookingPaymentState.refunded => 'Refunded',
+      };
+
+  String get amountLabel {
+    if (hasActualPayment) return 'Paid Amount';
+    if (isFinalAmountConfirmed || isCustomerConfirmationPending) {
+      return 'Final Amount';
+    }
+    if (isQuoteApproved) return 'Quoted Amount';
+    return 'Estimated Amount';
   }
+
+  bool get isFinalAmountConfirmed =>
+      (status == BookingStatus.completed || customerLifecycle?.completionConfirmedAt != null) &&
+      isWorkFinished && isQuoteApproved;
+
+  bool get isCustomerConfirmationPending =>
+      isActive && isWorkFinished && isQuoteApproved &&
+      (customerLifecycle == null ||
+          (customerLifecycle!.awaitingCompletion &&
+              !isCancellationPending));
+
+  bool get usesOnlinePayment {
+    final method = selectedPaymentMethod?.toLowerCase() ?? '';
+    return method.contains('online') ||
+        method.contains('card') ||
+        method.contains('wallet');
+  }
+
+  bool get canConfirmCustomerCompletion =>
+      isCustomerConfirmationPending &&
+      (customerLifecycle != null || !usesOnlinePayment || hasActualPayment);
 
   /// Primary outcome title for cancelled, declined, or expired requests.
   String get outcomeTitle {
     if (requestStatus == BookingRequestStatus.expired) {
-      return 'Expired';
+      return 'Expired – No Response';
     }
     if (requestStatus == BookingRequestStatus.declined) {
       return 'Declined';
@@ -181,6 +371,21 @@ class BookingModel {
   /// - On the Way
   /// - Provider Confirmed
   String get progressTitle {
+    if (status == BookingStatus.completed) return 'Completed';
+    final lifecycle = customerLifecycle;
+    if (lifecycle != null) {
+      if (lifecycle.cancellationPending) return 'Cancellation Under Review';
+      if (lifecycle.completionConfirmedAt != null) {
+        return selectedPaymentMethod == 'Cash Payment'
+            ? 'Awaiting cash receipt confirmation (Demo)'
+            : 'Customer Confirmed Completion';
+      }
+      if (isAwaitingAcceptance) return 'Awaiting Provider Acceptance';
+      if (isCustomerConfirmationPending) return 'Awaiting Completion Confirmation';
+      return serviceProgress ?? 'Provider Accepted – Awaiting Provider Arrival';
+    }
+    if (isCustomerConfirmationPending) return 'Awaiting Completion Confirmation';
+    if (status != BookingStatus.inProgress) return 'Provider Confirmed';
     final progress = serviceProgress?.trim();
     if (progress != null && progress.isNotEmpty) {
       if (progress.toLowerCase().contains('way')) return 'On the Way';
@@ -203,6 +408,9 @@ class BookingModel {
   /// Resolves the description corresponding to the progress title.
   String get progressDescription {
     final title = progressTitle;
+    if (isCustomerConfirmationPending) {
+      return 'The provider has marked the service work as finished.';
+    }
     if (title == 'On the Way') {
       return 'Your provider is on the way.';
     } else if (title == 'Provider Confirmed') {
@@ -213,7 +421,8 @@ class BookingModel {
 
   /// Resolves the approved amount from the latest approved quote if present,
   /// otherwise falls back to the estimated total.
-  num get effectiveAmount => approvedQuoteAmount ?? estimatedTotal;
+  num get effectiveAmount =>
+      isQuoteApproved ? approvedQuoteAmount ?? estimatedTotal : estimatedTotal;
 
   /// True if the booking has a valid positive estimated service amount.
   bool get hasEstimatedAmount => estimatedTotal > 0;
@@ -232,11 +441,25 @@ class BookingModel {
   /// Returns true if booking request expired without a response.
   bool get isRequestExpired => requestStatus == BookingRequestStatus.expired;
 
-  /// Returns true if booking has been accepted and scheduled for service (before work starts).
+  /// Returns true if booking has been accepted and scheduled for service
+  /// (before work starts).
   bool get isScheduled =>
-      status == BookingStatus.confirmed &&
-      !isWorkFinished &&
-      status != BookingStatus.cancelled;
+      status == BookingStatus.confirmed && !isWorkFinished &&
+      customerLifecycle == null;
+
+  bool get isPending =>
+      status == BookingStatus.pendingConfirmation || isScheduled;
+
+  bool get isActive =>
+      !isCancelledDeclinedOrExpired &&
+      (status == BookingStatus.inProgress ||
+          (status == BookingStatus.confirmed &&
+              (isWorkFinished || customerLifecycle != null)));
+
+  static const workflowDemoIdPrefix = 'NF-DEMO-WORKFLOW-';
+
+  bool get isWorkflowDemo =>
+      isSimulated && id.startsWith(workflowDemoIdPrefix);
 
   /// Returns true if the booking was cancelled by the customer.
   bool get isCancelledByCustomer =>
@@ -277,20 +500,16 @@ class BookingModel {
         status == BookingStatus.completed;
   }
 
-  /// Returns whether this booking is eligible for online demo payment.
-  /// Requirements:
-  /// - Provider has accepted the booking
-  /// - Customer has approved the current itemized quotation
-  /// - Booking is not cancelled, declined, or expired
-  /// - No successful payment has already been recorded
-  /// (Work completion is not required for this demo workflow)
-  bool get isOnlinePaymentEligible {
-    if (hasActualPayment) return false;
-    if (isCancelledDeclinedOrExpired) return false;
-    if (!isProviderAccepted) return false;
-    if (!isQuoteApproved) return false;
-    return true;
-  }
+  bool get isOnlinePaymentEligible =>
+      isSimulated &&
+      isProviderAccepted &&
+      (customerLifecycle == null
+          ? (isFinalAmountConfirmed || isCustomerConfirmationPending)
+          : (isFinalAmountConfirmed && !isCancellationPending)) &&
+      effectiveAmount.isFinite &&
+      effectiveAmount > 0 &&
+      paymentState != BookingPaymentState.paid &&
+      paymentState != BookingPaymentState.refunded;
 
   /// Returns true if an unexpected payment or refund status is attached to a
   /// pre-acceptance cancellation.
@@ -308,27 +527,33 @@ class BookingModel {
     final current = now ?? BookingClock.now();
     final diff = requestExpiryTimestamp!.difference(current);
     if (diff.isNegative) return Duration.zero;
+    if (isSimulated && diff > bookingResponseTimeout) {
+      return bookingResponseTimeout;
+    }
     return diff;
   }
 
   /// Formats remaining response time as HH:MM:SS.
   String formatRemainingResponseTime([DateTime? now]) {
-    final rem = remainingResponseTime(now);
-    final hours = rem.inHours;
-    final minutes = rem.inMinutes % 60;
-    final seconds = rem.inSeconds % 60;
+    final totalSeconds =
+        (remainingResponseTime(now).inMicroseconds /
+                Duration.microsecondsPerSecond)
+            .ceil();
+    final hours = totalSeconds ~/ Duration.secondsPerHour;
+    final minutes = totalSeconds ~/ Duration.secondsPerMinute % 60;
+    final seconds = totalSeconds % 60;
     return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
   /// Calculates progress fraction (0.0 to 1.0) of remaining response time.
   double responseTimeProgressFraction([DateTime? now]) {
-    if (requestExpiryTimestamp == null) return 0.0;
-    final current = now ?? BookingClock.now();
-    final totalDuration = requestExpiryTimestamp!.difference(createdAt);
-    if (totalDuration.inSeconds <= 0) return 0.0;
-    final remaining = requestExpiryTimestamp!.difference(current);
-    if (remaining.isNegative) return 0.0;
-    final fraction = remaining.inSeconds / totalDuration.inSeconds;
+    final deadline = requestExpiryTimestamp;
+    if (deadline == null) return 0;
+    final duration =
+        isSimulated ? bookingResponseTimeout : deadline.difference(createdAt);
+    if (duration <= Duration.zero) return 0;
+    final fraction =
+        remainingResponseTime(now).inMicroseconds / duration.inMicroseconds;
     return fraction.clamp(0.0, 1.0);
   }
 
@@ -378,8 +603,30 @@ class BookingModel {
     bool? isContactAuthorized,
     bool? isLocationAuthorized,
     DateTime? completionDateTime,
+    DateTime? demoPaymentConfirmedAt,
+    CustomerBookingLifecycle? customerLifecycle,
+    String? customerCompletionNotes,
+    BookingReview? customerReview,
+    bool clearCustomerReview = false,
+    Map<String, num>? approvedBillItems,
     num? serviceCharge,
     num? transportFee,
+    DateTime? acceptanceTimestamp,
+    CancellationPendingType? cancellationPendingType,
+    CancellationMethod? cancellationMethod,
+    String? cancellationRejectionReason,
+    bool clearCancellationRejectionReason = false,
+    String? selectedValidReasonCategory,
+    String? cancellationExplanation,
+    ArrivalConfirmationStatus? arrivalConfirmationStatus,
+    DateTime? arrivalRequestedAt,
+    DateTime? jobStartTimestamp,
+    String? arrivalRejectionMessage,
+    bool clearArrivalRejectionMessage = false,
+    CompletionConfirmationStatus? completionConfirmationStatus,
+    DateTime? completionRequestedAt,
+    String? completionRejectionMessage,
+    bool clearCompletionRejectionMessage = false,
   }) {
     return BookingModel(
       id: id ?? this.id,
@@ -434,8 +681,41 @@ class BookingModel {
       isContactAuthorized: isContactAuthorized ?? this.isContactAuthorized,
       isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
       completionDateTime: completionDateTime ?? this.completionDateTime,
+      demoPaymentConfirmedAt: demoPaymentConfirmedAt ?? this.demoPaymentConfirmedAt,
+      customerLifecycle: customerLifecycle ?? this.customerLifecycle,
+      customerCompletionNotes:
+          customerCompletionNotes ?? this.customerCompletionNotes,
+      customerReview: clearCustomerReview
+          ? null
+          : customerReview ?? this.customerReview,
+      approvedBillItems: approvedBillItems ?? this.approvedBillItems,
       serviceCharge: serviceCharge ?? this.serviceCharge,
       transportFee: transportFee ?? this.transportFee,
+      acceptanceTimestamp: acceptanceTimestamp ?? this.acceptanceTimestamp,
+      cancellationPendingType:
+          cancellationPendingType ?? this.cancellationPendingType,
+      cancellationMethod: cancellationMethod ?? this.cancellationMethod,
+      cancellationRejectionReason: clearCancellationRejectionReason
+          ? null
+          : (cancellationRejectionReason ?? this.cancellationRejectionReason),
+      selectedValidReasonCategory:
+          selectedValidReasonCategory ?? this.selectedValidReasonCategory,
+      cancellationExplanation:
+          cancellationExplanation ?? this.cancellationExplanation,
+      arrivalConfirmationStatus:
+          arrivalConfirmationStatus ?? this.arrivalConfirmationStatus,
+      arrivalRequestedAt: arrivalRequestedAt ?? this.arrivalRequestedAt,
+      jobStartTimestamp: jobStartTimestamp ?? this.jobStartTimestamp,
+      arrivalRejectionMessage: clearArrivalRejectionMessage
+          ? null
+          : (arrivalRejectionMessage ?? this.arrivalRejectionMessage),
+      completionConfirmationStatus:
+          completionConfirmationStatus ?? this.completionConfirmationStatus,
+      completionRequestedAt:
+          completionRequestedAt ?? this.completionRequestedAt,
+      completionRejectionMessage: clearCompletionRejectionMessage
+          ? null
+          : (completionRejectionMessage ?? this.completionRejectionMessage),
     );
   }
 
@@ -482,8 +762,27 @@ class BookingModel {
       'isContactAuthorized': isContactAuthorized,
       'isLocationAuthorized': isLocationAuthorized,
       'completionDateTime': completionDateTime?.toIso8601String(),
+      'demoPaymentConfirmedAt': demoPaymentConfirmedAt?.toIso8601String(),
+      if (customerLifecycle != null)
+        'customerLifecycle': customerLifecycle!.toJson(),
+      'customerCompletionNotes': customerCompletionNotes,
+      'customerReview': customerReview?.toJson(),
+      'approvedBillItems': approvedBillItems,
       'serviceCharge': serviceCharge,
       'transportFee': transportFee,
+      'acceptanceTimestamp': acceptanceTimestamp?.toIso8601String(),
+      'cancellationPendingType': cancellationPendingType.name,
+      'cancellationMethod': cancellationMethod.name,
+      'cancellationRejectionReason': cancellationRejectionReason,
+      'selectedValidReasonCategory': selectedValidReasonCategory,
+      'cancellationExplanation': cancellationExplanation,
+      'arrivalConfirmationStatus': arrivalConfirmationStatus.name,
+      'arrivalRequestedAt': arrivalRequestedAt?.toIso8601String(),
+      'jobStartTimestamp': jobStartTimestamp?.toIso8601String(),
+      'arrivalRejectionMessage': arrivalRejectionMessage,
+      'completionConfirmationStatus': completionConfirmationStatus.name,
+      'completionRequestedAt': completionRequestedAt?.toIso8601String(),
+      'completionRejectionMessage': completionRejectionMessage,
     };
   }
 
@@ -521,16 +820,8 @@ class BookingModel {
         ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
         : DateTime.now();
 
-    DateTime? expiry;
-    if (json['requestExpiryTimestamp'] != null) {
-      expiry = DateTime.tryParse(json['requestExpiryTimestamp'].toString());
-    } else if (resolvedRequestStatus == BookingRequestStatus.pendingAcceptance) {
-      final scheduled = json['scheduledDate'] != null
-          ? DateTime.tryParse(json['scheduledDate'].toString()) ?? DateTime.now()
-          : DateTime.now();
-      final slot = json['timeSlot'] as String? ?? '10:00 AM – 12:00 PM';
-      expiry = BookingScheduleUtils.calculateExpiryDeadline(createdAt, scheduled, slot);
-    }
+    final expiry =
+        DateTime.tryParse(json['requestExpiryTimestamp']?.toString() ?? '');
 
     return BookingModel(
       id: json['id'] as String? ?? 'NF-00000',
@@ -586,8 +877,56 @@ class BookingModel {
       completionDateTime: json['completionDateTime'] != null
           ? DateTime.tryParse(json['completionDateTime'].toString())
           : null,
+      demoPaymentConfirmedAt:
+          DateTime.tryParse(json['demoPaymentConfirmedAt']?.toString() ?? ''),
+      customerLifecycle: json['customerLifecycle'] is Map<String, dynamic>
+          ? CustomerBookingLifecycle.fromJson(json['customerLifecycle'] as Map<String, dynamic>)
+          : null,
+      customerCompletionNotes: json['customerCompletionNotes'] as String?,
+      customerReview: json['customerReview'] is Map<String, dynamic>
+          ? BookingReview.fromJson(json['customerReview'] as Map<String, dynamic>)
+          : null,
+      approvedBillItems:
+          (json['approvedBillItems'] as Map?)?.cast<String, num>(),
       serviceCharge: json['serviceCharge'] as num?,
       transportFee: json['transportFee'] as num?,
+      acceptanceTimestamp: json['acceptanceTimestamp'] != null
+          ? DateTime.tryParse(json['acceptanceTimestamp'].toString())
+          : null,
+      cancellationPendingType: CancellationPendingType.values.firstWhere(
+        (v) => v.name == json['cancellationPendingType'],
+        orElse: () => CancellationPendingType.none,
+      ),
+      cancellationMethod: CancellationMethod.values.firstWhere(
+        (v) => v.name == json['cancellationMethod'],
+        orElse: () => CancellationMethod.none,
+      ),
+      cancellationRejectionReason:
+          json['cancellationRejectionReason'] as String?,
+      selectedValidReasonCategory:
+          json['selectedValidReasonCategory'] as String?,
+      cancellationExplanation: json['cancellationExplanation'] as String?,
+      arrivalConfirmationStatus: ArrivalConfirmationStatus.values.firstWhere(
+        (v) => v.name == json['arrivalConfirmationStatus'],
+        orElse: () => ArrivalConfirmationStatus.none,
+      ),
+      arrivalRequestedAt: json['arrivalRequestedAt'] != null
+          ? DateTime.tryParse(json['arrivalRequestedAt'].toString())
+          : null,
+      jobStartTimestamp: json['jobStartTimestamp'] != null
+          ? DateTime.tryParse(json['jobStartTimestamp'].toString())
+          : null,
+      arrivalRejectionMessage: json['arrivalRejectionMessage'] as String?,
+      completionConfirmationStatus:
+          CompletionConfirmationStatus.values.firstWhere(
+        (v) => v.name == json['completionConfirmationStatus'],
+        orElse: () => CompletionConfirmationStatus.none,
+      ),
+      completionRequestedAt: json['completionRequestedAt'] != null
+          ? DateTime.tryParse(json['completionRequestedAt'].toString())
+          : null,
+      completionRejectionMessage:
+          json['completionRejectionMessage'] as String?,
     );
   }
 }

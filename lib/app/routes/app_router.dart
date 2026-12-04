@@ -1,3 +1,5 @@
+import '../../modules/nearfix/provider_application/provider_application_screen.dart';
+import '../../modules/nearfix/bookings/screens/customer_booking_workflow_screen.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,13 +8,20 @@ import 'package:go_router/go_router.dart';
 import '../../core/constants/app_constants.dart';
 import '../../modules/aran/authentication/models/registration_draft.dart';
 import '../../modules/aran/authentication/screens/create_account_screen.dart';
+import '../../modules/aran/authentication/screens/forgot_password_otp_screen.dart';
+import '../../modules/aran/authentication/screens/forgot_password_screen.dart';
 import '../../modules/aran/authentication/screens/login_screen.dart';
 import '../../modules/aran/authentication/screens/account_success_screen.dart';
-import '../../modules/aran/authentication/screens/otp_verification_screen.dart';
-import '../../modules/aran/authentication/screens/phone_login_screen.dart';
+import '../../modules/aran/authentication/screens/password_reset_success_screen.dart';
+import '../../modules/aran/authentication/screens/provider_approval_success_screen.dart';
 import '../../modules/aran/authentication/screens/registration_otp_screen.dart';
+import '../../modules/aran/authentication/screens/reset_password_screen.dart';
 import '../../modules/aran/authentication/screens/role_selection_screen.dart';
+import '../../modules/aran/authentication/screens/terms_privacy_screen.dart';
+import '../../modules/aran/authentication/screens/verification_pending_screen.dart';
+import '../../modules/aran/authentication/services/password_recovery_service.dart';
 import '../../modules/aran/home/screens/aran_home_screen.dart';
+import '../../modules/aran/home/screens/aran_sos_emergency_screen.dart';
 import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
 import '../../modules/aran/onboarding/screens/service_provider_profile_screen.dart';
 import '../../modules/aran/onboarding/screens/welcome_screen.dart';
@@ -23,11 +32,16 @@ import '../../modules/nearfix/bookings/screens/booking_confirmation_screen.dart'
 import '../../modules/nearfix/bookings/screens/booking_summary_screen.dart';
 import '../../modules/nearfix/bookings/screens/cancellation_details_screen.dart';
 import '../../modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
+import '../../modules/nearfix/bookings/screens/customer_chats_screen.dart';
 import '../../modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import '../../modules/nearfix/bookings/screens/service_completion_screen.dart';
+import '../../modules/nearfix/bookings/models/customer_chat.dart';
+import '../../modules/nearfix/feedback/screens/report_service_concern_screen.dart';
+import '../../modules/nearfix/feedback/screens/booking_review_screens.dart';
 import '../../modules/nearfix/feedback/screens/customer_reviews_screen.dart';
 import '../../modules/nearfix/home/screens/nearfix_home_screen.dart';
 import '../../modules/nearfix/home/screens/provider_dashboard_screen.dart';
+import '../../modules/nearfix/notifications/models/customer_notification.dart';
 import '../../modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
 import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
@@ -51,15 +65,23 @@ class AppRoutes {
   static const String registrationOtp = '/register/otp-verification';
   static const String roleSelection = '/register/role-selection';
   static const String accountSuccess = '/register/success';
+  static const String verificationPending = '/register/verification-pending';
+  static const String providerApprovalSuccess =
+      '/register/verification-approved';
+  static const String termsPrivacy = '/register/terms-privacy';
   static const String providerProfileOnboarding =
       '/onboarding/provider-profile';
   static const String nearfixHomePreview = '/debug/nearfix/home-preview';
   static const String aranHome = '/home';
+  static const String aranSos = '/aran/sos';
   static const String rescueLinkHome = '/rescuelink/home';
   static const String rescueLinkSos = '/rescuelink/sos';
   static const String nearfixProviderDashboard = '/nearfix/provider/dashboard';
   static const String createAccount = '/create-account';
   static const String forgotPassword = '/forgot-password';
+  static const String forgotPasswordVerify = '/forgot-password/verify';
+  static const String forgotPasswordReset = '/forgot-password/reset';
+  static const String forgotPasswordSuccess = '/forgot-password/success';
 
   // NearFix module routes
   static const String nearfixHome = '/nearfix/home';
@@ -73,6 +95,7 @@ class AppRoutes {
   static const String bookingConfirmation = '/nearfix/bookings/confirmation';
   static const String bookingSummary = '/nearfix/bookings/summary';
   static const String bookingChat = '/nearfix/bookings/chat';
+  static const String chats = '/nearfix/chats';
   static const String onlinePayment = '/nearfix/payments/online';
   static const String serviceCompletion = '/nearfix/bookings/completion';
   static const String cashOnDeliveryBill = '/nearfix/bookings/bill';
@@ -113,22 +136,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       GoRoute(
         path: AppRoutes.phoneLogin,
         name: 'phone-login',
-        builder: (context, state) {
-          final phone = state.extra is String
-              ? state.extra as String
-              : state.uri.queryParameters['phone'];
-          return PhoneLoginScreen(initialPhoneNumber: phone);
-        },
+        redirect: (context, state) => AppRoutes.login,
       ),
       GoRoute(
         path: AppRoutes.otpVerification,
         name: 'otp-verification',
-        builder: (context, state) {
-          final phone = state.extra is String
-              ? state.extra as String
-              : (state.uri.queryParameters['phone'] ?? '+94 77 123 4567');
-          return OtpVerificationScreen(phoneNumber: phone);
-        },
+        redirect: (context, state) => AppRoutes.login,
       ),
       GoRoute(
         path: AppRoutes.register,
@@ -183,10 +196,41 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           return AccountSuccessScreen(
             draft: draft,
             onGoHome: kDebugMode && draft?.role == RegistrationRole.customer
-                ? () => context.go(AppRoutes.nearfixHomePreview)
+                ? () => context.go('${AppRoutes.aranHome}?guest=true')
                 : null,
           );
         },
+      ),
+      GoRoute(
+        path: AppRoutes.verificationPending,
+        name: 'verification-pending',
+        builder: (context, state) {
+          final draft = state.extra is RegistrationDraft
+              ? state.extra as RegistrationDraft
+              : null;
+          return VerificationPendingScreen(
+            draft: draft,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.providerApprovalSuccess,
+        name: 'provider-approval-success',
+        redirect: (context, state) {
+          final session = state.extra;
+          if (session is! ProviderApprovalSession || !session.canAccess) {
+            return AppRoutes.verificationPending;
+          }
+          return null;
+        },
+        builder: (context, state) => ProviderApprovalSuccessScreen(
+          session: state.extra as ProviderApprovalSession,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.termsPrivacy,
+        name: 'terms-privacy',
+        builder: (context, state) => const TermsPrivacyScreen(),
       ),
       GoRoute(
         path: AppRoutes.providerProfileOnboarding,
@@ -218,11 +262,17 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         path: AppRoutes.aranHome,
         name: 'aran-home',
         builder: (context, state) {
-          final draft = state.extra is RegistrationDraft
+          final isGuest = state.uri.queryParameters['guest'] == 'true';
+          final draft = !isGuest && state.extra is RegistrationDraft
               ? state.extra as RegistrationDraft
               : null;
-          return AranHomeScreen(draft: draft);
+          return AranHomeScreen(draft: draft, isGuest: isGuest);
         },
+      ),
+      GoRoute(
+        path: AppRoutes.aranSos,
+        name: 'aran-sos',
+        builder: (context, state) => const AranSosEmergencyScreen(),
       ),
       GoRoute(
         path: AppRoutes.rescueLinkHome,
@@ -242,9 +292,63 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
       GoRoute(
         path: AppRoutes.forgotPassword,
         name: 'forgot-password',
-        builder: (context, state) => const PendingScreen(
-          title: 'Forgot Password',
-          message: 'Password recovery flow is pending backend integration.',
+        builder: (context, state) => ForgotPasswordScreen(
+          initialEmail: state.extra is String ? state.extra as String : null,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPasswordVerify,
+        name: 'forgot-password-verify',
+        redirect: (context, state) {
+          final session = state.extra;
+          if (session is! PasswordRecoverySession ||
+              session.email.trim().isEmpty) {
+            return AppRoutes.forgotPassword;
+          }
+          return null;
+        },
+        builder: (context, state) => ForgotPasswordOtpScreen(
+          session: state.extra as PasswordRecoverySession,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPasswordReset,
+        name: 'forgot-password-reset',
+        redirect: (context, state) {
+          final session = state.extra;
+          if (session is! PasswordRecoverySession ||
+              !session.canAccessResetStep) {
+            return AppRoutes.forgotPassword;
+          }
+          return null;
+        },
+        builder: (context, state) => ResetPasswordScreen(
+          session: state.extra as PasswordRecoverySession,
+        ),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPasswordSuccess,
+        name: 'forgot-password-success',
+        redirect: (context, state) {
+          final session = state.extra;
+          if (session is! PasswordRecoverySession ||
+              !session.canAccessSuccessStep) {
+            return AppRoutes.forgotPassword;
+          }
+          return null;
+        },
+        builder: (context, state) {
+          final session = state.extra as PasswordRecoverySession;
+          return PasswordResetSuccessScreen(
+            session: session,
+            isGenuineReset: session.isCompleted && !session.isDebugPreview,
+          );
+        },
+      ),
+      GoRoute(
+        path: providerApplicationPath,
+        builder: (context, state) => ProviderApplicationScreen(
+          applicationId: state.uri.queryParameters['id'],
         ),
       ),
       GoRoute(
@@ -262,8 +366,12 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
               ),
       ),
       GoRoute(
-        path: '/nearfix/notifications',
-        builder: (context, state) => const CustomerNotificationsScreen(),
+        path: AppRoutes.notifications,
+        builder: (context, state) => CustomerNotificationsScreen(
+          initialFilter: state.extra is NotificationFilter
+              ? state.extra as NotificationFilter
+              : NotificationFilter.all,
+        ),
       ),
       GoRoute(
         path: '/nearfix/services/choose',
@@ -557,6 +665,13 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
       ),
       GoRoute(
+        path: '/nearfix/bookings/workflow',
+        builder: (context, state) => CustomerBookingWorkflowScreen(
+          bookingId: state.uri.queryParameters['id'] ?? '',
+          stage: state.uri.queryParameters['stage'] ?? 'track',
+        ),
+      ),
+      GoRoute(
         path: '/nearfix/bookings/summary',
         builder: (context, state) {
           BookingModel? booking;
@@ -584,7 +699,11 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
         },
       ),
       GoRoute(
-        path: '/nearfix/bookings/chat',
+        path: AppRoutes.chats,
+        builder: (context, state) => const CustomerChatsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.bookingChat,
         builder: (context, state) {
           BookingModel? booking;
           String? bookingId;
@@ -637,7 +756,39 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
             booking = BookingRepository.getBookingById(bookingId);
           }
 
-          return OnlinePaymentScreen(booking: booking, bookingId: bookingId);
+          return OnlinePaymentScreen(
+            booking: booking,
+            bookingId: bookingId,
+            cancellationMode: state.uri.queryParameters['mode'] == 'cancellation',
+          );
+        },
+      ),
+      GoRoute(
+        path: '/nearfix/bookings/completed',
+        builder: (context, state) => ServiceCompletedScreen(
+          bookingId: state.uri.queryParameters['id'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/nearfix/bookings/review',
+        builder: (context, state) => RateBookingScreen(
+          bookingId: state.uri.queryParameters['id'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: '/nearfix/bookings/concern',
+        builder: (context, state) {
+          final id = state.uri.queryParameters['id'] ?? '';
+          final booking = BookingRepository.getBookingById(id);
+          final extra = state.extra;
+          final data = extra is ({String customerId, String providerId})
+              ? extra
+              : null;
+          return ReportServiceConcernScreen(
+            bookingId: id,
+            customerId: data?.customerId ?? CustomerChatSession.id,
+            providerId: data?.providerId ?? booking?.providerId ?? '',
+          );
         },
       ),
       GoRoute(
@@ -738,7 +889,10 @@ GoRouter createRouter({String initialLocation = AppRoutes.welcome}) {
           if (tabStr == 'pending') tab = BookingFilterTab.pending;
           if (tabStr == 'completed') tab = BookingFilterTab.completed;
           if (tabStr == 'cancelled') tab = BookingFilterTab.cancelled;
-          return MyBookingsScreen(initialTab: tab);
+          return MyBookingsScreen(
+            initialTab: tab,
+            highlightBookingId: state.uri.queryParameters['highlight'],
+          );
         },
       ),
       GoRoute(

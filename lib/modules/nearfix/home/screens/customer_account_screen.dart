@@ -1,29 +1,29 @@
+import '../../provider_application/provider_application_screen.dart';
+import '../../provider_application/provider_application_repository.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../notifications/screens/customer_notifications_screen.dart';
 import '../models/customer_demo_profile.dart';
 import 'customer_change_password_screen.dart';
 import 'customer_personal_information_screen.dart';
 import 'customer_language_settings_screen.dart';
+import 'customer_saved_addresses_screen.dart';
 
 class CustomerAccountScreen extends StatefulWidget {
   const CustomerAccountScreen({
     super.key,
     required this.initialProfile,
-    required this.initialAddress,
     required this.isDebugPreview,
     required this.onProfileChanged,
-    required this.onSelectAddress,
     required this.onLogoutRequested,
   });
 
   final CustomerDemoProfile initialProfile;
-  final String initialAddress;
   final bool isDebugPreview;
   final ValueChanged<CustomerDemoProfile> onProfileChanged;
-  final Future<String?> Function(String initialAddress) onSelectAddress;
   final VoidCallback onLogoutRequested;
 
   @override
@@ -32,13 +32,12 @@ class CustomerAccountScreen extends StatefulWidget {
 
 class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   late CustomerDemoProfile _profile;
-  late String _address;
 
   @override
   void initState() {
     super.initState();
     _profile = widget.initialProfile;
-    _address = widget.initialAddress;
+    ProviderApplicationRepository.instance.load().ignore();
   }
 
   void _updateProfile(CustomerDemoProfile profile) {
@@ -58,9 +57,11 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   }
 
   Future<void> _openSavedAddresses() async {
-    final selectedAddress = await widget.onSelectAddress(_address);
-    if (!mounted || selectedAddress == null) return;
-    setState(() => _address = selectedAddress);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const CustomerSavedAddressesScreen(),
+      ),
+    );
   }
 
   Future<void> _openLanguageSettings() async {
@@ -270,7 +271,9 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           ),
                           icon: Icons.location_on_outlined,
                           title: 'Saved Addresses',
-                          subtitle: _address,
+                          subtitle: context.customerLabel(
+                            'Manage your locally saved addresses.',
+                          ),
                           onTap: _openSavedAddresses,
                         ),
                         const SizedBox(height: 8),
@@ -278,11 +281,14 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           key: const ValueKey('customer_account_notifications'),
                           icon: Icons.notifications_none_rounded,
                           title: 'Notifications',
-                          subtitle: context.customerLabel('Customer notification preferences are not available yet.'),
-                          onTap: () => _showNotice(
-                            'Customer notification preferences are not available in this preview.',
+                          subtitle: context.customerLabel('Updates'),
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const CustomerNotificationsScreen(),
+                            ),
                           ),
                         ),
+                        ProviderApplicationAccountCard(profile: _profile),
                         const SizedBox(height: 14),
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -394,6 +400,14 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                   ),
                 ),
                 const SizedBox(height: 3),
+                ListenableBuilder(
+                  listenable: ProviderApplicationRepository.instance,
+                  builder: (context, _) =>
+                      ProviderApplicationRepository.instance.current?.status ==
+                              ProviderApplicationStatus.approved
+                          ? const NearFixCustomerText('Approved Provider')
+                          : const SizedBox.shrink(),
+                ),
                 Text(
                   _profile.email,
                   key: const ValueKey('customer_account_email'),

@@ -9,12 +9,10 @@ import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
 import '../widgets/provider_header.dart';
 import '../widgets/provider_profile_card.dart';
-import '../widgets/upcoming_schedule_card.dart';
 import 'notifications_screen.dart';
 import 'provider_profile_screen.dart';
 import '../models/demo_review.dart';
 import 'ratings_reviews_screen.dart';
-import 'upcoming_today_screen.dart';
 import 'provider_jobs_screen.dart';
 import 'provider_schedule_jobs_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
@@ -44,6 +42,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         builder: (context) => const NotificationsScreen(),
       ),
     );
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   Future<void> _openNewRequests() async {
@@ -329,29 +330,6 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                               ),
                             ),
                           ],
-                        ),
-                        const SizedBox(height: 16),
-
-                        // Upcoming Today Section (closer spacing, dynamic cards or empty state)
-                        AnimatedBuilder(
-                          animation: BookingRepository.bookingsNotifier,
-                          builder: (context, _) {
-                            final upcomingBookings =
-                                BookingRepository.getUpcomingTodayBookings(
-                              providerId: 'ravi_ac_01',
-                            );
-                            return UpcomingScheduleCard(
-                              bookings: upcomingBookings,
-                              onViewAllTap: () {
-                                Navigator.of(context).push<void>(
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        const UpcomingTodayScreen(),
-                                  ),
-                                );
-                              },
-                            );
-                          },
                         ),
                       ],
                     ),

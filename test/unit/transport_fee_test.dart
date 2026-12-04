@@ -37,7 +37,7 @@ void main() {
     });
 
     test(
-        'Distance-based transport with base LKR 250, rate LKR 60/km and distance 2.3 km returns LKR 388',
+        'Distance-based transport with rate LKR 60/km and distance 5 km returns LKR 300 (excludes base fee)',
         () {
       const settings = TransportFeeSettings(
         providerId: 'ravi_ac_01',
@@ -46,12 +46,16 @@ void main() {
         chargePerKm: 60.0,
       );
 
-      // 250 + (2.3 * 60) = 250 + 138 = 388.0
-      final fee = settings.calculateFee(2.3);
-      expect(fee, 388.0);
+      // 5 km * 60 = 300.0 (excludes base fee)
+      final fee5 = settings.calculateFee(5.0);
+      expect(fee5, 300.0);
+
+      // 2.3 km * 60 = 138.0
+      final fee23 = settings.calculateFee(2.3);
+      expect(fee23, 138.0);
     });
 
-    test('Distance-based handles 0 km distance safely (returns base fee)', () {
+    test('Distance-based handles 0 km distance safely (returns 0.0)', () {
       const settings = TransportFeeSettings(
         providerId: 'prov_dist',
         feeType: TransportFeeType.distanceBased,
@@ -59,7 +63,7 @@ void main() {
         chargePerKm: 50.0,
       );
 
-      expect(settings.calculateFee(0.0), 200.0);
+      expect(settings.calculateFee(0.0), 0.0);
     });
 
     test('Negative distance and negative parameters are clamped to zero', () {
@@ -125,12 +129,11 @@ void main() {
 
       expect(alpha.calculateFee(10.0), 600.0);
       expect(beta.calculateFee(10.0), 0.0);
-      expect(gamma.calculateFee(10.0), 300.0 + (10.0 * 80.0)); // 1100.0
+      expect(gamma.calculateFee(10.0), 10.0 * 80.0); // 800.0 (excludes base fee)
 
       // ravi_ac_01 baseline remains untouched by other provider saves
       final ravi = repo.getSettings('ravi_ac_01');
       expect(ravi.feeType, TransportFeeType.distanceBased);
-      expect(ravi.baseFee, 250.0);
       expect(ravi.chargePerKm, 60.0);
     });
 
@@ -154,7 +157,6 @@ void main() {
 
       final restored = repo.getSettings('ravi_ac_01');
       expect(restored.feeType, TransportFeeType.distanceBased);
-      expect(restored.baseFee, 250.0);
       expect(restored.chargePerKm, 60.0);
       expect(repo.hasConfiguredSettings('ravi_ac_01'), isTrue);
       expect(repo.hasConfiguredSettings('temp_provider'), isFalse);

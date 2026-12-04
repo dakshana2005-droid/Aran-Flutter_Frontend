@@ -247,7 +247,8 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
         );
       case TransportFeeType.distanceBased:
         final distance = _request.distanceKm;
-        if (distance != null && distance.isFinite && distance >= 0) {
+        final rate = settings.chargePerKm;
+        if (distance != null && distance.isFinite && distance >= 0 && rate > 0) {
           final fee = settings.calculateFee(distance);
           final distStr = distance % 1 == 0
               ? distance.toInt().toString()
@@ -257,8 +258,14 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
             subtitle: 'Distance & transport ($distStr km)',
             requiresManualEntry: false,
           );
+        } else if (rate <= 0) {
+          return (
+            amount: null,
+            subtitle: 'Transport rate unavailable • Rate not configured',
+            requiresManualEntry: false,
+          );
         } else {
-          // Missing or invalid distance: require explicit manual entry
+          // Missing distance
           return (
             amount: null,
             subtitle: 'Distance unavailable • Enter fee manually',
@@ -548,14 +555,19 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
 
     // Prevent duplicate submission or overwriting an already submitted quotation
     final existingDraft = DemoQuoteStore.getDraft(_request.effectiveId);
-    if (existingDraft != null &&
-        (existingDraft.isSent ||
-            existingDraft.quoteStatus != DemoQuoteStatus.awaitingApproval)) {
+    final existingBooking =
+        BookingRepository.getBookingById(_request.effectiveId);
+    final quoteLocked = existingBooking?.isCustomerConfirmationPending == true ||
+        existingBooking?.isFinalAmountConfirmed == true;
+    if (quoteLocked ||
+        (existingDraft != null &&
+            (existingDraft.isSent ||
+                existingDraft.quoteStatus != DemoQuoteStatus.awaitingApproval))) {
       String errorMessage;
-      if (existingDraft.quoteStatus == DemoQuoteStatus.approved) {
+      if (quoteLocked || existingDraft?.quoteStatus == DemoQuoteStatus.approved) {
         errorMessage =
             'Cannot modify quote: This quotation has already been approved by the customer.';
-      } else if (existingDraft.quoteStatus == DemoQuoteStatus.rejected) {
+      } else if (existingDraft?.quoteStatus == DemoQuoteStatus.rejected) {
         errorMessage =
             'Cannot modify quote: This quotation was declined by the customer.';
       } else {
@@ -618,9 +630,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
       return;
     }
 
-    // Synchronize with associated BookingModel if one exists in BookingRepository
-    final existingBooking =
-        BookingRepository.getBookingById(_request.effectiveId);
+    // Synchronize the pending quotation with the existing booking.
     if (existingBooking != null) {
       BookingRepository.updateBooking(
         existingBooking.copyWith(

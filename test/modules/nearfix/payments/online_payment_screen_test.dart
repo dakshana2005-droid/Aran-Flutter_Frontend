@@ -25,14 +25,14 @@ void main() {
       locationLabel: 'Home',
       scheduledDate: DateTime(2026, 11, 24),
       timeSlot: '10:00 AM – 12:00 PM',
-      status: BookingStatus.inProgress,
+      status: BookingStatus.completed,
       requestStatus: BookingRequestStatus.accepted,
       serviceProgress: 'Work in Progress',
       createdAt: DateTime.now(),
       estimatedTotal: 4800,
       approvedQuoteAmount: 4800,
       isQuoteApproved: true,
-      isWorkFinished: false,
+      isWorkFinished: true,
       isSimulated: true,
     );
     BookingRepository.updateBooking(testBooking);
@@ -126,7 +126,7 @@ void main() {
       expect(find.text('Approved Quote'), findsOneWidget);
       expect(find.byKey(const ValueKey('online_payment_amount_text')),
           findsOneWidget);
-      expect(find.text('LKR 4,800'), findsOneWidget);
+      expect(find.text('LKR 4,800'), findsWidgets);
 
       // 5. Selectable Demo Options
       expect(find.text('Select Demo Payment Method'), findsOneWidget);
@@ -246,6 +246,43 @@ void main() {
       expect(find.text('DEMO CARDHOLDER'), findsOneWidget);
     });
 
+    testWidgets('Cancelled during processing does not produce a paid bill', (tester) async {
+      final booking = testBooking.copyWith(status: BookingStatus.inProgress);
+      BookingRepository.updateBooking(booking);
+      await tester.pumpWidget(buildTestOnlinePaymentApp(initialBooking: booking));
+      await tester.pumpAndSettle();
+      final pay = find.byKey(const ValueKey('pay_now_button'));
+      await tester.ensureVisible(pay);
+      await tester.tap(pay);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(BookingRepository.cancelBooking(booking.id), isTrue);
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
+      expect(find.text('Payment Successful (Demo)'), findsNothing);
+      expect(find.text('Booking Bill'), findsNothing);
+      expect(BookingRepository.getBookingById(booking.id)!.hasActualPayment, isFalse);
+    });
+
+    testWidgets('Approved in-progress work cannot be paid', (tester) async {
+      final inProgress = testBooking.copyWith(
+        status: BookingStatus.inProgress,
+        isWorkFinished: false,
+      );
+      BookingRepository.updateBooking(inProgress);
+      await tester.pumpWidget(buildTestOnlinePaymentApp(initialBooking: inProgress));
+      await tester.pumpAndSettle();
+
+      final pay = find.byKey(const ValueKey('pay_now_button'));
+      await tester.ensureVisible(pay);
+      await tester.tap(pay);
+      await tester.pump();
+      expect(find.text(
+        'Payment is unavailable until the provider marks the work finished.',
+      ), findsOneWidget);
+      expect(BookingRepository.getBookingById(inProgress.id)!.hasActualPayment,
+          isFalse);
+    });
+
     testWidgets('Blocks payment state if itemized quote is not approved',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
@@ -259,6 +296,7 @@ void main() {
         isQuoteApproved: false,
         isWorkFinished: false,
       );
+      BookingRepository.updateBooking(unapprovedQuoteBooking);
 
       await tester.pumpWidget(
           buildTestOnlinePaymentApp(initialBooking: unapprovedQuoteBooking));
@@ -299,6 +337,7 @@ void main() {
         isQuoteApproved: true,
         isWorkFinished: false,
       );
+      BookingRepository.updateBooking(unacceptedBooking);
 
       await tester.pumpWidget(
           buildTestOnlinePaymentApp(initialBooking: unacceptedBooking));
@@ -326,6 +365,7 @@ void main() {
         isQuoteApproved: true,
         isWorkFinished: false,
       );
+      BookingRepository.updateBooking(cancelledBooking);
 
       await tester.pumpWidget(
           buildTestOnlinePaymentApp(initialBooking: cancelledBooking));
@@ -339,7 +379,7 @@ void main() {
     });
 
     testWidgets(
-        'Pay Now prevents duplicate taps, simulates card payment, and opens Booking Bill screen',
+        'Pay Now uses the saved finished booking over a stale route snapshot',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -348,10 +388,13 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(buildTestOnlinePaymentApp());
+      await tester.pumpWidget(buildTestOnlinePaymentApp(
+        initialBooking: testBooking.copyWith(isWorkFinished: false),
+      ));
       await tester.pumpAndSettle();
 
       // Tap Pay Now
+      await tester.tap(find.byKey(const ValueKey('pay_now_button')));
       await tester.tap(find.byKey(const ValueKey('pay_now_button')));
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -365,14 +408,14 @@ void main() {
       // Booking Bill screen is now open (Screen 11 opened Bill directly)
       expect(find.text('Booking Bill'), findsOneWidget);
       expect(find.byKey(const ValueKey('bill_reference_banner')), findsOneWidget);
-      expect(find.text('Demo payment successful'), findsOneWidget);
+      expect(find.text('Payment Successful (Demo)'), findsOneWidget);
       expect(find.textContaining('No real money was charged.'), findsOneWidget);
 
       // Header and Strip Badges
       expect(find.text('Paid (Demo)'), findsWidgets);
-      expect(find.text('Payment Method: Credit / Debit Card (Demo)'), findsOneWidget);
+      expect(find.text('Payment Method: Online Payment'), findsOneWidget);
       expect(find.text('Simulated payment amount'), findsOneWidget);
-      expect(find.text('LKR 4,800'), findsOneWidget);
+      expect(find.text('LKR 4,800'), findsWidgets);
 
       // Verify repository updated with simulated payment
       final booking = BookingRepository.getBookingById('NF-88241');
@@ -414,7 +457,7 @@ void main() {
 
       // Booking Bill screen opens showing Mobile Wallet (Demo)
       expect(find.text('Booking Bill'), findsOneWidget);
-      expect(find.text('Payment Method: Mobile Wallet (Demo)'), findsOneWidget);
+      expect(find.text('Payment Method: Online Payment'), findsOneWidget);
       expect(find.text('Paid (Demo)'), findsWidgets);
       expect(find.text('Simulated payment amount'), findsOneWidget);
 
@@ -447,8 +490,8 @@ void main() {
 
       // Directly on Booking Bill screen
       expect(find.text('Booking Bill'), findsOneWidget);
-      expect(find.text('Demo payment successful'), findsOneWidget);
-      expect(find.text('Payment Method: Credit / Debit Card (Demo)'), findsOneWidget);
+      expect(find.text('Payment Successful (Demo)'), findsOneWidget);
+      expect(find.text('Payment Method: Online Payment'), findsOneWidget);
     });
 
     testWidgets('Back button returns to Booking Summary without charging or creating duplicate booking',

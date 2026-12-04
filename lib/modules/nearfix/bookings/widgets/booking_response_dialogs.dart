@@ -6,6 +6,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
+import '../utils/booking_schedule_utils.dart';
 
 /// Shows a NearFix dialog styled with the official design system:
 /// - White rounded dialog card (radius 24)
@@ -50,20 +51,29 @@ class BookingCountdownWidget extends StatefulWidget {
 
 class _BookingCountdownWidgetState extends State<BookingCountdownWidget> {
   Timer? _timer;
+  StreamSubscription<BookingResponseEvent>? _responseSubscription;
+  BookingModel? _responseBooking;
+
+  BookingModel get _booking => _responseBooking ?? widget.booking;
 
   @override
   void initState() {
     super.initState();
+    _responseSubscription = BookingRepository.responseStream.listen((event) {
+      if (!mounted || event.booking.id != widget.booking.id) return;
+      _timer?.cancel();
+      setState(() => _responseBooking = event.booking);
+    });
     _startTimer();
   }
 
   void _startTimer() {
     _timer?.cancel();
-    if (!widget.booking.isAwaitingAcceptance) return;
+    if (!_booking.isAwaitingAcceptance) return;
 
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
-      if (widget.booking.remainingResponseTime().inSeconds <= 0) {
+      if (_booking.remainingResponseTime() == Duration.zero) {
         _timer?.cancel();
         BookingRepository.checkAndExpireRequests();
       }
@@ -75,7 +85,10 @@ class _BookingCountdownWidgetState extends State<BookingCountdownWidget> {
   void didUpdateWidget(covariant BookingCountdownWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.booking.id != widget.booking.id ||
-        oldWidget.booking.requestStatus != widget.booking.requestStatus) {
+        oldWidget.booking.requestStatus != widget.booking.requestStatus ||
+        oldWidget.booking.requestExpiryTimestamp !=
+            widget.booking.requestExpiryTimestamp) {
+      _responseBooking = null;
       _startTimer();
     }
   }
@@ -83,13 +96,15 @@ class _BookingCountdownWidgetState extends State<BookingCountdownWidget> {
   @override
   void dispose() {
     _timer?.cancel();
+    _responseSubscription?.cancel();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final remainingStr = widget.booking.formatRemainingResponseTime();
-    final fraction = widget.booking.responseTimeProgressFraction();
+    final now = BookingClock.now();
+    final remainingStr = _booking.formatRemainingResponseTime(now);
+    final fraction = _booking.responseTimeProgressFraction(now);
 
     if (widget.compact) {
       return Row(
@@ -256,7 +271,7 @@ class RequestSentDialog extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           const NearFixCustomerText(
-            'Your booking request has been submitted. The provider has up to 24 hours to respond.',
+            'Your booking request has been submitted. The provider has up to 1 hour to respond.',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: Color(0xFF64748B),

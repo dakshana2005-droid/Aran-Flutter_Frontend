@@ -60,10 +60,7 @@ void main() {
         expect(find.text('Safety\nGuide'), findsOneWidget);
 
         expect(find.text('Report your need and get support.'), findsOneWidget);
-        expect(
-          find.text('Latest alerts and official information.'),
-          findsOneWidget,
-        );
+        expect(find.text('Latest alerts and official information.'), findsOneWidget);
         expect(find.text('Locate shelter details near you.'), findsOneWidget);
         expect(
           find.text('Learn what to do before, during and after disasters.'),
@@ -105,10 +102,7 @@ void main() {
         expect(find.text('வணக்கம்! என்ன உதவி வேண்டும்?'), findsOneWidget);
 
         // 3. Hero Banner in Tamil (2-line layout)
-        expect(
-          find.text('விழிப்புடன் இருங்கள்,\nதயாராக இருங்கள்'),
-          findsOneWidget,
-        );
+        expect(find.text('விழிப்புடன் இருங்கள்,\nதயாராக இருங்கள்'), findsOneWidget);
 
         // 4. Feature Cards in Tamil (concise titles & descriptions)
         expect(find.text('உதவி கோருக'), findsOneWidget);
@@ -171,20 +165,29 @@ void main() {
         expect(find.text('ආයුබෝවන්! අපි ඔබට කෙසේ උදව් කරමුද?'), findsOneWidget);
 
         // 3. Hero Banner in Sinhala (2-line layout)
-        expect(
-          find.text('අවධානයෙන් සිටින්න,\nසූදානම්ව සිටින්න'),
-          findsOneWidget,
-        );
+        expect(find.text('අවධානයෙන් සිටින්න,\nසූදානම්ව සිටින්න'), findsOneWidget);
 
         // 4. Feature Cards in Sinhala (concise titles & descriptions)
         expect(find.text('උදව් ඉල්ලන්න'), findsOneWidget);
         expect(find.text('ආපදා යාවත්කාලීන'), findsOneWidget);
         expect(find.text('ආරක්ෂිත ස්ථාන'), findsOneWidget);
         expect(find.text('ආරක්ෂිත මාර්ගෝපදේශය'), findsOneWidget);
-        expect(find.text('ඔබේ අවශ්‍යතාව දන්වා සහාය ලබාගන්න.'), findsOneWidget);
-        expect(find.text('නවතම අනතුරු ඇඟවීම් සහ නිල තොරතුරු.'), findsOneWidget);
-        expect(find.text('ඔබ අසල ආරක්ෂිත ස්ථාන සොයන්න.'), findsOneWidget);
-        expect(find.text('ආපදා පෙර, අතරතුර සහ පසු උපදෙස්.'), findsOneWidget);
+        expect(
+          find.text('ඔබේ අවශ්‍යතාව දන්වා සහාය ලබාගන්න.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('නවතම අනතුරු ඇඟවීම් සහ නිල තොරතුරු.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('ඔබ අසල ආරක්ෂිත ස්ථාන සොයන්න.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('ආපදා පෙර, අතරතුර සහ පසු උපදෙස්.'),
+          findsOneWidget,
+        );
 
         // Verify normal letterSpacing (0.0) on Sinhala greeting
         final headingText = tester.widget<Text>(
@@ -310,56 +313,59 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets(
-    'Equal card dimensions per row and relief banner visible at 393x852',
-    (WidgetTester tester) async {
-      RescueProfileRepository.instance.setLanguage('English');
-      tester.view.physicalSize = const Size(393 * 2, 852 * 2);
-      tester.view.devicePixelRatio = 2.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
+  testWidgets('Equal card dimensions per row and relief banner visible at 393x852', (
+    WidgetTester tester,
+  ) async {
+    RescueProfileRepository.instance.setLanguage('English');
+    tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
 
-      await tester.pumpWidget(const MaterialApp(home: RescueLinkHomeScreen()));
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(const MaterialApp(home: RescueLinkHomeScreen()));
+    await tester.pumpAndSettle();
 
-      // Find the 4 feature card Material widgets via InkWell ancestors of card titles
-      Finder cardForTitle(String title) => find
-          .ancestor(of: find.text(title), matching: find.byType(Material))
-          .first;
+    // Find the 4 feature card Material widgets via InkWell ancestors of card titles
+    Finder cardForTitle(String title) => find.ancestor(
+      of: find.text(title),
+      matching: find.byType(Material),
+    ).first;
 
-      final card1Rect = tester.getRect(cardForTitle('Request\nHelp'));
-      final card2Rect = tester.getRect(cardForTitle('Disaster\nUpdates'));
-      final card3Rect = tester.getRect(cardForTitle('Find\nShelters'));
-      final card4Rect = tester.getRect(cardForTitle('Safety\nGuide'));
+    final card1Rect = tester.getRect(cardForTitle('Request\nHelp'));
+    final card2Rect = tester.getRect(cardForTitle('Disaster\nUpdates'));
+    final card3Rect = tester.getRect(cardForTitle('Find\nShelters'));
+    final card4Rect = tester.getRect(cardForTitle('Safety\nGuide'));
 
-      // Row 1 equal width & height
-      expect(card1Rect.width, closeTo(card2Rect.width, 0.5));
-      expect(card1Rect.height, closeTo(card2Rect.height, 0.5));
+    // Row 1 equal width & height
+    expect(card1Rect.width, closeTo(card2Rect.width, 0.5));
+    expect(card1Rect.height, closeTo(card2Rect.height, 0.5));
 
-      // Row 2 equal width & height
-      expect(card3Rect.width, closeTo(card4Rect.width, 0.5));
-      expect(card3Rect.height, closeTo(card4Rect.height, 0.5));
+    // Row 2 equal width & height
+    expect(card3Rect.width, closeTo(card4Rect.width, 0.5));
+    expect(card3Rect.height, closeTo(card4Rect.height, 0.5));
 
-      // Bottom relief banner exists and starts within the visible 852px viewport
-      final reliefFinder = find.byWidgetPredicate((widget) {
-        return widget is Image &&
-            widget.image is AssetImage &&
-            (widget.image as AssetImage).assetName == RescueLinkAssets.relief;
-      });
-      expect(reliefFinder, findsOneWidget);
-      final reliefRect = tester.getRect(reliefFinder);
-      expect(reliefRect.top, lessThan(852.0 - 64.0));
-      expect(tester.takeException(), isNull);
-    },
-  );
+    // Bottom relief banner exists and starts within the visible 852px viewport
+    final reliefFinder = find.byWidgetPredicate((widget) {
+      return widget is Image &&
+          widget.image is AssetImage &&
+          (widget.image as AssetImage).assetName == RescueLinkAssets.relief;
+    });
+    expect(reliefFinder, findsOneWidget);
+    final reliefRect = tester.getRect(reliefFinder);
+    expect(reliefRect.top, lessThan(852.0 - 64.0));
+    expect(tester.takeException(), isNull);
+  });
 
   group('Back Arrow Navigation to ARAN Home Page', () {
     testWidgets(
       '40x40 circular white back arrow renders at top-left without overlap at iPhone 16 (393x852) and desktop (1280x800)',
       (WidgetTester tester) async {
-        for (final viewport in [const Size(393, 852), const Size(1280, 800)]) {
+        for (final viewport in [
+          const Size(393, 852),
+          const Size(1280, 800),
+        ]) {
           tester.view.physicalSize = viewport;
           tester.view.devicePixelRatio = 1.0;
           addTearDown(() {
@@ -372,21 +378,15 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          final backFinder = find.byKey(
-            const Key('rescuelink_home_back_button'),
-          );
+          final backFinder = find.byKey(const Key('rescuelink_home_back_button'));
           expect(backFinder, findsOneWidget);
           final backRect = tester.getRect(backFinder);
           expect(backRect.width, 40.0);
           expect(backRect.height, 40.0);
 
-          final bellRect = tester.getRect(
-            find.byIcon(Icons.notifications_outlined),
-          );
+          final bellRect = tester.getRect(find.byIcon(Icons.notifications_outlined));
           final profileRect = tester.getRect(find.byIcon(Icons.person_rounded));
-          final brandingRect = tester.getRect(
-            find.textContaining('RescueLink').first,
-          );
+          final brandingRect = tester.getRect(find.textContaining('RescueLink').first);
 
           expect(backRect.overlaps(brandingRect), isFalse);
           expect(backRect.overlaps(bellRect), isFalse);
@@ -408,9 +408,7 @@ void main() {
           tester.view.resetDevicePixelRatio();
         });
 
-        final router = createRouter(
-          initialLocation: '${AppRoutes.aranHome}?guest=true',
-        );
+        final router = createRouter(initialLocation: '${AppRoutes.aranHome}?guest=true');
         await tester.pumpWidget(MaterialApp.router(routerConfig: router));
         await tester.pumpAndSettle();
 
@@ -421,10 +419,7 @@ void main() {
         await tester.tap(find.byKey(const Key('rescuelink_card_button')));
         await tester.pumpAndSettle();
         expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
-        expect(
-          RescueProfileRepository.instance.currentProfile.preferredLanguage,
-          'Tamil',
-        );
+        expect(RescueProfileRepository.instance.currentProfile.preferredLanguage, 'Tamil');
 
         // Tap top-left back arrow -> returns directly to ARAN Home Page
         await tester.tap(find.byKey(const Key('rescuelink_home_back_button')));
@@ -437,10 +432,14 @@ void main() {
           router.routerDelegate.currentConfiguration.uri.toString(),
           '${AppRoutes.aranHome}?guest=true',
         );
-        expect(
-          RescueProfileRepository.instance.currentProfile.preferredLanguage,
-          'Tamil',
-        );
+        expect(RescueProfileRepository.instance.currentProfile.preferredLanguage, 'Tamil');
+
+        // Guest restriction still active on NearFix (guest mode preserved)
+        await tester.ensureVisible(find.byKey(const Key('nearfix_card_button')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('nearfix_card_button')));
+        await tester.pumpAndSettle();
+        expect(find.text('Account Required'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -478,9 +477,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(RescueLinkHomeScreen), findsNothing);
-        final aranScreen = tester.widget<AranHomeScreen>(
-          find.byType(AranHomeScreen),
-        );
+        final aranScreen = tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
+        expect(aranScreen.isGuest, isFalse);
         expect(aranScreen.draft?.fullName, 'Asha Perera');
         expect(router.canPop(), isFalse);
         expect(tester.takeException(), isNull);
@@ -514,9 +512,7 @@ void main() {
         expect(find.byType(DonorHomeScreen), findsOneWidget);
 
         // Isolated root RescueLinkHomeScreen fallback also navigates to ARAN Home cleanly
-        await tester.pumpWidget(
-          const MaterialApp(home: RescueLinkHomeScreen()),
-        );
+        await tester.pumpWidget(const MaterialApp(home: RescueLinkHomeScreen()));
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('rescuelink_home_back_button')));
         await tester.pumpAndSettle();

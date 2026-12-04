@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../bookings/models/booking_model.dart';
+import '../../bookings/repositories/booking_repository.dart';
+import '../../bookings/utils/booking_schedule_utils.dart';
+import '../../home/screens/notifications_screen.dart';
 import '../../home/widgets/nearfix_assets.dart';
 import '../models/earnings_models.dart';
 import 'olympus_commission_calculator.dart';
@@ -91,14 +94,17 @@ class DemoEarningsStore {
     ),
   ];
 
-  static List<DemoJobEarningsRecord> _records = List.from(_initialRecords);
+  static List<DemoJobEarningsRecord> _records =
+      List.from(_initialRecords);
+
   static final List<DemoCommissionSettlementRecord> _settlements = [];
 
   /// Optional override for testing time-relative date filters.
   static DateTime? filterReferenceDate;
 
   /// All records in the store.
-  static List<DemoJobEarningsRecord> get records => List.unmodifiable(_records);
+  static List<DemoJobEarningsRecord> get records =>
+      List.unmodifiable(_records);
 
   /// All reconciled commission settlements.
   static List<DemoCommissionSettlementRecord> get settlements =>
@@ -119,7 +125,8 @@ class DemoEarningsStore {
   /// Total net labor earnings (paid labor minus assessed commission).
   static double get totalNetLaborEarnings =>
       (totalPaidLaborEarnings - totalAssessedCommission)
-          .clamp(0.0, double.infinity);
+          .clamp(0.0, double.infinity)
+          .toDouble();
 
   /// Count of completed and paid jobs.
   static int get completedAndPaidJobsCount =>
@@ -140,8 +147,11 @@ class DemoEarningsStore {
       _settlements.fold(0.0, (sum, s) => sum + s.amountCollected);
 
   // Aliases for convenience
-  static double get commissionOutstandingTotal => totalCommissionOutstanding;
-  static double get commissionCollectedTotal => totalCommissionCollected;
+  static double get commissionOutstandingTotal =>
+      totalCommissionOutstanding;
+
+  static double get commissionCollectedTotal =>
+      totalCommissionCollected;
 
   // --- Filtered Sub-Lists ---
 
@@ -157,17 +167,22 @@ class DemoEarningsStore {
       pendingCustomerPayments;
 
   /// List of paid jobs that still have outstanding commission.
-  static List<DemoJobEarningsRecord> get outstandingCommissionJobs => _records
-      .where((r) => r.isPaid && r.commissionOutstanding > 0)
-      .toList();
+  static List<DemoJobEarningsRecord> get outstandingCommissionJobs =>
+      _records
+          .where((r) => r.isPaid && r.commissionOutstanding > 0)
+          .toList();
 
   static List<DemoJobEarningsRecord> get unsettledJobs =>
       outstandingCommissionJobs;
 
   // --- Currency Formatting Helpers ---
 
-  /// Formats amount in LKR with commas (e.g. "LKR 12,450.00" or "LKR 12,450").
-  static String formatLkr(double amount, {bool showDecimals = true}) {
+  /// Formats amount in LKR with commas.
+  /// Example: "LKR 12,450.00" or "LKR 12,450".
+  static String formatLkr(
+    double amount, {
+    bool showDecimals = true,
+  }) {
     return OlympusCommissionCalculator.formatCurrency(
       amount,
       showDecimals: showDecimals,
@@ -179,23 +194,35 @@ class DemoEarningsStore {
       'LKR ${OlympusCommissionCalculator.formatIntegerWithCommas(totalPaidLaborEarnings.toInt())}';
 
   static String get formattedTotalPaidLaborEarnings =>
-      OlympusCommissionCalculator.formatCurrency(totalPaidLaborEarnings,
-          showDecimals: false);
+      OlympusCommissionCalculator.formatCurrency(
+        totalPaidLaborEarnings,
+        showDecimals: false,
+      );
 
   static String get formattedTotalPlatformCommission =>
-      OlympusCommissionCalculator.formatCurrency(totalAssessedCommission);
+      OlympusCommissionCalculator.formatCurrency(
+        totalAssessedCommission,
+      );
 
   static String get formattedTotalNetLaborEarnings =>
-      OlympusCommissionCalculator.formatCurrency(totalNetLaborEarnings);
+      OlympusCommissionCalculator.formatCurrency(
+        totalNetLaborEarnings,
+      );
 
   static String get formattedPendingCustomerPaymentTotal =>
-      OlympusCommissionCalculator.formatCurrency(totalPendingCustomerPayment);
+      OlympusCommissionCalculator.formatCurrency(
+        totalPendingCustomerPayment,
+      );
 
   static String get formattedCommissionOutstandingTotal =>
-      OlympusCommissionCalculator.formatCurrency(totalCommissionOutstanding);
+      OlympusCommissionCalculator.formatCurrency(
+        totalCommissionOutstanding,
+      );
 
   static String get formattedCommissionCollectedTotal =>
-      OlympusCommissionCalculator.formatCurrency(totalCommissionCollected);
+      OlympusCommissionCalculator.formatCurrency(
+        totalCommissionCollected,
+      );
 
   // --- Date Filtering for Earnings History ---
 
@@ -213,38 +240,57 @@ class DemoEarningsStore {
     EarningsDateFilter filter, {
     DateTime? referenceDate,
   }) {
-    final now = referenceDate ?? filterReferenceDate ?? DateTime.now();
+    final now =
+        referenceDate ?? filterReferenceDate ?? DateTime.now();
+
     final sorted = List<DemoJobEarningsRecord>.from(_records)
-      ..sort((a, b) => b.completionDate.compareTo(a.completionDate));
+      ..sort(
+        (a, b) => b.completionDate.compareTo(a.completionDate),
+      );
 
     switch (filter) {
       case EarningsDateFilter.all:
         return sorted;
+
       case EarningsDateFilter.today:
         return sorted.where((r) {
           final target = r.paymentDate ?? r.completionDate;
+
           return target.year == now.year &&
               target.month == now.month &&
               target.day == now.day;
         }).toList();
+
       case EarningsDateFilter.thisWeek:
-        final startOfWeek = now.subtract(Duration(days: now.weekday - 1));
+        final startOfWeek =
+            now.subtract(Duration(days: now.weekday - 1));
+
         final startBoundary = DateTime(
           startOfWeek.year,
           startOfWeek.month,
           startOfWeek.day,
         );
-        final endBoundary = startBoundary.add(const Duration(days: 7));
+
+        final endBoundary =
+            startBoundary.add(const Duration(days: 7));
+
         return sorted.where((r) {
           final target = r.paymentDate ?? r.completionDate;
+
           return target.isAfter(
-                  startBoundary.subtract(const Duration(milliseconds: 1))) &&
+                startBoundary.subtract(
+                  const Duration(milliseconds: 1),
+                ),
+              ) &&
               target.isBefore(endBoundary);
         }).toList();
+
       case EarningsDateFilter.thisMonth:
         return sorted.where((r) {
           final target = r.paymentDate ?? r.completionDate;
-          return target.year == now.year && target.month == now.month;
+
+          return target.year == now.year &&
+              target.month == now.month;
         }).toList();
     }
   }
@@ -254,15 +300,20 @@ class DemoEarningsStore {
   /// Finds a job record by ID.
   static DemoJobEarningsRecord? findById(String id) {
     for (final r in _records) {
-      if (r.id == id || r.jobReference == id) return r;
+      if (r.id == id || r.jobReference == id) {
+        return r;
+      }
     }
+
     return null;
   }
 
-  static DemoJobEarningsRecord? findRecord(String id) => findById(id);
+  static DemoJobEarningsRecord? findRecord(String id) =>
+      findById(id);
 
   /// Records a confirmed customer payment for an existing completed job.
-  /// Automatically transitions job from pending to paid and triggers commission assessment.
+  /// Automatically transitions job from pending to paid
+  /// and triggers commission assessment.
   static void recordCustomerPayment(
     String jobId, {
     DateTime? paymentDate,
@@ -271,33 +322,68 @@ class DemoEarningsStore {
     final index = _records.indexWhere(
       (r) => r.id == jobId || r.jobReference == jobId,
     );
+
     if (index == -1) return;
 
     final existing = _records[index];
+
+    if (existing.isPaid) return;
+
     final updatedDate = paymentDate ?? DateTime.now();
+
     String paymentMethodStr = 'Cash';
+
     if (method is PaymentMethod) {
       paymentMethodStr = method == PaymentMethod.card
           ? 'Card'
-          : (method == PaymentMethod.online ? 'Online' : 'Cash');
+          : (method == PaymentMethod.online
+              ? 'Online'
+              : 'Cash');
     } else if (method is String) {
       paymentMethodStr = method;
     }
 
-    _records[index] = existing.copyWith(
+    final booking =
+        BookingRepository.getBookingById(existing.id);
+
+    if (booking != null) {
+      if (!booking.isFinalAmountConfirmed) return;
+
+      if (!booking.hasActualPayment &&
+          BookingRepository.confirmDemoPayment(
+                booking.id,
+                method: paymentMethodStr,
+              ) ==
+              null) {
+        return;
+      }
+    }
+
+    final updatedRecord = existing.copyWith(
       paymentStatus: CustomerPaymentStatus.paid,
       paymentDate: updatedDate,
       paymentMethod: paymentMethodStr,
-      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      commissionSettlementStatus:
+          CommissionSettlementStatus.unsettled,
       receiptReference:
           'REC-${updatedDate.year}-${(1000 + index).toString()}',
     );
+
+    _records[index] = updatedRecord;
+
+    ProviderNotificationStore.addCustomerPaymentReceivedNotification(
+      updatedRecord,
+      timestamp: BookingClock.now(),
+    );
+
     notifier.value++;
   }
 
   /// Records a platform commission settlement reconciliation payment.
-  /// Supports full or partial collection. Updates collected amount and outstanding balance.
-  /// Validates that amount is positive, finite, and does not exceed outstanding commission.
+  /// Supports full or partial collection.
+  /// Updates collected amount and outstanding balance.
+  /// Validates that amount is positive, finite,
+  /// and does not exceed outstanding commission.
   /// Unpaid jobs cannot be settled.
   static void recordCommissionSettlement({
     required String jobReference,
@@ -307,20 +393,36 @@ class DemoEarningsStore {
   }) {
     if (amount <= 0 || !amount.isFinite) return;
 
-    final index = _records.indexWhere((r) => r.jobReference == jobReference);
+    final index = _records.indexWhere(
+      (r) => r.jobReference == jobReference,
+    );
+
     if (index == -1) return;
 
     final existing = _records[index];
-    if (!existing.isPaid) return; // Cannot settle unpaid job commission
 
-    final totalAssessed = existing.totalCommissionAssessed;
-    final maxCollectable = (totalAssessed - existing.commissionCollected).clamp(0.0, totalAssessed);
-    if (maxCollectable <= 0) return; // Already fully settled
+    // Cannot settle unpaid job commission.
+    if (!existing.isPaid) return;
 
-    final effectiveAmount = amount > maxCollectable ? maxCollectable : amount;
-    final newCollected = existing.commissionCollected + effectiveAmount;
+    final totalAssessed =
+        existing.totalCommissionAssessed;
+
+    final maxCollectable =
+        (totalAssessed - existing.commissionCollected)
+            .clamp(0.0, totalAssessed)
+            .toDouble();
+
+    // Already fully settled.
+    if (maxCollectable <= 0) return;
+
+    final effectiveAmount =
+        amount > maxCollectable ? maxCollectable : amount;
+
+    final newCollected =
+        existing.commissionCollected + effectiveAmount;
 
     CommissionSettlementStatus newStatus;
+
     if (newCollected >= totalAssessed - 0.01) {
       newStatus = CommissionSettlementStatus.settled;
     } else if (newCollected > 0) {
@@ -345,11 +447,13 @@ class DemoEarningsStore {
         paymentMethod: paymentMethod,
         receiptReference: receiptRef ??
             'COMM-REC-${DateTime.now().millisecondsSinceEpoch % 100000}',
-        status: newStatus == CommissionSettlementStatus.settled
-            ? 'Fully Reconciled'
-            : 'Partially Collected',
+        status:
+            newStatus == CommissionSettlementStatus.settled
+                ? 'Fully Reconciled'
+                : 'Partially Collected',
       ),
     );
+
     notifier.value++;
   }
 
@@ -359,16 +463,20 @@ class DemoEarningsStore {
     String method = 'Bank Transfer',
   }) {
     double remaining = amount;
+
     for (int i = 0; i < _records.length; i++) {
       final rec = _records[i];
+
       if (rec.isPaid && rec.commissionOutstanding > 0) {
         final toSettle = rec.commissionOutstanding;
+
         if (remaining >= toSettle) {
           recordCommissionSettlement(
             jobReference: rec.jobReference,
             amount: toSettle,
             paymentMethod: method,
           );
+
           remaining -= toSettle;
         } else if (remaining > 0) {
           recordCommissionSettlement(
@@ -376,6 +484,7 @@ class DemoEarningsStore {
             amount: remaining,
             paymentMethod: method,
           );
+
           remaining = 0;
           break;
         }
@@ -383,54 +492,91 @@ class DemoEarningsStore {
     }
   }
 
-  /// Records a newly completed service as payment-pending in the earnings store.
-  /// Called when the provider marks a job complete via the Job Details screen.
-  /// Does NOT mark customer payment as received — that is a separate step.
+  /// Records a completed service as payment-pending in the earnings store.
+  /// Only records bookings with a confirmed final amount.
+  /// Does NOT mark customer payment as received.
   /// Guards against duplicate entries by booking ID.
   static void recordCompletedService(BookingModel booking) {
+    if (booking.status == BookingStatus.cancelled ||
+        !booking.isFinalAmountConfirmed) {
+      return;
+    }
+
+    final normalizedId =
+        booking.id.trim().toLowerCase();
+
     final existingIdx = _records.indexWhere(
-      (r) => r.id == booking.id || r.jobReference.contains(booking.id),
+      (r) =>
+          r.id.trim().toLowerCase() == normalizedId ||
+          r.jobReference.trim().toLowerCase() == normalizedId,
     );
-    if (existingIdx != -1) return; // Prevent duplicate records
+
+    // Prevent duplicate records.
+    if (existingIdx != -1) return;
 
     final serviceName = booking.serviceNames.isNotEmpty
         ? booking.serviceNames.first
         : booking.category;
-    final double laborAmount;
-    if (booking.serviceCharge != null) {
-      laborAmount = booking.serviceCharge!.toDouble();
-    } else {
-      final total =
-          (booking.approvedQuoteAmount ?? booking.estimatedTotal).toDouble();
-      final transport = (booking.transportFee ?? 0).toDouble();
-      laborAmount = (total - transport) > 0 ? (total - transport) : 0.0;
-    }
+
+    final laborAmount =
+        (booking.serviceCharge ?? 0).toDouble();
+
+    final excludedCharges =
+        (booking.effectiveAmount - laborAmount)
+            .clamp(0, double.infinity)
+            .toDouble();
+
+    final double transportFee =
+        (booking.transportFee ?? 0).toDouble();
+
+    final DateTime completedAt =
+        booking.completionDateTime ?? BookingClock.now();
+
+    final cleanBookingId = booking.id
+        .replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')
+        .toUpperCase();
+
+    final shortBookingId = cleanBookingId.substring(
+      0,
+      cleanBookingId.length.clamp(0, 6).toInt(),
+    );
 
     final record = DemoJobEarningsRecord(
       id: booking.id,
       jobReference:
-          'JOB-${DateTime.now().year}-${booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toUpperCase().substring(0, booking.id.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').length.clamp(0, 6))}',
+          'JOB-${completedAt.year}-$shortBookingId',
       serviceName: serviceName,
       serviceCategory: booking.category,
-      completionDate: DateTime.now(),
+      completionDate: completedAt,
       laborAmount: laborAmount,
-      materialsAmount: (booking.transportFee ?? 0).toDouble(),
+      materialsAmount: excludedCharges,
       paymentStatus: CustomerPaymentStatus.pending,
       commissionCollected: 0.0,
-      commissionSettlementStatus: CommissionSettlementStatus.unsettled,
+      commissionSettlementStatus:
+          CommissionSettlementStatus.unsettled,
       customerNameOverride: booking.customerName,
       customerPhoneOverride: booking.customerPhone,
+      isTransportFeeBreakdown:
+          booking.transportFee != null &&
+              (excludedCharges - transportFee).abs() < 0.01,
+      providerId: booking.providerId.isNotEmpty
+          ? booking.providerId
+          : 'ravi_ac_01',
     );
+
     _records.insert(0, record);
+
     notifier.value++;
   }
 
-  /// Resets the store back to initial pristine demo state (for tests and teardown).
+  /// Resets the store back to initial pristine demo state.
+  /// Used for tests and teardown.
   static void reset() {
     _records = List.from(_initialRecords);
     _settlements.clear();
     selectedFilter = EarningsDateFilter.all;
     filterReferenceDate = null;
+
     notifier.value++;
   }
 }

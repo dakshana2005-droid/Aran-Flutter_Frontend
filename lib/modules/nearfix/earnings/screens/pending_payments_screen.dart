@@ -323,7 +323,9 @@ class PendingPaymentsScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    l10n.laborCharge,
+                    record.isTransportFeeBreakdown
+                        ? 'Service Charge'
+                        : l10n.laborCharge,
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: NearFixPalette.slate,
@@ -340,12 +342,14 @@ class PendingPaymentsScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              if (record.materialsCharge > 0)
+              if (record.isTransportFeeBreakdown || record.materialsCharge > 0)
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      l10n.materials,
+                      record.isTransportFeeBreakdown
+                          ? 'Transport Fee'
+                          : l10n.materials,
                       style: const TextStyle(
                         fontSize: 11.5,
                         color: NearFixPalette.slate,

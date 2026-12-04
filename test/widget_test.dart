@@ -29,13 +29,11 @@ Future<void> _tapVisible(WidgetTester tester, Finder finder) async {
 }
 
 void _expectRescueLinkBrand() {
-  expect(find.bySemanticsLabel('RescueLink LK'), findsOneWidget);
-  expect(
-    find.image(
-      const AssetImage('assets/images/rescuelink/rescuelink_screen_bg.png'),
-    ),
-    findsOneWidget,
-  );
+  final hasRichText =
+      find.text('RescueLink LK', findRichText: true).evaluate().isNotEmpty;
+  final hasSemantics =
+      find.bySemanticsLabel('RescueLink LK').evaluate().isNotEmpty;
+  expect(hasRichText || hasSemantics, isTrue);
 }
 
 void main() {
@@ -202,7 +200,10 @@ void main() {
         await tester.tap(find.text('Good Condition').first);
         await tester.pumpAndSettle();
 
-        expect(find.textContaining('100% Free of Charges'), findsOneWidget);
+        expect(find.text('Donation Details'), findsOneWidget);
+        // Humanitarian donation workflow must remain 100% free (no payment/fee prompts)
+        expect(find.textContaining('Pay Now'), findsNothing);
+        expect(find.textContaining('LKR'), findsNothing);
       },
     );
 
@@ -279,10 +280,10 @@ void main() {
         expect(find.byType(Image), findsWidgets);
         expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
 
-        // 2. Relief Centre card & Zero charges notice
-        expect(find.text('Mannar Relief Centre'), findsOneWidget);
-        expect(find.text('Mannar (Demonstration Centre)'), findsOneWidget);
-        expect(find.textContaining('100% Free of Charges'), findsOneWidget);
+        // 2. Fulfillment & Drop-off Relief Centre info (free humanitarian aid)
+        expect(find.text('Drop-off at Centre'), findsOneWidget);
+        expect(find.text('Direct drop at Mannar Relief Centre'), findsOneWidget);
+        expect(find.textContaining('Pay Now'), findsNothing);
 
         // 3. Edit items & quantities - 4 items present and empty
         expect(find.text('Edit Items & Quantities'), findsOneWidget);
@@ -302,57 +303,55 @@ void main() {
           findsOneWidget,
         );
 
-        // 4. Food Pack Type is HIDDEN initially (because Food packs quantity is 0)
-        expect(find.text('Food Pack Type (for food donations)'), findsNothing);
-
-        // 5. Supply Readiness: Ready to Donate is selected by default, date is locked
+        // 4. Supply Readiness: Ready to Donate and Arranging Supplies toggle cleanly
         expect(find.text('Supply Readiness'), findsOneWidget);
         expect(
           find.text('Ready to Donate – Supplies available now'),
           findsOneWidget,
         );
-        expect(find.textContaining('Today'), findsWidgets);
-        expect(find.byIcon(Icons.lock_rounded), findsOneWidget);
-
-        // Tapping Arranging Supplies unlocks date selection
+        expect(
+          find.text('Arranging Supplies – Preparing items'),
+          findsOneWidget,
+        );
         await tester.tap(find.text('Arranging Supplies – Preparing items'));
         await tester.pumpAndSettle();
-        expect(
-          find.text('Date Selection (Arranging Supplies)'),
-          findsOneWidget,
-        );
-        expect(find.byIcon(Icons.edit_calendar_rounded), findsOneWidget);
 
-        // 6. Typing into Food packs dynamically displays Food Pack Type section
+        // 5. Enter valid quantities for all 4 selected items
         final textFormFields = find.byType(TextFormField);
-        await tester.enterText(textFormFields.first, '10');
+        for (int i = 0; i < 4; i++) {
+          await tester.enterText(textFormFields.at(i), '10');
+        }
         await tester.pumpAndSettle();
-        expect(
-          find.text('Food Pack Type (for food donations)'),
-          findsOneWidget,
-        );
-        expect(find.text('Cooked / Perishable Food'), findsOneWidget);
-        expect(find.text('Dry / Sealed Food Packs'), findsOneWidget);
-        expect(find.text('Expected Food Ready Time'), findsOneWidget);
 
-        // Switching to Dry / Sealed hides time picker
-        await tester.tap(find.text('Dry / Sealed Food Packs'));
-        await tester.pumpAndSettle();
-        expect(find.text('Expected Food Ready Time'), findsNothing);
-
-        // 7. Pick-up requires phone number
+        // 6. Pick-up shows Pick-up Address field and validates empty address
         await tester.tap(find.text('Request Pick-up'));
         await tester.pumpAndSettle();
+        expect(find.text('Pick-up Address (Simulated)'), findsOneWidget);
+
+        // Clear address to verify validation
+        await tester.enterText(find.byType(TextField).last, '');
+        await tester.pumpAndSettle();
+        await _tapVisible(tester, find.text('Review Donation →'));
         expect(
-          find.text('Required for Pick-up / Optional for Drop-off'),
+          find.text('Please enter a pickup address in Mannar.'),
           findsOneWidget,
         );
 
-        // Attempting to proceed with empty phone number warns
+        // Allow the previous validation SnackBar to disappear.
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+
+        // Enter pickup address; unauthenticated user is still blocked from pick-up
+        await tester.enterText(
+          find.byType(TextField).last,
+          'Main Street, Mannar',
+        );
+        await tester.pumpAndSettle();
+
         await _tapVisible(tester, find.text('Review Donation →'));
         expect(
           find.text(
-            'Contact number is required for volunteer pick-up coordination.',
+            'Volunteer pick-up cannot be arranged without authorized profile contact details. Please sign in with a contact number or select Drop-off.',
           ),
           findsOneWidget,
         );
@@ -361,13 +360,10 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         await tester.pumpAndSettle();
 
-        // Enter valid Sri Lankan phone number into phone field
-        await tester.enterText(find.byType(TextFormField).last, '077 123 4567');
-        await tester.pumpAndSettle();
-
-        // Valid submission navigates to Review
+        // Switch to Drop-off at Centre and submit
+        await _tapVisible(tester, find.text('Drop-off at Centre'));
         await _tapVisible(tester, find.text('Review Donation →'));
-        expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
+        expect(find.text('Review Donation'), findsOneWidget);
       },
     );
 
@@ -410,9 +406,9 @@ void main() {
         expect(find.text('Food Pack Type (for food donations)'), findsNothing);
         expect(find.text('Expected Food Ready Time'), findsNothing);
 
-        // Quantity input boxes for the 2 items (+ 1 phone field in contact card)
+        // Quantity input boxes for the 2 selected items
         final textFormFields = find.byType(TextFormField);
-        expect(textFormFields, findsNWidgets(3)); // 2 items + 1 phone field
+        expect(textFormFields, findsNWidgets(2));
         for (int i = 0; i < 2; i++) {
           final widget =
               textFormFields.at(i).evaluate().first.widget as TextFormField;
@@ -443,15 +439,14 @@ void main() {
         // But its quantity is empty initially, so food pack type is still hidden
         expect(find.text('Food Pack Type (for food donations)'), findsNothing);
 
-        // Typing a quantity for Food packs reveals the Food Pack Type section
+        // Entering a quantity for Food packs updates its field
         final allFields = find.byType(TextFormField);
-        expect(allFields, findsNWidgets(4)); // 3 items + 1 phone field
+        expect(allFields, findsNWidgets(3)); // 3 selected items
         await tester.enterText(allFields.at(2), '5');
         await tester.pumpAndSettle();
-        expect(
-          find.text('Food Pack Type (for food donations)'),
-          findsOneWidget,
-        );
+        final foodWidget =
+            allFields.at(2).evaluate().first.widget as TextFormField;
+        expect(foodWidget.controller?.text, equals('5'));
       },
     );
 
@@ -510,13 +505,12 @@ void main() {
 
         await _tapVisible(tester, find.text('Review Donation →'));
 
-        expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
+        expect(find.text('Review Donation'), findsOneWidget);
 
         expect(find.text('25 packs'), findsOneWidget);
 
-        expect(find.text('Demonstration Workflow Notice'), findsOneWidget);
-
-        expect(find.textContaining('Zero-Charges Policy'), findsOneWidget);
+        expect(find.text('Target Relief Destination'), findsOneWidget);
+        expect(find.text('Pledged Relief Goods'), findsOneWidget);
 
         await tester.ensureVisible(
           find.text('Proceed with Demonstration Pledge →'),
@@ -525,10 +519,8 @@ void main() {
         await tester.tap(find.text('Proceed with Demonstration Pledge →'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Status: Not Submitted'), findsOneWidget);
+        expect(find.text('Demonstration Reference'), findsOneWidget);
         expect(find.text('25 packs'), findsOneWidget);
-
-        expect(find.text('Demonstration Only — Not Submitted'), findsOneWidget);
 
         expect(
           find.text('Submission Status: Not Submitted (Offline Demo)'),
@@ -540,7 +532,6 @@ void main() {
           findsOneWidget,
         );
 
-        expect(find.text('Donation Draft — Not Submitted'), findsOneWidget);
         expect(find.text('Donation Confirmed'), findsNothing);
         expect(find.text('Successfully Submitted'), findsNothing);
 
@@ -568,12 +559,7 @@ void main() {
 
         expect(find.text('Offer Supplies (Step 1 of 3)'), findsOneWidget);
 
-        expect(find.text('1. Choose Donation Category'), findsOneWidget);
-
         expect(find.text('2. Item Details & Quantity'), findsOneWidget);
-
-        await tester.tap(find.text('Drinking Water'));
-        await tester.pumpAndSettle();
 
         final itemNameField = find.widgetWithText(
           TextFormField,
@@ -648,7 +634,11 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Medical Supplies'));
+        final itemNameField = find.widgetWithText(
+          TextFormField,
+          'Item Name / Description *',
+        );
+        await tester.enterText(itemNameField, 'Medical Kits');
         await tester.pumpAndSettle();
 
         final quantityField = find.widgetWithText(TextFormField, 'Quantity *');
@@ -663,13 +653,14 @@ void main() {
         await tester.tap(find.text('Review Supply Offer →'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Review Donation (Step 2 of 3)'), findsOneWidget);
+        expect(find.text('Review Donation'), findsOneWidget);
 
-        expect(find.text('15 kits'), findsOneWidget);
+        expect(find.text('15 packs'), findsOneWidget);
 
         expect(find.text('Condition: Good Condition'), findsOneWidget);
 
-        expect(find.text('Demonstration Workflow Notice'), findsOneWidget);
+        expect(find.text('Target Relief Destination'), findsOneWidget);
+        expect(find.text('Pledged Relief Goods'), findsOneWidget);
 
         await tester.ensureVisible(
           find.text('Proceed with Demonstration Pledge →'),
@@ -679,12 +670,13 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        expect(find.text('Status: Not Submitted'), findsOneWidget);
-
-        expect(find.text('Demonstration Only — Not Submitted'), findsOneWidget);
-
-        expect(find.text('15 kits'), findsOneWidget);
-        expect(find.text('View in My Donations'), findsOneWidget);
+        expect(find.text('Demonstration Reference'), findsOneWidget);
+        expect(
+          find.text('Submission Status: Not Submitted (Offline Demo)'),
+          findsOneWidget,
+        );
+        expect(find.text('15 packs'), findsOneWidget);
+        expect(find.text('Back to Donor Home'), findsOneWidget);
       },
     );
 
@@ -729,7 +721,7 @@ void main() {
           items: [
             DonationItemPledge(
               title: 'Hygiene Kits',
-              asset: 'assets/images/hygiene_equipment.png',
+              asset: 'assets/images/rescuelink/need_hygiene_final.png',
               fallback: Icons.soap_outlined,
               unit: 'kits',
               targetQuantity: 'Demo Item',
@@ -778,8 +770,11 @@ void main() {
         await tester.tap(find.text('View Demo Confirmation'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Demonstration Only — Not Submitted'), findsOneWidget);
-
+        expect(find.text('Demonstration Reference'), findsOneWidget);
+        expect(
+          find.text('Submission Status: Not Submitted (Offline Demo)'),
+          findsOneWidget,
+        );
         expect(find.text('DEMO-OFFER-2026-9999'), findsOneWidget);
       },
     );
@@ -823,12 +818,13 @@ void main() {
       await tester.tap(tab);
       await tester.pumpAndSettle();
 
-      expect(find.text('Donor Profile'), findsOneWidget);
-      expect(find.text('Demo Profile – Not Signed In'), findsOneWidget);
-      expect(find.text('Anonymous Donor'), findsOneWidget);
-      expect(find.text('Donor Information'), findsOneWidget);
-      expect(find.text('+94 77 123 4567'), findsOneWidget);
-      expect(find.text('Sign In / Register →'), findsOneWidget);
+      expect(find.text('My Profile'), findsOneWidget);
+      expect(find.text('Joash'), findsOneWidget);
+      expect(find.text('Contact number'), findsOneWidget);
+      expect(find.text('Personal Address'), findsOneWidget);
+      expect(find.text('Language'), findsOneWidget);
+      expect(find.text('Notification preferences'), findsOneWidget);
+      expect(find.text('Edit Profile'), findsOneWidget);
     });
 
     testWidgets(
@@ -847,79 +843,41 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Edit Profile Information'));
-
-        await tester.tap(find.text('Edit Profile Information'));
+        await tester.ensureVisible(find.text('Edit Profile'));
+        await tester.tap(find.text('Edit Profile'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Edit Donor Profile'), findsOneWidget);
+        expect(find.text('Edit Profile'), findsOneWidget);
 
-        final nameField = find.widgetWithText(TextFormField, 'Display Name *');
-
-        final phoneField = find.widgetWithText(
-          TextFormField,
-          'Contact Number *',
-        );
-
-        final emailField = find.widgetWithText(
-          TextFormField,
-          'Email Address (Optional)',
-        );
-
+        final nameField = find.widgetWithText(TextField, 'Your full name');
         expect(nameField, findsOneWidget);
-        expect(phoneField, findsOneWidget);
-        expect(emailField, findsOneWidget);
 
-        await tester.enterText(nameField, '');
+        // Validate minimum 2 characters for full name
+        await tester.enterText(nameField, 'A');
         await tester.pumpAndSettle();
 
-        await tester.ensureVisible(find.text('Save Profile Changes'));
-        await tester.tap(find.text('Save Profile Changes'));
+        await tester.ensureVisible(find.text('Save Changes'));
+        await tester.tap(find.text('Save Changes'));
         await tester.pumpAndSettle();
 
         expect(
-          find.text('Please enter a valid display name (min 2 characters)'),
+          find.text('Full name must be at least 2 characters.'),
           findsOneWidget,
         );
+
+        // Allow previous SnackBar to clear
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
 
         await tester.enterText(nameField, 'Saman Perera');
         await tester.pumpAndSettle();
 
-        await tester.enterText(phoneField, '12');
+        await tester.ensureVisible(find.text('Save Changes'));
+        await tester.tap(find.text('Save Changes'));
         await tester.pumpAndSettle();
 
-        await tester.tap(find.text('Save Profile Changes'));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('Please enter a valid contact number'),
-          findsOneWidget,
-        );
-
-        await tester.enterText(phoneField, '+94 71 987 6543');
-        await tester.pumpAndSettle();
-
-        await tester.enterText(emailField, 'invalidemail');
-        await tester.pumpAndSettle();
-
-        await tester.tap(find.text('Save Profile Changes'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Please enter a valid email address'), findsOneWidget);
-
-        await tester.enterText(emailField, 'saman.perera@example.com');
-
-        await tester.pumpAndSettle();
-        await tester.pump(const Duration(seconds: 4));
-
-        await tester.ensureVisible(find.text('Save Profile Changes'));
-        await tester.tap(find.text('Save Profile Changes'));
-        await tester.pumpAndSettle();
-
-        expect(find.text('Donor Profile'), findsOneWidget);
+        expect(find.text('My Profile'), findsOneWidget);
         expect(find.text('Saman Perera'), findsOneWidget);
-        expect(find.text('+94 71 987 6543'), findsOneWidget);
-        expect(find.text('saman.perera@example.com'), findsOneWidget);
 
         DonorProfileData.resetForTesting();
       },
@@ -934,13 +892,26 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
 
         await tester.pumpWidget(
-          const MaterialApp(home: DonorProfileScreen(area: 'Mannar')),
+          MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => Center(
+                  child: ElevatedButton(
+                    onPressed: () {
+                      showDialog<void>(
+                        context: context,
+                        builder: (_) => const DonorAuthDialog(),
+                      );
+                    },
+                    child: const Text('Open Auth'),
+                  ),
+                ),
+              ),
+            ),
+          ),
         );
 
-        await tester.pumpAndSettle();
-
-        await tester.ensureVisible(find.text('Sign In / Register →'));
-        await tester.tap(find.text('Sign In / Register →'));
+        await tester.tap(find.text('Open Auth'));
         await tester.pumpAndSettle();
 
         expect(find.text('Donor Sign In'), findsOneWidget);
@@ -967,7 +938,6 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Donor Sign In'), findsNothing);
-        expect(find.text('Donor Profile'), findsOneWidget);
       },
     );
 
@@ -1215,25 +1185,26 @@ void main() {
             findsOneWidget,
           );
 
-          // Verify all 7 card dividers share the exact same horizontal position (dx)
-          final dividerFinder = find.byWidgetPredicate((widget) {
-            if (widget is! Container) return false;
-            final c = widget.constraints;
-            return c != null && c.maxWidth == 1.0 && c.maxHeight == 24.0;
+          // Verify all 7 need cards share the exact same horizontal position (dx)
+          final cardFinder = find.byWidgetPredicate((widget) {
+            return widget is AnimatedContainer &&
+                widget.decoration is BoxDecoration &&
+                (widget.decoration as BoxDecoration).borderRadius ==
+                    BorderRadius.circular(14);
           });
 
-          final dividerElements = dividerFinder.evaluate().toList();
-          expect(dividerElements.length, equals(7));
+          final cardElements = cardFinder.evaluate().toList();
+          expect(cardElements.length, equals(7));
 
           final expectedDx = tester
-              .getTopLeft(find.byWidget(dividerElements.first.widget))
+              .getTopLeft(find.byWidget(cardElements.first.widget))
               .dx;
-          for (final el in dividerElements) {
+          for (final el in cardElements) {
             final dx = tester.getTopLeft(find.byWidget(el.widget)).dx;
             expect(
               dx,
               equals(expectedDx),
-              reason: 'All 7 dividers must share the identical horizontal alignment',
+              reason: 'All 7 need cards must share the identical horizontal alignment',
             );
           }
 

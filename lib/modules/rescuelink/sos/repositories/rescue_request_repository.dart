@@ -20,6 +20,26 @@ class RescueRequestRepository {
   /// Read-only snapshot of submitted requests (most recent first).
   List<RescueRequestModel> get requests => List.unmodifiable(_requests);
 
+  /// Generates a standardized, unique, offline-compatible Request ID (RL-YYYYMMDD-XXXX).
+  ///
+  /// Example: RL-20261130-0001
+  static String generateLocalReferenceId([DateTime? timestamp]) {
+    final now = timestamp ?? DateTime.now();
+    final y = now.year.toString().padLeft(4, '0');
+    final m = now.month.toString().padLeft(2, '0');
+    final d = now.day.toString().padLeft(2, '0');
+    int count = RescueRequestRepository.instance.requests.length + 1;
+    String candidate = 'RL-$y$m$d-${count.toString().padLeft(4, '0')}';
+    final existingIds = RescueRequestRepository.instance.requests
+        .map((r) => r.localReferenceId)
+        .toSet();
+    while (existingIds.contains(candidate)) {
+      count++;
+      candidate = 'RL-$y$m$d-${count.toString().padLeft(4, '0')}';
+    }
+    return candidate;
+  }
+
   /// Returns true if at least one request has been recorded.
   bool get hasRequests => _requests.isNotEmpty;
 
@@ -48,6 +68,37 @@ class RescueRequestRepository {
       _requests[idx] = updated;
       requestsNotifier.value = List.unmodifiable(_requests);
     }
+  }
+
+  /// Retrieves the stored verification code string (preserving leading zeros)
+  /// strictly for the specified [requestId], or null if unset/not found.
+  String? getVerificationCode(String requestId) {
+    for (final r in _requests) {
+      if (r.localReferenceId == requestId || r.serverRequestId == requestId) {
+        return r.effectiveVerificationCode;
+      }
+    }
+    return null;
+  }
+
+  /// Validates and stores the optional verification [code] (6-digit numeric string,
+  /// or legacy 4-digit numeric string, or null/empty to clear) strictly on the
+  /// matching request. Returns true if updated or unchanged validly, false if rejected.
+  bool updateVerificationCode(String requestId, String? code) {
+    if (!RescueRequestModel.isValidVerificationCode(code)) {
+      return false;
+    }
+    final idx = _requests.indexWhere((r) =>
+        r.localReferenceId == requestId || r.serverRequestId == requestId);
+    if (idx == -1) return false;
+
+    final current = _requests[idx];
+    final next = (code == null || code.isEmpty)
+        ? current.copyWith(clearVerificationCode: true)
+        : current.copyWith(verificationCode: code);
+    _requests[idx] = next;
+    requestsNotifier.value = List.unmodifiable(_requests);
+    return true;
   }
 
   /// Clears all requests (e.g. for testing or session reset).

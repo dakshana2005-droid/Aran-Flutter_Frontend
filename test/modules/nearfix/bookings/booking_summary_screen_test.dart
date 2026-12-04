@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:aran/app/theme/app_theme.dart';
 import 'package:aran/modules/nearfix/bookings/models/booking_model.dart';
+import 'package:aran/modules/nearfix/bookings/models/customer_booking_lifecycle.dart';
+import 'package:aran/modules/nearfix/bookings/models/customer_chat.dart';
 import 'package:aran/modules/nearfix/bookings/repositories/booking_repository.dart';
 import 'package:aran/modules/nearfix/bookings/screens/booking_summary_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
@@ -33,6 +35,7 @@ void main() {
       createdAt: DateTime.now(),
       estimatedTotal: 4800,
       isSimulated: true,
+      customerId: CustomerChatSession.id,
     );
   });
 
@@ -147,6 +150,47 @@ void main() {
   }
 
   group('NearFix Customer Screen 8 — Booking Summary Tests', () {
+    testWidgets('Managed summary aligns action rows on narrow and wide viewports',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final booking = testBooking.copyWith(
+        id: 'REQ-LONG-BOOKING-REFERENCE-FOR-RESPONSIVE-SUMMARY',
+        status: BookingStatus.inProgress,
+        requestStatus: BookingRequestStatus.accepted,
+        customerId: CustomerChatSession.id,
+        customerLifecycle: const CustomerBookingLifecycle(),
+        isWorkFinished: false,
+      );
+      final actions = find.byKey(const ValueKey('booking_summary_bottom_actions'));
+      final track = find.byKey(const ValueKey('track_booking_button'));
+      final chat = find.byKey(const ValueKey('chat_with_provider_button'));
+      final call = find.byKey(const ValueKey('call_provider_button'));
+      final cancel = find.byKey(const ValueKey('cancel_booking_button'));
+
+      for (final width in [320.0, 1280.0]) {
+        tester.view.physicalSize = Size(width, 1300);
+        await tester.pumpWidget(buildTestBookingSummaryApp(initialBooking: booking));
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<Text>(find.text('Booking Information')).maxLines, isNull);
+        expect(find.descendant(
+          of: actions,
+          matching: find.byKey(const ValueKey('service_details_button')),
+        ), findsNothing);
+        expect(tester.getSize(track).width, tester.getSize(cancel).width);
+        expect(tester.getSize(track).height, inInclusiveRange(52, 56));
+        expect(tester.getSize(cancel).height, inInclusiveRange(52, 56));
+        expect(tester.getSize(chat), tester.getSize(call));
+        expect(tester.getTopLeft(chat).dy, tester.getTopLeft(call).dy);
+        expect(tester.getTopLeft(chat).dx, lessThan(tester.getTopLeft(call).dx));
+        expect(tester.getBottomLeft(track).dy, lessThan(tester.getTopLeft(chat).dy));
+        expect(tester.getBottomLeft(chat).dy, lessThan(tester.getTopLeft(cancel).dy));
+        expect(tester.takeException(), isNull);
+      }
+    });
+
     testWidgets('Renders all visual elements of Screen 8 matching target design',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
@@ -203,7 +247,7 @@ void main() {
       // Total Amount (Approved)
       expect(find.byKey(const ValueKey('booking_total_approved_section')),
           findsOneWidget);
-      expect(find.text('Total Amount'), findsOneWidget);
+      expect(find.text('Quoted Amount'), findsOneWidget);
       expect(find.text('Approved'), findsOneWidget);
       expect(find.byKey(const ValueKey('booking_total_approved_text')),
           findsOneWidget);
@@ -236,18 +280,26 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
-      await tester.pumpWidget(buildTestBookingSummaryApp());
+      final finished = testBooking.copyWith(
+        status: BookingStatus.inProgress,
+        requestStatus: BookingRequestStatus.accepted,
+        isWorkFinished: true,
+      );
+      BookingRepository.updateBooking(finished);
+      await tester.pumpWidget(buildTestBookingSummaryApp(initialBooking: finished));
       await tester.pumpAndSettle();
 
-      // Initial state: Not Selected when no payment method was chosen
+      // Unpaid active summaries omit the payment section.
       expect(find.byKey(const ValueKey('booking_summary_payment_method')),
-          findsOneWidget);
-      expect(find.text('Not Selected'), findsOneWidget);
+          findsNothing);
+      expect(find.text('Not Selected'), findsNothing);
       expect(find.text('Choose Payment Method'),
           findsOneWidget);
 
       // Tap Choose Payment Method button
-      await tester.tap(find.byKey(const ValueKey('choose_payment_method_button')));
+      final choosePayment = find.byKey(const ValueKey('choose_payment_method_button'));
+      await tester.ensureVisible(choosePayment);
+      await tester.tap(choosePayment);
       await tester.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('payment_method_sheet')), findsOneWidget);
@@ -278,11 +330,13 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('online_payment_back_button')));
       await tester.pumpAndSettle();
 
-      // Back on Screen 8: button and card row now reflect Online Payment
+      // The saved method stays out of the unpaid summary.
       expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.textContaining('Choose Payment Method (Online Payment)'),
+      expect(find.text('Choose Payment Method'),
           findsOneWidget);
-      expect(find.text('Online Payment'), findsWidgets);
+      expect(find.text('Online Payment'), findsNothing);
+      expect(BookingRepository.getBookingById(finished.id)!.selectedPaymentMethod,
+          'Online Payment');
 
       // Reopen sheet: test Cash Payment (must skip Screen 11)
       await tester.tap(find.byKey(const ValueKey('choose_payment_method_button')));
@@ -306,12 +360,12 @@ void main() {
       expect(find.byKey(const ValueKey('bill_reference_banner')), findsOneWidget);
       expect(find.text('Pay in cash after service completion'), findsOneWidget);
       expect(find.text('Payment Method: Cash Payment'), findsOneWidget);
-      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Unpaid'), findsWidgets);
       expect(find.byKey(const ValueKey('download_bill_button')), findsOneWidget);
       expect(find.byKey(const ValueKey('proceed_to_completion_button')), findsOneWidget);
 
       // Screen 12 is NOT yet open
-      expect(find.text('Service Completion'), findsNothing);
+      expect(find.byType(ServiceCompletionScreen), findsNothing);
 
       // Tap Proceed to Service Completion -> Opens Screen 12
       await tester.tap(find.byKey(const ValueKey('proceed_to_completion_button')));
@@ -321,7 +375,7 @@ void main() {
       expect(find.text('Service Completion'), findsOneWidget);
       expect(find.byKey(const ValueKey('completion_booking_card')), findsOneWidget);
       expect(find.text('Cash Payment'), findsWidgets);
-      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Unpaid'), findsWidgets);
 
       // Tap Back on Screen 12 -> Returns to Bill Screen
       await tester.tap(find.byKey(const ValueKey('service_completion_back_button')));
@@ -333,9 +387,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Booking Summary'), findsOneWidget);
-      expect(find.textContaining('Choose Payment Method (Cash Payment)'),
+      expect(find.text('Choose Payment Method'),
           findsOneWidget);
-      expect(find.text('Cash Payment'), findsWidgets);
+      expect(find.text('Cash Payment'), findsNothing);
+      expect(BookingRepository.getBookingById(finished.id)!.selectedPaymentMethod,
+          'Cash Payment');
 
       // Reopen sheet: test dismissing without applying preserves selection
       await tester.tap(find.byKey(const ValueKey('choose_payment_method_button')));
@@ -352,13 +408,15 @@ void main() {
 
       // Selection must remain Cash Payment
       expect(find.byKey(const ValueKey('payment_method_sheet')), findsNothing);
-      expect(find.textContaining('Choose Payment Method (Cash Payment)'),
+      expect(find.text('Choose Payment Method'),
           findsOneWidget);
-      expect(find.text('Cash Payment'), findsWidgets);
+      expect(find.text('Cash Payment'), findsNothing);
+      expect(BookingRepository.getBookingById(finished.id)!.selectedPaymentMethod,
+          'Cash Payment');
     });
 
     testWidgets(
-        'Chat with Provider button opens customer chat screen, sends messages and quick replies, and Back returns to Screen 8',
+        'Chat with Provider adds an unsent local message and Back returns to Screen 8',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(412 * 2.5, 950 * 2.5);
       tester.view.devicePixelRatio = 2.5;
@@ -367,6 +425,7 @@ void main() {
         tester.view.resetDevicePixelRatio();
       });
 
+      BookingRepository.addBooking(testBooking.copyWith(customerId: CustomerChatSession.id));
       await tester.pumpWidget(buildTestBookingSummaryApp());
       await tester.pumpAndSettle();
 
@@ -378,40 +437,23 @@ void main() {
       // Chat screen is open
       expect(find.byKey(const ValueKey('chat_back_button')), findsOneWidget);
       expect(find.text('Ravi AC Service'), findsOneWidget);
-      expect(find.text('Online • Verified Pro'), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat_call_button')), findsOneWidget);
-
-      // ETA and context banner
-      expect(find.byKey(const ValueKey('chat_eta_banner')), findsOneWidget);
-      expect(find.text('AC Repair'), findsWidgets);
-      expect(find.text('PROVIDER EN ROUTE'), findsOneWidget);
-      expect(find.text('Estimated arrival in 12 mins'), findsOneWidget);
-      expect(find.text('#NF-88241'), findsOneWidget);
-
-      // Date divider & Initial messages
-      expect(find.text('Today'), findsOneWidget);
-      expect(find.textContaining('gathering the necessary equipment'),
-          findsOneWidget);
-
-      // Quick reply chip tap
-      expect(find.byKey(const ValueKey('quick_reply_Ring the second bell')),
-          findsOneWidget);
-      await tester.tap(
-          find.byKey(const ValueKey('quick_reply_Ring the second bell')));
-      await tester.pumpAndSettle();
-      expect(find.text('Ring the second bell'), findsWidgets);
+      expect(find.byKey(const ValueKey('chat_booking_card')), findsOneWidget);
+      expect(find.text('Booking ID: NF-88241'), findsOneWidget);
+      expect(find.byKey(const ValueKey('chat_call_button')), findsNothing);
+      expect(find.text('No messages yet.'), findsOneWidget);
+      final send = find.byKey(const ValueKey('chat_send_button'));
+      expect(tester.widget<IconButton>(send).onPressed, isNull);
 
       // Text input send
       await tester.enterText(
           find.byKey(const ValueKey('chat_input_field')), 'Main gate is open');
+      await tester.pump();
       await tester.tap(find.byKey(const ValueKey('chat_send_button')));
       await tester.pumpAndSettle();
       expect(find.text('Main gate is open'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byKey(const ValueKey('chat_input_field'))).controller?.text, isEmpty);
 
-      // Call button tap
-      await tester.tap(find.byKey(const ValueKey('chat_call_button')));
-      await tester.pump();
-      expect(find.textContaining('Calling Ravi AC Service'), findsOneWidget);
+      expect(find.textContaining('Not Sent'), findsOneWidget);
 
       // Back navigation returns to Screen 8
       await tester.tap(find.byKey(const ValueKey('chat_back_button')));

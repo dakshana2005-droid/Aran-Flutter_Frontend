@@ -22,13 +22,13 @@ class _ServiceCardCornerWavePainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final outerPath = Path()
-      ..moveTo(0, size.height * 0.45)
+      ..moveTo(0, size.height * 0.32)
       ..cubicTo(
-        size.width * 0.18,
-        size.height * 0.45,
-        size.width * 0.35,
-        size.height * 0.75,
-        size.width * 0.45,
+        size.width * 0.24,
+        size.height * 0.34,
+        size.width * 0.48,
+        size.height * 0.68,
+        size.width * 0.68,
         size.height,
       )
       ..lineTo(0, size.height)
@@ -42,13 +42,13 @@ class _ServiceCardCornerWavePainter extends CustomPainter {
       ..style = PaintingStyle.fill;
 
     final innerPath = Path()
-      ..moveTo(0, size.height * 0.65)
+      ..moveTo(0, size.height * 0.56)
       ..cubicTo(
-        size.width * 0.12,
-        size.height * 0.65,
-        size.width * 0.22,
-        size.height * 0.85,
-        size.width * 0.30,
+        size.width * 0.16,
+        size.height * 0.58,
+        size.width * 0.32,
+        size.height * 0.80,
+        size.width * 0.46,
         size.height,
       )
       ..lineTo(0, size.height)
@@ -65,8 +65,9 @@ class _ServiceCardCornerWavePainter extends CustomPainter {
 
 /// Reusable modular service card for the ARAN Home hub.
 ///
-/// Used for both RescueLink LK and NearFix cards, providing clean logo presentation,
-/// informative service description, responsive action button, and subtle corner waves.
+/// Used for both RescueLink LK and NearFix cards, featuring a horizontal
+/// logo + copy row, subtle vertical separator, bottom-left decorative waves,
+/// and a right-aligned wide gradient pill action button.
 class AranServiceCard extends StatelessWidget {
   final String heading;
   final String description;
@@ -76,6 +77,10 @@ class AranServiceCard extends StatelessWidget {
   final Color borderColor;
   final double borderWidth;
   final Gradient buttonGradient;
+  final Gradient? backgroundGradient;
+  final Color? shadowColor;
+  final Color logoBackgroundColor;
+  final Color dividerColor;
   final Color buttonTextColor;
   final List<Color> waveColors;
   final Key? buttonKey;
@@ -89,57 +94,50 @@ class AranServiceCard extends StatelessWidget {
     required this.buttonLabel,
     required this.onButtonPressed,
     required this.borderColor,
-    this.borderWidth = 3.0,
+    this.borderWidth = 2.5,
     required this.buttonGradient,
+    this.backgroundGradient,
+    this.shadowColor,
+    this.logoBackgroundColor = const Color(0xFFF5F8FC),
+    this.dividerColor = const Color(0xFFE3ECF5),
     this.buttonTextColor = Colors.white,
     required this.waveColors,
     this.buttonKey,
-    this.contentPadding = const EdgeInsets.symmetric(
-      horizontal: 12.0,
-      vertical: 10.0,
-    ),
+    this.contentPadding = const EdgeInsets.fromLTRB(14.0, 12.0, 14.0, 12.0),
   });
 
   @override
   Widget build(BuildContext context) {
+    final effectiveRadius = 24.0;
+
     return Container(
       width: double.infinity,
-      constraints: const BoxConstraints(
-        minHeight: 165,
-      ),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        gradient: backgroundGradient,
+        borderRadius: BorderRadius.circular(effectiveRadius),
         border: Border.all(
           color: borderColor,
           width: borderWidth,
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x0C173B60),
-            blurRadius: 10,
-            offset: Offset(0, 3),
+            color: shadowColor ?? const Color(0x14173B60),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: borderColor,
-          width: borderWidth,
-        ),
-      ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(15),
+        borderRadius: BorderRadius.circular(effectiveRadius - borderWidth),
         child: Stack(
-          alignment: Alignment.center,
           children: [
             // Decorative corner waves in bottom-left
             Positioned(
               left: 0,
               bottom: 0,
-              width: 120,
-              height: 90,
+              width: 175,
+              height: 115,
               child: IgnorePointer(
                 child: CustomPaint(
                   painter: _ServiceCardCornerWavePainter(
@@ -152,135 +150,166 @@ class AranServiceCard extends StatelessWidget {
             // Card content
             Padding(
               padding: contentPadding,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  // Left: Rounded Logo Container
-                  Container(
-                    width: 64,
-                    height: 64,
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFFEEF2F6),
-                        width: 1,
-                      ),
-                    ),
-                    child: Center(
-                      child: Image.asset(
-                        logoAsset,
-                        fit: BoxFit.contain,
-                        excludeFromSemantics: true,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Icon(
-                            Icons.business_center_rounded,
-                            size: 36,
-                            color: AppColors.actionBlue.withValues(alpha: 0.5),
-                          );
-                        },
-                      ),
-                    ),
-                  ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final innerWidth = constraints.maxWidth;
+                  final isNarrow = innerWidth < 290;
+                  final logoSize = (innerWidth * 0.255).clamp(72.0, 96.0);
+                  final separatorMargin = isNarrow ? 8.0 : 12.0;
+                  final buttonWidth = (innerWidth * 0.72).clamp(
+                    170.0,
+                    innerWidth,
+                  );
 
-                  // Middle: Subtle vertical separator
-                  Container(
-                    width: 1,
-                    height: 74,
-                    margin: const EdgeInsets.symmetric(horizontal: 6),
-                    color: const Color(0xFFE8EEF5),
-                  ),
-
-                  // Right: Heading, Description, and Action Button
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          heading,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.darkNavy,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          description,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: AppColors.secondaryText,
-                            height: 1.35,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-
-                        // Action button with gradient pill
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Main horizontal content row: Logo | Divider | Heading + Description
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: logoSize,
+                            height: logoSize,
+                            padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
-                              gradient: buttonGradient,
-                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              color: logoBackgroundColor,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.9),
+                                width: 1.2,
+                              ),
                               boxShadow: const [
                                 BoxShadow(
-                                  color: Color(0x1F173B60),
-                                  blurRadius: 6,
-                                  offset: Offset(0, 2),
+                                  color: Color(0x14173B60),
+                                  blurRadius: 10,
+                                  offset: Offset(0, 3),
                                 ),
                               ],
                             ),
-                            child: ElevatedButton(
-                              key: buttonKey,
-                              onPressed: onButtonPressed,
-                              style: ElevatedButton.styleFrom(
-                                elevation: 0,
-                                backgroundColor: Colors.transparent,
-                                shadowColor: Colors.transparent,
-                                foregroundColor: buttonTextColor,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 8,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.pill),
-                                ),
-                                minimumSize: const Size(0, 44),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      buttonLabel,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: buttonTextColor,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                      ),
+                            child: Center(
+                              child: Image.asset(
+                                logoAsset,
+                                fit: BoxFit.contain,
+                                excludeFromSemantics: true,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return Icon(
+                                    Icons.business_center_rounded,
+                                    size: 40,
+                                    color: AppColors.actionBlue.withValues(
+                                      alpha: 0.5,
                                     ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Icon(
-                                    Icons.arrow_forward_rounded,
-                                    color: buttonTextColor,
-                                    size: 14,
-                                  ),
-                                ],
+                                  );
+                                },
                               ),
                             ),
                           ),
+                          Container(
+                            width: 1.2,
+                            height: logoSize * 0.85,
+                            margin: EdgeInsets.symmetric(
+                              horizontal: separatorMargin,
+                            ),
+                            color: dividerColor,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  heading,
+                                  style: TextStyle(
+                                    fontSize: isNarrow ? 19.0 : 22.0,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.darkNavy,
+                                    letterSpacing: -0.3,
+                                    height: 1.15,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  description,
+                                  style: TextStyle(
+                                    fontSize: isNarrow ? 12.0 : 13.0,
+                                    color: AppColors.secondaryText,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Wide right-aligned gradient pill action button
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: Container(
+                          width: buttonWidth,
+                          decoration: BoxDecoration(
+                            gradient: buttonGradient,
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            boxShadow: [
+                              BoxShadow(
+                                color: shadowColor ?? const Color(0x26173B60),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: ElevatedButton(
+                            key: buttonKey,
+                            onPressed: onButtonPressed,
+                            style: ElevatedButton.styleFrom(
+                              elevation: 0,
+                              backgroundColor: Colors.transparent,
+                              shadowColor: Colors.transparent,
+                              foregroundColor: buttonTextColor,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppRadius.pill,
+                                ),
+                              ),
+                              minimumSize: const Size(0, 46),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    buttonLabel,
+                                    textAlign: TextAlign.center,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: buttonTextColor,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: isNarrow ? 14.0 : 15.0,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  Icons.arrow_forward_rounded,
+                                  color: buttonTextColor,
+                                  size: 18,
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ],

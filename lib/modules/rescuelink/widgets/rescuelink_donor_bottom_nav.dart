@@ -5,8 +5,68 @@ import '../donations/donation_needs_screen.dart';
 enum RescueLinkDonorTab {
   home,
   donations,
-  activity,
   profile,
+}
+
+/// Shared theme for the RescueLink LK donor module that disables unwanted
+/// blue splash/highlight/hover/pressed overlays while preserving accessible
+/// keyboard focus indicators.
+ThemeData donorModuleThemeData(BuildContext context) {
+  final base = Theme.of(context);
+  const focusOverlay = Color(0x1F007C80);
+  final transparentExceptFocus = WidgetStateProperty.resolveWith<Color?>(
+    (states) => states.contains(WidgetState.focused)
+        ? focusOverlay
+        : Colors.transparent,
+  );
+  return base.copyWith(
+    splashFactory: NoSplash.splashFactory,
+    splashColor: Colors.transparent,
+    highlightColor: Colors.transparent,
+    hoverColor: Colors.transparent,
+    focusColor: focusOverlay,
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(overlayColor: transparentExceptFocus),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: ButtonStyle(overlayColor: transparentExceptFocus),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: ButtonStyle(overlayColor: transparentExceptFocus),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(overlayColor: transparentExceptFocus),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(overlayColor: transparentExceptFocus),
+    ),
+  );
+}
+
+class DonorModuleTheme extends StatelessWidget {
+  const DonorModuleTheme({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Theme(
+      data: donorModuleThemeData(context),
+      child: child,
+    );
+  }
+}
+
+/// Zero-duration route for RescueLink LK donor screens so forward and back
+/// navigation happen immediately without a transition overlay or color flash.
+PageRoute<T> instantDonorRoute<T>(WidgetBuilder builder) {
+  return PageRouteBuilder<T>(
+    pageBuilder: (context, animation, secondaryAnimation) => DonorModuleTheme(
+      child: builder(context),
+    ),
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+  );
 }
 
 /// Shared, reusable floating pill-shaped bottom navigation bar for all RescueLink LK Donor screens.
@@ -17,7 +77,6 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
     this.area,
     this.onHomeTap,
     this.onDonationsTap,
-    this.onActivityTap,
     this.onProfileTap,
   });
 
@@ -25,13 +84,11 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
   final String? area;
   final VoidCallback? onHomeTap;
   final VoidCallback? onDonationsTap;
-  final VoidCallback? onActivityTap;
   final VoidCallback? onProfileTap;
 
   static const Color _teal = Color(0xFF007C80);
-  static const Color _navy = Color(0xFF081344);
-  static const Color _activeMintBg = Color(0xFFCCFBF1);
-  static const Color _aquaBorder = Color(0xFFD6F5F6);
+  static const Color _unselectedGrey = Color(0xFF64748B);
+  static const Color _topBorder = Color(0xFFE6F2F4);
 
   void _handleTabTap(BuildContext context, RescueLinkDonorTab tab) {
     switch (tab) {
@@ -48,27 +105,10 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
           onDonationsTap!();
         } else if (activeTab != RescueLinkDonorTab.donations) {
           Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => MyDonationsScreen(
+            instantDonorRoute(
+              (context) => MyDonationsScreen(
                 area: area ?? 'Mannar',
               ),
-            ),
-          );
-        }
-        break;
-
-      case RescueLinkDonorTab.activity:
-        if (onActivityTap != null) {
-          onActivityTap!();
-        } else {
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Donation Activity tracker will be available in connected mode.',
-              ),
-              duration: Duration(seconds: 2),
-              behavior: SnackBarBehavior.floating,
             ),
           );
         }
@@ -79,8 +119,8 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
           onProfileTap!();
         } else if (activeTab != RescueLinkDonorTab.profile) {
           Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (context) => DonorProfileScreen(
+            instantDonorRoute(
+              (context) => DonorProfileScreen(
                 area: area ?? 'Mannar',
               ),
             ),
@@ -92,61 +132,50 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: Container(
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(32),
-              border: Border.all(color: _aquaBorder, width: 1.5),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x18081344),
-                  blurRadius: 16,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                _buildNavItem(
-                  context,
-                  tab: RescueLinkDonorTab.home,
-                  label: 'Home',
-                  icon: Icons.home_rounded,
-                  active: activeTab == RescueLinkDonorTab.home,
-                ),
-                _buildNavItem(
-                  context,
-                  tab: RescueLinkDonorTab.donations,
-                  label: 'Donations',
-                  icon: Icons.favorite_rounded,
-                  inactiveIcon: Icons.favorite_border_rounded,
-                  active: activeTab == RescueLinkDonorTab.donations,
-                ),
-                _buildNavItem(
-                  context,
-                  tab: RescueLinkDonorTab.activity,
-                  label: 'Activity',
-                  icon: Icons.show_chart_rounded,
-                  active: activeTab == RescueLinkDonorTab.activity,
-                ),
-                _buildNavItem(
-                  context,
-                  tab: RescueLinkDonorTab.profile,
-                  label: 'Profile',
-                  icon: Icons.person_rounded,
-                  inactiveIcon: Icons.person_outline_rounded,
-                  active: activeTab == RescueLinkDonorTab.profile,
-                ),
-              ],
-            ),
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        border: Border(top: BorderSide(color: _topBorder, width: 1)),
+        boxShadow: [
+          BoxShadow(
+            color: Color(0x14081344),
+            blurRadius: 14,
+            offset: Offset(0, -3),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            children: [
+              _buildNavItem(
+                context,
+                tab: RescueLinkDonorTab.home,
+                label: 'Home',
+                icon: Icons.home_rounded,
+                active: activeTab == RescueLinkDonorTab.home,
+              ),
+              _buildNavItem(
+                context,
+                tab: RescueLinkDonorTab.donations,
+                label: 'Donations',
+                icon: Icons.fact_check_outlined,
+                inactiveIcon: Icons.fact_check_outlined,
+                active: activeTab == RescueLinkDonorTab.donations,
+              ),
+              _buildNavItem(
+                context,
+                tab: RescueLinkDonorTab.profile,
+                label: 'Profile',
+                icon: Icons.person_rounded,
+                inactiveIcon: Icons.person_outline_rounded,
+                active: activeTab == RescueLinkDonorTab.profile,
+              ),
+            ],
           ),
         ),
       ),
@@ -162,6 +191,7 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
     required bool active,
   }) {
     final effectiveIcon = active ? icon : (inactiveIcon ?? icon);
+    final itemColor = active ? _teal : _unselectedGrey;
 
     return Expanded(
       child: Semantics(
@@ -173,35 +203,44 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
           child: InkWell(
             key: ValueKey('rescuelink-donor-nav-${tab.name}'),
             onTap: () => _handleTabTap(context, tab),
-            borderRadius: BorderRadius.circular(20),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 4),
-              decoration: active
-                  ? BoxDecoration(
-                      color: _activeMintBg,
-                      borderRadius: BorderRadius.circular(20),
-                    )
-                  : null,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+              child: Stack(
+                alignment: Alignment.center,
                 children: [
-                  Icon(
-                    effectiveIcon,
-                    size: 23,
-                    color: active ? _teal : _navy,
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: active ? _teal : _navy,
-                      fontSize: 12.5,
-                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                      letterSpacing: -0.2,
-                    ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        effectiveIcon,
+                        size: 23,
+                        color: itemColor,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: itemColor,
+                          fontSize: 12,
+                          fontWeight:
+                              active ? FontWeight.w700 : FontWeight.w600,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        width: 22,
+                        height: 2.5,
+                        decoration: BoxDecoration(
+                          color: active ? _teal : Colors.transparent,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

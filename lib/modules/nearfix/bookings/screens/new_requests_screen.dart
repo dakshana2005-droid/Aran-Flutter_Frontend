@@ -200,10 +200,11 @@ class NewRequestsScreen extends StatefulWidget {
       badge: 'Urgent',
       badgeBg: Color(0xFFFDEEE6),
       badgeColor: Color(0xFFE85A1C),
-      location: 'Colombo, Sri Lanka  -  2.3 km away',
+      location: 'Duplication Road, Kollupitiya, Colombo 03 — 2.3 km away',
       time: 'Today; 10:00 AM',
       description: 'Kitchen tap leaking. Need quick repair.',
-      fullAddress: 'No. 12, Duplication Road, Kollupitiya, Colombo 03, Sri Lanka',
+      fullAddress:
+          'No. 12, Duplication Road, Kollupitiya, Colombo 03, Sri Lanka',
       landmark: 'Behind Kollupitiya Market',
       latitude: 6.9034,
       longitude: 79.8541,
@@ -222,13 +223,13 @@ class NewRequestsScreen extends StatefulWidget {
       badge: 'Normal',
       badgeBg: Color(0xFFFFF6E5),
       badgeColor: Color(0xFFD9780A),
-      location: 'Kandy, Sri Lanka  -  4.1 km away',
+      location: 'Havelock Road, Colombo 05 — 4.1 km away',
       time: 'Today; 1:00 PM',
       description: 'Need new ceiling light installed in bedroom.',
-      fullAddress: 'No. 35, Temple Road, Kandy, Sri Lanka',
-      landmark: 'Near Kandy Lake round',
-      latitude: 7.2936,
-      longitude: 80.6413,
+      fullAddress: 'No. 35, Havelock Road, Colombo 05, Sri Lanka',
+      landmark: 'Near Havelock City Mall',
+      latitude: 6.8795,
+      longitude: 79.8660,
       customerName: 'Suresh Jayawardena',
       customerPhone: '+94 71 345 6789',
       distanceKm: 4.1,
@@ -244,13 +245,13 @@ class NewRequestsScreen extends StatefulWidget {
       badge: 'Flexible',
       badgeBg: Color(0xFFF0F7EB),
       badgeColor: Color(0xFF5E8B3E),
-      location: 'Jaffna, Sri Lanka  -  6.8 km away',
+      location: 'Galle Road, Wellawatte — 6.8 km away',
       time: 'Tomorrow; 11:00 AM',
       description: 'Annual AC service for 1.5 ton split AC.',
-      fullAddress: 'No. 74, Kandy Road, Jaffna, Sri Lanka',
-      landmark: 'Opposite Jaffna Central College',
-      latitude: 9.6685,
-      longitude: 80.0174,
+      fullAddress: 'No. 74, Galle Road, Wellawatte, Colombo 06, Sri Lanka',
+      landmark: 'Near Wellawatte Canal Bridge',
+      latitude: 6.8743,
+      longitude: 79.8601,
       customerName: 'R. Sivakumar',
       customerPhone: '+94 77 567 8901',
       distanceKm: 6.8,
@@ -266,13 +267,13 @@ class NewRequestsScreen extends StatefulWidget {
       badge: 'Urgent',
       badgeBg: Color(0xFFFDEEE6),
       badgeColor: Color(0xFFE85A1C),
-      location: 'Galle, Sri Lanka  -  3.5 km away',
+      location: 'Baseline Road, Borella — 3.5 km away',
       time: 'Today; 3:30 PM',
       description: 'Washing machine drum not spinning during rinse cycle.',
-      fullAddress: 'No. 92, Main Street, Galle Fort, Sri Lanka',
-      landmark: 'Next to Galle Post Office',
-      latitude: 6.0328,
-      longitude: 80.2168,
+      fullAddress: 'No. 92, Baseline Road, Borella, Colombo 08, Sri Lanka',
+      landmark: 'Near Borella Junction',
+      latitude: 6.9147,
+      longitude: 79.8778,
       customerName: 'Manjula Wickramasinghe',
       customerPhone: '+94 76 678 9012',
       distanceKm: 3.5,
@@ -288,13 +289,15 @@ class NewRequestsScreen extends StatefulWidget {
       badge: 'Normal',
       badgeBg: Color(0xFFFFF6E5),
       badgeColor: Color(0xFFD9780A),
-      location: 'Battaramulla, Sri Lanka  -  1.8 km away',
+      location: 'Station Road, Bambalapitiya — 1.8 km away',
       time: 'Tomorrow; 9:00 AM',
-      description: 'Main entrance door lock jammed. Key not turning smoothly.',
-      fullAddress: 'No. 15/4, Pannipitiya Road, Battaramulla, Sri Lanka',
-      landmark: 'Near Sethsiripaya Complex',
-      latitude: 6.8998,
-      longitude: 79.9224,
+      description:
+          'Main entrance door lock jammed. Key not turning smoothly.',
+      fullAddress:
+          'No. 15/4, Station Road, Bambalapitiya, Colombo 04, Sri Lanka',
+      landmark: 'Near Majestic City',
+      latitude: 6.8923,
+      longitude: 79.8562,
       customerName: 'Pradeep Kumara',
       customerPhone: '+94 78 789 0123',
       distanceKm: 1.8,
@@ -390,6 +393,12 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
     try {
       if (NewRequestsScreen.simulateFailure) {
         throw Exception('Simulated cancellation failure');
+      }
+
+      final booking = BookingRepository.getBookingById(request.effectiveId);
+      if (booking != null &&
+          !BookingRepository.simulateProviderDecline(booking.id, reason: reason)) {
+        throw StateError(booking.outcomeDescription);
       }
 
       // Record decline and cancellation details in demo state
