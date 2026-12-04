@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'app/theme/app_theme.dart';
@@ -103,6 +104,9 @@ class _RescueLinkVolunteerPreviewAppState
   final GlobalKey<NavigatorState> _navKey = GlobalKey<NavigatorState>();
   final ValueNotifier<VolunteerApplicationRecord?> _submittedRecordNotifier =
       ValueNotifier<VolunteerApplicationRecord?>(null);
+  final ValueNotifier<VolunteerPickupLocationSample?>
+      _simulatedPickupLocationNotifier =
+      ValueNotifier<VolunteerPickupLocationSample?>(null);
   late final _PreviewSimulatedOtpController _previewOtpController;
   VolunteerApplicationRecord? _submittedRecord;
 
@@ -118,6 +122,7 @@ class _RescueLinkVolunteerPreviewAppState
   @override
   void dispose() {
     _submittedRecordNotifier.dispose();
+    _simulatedPickupLocationNotifier.dispose();
     super.dispose();
   }
 
@@ -357,23 +362,27 @@ class _RescueLinkVolunteerPreviewAppState
             nearbyTasks: [
               VolunteerTaskItem(
                 id: 'preview_task_1',
-                title: 'DEV PREVIEW · Drinking water pack delivery',
+                title: 'DEV PREVIEW · Food packs',
                 generalArea: areaLabel,
-                category: VolunteerTaskCategory.reliefDelivery,
+                category: VolunteerTaskCategory.donationPickup,
                 distanceLabel: '2.4 km',
                 timeAgoLabel: '5 min ago',
-                referenceCode: 'Task PREVIEW-4082',
-                quantityAndWeightLabel: '20 packs · about 10 kg',
+                referenceCode: 'Task DN-4082',
+                quantityAndWeightLabel: '20 food packs · about 10 kg',
                 priority: VolunteerTaskPriority.urgent,
                 deliveryMethod: VolunteerDeliveryMethod.localDelivery,
                 requiredSkills: const ['First Aid'],
                 requiredVehicleLabel: 'van or three-wheeler',
                 completionWindow: const Duration(hours: 2),
+                pickupWindowLabel: 'Today, 10 AM – 12 PM',
+                protectedDonorName: 'DEV PREVIEW · R. Thivakaran',
                 protectedPickupAddress:
                     'DEV PREVIEW · Collection Point A, $areaLabel',
-                protectedDropoffAddress:
-                    'DEV PREVIEW · Relief Shelter B, $areaLabel',
-                protectedContactPhone: 'DEV PREVIEW · +94 77 000 0000',
+                protectedDropoffAddress: '$areaLabel area',
+                protectedContactPhone: 'DEV PREVIEW · 077 456 7890',
+                pickupLatitude: 9.6615,
+                pickupLongitude: 80.0255,
+                isSimulatedPreviewData: true,
               ),
               VolunteerTaskItem(
                 id: 'preview_task_2',
@@ -388,16 +397,75 @@ class _RescueLinkVolunteerPreviewAppState
                 deliveryMethod: VolunteerDeliveryMethod.hubTransfer,
                 requiredSkills: const [],
                 completionWindow: const Duration(hours: 3),
+                pickupWindowLabel: 'Today, 2 PM – 4 PM',
+                protectedDonorName: 'DEV PREVIEW · M. Silva',
                 protectedPickupAddress:
                     'DEV PREVIEW · Donor House, ${approvedRecord.district}',
                 protectedDropoffAddress:
                     'DEV PREVIEW · District Hub, ${approvedRecord.district}',
                 protectedContactPhone: 'DEV PREVIEW · +94 77 000 0001',
+                pickupLatitude: 9.6650,
+                pickupLongitude: 80.0300,
+                isSimulatedPreviewData: true,
               ),
             ],
             unreadNotificationCount: 1,
           ),
           nowProvider: widget.nowProvider,
+          simulatedPickupLocationListenable: _simulatedPickupLocationNotifier,
+          onDetectPickupLocation: () async =>
+              _simulatedPickupLocationNotifier.value ??
+              VolunteerPickupLocationSample(
+                latitude: 9.6710,
+                longitude: 80.0350,
+                accuracyMeters: 15,
+                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                isSimulated: true,
+              ),
+          onNavigateToPickup: (task) async {
+            final navContext = _navKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'DEV PREVIEW · Simulated map navigation for ${task.referenceCode ?? task.id}',
+                  ),
+                ),
+              );
+            }
+            return true;
+          },
+          onMarkArrived: (task) async {
+            await Future<void>.delayed(const Duration(milliseconds: 180));
+            return task.copyWith(
+              pickupStage: VolunteerPickupStage.arrived,
+              arrivedAt: widget.nowProvider?.call() ?? DateTime.now(),
+            );
+          },
+          onCallDonor: (phone) async {
+            final navContext = _navKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                SnackBar(
+                  content: Text('DEV PREVIEW · Simulated dialer for $phone'),
+                ),
+              );
+            }
+            return true;
+          },
+          onIssueQrToken: (volunteer, task) async {
+            await Future<void>.delayed(const Duration(milliseconds: 120));
+            final now = widget.nowProvider?.call() ?? DateTime.now();
+            return VolunteerPickupQrToken(
+              qrPayload:
+                  'RESCUELINK:PREVIEW:VOL:${volunteer.volunteerId}:TASK:${task.id}:${now.millisecondsSinceEpoch}',
+              taskId: task.id,
+              volunteerId: volunteer.volunteerId ?? 'RL-SIM-0482',
+              issuedAt: now,
+              expiresAt: now.add(const Duration(seconds: 45)),
+              isSimulated: true,
+            );
+          },
           onAvailabilityChangeRequested: (_) async {
             await Future<void>.delayed(const Duration(milliseconds: 120));
             return true;
@@ -590,7 +658,30 @@ class _RescueLinkVolunteerPreviewAppState
                                       currentRecord,
                                     )
                                 : null,
+                            simulatedPickupLocationListenable:
+                                _simulatedPickupLocationNotifier,
+                            onToggleSimulateWithinPickupRange: currentRecord
+                                    .canAccessVolunteerDashboard
+                                ? () {
+                                    final isSimulating =
+                                        _simulatedPickupLocationNotifier.value !=
+                                            null;
+                                    _simulatedPickupLocationNotifier.value =
+                                        isSimulating
+                                            ? null
+                                            : VolunteerPickupLocationSample(
+                                                latitude: 9.6615,
+                                                longitude: 80.0255,
+                                                accuracyMeters: 10,
+                                                recordedAt: widget.nowProvider
+                                                        ?.call() ??
+                                                    DateTime.now(),
+                                                isSimulated: true,
+                                              );
+                                  }
+                                : null,
                             onResetPreview: () {
+                              _simulatedPickupLocationNotifier.value = null;
                               _setSubmittedRecord(null);
                               _navKey.currentState
                                   ?.popUntil((route) => route.isFirst);
@@ -616,6 +707,9 @@ class _PreviewDevStatusSidebar extends StatelessWidget {
   final VoidCallback onViewApplicationStatus;
   final VoidCallback? onSimulateCorrectionRequest;
   final VoidCallback? onSimulateAdminApproval;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedPickupLocationListenable;
+  final VoidCallback? onToggleSimulateWithinPickupRange;
   final VoidCallback onResetPreview;
 
   const _PreviewDevStatusSidebar({
@@ -623,6 +717,8 @@ class _PreviewDevStatusSidebar extends StatelessWidget {
     required this.onViewApplicationStatus,
     this.onSimulateCorrectionRequest,
     this.onSimulateAdminApproval,
+    this.simulatedPickupLocationListenable,
+    this.onToggleSimulateWithinPickupRange,
     required this.onResetPreview,
   });
 
@@ -734,6 +830,34 @@ class _PreviewDevStatusSidebar extends StatelessWidget {
                     'DEV ONLY: Simulate Admin Approval → VOL-07',
                     textAlign: TextAlign.center,
                   ),
+                ),
+              ],
+              if (onToggleSimulateWithinPickupRange != null &&
+                  simulatedPickupLocationListenable != null) ...[
+                const SizedBox(height: 8),
+                ValueListenableBuilder<VolunteerPickupLocationSample?>(
+                  valueListenable: simulatedPickupLocationListenable!,
+                  builder: (_, sample, _) {
+                    final active = sample != null;
+                    return ElevatedButton(
+                      key: const Key(
+                        'volunteer_preview_simulate_arrival_button',
+                      ),
+                      onPressed: onToggleSimulateWithinPickupRange,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: active
+                            ? const Color(0xFF0A4D48)
+                            : const Color(0xFF007671),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: Text(
+                        active
+                            ? 'DEV ONLY: Clear Simulated <100m GPS'
+                            : 'DEV ONLY: Simulate Within 100m Arrival',
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                  },
                 ),
               ],
               const SizedBox(height: 8),

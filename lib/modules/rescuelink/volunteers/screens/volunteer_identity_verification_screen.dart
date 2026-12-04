@@ -99,14 +99,15 @@ class _VolunteerIdentityVerificationScreenState
 
     _docNumberFocusNode.addListener(() {
       if (!_docNumberFocusNode.hasFocus) {
-        if (_idType == VolunteerIdType.nic) {
-          final normalized = normalizeSriLankanNic(_docNumberController.text);
-          if (normalized != _docNumberController.text) {
-            _docNumberController.value = TextEditingValue(
-              text: normalized,
-              selection: TextSelection.collapsed(offset: normalized.length),
-            );
-          }
+        final normalized = normalizeVolunteerDocumentNumber(
+          _idType,
+          _docNumberController.text,
+        );
+        if (normalized != _docNumberController.text) {
+          _docNumberController.value = TextEditingValue(
+            text: normalized,
+            selection: TextSelection.collapsed(offset: normalized.length),
+          );
         }
         setState(() {
           _docNumberTouched = true;
@@ -124,9 +125,8 @@ class _VolunteerIdentityVerificationScreenState
   }
 
   VolunteerIdentityVerificationData _buildSnapshot() {
-    final docText = _idType == VolunteerIdType.nic
-        ? normalizeSriLankanNic(_docNumberController.text)
-        : _docNumberController.text.trim();
+    final docText =
+        normalizeVolunteerDocumentNumber(_idType, _docNumberController.text);
     return VolunteerIdentityVerificationData(
       idType: _idType,
       documentNumber: docText,
@@ -324,6 +324,12 @@ class _VolunteerIdentityVerificationScreenState
   }
 
   Future<void> _handleSubmit() async {
+    if (!_isDocumentNumberValid) {
+      setState(() {
+        _docNumberTouched = true;
+      });
+      return;
+    }
     if (!_canSubmit) return;
 
     final submitCallback = widget.onSubmitApplication;
@@ -731,6 +737,7 @@ class _VolunteerIdentityVerificationScreenState
                   if (selected == null || selected == _idType) return;
                   setState(() {
                     _idType = selected;
+                    _docNumberTouched = false;
                   });
                   _notifyDraftChanged();
                 },
@@ -750,6 +757,12 @@ class _VolunteerIdentityVerificationScreenState
       enabled: !_isSubmitting,
       textInputAction: TextInputAction.done,
       keyboardType: TextInputType.text,
+      textCapitalization: _idType == VolunteerIdType.nic
+          ? TextCapitalization.none
+          : TextCapitalization.characters,
+      inputFormatters: _idType == VolunteerIdType.nic
+          ? const []
+          : const [_UppercaseAsciiTextFormatter()],
       style: l10n.applyStyle(
         const TextStyle(
           fontSize: 14.5,
@@ -1388,5 +1401,27 @@ class _DashedRoundedRectPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DashedRoundedRectPainter oldDelegate) {
     return oldDelegate.color != color || oldDelegate.radius != radius;
+  }
+}
+
+/// Converts typed or pasted lowercase English letters to uppercase without
+/// removing spaces or special characters, so invalid inputs remain rejected by
+/// validation rather than being silently altered into valid ones.
+class _UppercaseAsciiTextFormatter extends TextInputFormatter {
+  const _UppercaseAsciiTextFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final upperText = newValue.text.replaceAllMapped(
+      RegExp('[a-z]'),
+      (match) => match[0]!.toUpperCase(),
+    );
+    if (upperText == newValue.text) {
+      return newValue;
+    }
+    return newValue.copyWith(text: upperText);
   }
 }

@@ -1053,17 +1053,89 @@ void main() {
       expect(isValidSriLankanNic('912345678Z'), isFalse);
 
       expect(
+        isValidVolunteerDocumentNumber(VolunteerIdType.passport, 'P1234567'),
+        isTrue,
+      );
+      expect(
         isValidVolunteerDocumentNumber(VolunteerIdType.passport, 'N998877'),
+        isFalse,
+      );
+      expect(
+        isValidVolunteerDocumentNumber(VolunteerIdType.drivingLicence, 'B1234567'),
         isTrue,
       );
       expect(
         isValidVolunteerDocumentNumber(VolunteerIdType.drivingLicence, 'B12345'),
-        isTrue,
+        isFalse,
       );
       expect(
         isValidVolunteerDocumentNumber(VolunteerIdType.passport, '   '),
         isFalse,
       );
+      expect(
+        isValidVolunteerDocumentNumber(VolunteerIdType.drivingLicence, '   '),
+        isFalse,
+      );
+    });
+
+    test('Passport validator enforces P+7 digits, OL+digits, D+digits without stripping invalid characters', () {
+      expect(isValidVolunteerPassport('P1234567'), isTrue);
+      expect(isValidVolunteerPassport('p1234567'), isTrue);
+      expect(normalizeVolunteerPassport('p1234567'), 'P1234567');
+      expect(isValidVolunteerPassport('  P0012345  '), isTrue);
+
+      expect(isValidVolunteerPassport('OL1234567'), isTrue);
+      expect(isValidVolunteerPassport('ol1234567'), isTrue);
+      expect(normalizeVolunteerPassport('ol1234567'), 'OL1234567');
+
+      expect(isValidVolunteerPassport('D1234567'), isTrue);
+      expect(isValidVolunteerPassport('d1234567'), isTrue);
+      expect(normalizeVolunteerPassport('d1234567'), 'D1234567');
+
+      // Rejects unsupported prefixes, wrong lengths, internal spaces, special chars, empty
+      expect(isValidVolunteerPassport('N1234567'), isFalse);
+      expect(isValidVolunteerPassport('A1234567'), isFalse);
+      expect(isValidVolunteerPassport('P123456'), isFalse);
+      expect(isValidVolunteerPassport('P12345678'), isFalse);
+      expect(isValidVolunteerPassport('PL1234567'), isFalse);
+      expect(isValidVolunteerPassport('OL'), isFalse);
+      expect(isValidVolunteerPassport('OL12A45'), isFalse);
+      expect(isValidVolunteerPassport('D'), isFalse);
+      expect(isValidVolunteerPassport('DL1234567'), isFalse);
+      expect(isValidVolunteerPassport('P 1234567'), isFalse);
+      expect(isValidVolunteerPassport('OL 1234567'), isFalse);
+      expect(isValidVolunteerPassport('P1234-567'), isFalse);
+      expect(isValidVolunteerPassport('P1234/56'), isFalse);
+      expect(isValidVolunteerPassport(''), isFalse);
+      expect(isValidVolunteerPassport('   '), isFalse);
+
+      // Does not silently strip invalid spaces/hyphens
+      expect(normalizeVolunteerPassport('p 1234-567'), 'P 1234-567');
+    });
+
+    test('Driving Licence validator enforces 7 digits or 1 letter + 7 digits without stripping invalid characters', () {
+      expect(isValidVolunteerDrivingLicence('1234567'), isTrue);
+      expect(isValidVolunteerDrivingLicence('0012345'), isTrue);
+      expect(isValidVolunteerDrivingLicence('B1234567'), isTrue);
+      expect(isValidVolunteerDrivingLicence('b1234567'), isTrue);
+      expect(normalizeVolunteerDrivingLicence('b1234567'), 'B1234567');
+      expect(isValidVolunteerDrivingLicence('  x0123456  '), isTrue);
+
+      // Rejects invalid lengths, multiple letters, internal spaces, special chars, empty
+      expect(isValidVolunteerDrivingLicence('123456'), isFalse);
+      expect(isValidVolunteerDrivingLicence('12345678'), isFalse);
+      expect(isValidVolunteerDrivingLicence('B123456'), isFalse);
+      expect(isValidVolunteerDrivingLicence('B12345678'), isFalse);
+      expect(isValidVolunteerDrivingLicence('BB1234567'), isFalse);
+      expect(isValidVolunteerDrivingLicence('1234567B'), isFalse);
+      expect(isValidVolunteerDrivingLicence('B 1234567'), isFalse);
+      expect(isValidVolunteerDrivingLicence('B-1234567'), isFalse);
+      expect(isValidVolunteerDrivingLicence('B123456A'), isFalse);
+      expect(isValidVolunteerDrivingLicence(''), isFalse);
+      expect(isValidVolunteerDrivingLicence('   '), isFalse);
+
+      // Does not silently strip invalid spaces/hyphens
+      expect(normalizeVolunteerDrivingLicence('b 1234-567'), 'B 1234-567');
     });
 
     test('Document & photo image validator checks format, non-empty, and 5 MB max limit', () {
@@ -1454,6 +1526,291 @@ void main() {
         expect(find.text('NIC · ••••••567V'), findsOneWidget);
         expect(find.text('In review'), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Passport and Driving Licence validation auto-uppercases, rejects invalid inputs without stripping, clears stale errors on ID type switch, blocks submit, and localizes in EN/TA/SI',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393 * 2, 852 * 2);
+        tester.view.devicePixelRatio = 2.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final validFront = VolunteerPickedImage(
+          bytes: samplePngBytes,
+          fileName: 'doc_front.png',
+          mimeType: 'image/png',
+        );
+        final validBack = VolunteerPickedImage(
+          bytes: samplePngBytes,
+          fileName: 'doc_back.png',
+          mimeType: 'image/png',
+        );
+        final validFace = VolunteerPickedImage(
+          bytes: samplePngBytes,
+          fileName: 'face.png',
+          mimeType: 'image/png',
+        );
+
+        final submittedIdentities = <VolunteerIdentityVerificationData>[];
+        Future<VolunteerApplicationRecord?> submitRecorder(
+          VolunteerPersonalDetailsData personal,
+          VolunteerSkillsAvailabilityData skills,
+          VolunteerIdentityVerificationData identity,
+        ) async {
+          submittedIdentities.add(identity);
+          return VolunteerApplicationRecord(
+            applicationId: 'APP-2026-99',
+            applicantName: personal.account.fullName,
+            maskedPhoneNumber: maskVolunteerPhone(personal.account.phoneNumber),
+            district: personal.district,
+            dsDivision: personal.dsDivision,
+            selectedSkills: skills.selectedSkills.toList(),
+            availability: skills.availability,
+            travelDistance: skills.travelDistance,
+            idType: identity.idType,
+            maskedDocumentNumber: maskVolunteerDocumentNumber(
+              identity.documentNumber,
+            ),
+            submittedAt: DateTime(2026, 12, 4, 10, 30),
+            isSimulatedPreview: true,
+          );
+        }
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerIdentityVerificationScreen(
+              personalDetails: samplePersonal,
+              skillsDetails: sampleSkills,
+              initialData: VolunteerIdentityVerificationData(
+                idType: VolunteerIdType.nic,
+                frontDocument: validFront,
+                backDocument: validBack,
+                facePhoto: validFace,
+                isConfirmed: true,
+              ),
+              onSubmitApplication: submitRecorder,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final dropdown = find.byKey(const Key('volunteer_id_type_dropdown'));
+        final docField = find.byKey(const Key('volunteer_document_number_field'));
+        final submitBtn = find.byKey(const Key('volunteer_submit_button'));
+
+        // Switch to Passport -> verify label & placeholder
+        await tester.tap(dropdown);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Passport').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Passport number *'), findsOneWidget);
+        expect(find.text('e.g. P1234567'), findsOneWidget);
+
+        // Empty Passport blocks submit & appears in Still needed
+        expect(find.textContaining('passport number'), findsOneWidget);
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+        expect(submittedIdentities, isEmpty);
+
+        // Unsupported prefix / internal space / special char -> inline error & NOT stripped
+        for (final badPassport in ['N1234567', 'p 1234567', 'p1234-567', '   ']) {
+          await tester.enterText(docField, badPassport);
+          await tester.pumpAndSettle();
+          expect(
+            find.text('Please enter a valid passport number.'),
+            findsOneWidget,
+          );
+          await tester.tap(submitBtn);
+          await tester.pumpAndSettle();
+          expect(submittedIdentities, isEmpty);
+        }
+
+        // Switching to Driving Licence clears outdated Passport error immediately
+        await tester.tap(dropdown);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Driving Licence').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Driving licence number *'), findsOneWidget);
+        expect(find.text('e.g. B1234567 or 1234567'), findsOneWidget);
+        expect(
+          find.text('Please enter a valid passport number.'),
+          findsNothing,
+        );
+        expect(
+          find.text('Please enter a valid driving licence number.'),
+          findsNothing,
+        );
+
+        // Invalid Driving Licence formats -> inline error & blocked submit
+        for (final badLicence in ['B123456', '123456', 'bb1234567', 'b 1234567']) {
+          await tester.enterText(docField, badLicence);
+          await tester.pumpAndSettle();
+          expect(
+            find.text('Please enter a valid driving licence number.'),
+            findsOneWidget,
+          );
+          await tester.tap(submitBtn);
+          await tester.pumpAndSettle();
+          expect(submittedIdentities, isEmpty);
+        }
+
+        // Valid old 7-digit Driving Licence format clears inline error
+        await tester.enterText(docField, '1234567');
+        await tester.pumpAndSettle();
+        expect(
+          find.text('Please enter a valid driving licence number.'),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('volunteer_still_needed_text')),
+          findsNothing,
+        );
+
+        // Lowercase Driving Licence auto-uppercases and allows submission when valid
+        await tester.enterText(docField, 'b1234567');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(docField).controller!.text,
+          'B1234567',
+        );
+        expect(
+          find.text('Please enter a valid driving licence number.'),
+          findsNothing,
+        );
+
+        // Switch back to Passport, test lowercase 'ol1234567'/'d1234567' and submit 'p1234567'
+        await tester.tap(dropdown);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Passport').last);
+        await tester.pumpAndSettle();
+
+        await tester.enterText(docField, 'ol1234567');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(docField).controller!.text,
+          'OL1234567',
+        );
+        expect(
+          find.text('Please enter a valid passport number.'),
+          findsNothing,
+        );
+
+        await tester.enterText(docField, 'd1234567');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(docField).controller!.text,
+          'D1234567',
+        );
+        expect(
+          find.text('Please enter a valid passport number.'),
+          findsNothing,
+        );
+
+        await tester.enterText(docField, 'p1234567');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(docField).controller!.text,
+          'P1234567',
+        );
+        expect(
+          find.byKey(const Key('volunteer_still_needed_text')),
+          findsNothing,
+        );
+
+        await tester.tap(submitBtn);
+        await tester.pumpAndSettle();
+        expect(submittedIdentities, hasLength(1));
+        expect(submittedIdentities.single.idType, VolunteerIdType.passport);
+        expect(submittedIdentities.single.documentNumber, 'P1234567');
+        expect(find.byType(VolunteerApplicationSubmittedScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        // Tamil & Sinhala UI localization for Passport and Driving Licence
+        for (final lang in [VolunteerLanguage.ta, VolunteerLanguage.si]) {
+          final l10n = VolunteerRegistrationL10n(lang);
+          final localizedPersonal = VolunteerPersonalDetailsData(
+            account: samplePersonal.account,
+            languageCode: lang.code,
+            district: samplePersonal.district,
+            dsDivision: samplePersonal.dsDivision,
+            currentAddress: samplePersonal.currentAddress,
+            emergencyContacts: samplePersonal.emergencyContacts,
+          );
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey(lang),
+              home: VolunteerIdentityVerificationScreen(
+                personalDetails: localizedPersonal,
+                skillsDetails: sampleSkills,
+                initialLanguage: lang,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          await tester.tap(dropdown);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(l10n.idTypeDisplayName(VolunteerIdType.passport)).last,
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.text('${l10n.documentNumberLabel(VolunteerIdType.passport)} *'),
+            findsOneWidget,
+          );
+          expect(
+            find.text(l10n.documentNumberHint(VolunteerIdType.passport)),
+            findsOneWidget,
+          );
+          expect(
+            find.text(l10n.documentNumberHelper(VolunteerIdType.passport)),
+            findsOneWidget,
+          );
+          await tester.enterText(docField, 'bad#1');
+          await tester.pumpAndSettle();
+          expect(
+            find.text(l10n.documentNumberError(VolunteerIdType.passport)),
+            findsOneWidget,
+          );
+
+          await tester.tap(dropdown);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find
+                .text(l10n.idTypeDisplayName(VolunteerIdType.drivingLicence))
+                .last,
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.text(
+              '${l10n.documentNumberLabel(VolunteerIdType.drivingLicence)} *',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.text(l10n.documentNumberHint(VolunteerIdType.drivingLicence)),
+            findsOneWidget,
+          );
+          expect(
+            find.text(
+              l10n.documentNumberHelper(VolunteerIdType.drivingLicence),
+            ),
+            findsOneWidget,
+          );
+          await tester.enterText(docField, 'BAD-1');
+          await tester.pumpAndSettle();
+          expect(
+            find.text(
+              l10n.documentNumberError(VolunteerIdType.drivingLicence),
+            ),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });
