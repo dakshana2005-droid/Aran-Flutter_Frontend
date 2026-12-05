@@ -1,17 +1,16 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 
 /// Filter options for Screen 4 (Top Professionals Near You).
-enum ProviderFilterType {
-  all,
-  within5km,
-  topRated,
-  availableNow,
-}
+enum ProviderFilterType { all, within5km, topRated, availableNow }
 
 /// Data model representing a professional provider in Screen 4.
 class ProfessionalProvider {
@@ -55,11 +54,15 @@ class TopProfessionalsScreen extends StatefulWidget {
     required this.selectedCategory,
     required this.confirmedLocation,
     this.isPicker = false,
+    this.latitude,
+    this.longitude,
   });
 
   final String selectedCategory;
   final String confirmedLocation;
   final bool isPicker;
+  final double? latitude;
+  final double? longitude;
 
   @override
   State<TopProfessionalsScreen> createState() => _TopProfessionalsScreenState();
@@ -67,6 +70,67 @@ class TopProfessionalsScreen extends StatefulWidget {
 
 class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
   ProviderFilterType _activeFilter = ProviderFilterType.all;
+  List<ProfessionalProvider>? _liveProviders;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveProviders();
+  }
+
+  Future<void> _loadLiveProviders() async {
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) {
+      if (kReleaseMode) return;
+      return;
+    }
+    try {
+      final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
+      final rows = await discovery.searchServices(
+        query: widget.selectedCategory,
+        categoryId: null,
+      );
+      if (!mounted) return;
+      final providers = <ProfessionalProvider>[];
+      for (final row in rows) {
+        final id = row['providerId']?.toString();
+        final name = row['displayName']?.toString();
+        if (id == null || name == null) continue;
+        final categories = row['categories'];
+        final services = categories is List
+            ? categories
+                  .whereType<Map>()
+                  .map((item) => item['name']?.toString() ?? '')
+                  .where((item) => item.isNotEmpty)
+                  .toList()
+            : const <String>[];
+        providers.add(
+          ProfessionalProvider(
+            id: id,
+            name: name,
+            category: widget.selectedCategory,
+            avatarAsset: 'assets/images/nearfix/provider_avatar.png',
+            rating: 0,
+            reviewCount: 0,
+            distanceKm:
+                ((row['approximateDistanceMeters'] as num?)?.toDouble() ?? 0) /
+                1000,
+            isAvailable: row['isAvailable'] == true,
+            services: services,
+          ),
+        );
+      }
+      setState(() => _liveProviders = providers);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _liveProviders = const []);
+    }
+  }
 
   /// Returns category-appropriate demo provider data.
   List<ProfessionalProvider> _getBaseProvidersForCategory(String category) {
@@ -222,7 +286,11 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
   }
 
   List<ProfessionalProvider> _getFilteredProviders() {
-    final base = _getBaseProvidersForCategory(widget.selectedCategory);
+    final base =
+        _liveProviders ??
+        (kReleaseMode
+            ? const <ProfessionalProvider>[]
+            : _getBaseProvidersForCategory(widget.selectedCategory));
 
     switch (_activeFilter) {
       case ProviderFilterType.all:
@@ -250,6 +318,8 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
           'providerId': provider.id,
           'location': widget.confirmedLocation,
           'category': widget.selectedCategory,
+          'latitude': widget.latitude,
+          'longitude': widget.longitude,
         },
       );
     } else {
@@ -281,7 +351,9 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
     final shortLocation = _getShortLocation();
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF1F5F9), // Slate frame for desktop preview
+      backgroundColor: const Color(
+        0xFFF1F5F9,
+      ), // Slate frame for desktop preview
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
@@ -407,11 +479,12 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                NearFixLocalizations.customerOf(context).customerProviderResults(
-                  count,
-                  widget.selectedCategory,
-                  shortLocation,
-                ),
+                NearFixLocalizations.customerOf(context)
+                    .customerProviderResults(
+                      count,
+                      widget.selectedCategory,
+                      shortLocation,
+                    ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Color(0xFF64748B),
@@ -645,9 +718,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
         return Stack(
           children: [
             // Vector Map Drawing
-            Positioned.fill(
-              child: CustomPaint(painter: _ColomboMapPainter()),
-            ),
+            Positioned.fill(child: CustomPaint(painter: _ColomboMapPainter())),
 
             // Readable Neighborhood and Street Labels
             Positioned(
@@ -705,9 +776,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
       case MapCityType.kandy:
         return Stack(
           children: [
-            Positioned.fill(
-              child: CustomPaint(painter: _KandyMapPainter()),
-            ),
+            Positioned.fill(child: CustomPaint(painter: _KandyMapPainter())),
 
             Positioned(
               left: width * 0.06,
@@ -759,9 +828,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
       case MapCityType.jaffna:
         return Stack(
           children: [
-            Positioned.fill(
-              child: CustomPaint(painter: _JaffnaMapPainter()),
-            ),
+            Positioned.fill(child: CustomPaint(painter: _JaffnaMapPainter())),
 
             Positioned(
               left: width * 0.32,
@@ -913,9 +980,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
           fontWeight: FontWeight.w600,
           fontStyle: FontStyle.italic,
           letterSpacing: -0.1,
-          shadows: [
-            Shadow(color: Colors.white, blurRadius: 3),
-          ],
+          shadows: [Shadow(color: Colors.white, blurRadius: 3)],
         ),
       ),
     );
@@ -930,9 +995,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
           fontSize: 8.5,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.1,
-          shadows: [
-            Shadow(color: Colors.white, blurRadius: 3),
-          ],
+          shadows: [Shadow(color: Colors.white, blurRadius: 3)],
         ),
       ),
     );
@@ -1127,11 +1190,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
       padding: const EdgeInsets.symmetric(vertical: 36),
       child: Column(
         children: const [
-          Icon(
-            Icons.search_off_rounded,
-            size: 48,
-            color: Color(0xFF94A3B8),
-          ),
+          Icon(Icons.search_off_rounded, size: 48, color: Color(0xFF94A3B8)),
           SizedBox(height: 12),
           NearFixCustomerText(
             'No professionals match this filter',
@@ -1145,10 +1204,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
           NearFixCustomerText(
             'Try selecting "All" to view all available providers in your area.',
             textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Color(0xFF64748B),
-              fontSize: 12.5,
-            ),
+            style: TextStyle(color: Color(0xFF64748B), fontSize: 12.5),
           ),
         ],
       ),
@@ -1157,12 +1213,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
 }
 
 /// Supported city map types for Screen 4 preview
-enum MapCityType {
-  colombo,
-  kandy,
-  jaffna,
-  fallback,
-}
+enum MapCityType { colombo, kandy, jaffna, fallback }
 
 /// Detailed light-coloured street map painter for Colombo area (Kollupitiya / Galle Rd)
 class _ColomboMapPainter extends CustomPainter {
@@ -1765,11 +1816,7 @@ class _MiniOrangePin extends StatelessWidget {
             ],
           ),
           child: const Center(
-            child: Icon(
-              Icons.handyman_rounded,
-              color: Colors.white,
-              size: 11,
-            ),
+            child: Icon(Icons.handyman_rounded, color: Colors.white, size: 11),
           ),
         ),
         // Subtle triangular pin pointer tip

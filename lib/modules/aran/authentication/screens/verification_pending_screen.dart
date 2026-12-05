@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
@@ -84,6 +85,38 @@ class _VerificationPendingScreenState extends State<VerificationPendingScreen> {
   void initState() {
     super.initState();
     _status = widget.initialStatus;
+    if (widget.isGenuineVerification) _loadStatus();
+  }
+
+  Future<void> _loadStatus() async {
+    try {
+      final repository = ProviderScope.containerOf(context, listen: false)
+          .read(roleApplicationApiRepositoryProvider);
+      final status = await repository.getProviderStatus();
+      if (!mounted) return;
+      if (status.applicationId == null ||
+          (status.applicationStatus == 'Approved' && !status.providerAccessEnabled) ||
+          (status.applicationStatus == 'Rejected' &&
+              status.identityVerificationStatus != 'Rejected')) {
+        context.go(AppRoutes.aranHome);
+        return;
+      }
+      setState(() {
+        if (status.identityVerificationStatus == 'Rejected' ||
+            status.identityVerificationStatus == 'CorrectionRequired') {
+          _status = ProviderVerificationStatus.rejected;
+        } else if (status.providerAccessEnabled) {
+          _status = ProviderVerificationStatus.approved;
+        } else {
+          _status = ProviderVerificationStatus.pending;
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Login could not be completed. Please try again.'),
+      ));
+    }
   }
 
   void _handleBack() {

@@ -17,6 +17,7 @@ class NearFixProviderApiRepository {
       '/nearfix/provider/commission/history';
   static const String activeJobPath = '/providers/me/active-job';
   static const String availabilityPath = '/providers/me/availability';
+  static const String schedulePath = '/providers/me/schedule';
   static const String coveragePath = '/providers/me/service-coverage';
   static const String myServicesPath = '/providers/me/services';
   static const String jobsPath = '/nearfix/jobs';
@@ -132,11 +133,14 @@ class NearFixProviderApiRepository {
 
   Future<void> recordArrival(
     String jobId, {
+    required double latitude,
+    required double longitude,
     CancelToken? cancelToken,
   }) async {
     await _apiClient.post<void>(
       '$jobsPath/$jobId/arrival',
       requiresAuth: true,
+      data: {'latitude': latitude, 'longitude': longitude},
       cancelToken: cancelToken,
     );
   }
@@ -184,6 +188,24 @@ class NearFixProviderApiRepository {
       decoder: _decodeMap,
     );
     return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>?> getMySchedule() async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      schedulePath, requiresAuth: true,
+      decoder: (json) => Map<String, dynamic>.from(json as Map),
+    );
+    return response.data;
+  }
+
+  Future<Map<String, dynamic>> setMySchedule(Map<String, dynamic> schedule) async {
+    final response = await _apiClient.put<Map<String, dynamic>>(
+      schedulePath, data: schedule, requiresAuth: true,
+      decoder: (json) => Map<String, dynamic>.from(json as Map),
+    );
+    final result = response.data;
+    if (result == null) throw StateError('Schedule response is missing.');
+    return result;
   }
 
   Future<Map<String, dynamic>> setMyAvailability(

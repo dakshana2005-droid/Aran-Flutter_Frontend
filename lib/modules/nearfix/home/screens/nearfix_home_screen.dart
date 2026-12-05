@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/repositories/customer_chat_repository.dart';
 import '../../providers/models/provider_model.dart';
 import '../../providers/repositories/provider_repository.dart';
@@ -56,6 +57,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   final List<String> _recentSearches = [];
   CustomerDemoProfile? _demoCustomerProfile;
   String _searchQuery = '';
+  List<NearFixProvider> _liveSearchProviders = const [];
 
   bool get _isSearchActive =>
       _searchFocusNode.hasFocus || _searchQuery.trim().isNotEmpty;
@@ -83,7 +85,59 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   void _onSearchChanged(String value) {
-    setState(() => _searchQuery = value.trim());
+    final trimmed = value.trim();
+    setState(() => _searchQuery = trimmed);
+    if (!BookingRepository.isDemoMode && trimmed.isNotEmpty) {
+      _searchLiveProviders(trimmed);
+    }
+  }
+
+  Future<void> _searchLiveProviders(String query) async {
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) return;
+    try {
+      final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
+      final rows = await discovery.searchServices(query: query);
+      if (!mounted) return;
+      final providers = rows
+          .map((row) {
+            final id = row['providerId']?.toString() ?? '';
+            final name = row['displayName']?.toString() ?? '';
+            if (id.isEmpty || name.isEmpty) return null;
+            return NearFixProvider(
+              id: id,
+              name: name,
+              category: query,
+              avatarAsset: 'assets/images/nearfix/provider_avatar.png',
+              rating: 0,
+              reviewCount: 0,
+              distanceKm:
+                  ((row['approximateDistanceMeters'] as num?)?.toDouble() ?? 0) /
+                  1000,
+              isAvailable: row['isAvailable'] == true,
+              isVerified: true,
+              completedJobs: '0',
+              experienceYears: '',
+              positiveReviewsPercent: '100%',
+              about: '',
+              services: const [],
+              serviceArea: '',
+              serviceAreas: const [],
+              phone: '',
+              sampleReviews: const [],
+            );
+          })
+          .whereType<NearFixProvider>()
+          .toList();
+      setState(() => _liveSearchProviders = providers);
+    } catch (_) {
+      if (mounted) setState(() => _liveSearchProviders = const []);
+    }
   }
 
   void _clearSearch() {
@@ -130,6 +184,9 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   List<NearFixProvider> _matchingProviders(String query) {
+    if (!BookingRepository.isDemoMode) {
+      return _liveSearchProviders;
+    }
     return ProviderRepository.allProviders.where((provider) {
       if (!_providerMatchesLocation(provider)) return false;
       return _matchesSearch([
@@ -422,7 +479,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   Future<void> _confirmPreviewLogout() async {
-    final isLocalPreview = kDebugMode;
+    final isLocalPreview = widget.isDebugPreview;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -431,7 +488,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
         content: NearFixCustomerText(
           isLocalPreview
               ? 'This will leave the local frontend preview. No account session will be changed.'
-              : 'Authentication is not connected. Continuing will not change any account session.',
+              : 'You will be logged out of your account.',
         ),
         actions: [
           TextButton(
@@ -445,7 +502,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFFDC2626),
             ),
-            child: NearFixCustomerText(isLocalPreview ? 'Exit Preview' : 'Continue'),
+            child: NearFixCustomerText(isLocalPreview ? 'Exit Preview' : 'Log out'),
           ),
         ],
       ),
@@ -471,9 +528,22 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       }
       if (mounted) context.go('/');
     } else {
-      _showDrawerComingSoon(
-        'Logout is unavailable until authentication is connected',
-      );
+      try {
+        final session = ProviderScope.containerOf(context, listen: false)
+            .read(authSessionServiceProvider);
+        if (session.state.isGuest) {
+          session.exitGuestMode();
+        } else {
+          await session.logout();
+        }
+        if (mounted) context.go(AppRoutes.login);
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Logout could not be completed. Please try again.'),
+          ));
+        }
+      }
     }
   }
 

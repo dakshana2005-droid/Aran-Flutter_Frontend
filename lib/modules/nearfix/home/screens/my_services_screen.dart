@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../providers/models/transport_fee_model.dart';
 import '../../providers/repositories/transport_fee_repository.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
@@ -157,6 +160,8 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
   // Transport Fees tab state
   late TransportFeeType _selectedFeeType;
   double _adminRatePerKm = 60.0;
+  final Map<String, String> _liveServiceIdsByName = {};
+  final Set<String> _registeredLiveServiceIds = {};
 
   @override
   void initState() {
@@ -176,6 +181,50 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     _adminRatePerKm = transportSettings.chargePerKm > 0
         ? transportSettings.chargePerKm
         : 60.0;
+    _loadLiveServices();
+  }
+
+  Future<void> _loadLiveServices() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) return;
+    try {
+      final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
+      final providerApi = container.read(nearFixProviderApiRepositoryProvider);
+      final catalog = await discovery.getServices();
+      final coverage = await providerApi.getMyServiceCoverage();
+      final providerId = coverage['providerId']?.toString();
+      final registered = (providerId != null && providerId.isNotEmpty)
+          ? await discovery.getProviderServices(providerId)
+          : const <Map<String, dynamic>>[];
+      if (!mounted) return;
+      _liveServiceIdsByName.clear();
+      for (final item in catalog) {
+        final id = item['serviceId']?.toString() ?? item['id']?.toString();
+        final name = item['name']?.toString().trim();
+        if (id != null && name != null && name.isNotEmpty) {
+          _liveServiceIdsByName[name.toLowerCase()] = id;
+        }
+      }
+      _registeredLiveServiceIds.clear();
+      final activeNames = <String>{};
+      for (final item in registered) {
+        final id = item['serviceId']?.toString() ?? item['id']?.toString();
+        final name = item['name']?.toString().trim();
+        if (id != null && id.isNotEmpty) _registeredLiveServiceIds.add(id);
+        if (name != null && name.isNotEmpty) activeNames.add(name);
+      }
+      if (activeNames.isNotEmpty) {
+        setState(() => _selectedServices = activeNames);
+      }
+    } catch (_) {
+      // Keep UI interactive if catalog fetch fails.
+    }
   }
 
   @override
@@ -194,20 +243,53 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     });
   }
 
-  void _handleSaveServices() {
+  Future<void> _handleSaveServices() async {
     final l10n = NearFixLocalizations.of(context);
     if (_selectedServices.isEmpty) {
       _showErrorSnackBar(l10n.errSelectAtLeastOneService);
       return;
     }
 
-    // Save entered selections, experience, and bio to session state
-    DemoServicesStore.update(
-      newServices: _selectedServices,
-      newExperience: _selectedExperience,
-      newBio: _bioController.text,
-    );
+    if (!BookingRepository.isDemoMode) {
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
+      }
+      if (container != null && _liveServiceIdsByName.isNotEmpty) {
+        try {
+          final providerApi = container.read(nearFixProviderApiRepositoryProvider);
+          final desiredIds = <String>{};
+          for (final title in _selectedServices) {
+            final id = _liveServiceIdsByName[title.trim().toLowerCase()];
+            if (id != null) desiredIds.add(id);
+          }
+          for (final id in desiredIds.difference(_registeredLiveServiceIds)) {
+            await providerApi.registerMyService(id);
+          }
+          for (final id in _registeredLiveServiceIds.difference(desiredIds)) {
+            await providerApi.deleteMyService(id);
+          }
+          _registeredLiveServiceIds
+            ..clear()
+            ..addAll(desiredIds);
+        } catch (_) {
+          if (!mounted) return;
+          _showErrorSnackBar('Unable to save services to backend. Please try again.');
+          return;
+        }
+      }
+    } else {
+      // Save entered selections, experience, and bio to session state
+      DemoServicesStore.update(
+        newServices: _selectedServices,
+        newExperience: _selectedExperience,
+        newBio: _bioController.text,
+      );
+    }
 
+    if (!mounted) return;
     _showSuccessSnackBar(l10n.msgServicesSavedSuccess);
     Navigator.of(context).pop(true);
   }

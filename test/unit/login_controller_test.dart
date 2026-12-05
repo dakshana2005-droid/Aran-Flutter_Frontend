@@ -69,7 +69,10 @@ void main() {
       backend: _InMemoryStorage(),
       isWebOverride: false,
     );
-    final session = AuthSessionService(secureStorage: storage);
+    final session = AuthSessionService(
+      secureStorage: storage,
+      nowUtc: () => DateTime.utc(2026, 12, 3, 10),
+    );
     final client = ApiClient(
       config: config,
       accessTokenProvider: session.getValidAccessToken,

@@ -1,11 +1,14 @@
 import '../widgets/customer_lifecycle_ui.dart';
 import '../../payments/screens/customer_payment_method_sheet.dart';
 import 'customer_booking_workflow_screen.dart';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../earnings/services/demo_earnings_store.dart';
 import '../../providers/repositories/provider_repository.dart';
@@ -68,12 +71,34 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
   Future<void> _confirm(BookingModel booking) async {
     if (_submitting) return;
     setState(() => _submitting = true);
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final api = container.read(nearFixBookingApiRepositoryProvider);
+      final jobs = await api.getJobs();
+      final job = jobs
+          .where((item) => item['bookingId']?.toString() == booking.id)
+          .firstOrNull;
+      if (job == null) throw StateError('Live job not found.');
+      await api.confirmJobCompletion(job['jobId']?.toString() ?? '');
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: NearFixCustomerText(
+            'Completion could not be confirmed by the backend.',
+          ),
+        ),
+      );
+      return;
+    }
     final completed = BookingRepository.confirmCustomerCompletion(
       booking.id,
       _notes.text,
       expectedRequestAt: booking.customerLifecycle?.completionRequestedAt,
     );
     if (completed == null) {
+      if (!mounted) return;
       setState(() {
         _submitting = false;
         _booking = BookingRepository.getBookingById(booking.id) ?? booking;
@@ -89,6 +114,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
     }
 
     if (completed.customerLifecycle != null) {
+      if (!mounted) return;
       setState(() => _booking = completed);
       await resumeCustomerPayment(context, completed.id);
       if (mounted) setState(() => _submitting = false);
@@ -102,6 +128,7 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
         method: completed.selectedPaymentMethod,
       );
     }
+    if (!mounted) return;
     openCompletedBooking(context, completed.id, replace: true);
   }
 
@@ -156,11 +183,12 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                             title: 'Confirm Service Completion',
                             description: 'Please review the completed work before confirming your service.',
                           )
-                        else const NearFixCustomerText(
-                          'Verify the service and confirm completion.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Color(0xFF64748B)),
-                        ),
+                        else
+                          const NearFixCustomerText(
+                            'Verify the service and confirm completion.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Color(0xFF64748B)),
+                          ),
                         const SizedBox(height: 16),
                         if (booking == null)
                           const NearFixCustomerText('Booking unavailable.')
@@ -175,28 +203,53 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                           _providerCard(booking),
                           const SizedBox(height: 12),
                           _serviceCard(booking),
-                          if (booking.customerLifecycle case final lifecycle?) ...[
+                          if (booking.customerLifecycle
+                              case final lifecycle?) ...[
                             const SizedBox(height: 12),
-                            if (lifecycle.completionRequestedAt case final requestedAt?)
-                              LifecyclePanel(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                const NearFixCustomerText('Service Completion Requested'),
-                                Text(DateFormat.yMMMd().add_jm().format(requestedAt.toLocal())),
-                              ])),
+                            if (lifecycle.completionRequestedAt
+                                case final requestedAt?)
+                              LifecyclePanel(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const NearFixCustomerText(
+                                      'Service Completion Requested',
+                                    ),
+                                    Text(
+                                      DateFormat.yMMMd().add_jm().format(
+                                        requestedAt.toLocal(),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             const SizedBox(height: 12),
                             LifecyclePanel(
                               tint: const Color(0xFFFFFBEB),
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                const NearFixCustomerText('Final Amount'),
-                                Text(_amount(booking), style: const TextStyle(
-                                  color: AppTheme.primaryOrange, fontSize: 26, fontWeight: FontWeight.w800,
-                                )),
-                                NearFixCustomerText(booking.displayPaymentStatus),
-                              ]),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const NearFixCustomerText('Final Amount'),
+                                  Text(
+                                    _amount(booking),
+                                    style: const TextStyle(
+                                      color: AppTheme.primaryOrange,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  NearFixCustomerText(
+                                    booking.displayPaymentStatus,
+                                  ),
+                                ],
+                              ),
                             ),
                             const SizedBox(height: 12),
                             const LifecyclePanel(
                               tint: Color(0xFFFFF7ED),
-                              child: NearFixCustomerText('Confirm completion only if the agreed service has been completed satisfactorily.'),
+                              child: NearFixCustomerText(
+                                'Confirm completion only if the agreed service has been completed satisfactorily.',
+                              ),
                             ),
                           ],
 
@@ -315,7 +368,11 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
                               outlined: true,
                               destructive: true,
                               onPressed: booking.canConfirmCustomerCompletion
-                                  ? () => openBookingWorkflow(context, booking.id, 'reject')
+                                  ? () => openBookingWorkflow(
+                                      context,
+                                      booking.id,
+                                      'reject',
+                                    )
                                   : null,
                             ),
                           const SizedBox(height: 6),
@@ -498,24 +555,25 @@ class _ServiceCompletionScreenState extends State<ServiceCompletionScreen> {
           '${DateFormat.yMMMd().format(booking.scheduledDate)} / ${booking.timeSlot}',
         ),
         const SizedBox(height: 8),
-        if (booking.customerLifecycle == null) Row(
-          children: [
-            const Icon(
-              Icons.payments_outlined,
-              size: 18,
-              color: AppTheme.primaryOrange,
-            ),
-            const SizedBox(width: 6),
-            const Expanded(child: NearFixCustomerText('Total Amount')),
-            Text(
-              _amount(booking),
-              style: const TextStyle(
-                fontWeight: FontWeight.w800,
+        if (booking.customerLifecycle == null)
+          Row(
+            children: [
+              const Icon(
+                Icons.payments_outlined,
+                size: 18,
                 color: AppTheme.primaryOrange,
               ),
-            ),
-          ],
-        ),
+              const SizedBox(width: 6),
+              const Expanded(child: NearFixCustomerText('Total Amount')),
+              Text(
+                _amount(booking),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primaryOrange,
+                ),
+              ),
+            ],
+          ),
         if (booking.customerLifecycle != null)
           NearFixCustomerText(booking.progressTitle),
         if (booking.customerLifecycle == null && !booking.usesOnlinePayment)

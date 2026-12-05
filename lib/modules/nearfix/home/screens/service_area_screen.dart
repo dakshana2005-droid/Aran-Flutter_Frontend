@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// In-memory store for provider service area and radius preview state.
@@ -261,14 +264,63 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
   void initState() {
     super.initState();
     _radius = DemoServiceAreaStore.getRadiusForProvider(widget.providerId);
+    _loadLiveCoverage();
   }
 
-  void _handleSave() {
-    final l10n = NearFixLocalizations.of(context);
-    DemoServiceAreaStore.setRadiusForProvider(widget.providerId, _radius);
-    // Keep backwards-compatible property in sync
-    DemoServiceAreaStore.radius = _radius;
+  Future<void> _loadLiveCoverage() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) return;
+    try {
+      final api = container.read(nearFixProviderApiRepositoryProvider);
+      final res = await api.getMyServiceCoverage();
+      final km = (res['serviceRadiusKm'] as num?)?.toInt();
+      if (km != null && mounted) {
+        setState(() => _radius = km.clamp(1, 30));
+      }
+    } catch (_) {
+      // Keep current radius if fetch fails.
+    }
+  }
 
+  Future<void> _handleSave() async {
+    final l10n = NearFixLocalizations.of(context);
+    if (!BookingRepository.isDemoMode) {
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
+      }
+      if (container != null) {
+        try {
+          final api = container.read(nearFixProviderApiRepositoryProvider);
+          await api.setMyServiceCoverage(_radius);
+        } catch (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: Color(0xFFDC2626),
+              content: Text('Unable to save service coverage. Please try again.'),
+            ),
+          );
+          return;
+        }
+      }
+    } else {
+      DemoServiceAreaStore.setRadiusForProvider(widget.providerId, _radius);
+      // Keep backwards-compatible property in sync
+      DemoServiceAreaStore.radius = _radius;
+    }
+
+    if (!mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

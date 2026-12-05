@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/models/customer_chat.dart';
@@ -107,7 +110,10 @@ class ServiceCompletedScreen extends StatelessWidget {
                       textAlign: TextAlign.center,
                     ),
                     if (booking.customerLifecycle != null)
-                      NearFixCustomerText(booking.displayPaymentStatus, textAlign: TextAlign.center),
+                      NearFixCustomerText(
+                        booking.displayPaymentStatus,
+                        textAlign: TextAlign.center,
+                      ),
                     if (booking.isSimulated) ...[
                       const SizedBox(height: 10),
                       const NearFixCustomerText(
@@ -319,6 +325,51 @@ class _RateBookingScreenState extends State<RateBookingScreen> {
   Future<void> _submit() async {
     if (_rating == 0 || _submitting) return;
     setState(() => _submitting = true);
+    final booking = _completedBooking(widget.bookingId);
+    if (booking != null && !booking.isSimulated) {
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
+      }
+      if (container == null) {
+        if (kReleaseMode) {
+          setState(() => _submitting = false);
+          return;
+        }
+      } else {
+        try {
+          final api = container.read(nearFixBookingApiRepositoryProvider);
+          final jobs = await api.getJobs();
+          final job = jobs
+              .where(
+                (item) => item['bookingId']?.toString() == widget.bookingId,
+              )
+              .firstOrNull;
+          final jobId = job?['jobId']?.toString();
+          if (jobId == null) throw StateError('Live job not found.');
+          await api.submitReview(
+            jobId,
+            stars: _rating,
+            reviewText: _comment.text.trim().isEmpty
+                ? null
+                : _comment.text.trim(),
+          );
+        } catch (_) {
+          if (!mounted) return;
+          setState(() => _submitting = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: NearFixCustomerText(
+                'Review could not be published by the backend.',
+              ),
+            ),
+          );
+          return;
+        }
+      }
+    }
     final saved = await BookingRepository.saveCustomerReview(
       widget.bookingId,
       BookingReview(

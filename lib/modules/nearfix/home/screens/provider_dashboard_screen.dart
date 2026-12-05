@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/screens/new_requests_screen.dart';
 import '../widgets/dashboard_stat_card.dart';
@@ -34,6 +36,49 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
   final GlobalKey<NearFixTapSpotlightState> _spotlightKey =
       GlobalKey<NearFixTapSpotlightState>();
   int _selectedNavIndex = 0;
+  String? _liveProviderName;
+  int? _livePendingCount;
+  int? _liveActiveCount;
+  double? _liveEarningsLkr;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveDashboard();
+  }
+
+  Future<void> _loadLiveDashboard() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) return;
+    final session = container.read(authSessionServiceProvider).state;
+    if (!session.isAuthenticated) return;
+    final displayName = session.profile?.displayName;
+    if (displayName != null && displayName.trim().isNotEmpty && mounted) {
+      setState(() => _liveProviderName = displayName.trim());
+    }
+    try {
+      final api = container.read(nearFixProviderApiRepositoryProvider);
+      final dashboard = await api.getDashboard();
+      final earnings = await api.getEarnings();
+      if (!mounted) return;
+      setState(() {
+        _livePendingCount = (dashboard['pending'] as num?)?.toInt() ?? 0;
+        _liveActiveCount = (dashboard['accepted'] as num?)?.toInt() ?? 0;
+        _liveEarningsLkr =
+            (earnings['netEarningsLkr'] as num?)?.toDouble() ??
+            (earnings['totalLabourEarningsLkr'] as num?)?.toDouble() ??
+            0.0;
+      });
+    } catch (_) {
+      // Keep dashboard interactive; counts stay at 0 if fetch fails.
+    }
+  }
 
   Future<void> _openNotifications() async {
     if (!mounted) return;
@@ -257,8 +302,11 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         const SizedBox(height: 16),
 
                         // Provider Profile Card (larger photo, thin divider, verified check)
-                        const ProviderProfileCard(
-                          providerName: 'Rahul Kumar',
+                        ProviderProfileCard(
+                          providerName: _liveProviderName ??
+                              (BookingRepository.isDemoMode
+                                  ? 'Rahul Kumar'
+                                  : 'Service Provider'),
                           trades: 'Plumbing • Electrical • Home Repair',
                           isVerified: true,
                         ),
@@ -268,14 +316,19 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                         AnimatedBuilder(
                           animation: BookingRepository.bookingsNotifier,
                           builder: (context, _) {
+                            final pendingValue = !BookingRepository.isDemoMode
+                                ? '${_livePendingCount ?? 0}'
+                                : '${NewRequestsScreen.pendingRequestCount}';
+                            final activeValue = !BookingRepository.isDemoMode
+                                ? '${_liveActiveCount ?? 0}'
+                                : '${BookingRepository.activeBookingCountForProvider('ravi_ac_01')}';
                             return Row(
                               children: [
                                 Expanded(
                                   child: DashboardStatCard(
                                     icon: Icons.assignment_outlined,
                                     badgeText: l10n.badgeNew,
-                                    valueText:
-                                        '${NewRequestsScreen.pendingRequestCount}',
+                                    valueText: pendingValue,
                                     label: l10n.statNewRequests,
                                     isNavigation: true,
                                     onTap: _openNewRequests,
@@ -286,8 +339,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                                   child: DashboardStatCard(
                                     icon: Icons.build_outlined,
                                     badgeText: l10n.badgeActive,
-                                    valueText:
-                                        '${BookingRepository.activeBookingCountForProvider('ravi_ac_01')}',
+                                    valueText: activeValue,
                                     label: l10n.statActiveJobs,
                                     onTap: _openActiveJobs,
                                   ),
@@ -302,10 +354,13 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             Expanded(
                               child: DashboardStatCard(
                                 icon: Icons.star_rounded,
-                                valueText: DemoReviewsStore.averageRating
-                                    .toStringAsFixed(1),
-                                subValueText:
-                                    '(${DemoReviewsStore.totalReviews})',
+                                valueText: BookingRepository.isDemoMode
+                                    ? DemoReviewsStore.averageRating
+                                        .toStringAsFixed(1)
+                                    : '0.0',
+                                subValueText: BookingRepository.isDemoMode
+                                    ? '(${DemoReviewsStore.totalReviews})'
+                                    : '(0)',
                                 label: l10n.statRating,
                                 isNavigation: true,
                                 onTap: _openRatingsReviews,
@@ -316,11 +371,16 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                               child: AnimatedBuilder(
                                 animation: DemoEarningsStore.notifier,
                                 builder: (context, _) {
+                                  final earningsText = !BookingRepository.isDemoMode
+                                      ? 'LKR ${(_liveEarningsLkr ?? 0).toStringAsFixed(0)}'
+                                      : DemoEarningsStore
+                                          .formattedDashboardEarnings;
                                   return DashboardStatCard(
                                     icon: Icons.account_balance_wallet_outlined,
-                                    badgeText: 'DEMO',
-                                    valueText: DemoEarningsStore
-                                        .formattedDashboardEarnings,
+                                    badgeText: BookingRepository.isDemoMode
+                                        ? 'DEMO'
+                                        : 'LIVE',
+                                    valueText: earningsText,
                                     label: l10n.statEarnings,
                                     isNavigation: true,
                                     onTap: () =>

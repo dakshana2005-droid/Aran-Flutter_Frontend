@@ -47,7 +47,13 @@ class _CustomerNotificationsScreenState
     super.initState();
     CustomerNotificationRepository.instance
         .syncFromBackend()
-        .then((_) {}, onError: (_) {});
+        .then((_) {}, onError: (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Notifications could not be loaded. Please try again.'),
+        ));
+      }
+    });
     if (widget.initialFilter == NotificationFilter.all) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final chipContext = _initialFilterChip.currentContext;
@@ -57,7 +63,7 @@ class _CustomerNotificationsScreenState
     });
   }
 
-  void _onNotificationTap(CustomerNotification notification) {
+  Future<void> _onNotificationTap(CustomerNotification notification) async {
     // 1. Provider Chat Message Notification
     if (notification.primaryCategory == NotificationFilter.messages ||
         notification.targetRoute == '/nearfix/bookings/chat') {
@@ -78,7 +84,17 @@ class _CustomerNotificationsScreenState
       return;
     }
 
-    CustomerNotificationRepository.instance.markAsRead(notification.id);
+    try {
+      await CustomerNotificationRepository.instance.markBackendRead(notification.id);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Notification could not be updated. Please try again.'),
+        ));
+      }
+      return;
+    }
+    if (!mounted) return;
     if (notification.id.startsWith('customer-lifecycle:')) {
       final route = CustomerNotificationRepository.instance.currentLifecycleRoute(notification);
       if (route != null) _navigateToRoute(route);
@@ -247,8 +263,16 @@ class _CustomerNotificationsScreenState
       ),
       actions: [
         TextButton(
-          onPressed: () {
-            CustomerNotificationRepository.instance.markAllAsRead();
+          onPressed: () async {
+            try {
+              await CustomerNotificationRepository.instance.markVisibleAsRead();
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Notifications could not be updated. Please try again.'),
+                ));
+              }
+            }
           },
           child: const NearFixCustomerText(
             'Mark All Read',

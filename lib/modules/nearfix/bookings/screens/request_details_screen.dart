@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../home/screens/availability_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
@@ -148,6 +152,20 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     });
 
     try {
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
+      }
+      if (container != null) {
+        final providerApi = container.read(
+          nearFixProviderApiRepositoryProvider,
+        );
+        await providerApi.acceptBooking(widget.request.effectiveId);
+      } else if (kReleaseMode) {
+        throw StateError('Live provider session is unavailable.');
+      }
       BookingRepository.confirmRequestBooking(
         widget.request,
         isDirectCharge: true,
@@ -228,8 +246,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
           child: NearFixTapSpotlight(
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
@@ -278,7 +298,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                   ),
                   const SizedBox(height: 10),
 
-                   // Dynamic message inserting the selected request's service name
+                  // Dynamic message inserting the selected request's service name
                   Text(
                     l10n.acceptConfirmMessage(widget.request.title),
                     style: const TextStyle(
@@ -294,12 +314,16 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                   // Two-hour cancellation & one-active-booking policy notices
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF3E6),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                          color: const Color(0xFFFED7AA), width: 1),
+                        color: const Color(0xFFFED7AA),
+                        width: 1,
+                      ),
                     ),
                     child: const Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,8 +331,11 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.schedule_rounded,
-                                size: 16, color: NearFixPalette.vividOrange),
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 16,
+                              color: NearFixPalette.vividOrange,
+                            ),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -327,8 +354,11 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.info_outline_rounded,
-                                size: 16, color: NearFixPalette.vividOrange),
+                            Icon(
+                              Icons.info_outline_rounded,
+                              size: 16,
+                              color: NearFixPalette.vividOrange,
+                            ),
                             SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -399,8 +429,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                               borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
-                                  color: NearFixPalette.vividOrange
-                                      .withValues(alpha: 0.3),
+                                  color: NearFixPalette.vividOrange.withValues(
+                                    alpha: 0.3,
+                                  ),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3),
                                 ),
@@ -442,8 +473,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
           child: NearFixTapSpotlight(
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
@@ -556,8 +589,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                               borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
-                                  color: NearFixPalette.vividOrange
-                                      .withValues(alpha: 0.3),
+                                  color: NearFixPalette.vividOrange.withValues(
+                                    alpha: 0.3,
+                                  ),
                                   blurRadius: 8,
                                   offset: const Offset(0, 3),
                                 ),
@@ -590,7 +624,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     );
 
     if (confirmed == true && mounted) {
-      final booking = BookingRepository.getBookingById(widget.request.effectiveId);
+      final booking = BookingRepository.getBookingById(
+        widget.request.effectiveId,
+      );
       if (booking != null &&
           !BookingRepository.simulateProviderDecline(booking.id)) {
         return;
@@ -612,7 +648,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
             children: [
               // Top Bar: Circular Back Button & Title
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 12,
+                ),
                 child: Row(
                   children: [
                     Semantics(
@@ -628,7 +667,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: NearFixPalette.vividOrange.withValues(alpha: 0.6),
+                              color: NearFixPalette.vividOrange.withValues(
+                                alpha: 0.6,
+                              ),
                               width: 1.5,
                             ),
                           ),
@@ -699,13 +740,13 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                                     fit: BoxFit.cover,
                                     errorBuilder:
                                         (context, error, stackTrace) => Center(
-                                      child: Icon(
-                                        widget.request.icon ??
-                                            Icons.build_rounded,
-                                        size: 24,
-                                        color: NearFixPalette.vividOrange,
-                                      ),
-                                    ),
+                                          child: Icon(
+                                            widget.request.icon ??
+                                                Icons.build_rounded,
+                                            size: 24,
+                                            color: NearFixPalette.vividOrange,
+                                          ),
+                                        ),
                                   ),
                                 ),
                                 const SizedBox(width: 14),
@@ -737,7 +778,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                                 ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 5),
+                                    horizontal: 14,
+                                    vertical: 5,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: widget.request.badgeBg,
                                     borderRadius: BorderRadius.circular(12),
@@ -757,7 +800,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
                             const SizedBox(height: 18),
                             Container(
-                                height: 1, color: const Color(0xFFF1F5F9)),
+                              height: 1,
+                              color: const Color(0xFFF1F5F9),
+                            ),
                             const SizedBox(height: 18),
 
                             // Location Section
@@ -780,7 +825,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
                             const SizedBox(height: 18),
                             Container(
-                                height: 1, color: const Color(0xFFF1F5F9)),
+                              height: 1,
+                              color: const Color(0xFFF1F5F9),
+                            ),
                             const SizedBox(height: 18),
 
                             // Scheduled Time Section
@@ -803,7 +850,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
                             const SizedBox(height: 18),
                             Container(
-                                height: 1, color: const Color(0xFFF1F5F9)),
+                              height: 1,
+                              color: const Color(0xFFF1F5F9),
+                            ),
                             const SizedBox(height: 18),
 
                             // Customer Request Notes Section
@@ -849,7 +898,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                               booking.isCancelledDeclinedOrExpired) {
                             return ListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: Text(l10n.customerText(booking.outcomeTitle)),
+                              title: Text(
+                                l10n.customerText(booking.outcomeTitle),
+                              ),
                               subtitle: Text(
                                 l10n.customerText(booking.outcomeDescription),
                               ),
@@ -859,25 +910,33 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                               widget.request.providerId ?? 'ravi_ac_01';
                           final hasActive =
                               BookingRepository.hasActiveBookingForProvider(
-                                  providerId);
+                                providerId,
+                              );
                           final isUnavailable =
                               DemoAvailabilityStore.isUnavailable;
                           final isDisabled = hasActive || isUnavailable;
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (booking != null && booking.isAwaitingAcceptance) ...[
-                                Text(l10n.customerText('Demo Mode: Booking request simulated')),
+                              if (booking != null &&
+                                  booking.isAwaitingAcceptance) ...[
+                                Text(
+                                  l10n.customerText(
+                                    'Demo Mode: Booking request simulated',
+                                  ),
+                                ),
                                 const SizedBox(height: 8),
-                                BookingCountdownWidget(booking: booking, compact: true),
+                                BookingCountdownWidget(
+                                  booking: booking,
+                                  compact: true,
+                                ),
                                 const SizedBox(height: 12),
                               ],
                               if (isDisabled)
                                 // Busy / Unavailable banner shown above the disabled Accept button
                                 Container(
                                   width: double.infinity,
-                                  margin:
-                                      const EdgeInsets.only(bottom: 12),
+                                  margin: const EdgeInsets.only(bottom: 12),
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
                                     color: hasActive
@@ -900,14 +959,16 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                                           color: hasActive
                                               ? NearFixPalette.peachCream
                                               : const Color(0xFFE2E8F0),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                         ),
                                         child: Center(
                                           child: Icon(
                                             hasActive
                                                 ? Icons.lock_rounded
-                                                : Icons.pause_circle_outline_rounded,
+                                                : Icons
+                                                      .pause_circle_outline_rounded,
                                             color: hasActive
                                                 ? NearFixPalette.vividOrange
                                                 : const Color(0xFF64748B),
@@ -1017,17 +1078,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     );
   }
 
-  Widget _buildSectionHeader({
-    required IconData icon,
-    required String label,
-  }) {
+  Widget _buildSectionHeader({required IconData icon, required String label}) {
     return Row(
       children: [
-        Icon(
-          icon,
-          size: 20,
-          color: NearFixPalette.vividOrange,
-        ),
+        Icon(icon, size: 20, color: NearFixPalette.vividOrange),
         const SizedBox(width: 10),
         Expanded(
           child: Text(

@@ -171,22 +171,40 @@ class NearFixBookingApiRepository {
 
   Future<void> confirmArrival(
     String jobId, {
+    required String reportId,
     CancelToken? cancelToken,
   }) async {
     await _apiClient.patch<void>(
       '$jobsPath/$jobId/arrival/confirm',
       requiresAuth: true,
+      data: {'reportId': reportId},
       cancelToken: cancelToken,
     );
   }
 
   Future<void> acceptJobStart(
     String jobId, {
+    required String requestId,
     CancelToken? cancelToken,
   }) async {
     await _apiClient.patch<void>(
       '$jobsPath/$jobId/start/accept',
       requiresAuth: true,
+      data: {'requestId': requestId},
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<void> rejectJobStart(
+    String jobId, {
+    required String requestId,
+    required String reason,
+    CancelToken? cancelToken,
+  }) async {
+    await _apiClient.patch<void>(
+      '$jobsPath/$jobId/start/reject',
+      requiresAuth: true,
+      data: {'requestId': requestId, 'reason': reason},
       cancelToken: cancelToken,
     );
   }

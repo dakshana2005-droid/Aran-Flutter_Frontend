@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/routes/app_router.dart';
 
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../home/widgets/nearfix_assets.dart';
@@ -63,12 +67,11 @@ class DemoRequest {
       id.isNotEmpty ? id : title.toLowerCase().replaceAll(' ', '_');
 
   /// Resolves the corresponding 3D service illustration path.
-  String get service3DAssetPath =>
-      (assetPath != null && assetPath!.isNotEmpty)
-          ? assetPath!
-          : NearFixAssets.get3DServiceAsset(
-              '$effectiveId $title $service ${assetPath ?? ''}',
-            );
+  String get service3DAssetPath => (assetPath != null && assetPath!.isNotEmpty)
+      ? assetPath!
+      : NearFixAssets.get3DServiceAsset(
+          '$effectiveId $title $service ${assetPath ?? ''}',
+        );
 
   static DemoRequest? findById(String id, [List<DemoRequest>? list]) {
     final pool = list ?? NewRequestsScreen.mockRequests;
@@ -291,8 +294,7 @@ class NewRequestsScreen extends StatefulWidget {
       badgeColor: Color(0xFFD9780A),
       location: 'Station Road, Bambalapitiya — 1.8 km away',
       time: 'Tomorrow; 9:00 AM',
-      description:
-          'Main entrance door lock jammed. Key not turning smoothly.',
+      description: 'Main entrance door lock jammed. Key not turning smoothly.',
       fullAddress:
           'No. 15/4, Station Road, Bambalapitiya, Colombo 04, Sri Lanka',
       landmark: 'Near Majestic City',
@@ -324,6 +326,56 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
             !r.isAccepted,
       ),
     );
+    _loadLiveRequests();
+  }
+
+  Future<void> _loadLiveRequests() async {
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) {
+      if (!kDebugMode && mounted) {
+        setState(() => _requests = const []);
+      }
+      return;
+    }
+    try {
+      final api = container.read(nearFixProviderApiRepositoryProvider);
+      final rows = await api.getBookings();
+      final live = rows
+          .where((row) => row['status']?.toString() == 'Pending')
+          .map(
+            (row) => DemoRequest(
+              id: row['bookingId']?.toString() ?? '',
+              title:
+                  row['workDescription']?.toString() ?? 'Live service request',
+              service: 'NearFix service',
+              badge: 'Pending',
+              badgeBg: const Color(0xFFFFF6E5),
+              badgeColor: const Color(0xFFD9780A),
+              location: 'Authorized customer location',
+              time: row['preferredAtUtc']?.toString() ?? 'Scheduled',
+              description:
+                  row['workDescription']?.toString() ?? 'Service request',
+              providerId: row['providerId']?.toString(),
+              latitude: (row['customerLatitude'] as num?)?.toDouble(),
+              longitude: (row['customerLongitude'] as num?)?.toDouble(),
+              serviceCharge: (row['agreedLabourChargeLkr'] as num?)?.toDouble(),
+            ),
+          )
+          .where((item) => item.id.isNotEmpty)
+          .toList();
+      if (!mounted) return;
+      setState(() => _requests = live);
+    } catch (_) {
+      if (!mounted) return;
+      if (!BookingRepository.isDemoMode || !kDebugMode) {
+        setState(() => _requests = const []);
+      }
+    }
   }
 
   Future<void> _openRequestDetails(
@@ -382,8 +434,10 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
   Future<void> _handleCancelRequest(DemoRequest request) async {
     if (_isProcessingCancel) return;
 
-    final String? reason =
-        await _showCancelConfirmationDialog(context, request);
+    final String? reason = await _showCancelConfirmationDialog(
+      context,
+      request,
+    );
     if (reason == null || !mounted) return;
 
     setState(() {
@@ -396,8 +450,27 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
       }
 
       final booking = BookingRepository.getBookingById(request.effectiveId);
+      if (booking != null) {
+        ProviderContainer? container;
+        try {
+          container = ProviderScope.containerOf(context, listen: false);
+        } catch (_) {
+          container = null;
+        }
+        if (container != null) {
+          final providerApi = container.read(
+            nearFixProviderApiRepositoryProvider,
+          );
+          await providerApi.rejectBooking(booking.id, reason: reason);
+        } else if (kReleaseMode) {
+          throw StateError('Live provider session is unavailable.');
+        }
+      }
       if (booking != null &&
-          !BookingRepository.simulateProviderDecline(booking.id, reason: reason)) {
+          !BookingRepository.simulateProviderDecline(
+            booking.id,
+            reason: reason,
+          )) {
         throw StateError(booking.outcomeDescription);
       }
 
@@ -417,8 +490,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
       setState(() {
         _requests.removeWhere(
           (r) =>
-              r.effectiveId == request.effectiveId ||
-              r.title == request.title,
+              r.effectiveId == request.effectiveId || r.title == request.title,
         );
       });
 
@@ -500,7 +572,8 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
             ];
 
             final bool isOther = selectedReasonKey == 'other';
-            final bool isValid = selectedReasonKey != null &&
+            final bool isValid =
+                selectedReasonKey != null &&
                 (!isOther || otherController.text.trim().isNotEmpty);
 
             return Dialog(
@@ -849,12 +922,15 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                   builder: (context, _) {
                     final hasActive =
                         BookingRepository.hasActiveBookingForProvider(
-                            'ravi_ac_01');
+                          'ravi_ac_01',
+                        );
                     return Column(
                       children: [
                         if (hasActive)
                           Container(
-                            key: const Key('new_requests_active_booking_banner'),
+                            key: const Key(
+                              'new_requests_active_booking_banner',
+                            ),
                             width: double.infinity,
                             margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                             padding: const EdgeInsets.all(14),
@@ -956,13 +1032,24 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                               : SingleChildScrollView(
                                   physics:
                                       const AlwaysScrollableScrollPhysics(),
-                                  padding:
-                                      const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    20,
+                                    8,
+                                    20,
+                                    24,
+                                  ),
                                   child: Column(
                                     children: [
-                                      for (int i = 0; i < _requests.length; i++) ...[
+                                      for (
+                                        int i = 0;
+                                        i < _requests.length;
+                                        i++
+                                      ) ...[
                                         _buildRequestCard(
-                                            context, _requests[i], l10n),
+                                          context,
+                                          _requests[i],
+                                          l10n,
+                                        ),
                                         if (i < _requests.length - 1)
                                           const SizedBox(height: 16),
                                       ],
@@ -982,7 +1069,11 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
     );
   }
 
-  Widget _buildRequestCard(BuildContext context, DemoRequest request, NearFixLocalizations l10n) {
+  Widget _buildRequestCard(
+    BuildContext context,
+    DemoRequest request,
+    NearFixLocalizations l10n,
+  ) {
     return NearFixTapSpotlightTarget(
       borderRadius: 20,
       isNavigation: true,
@@ -1132,9 +1223,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
-        child: Center(
-          child: _buildServicePicture(request),
-        ),
+        child: Center(child: _buildServicePicture(request)),
       ),
     );
   }
@@ -1157,10 +1246,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
   /// Priority badge positioned at the top right of the card.
   Widget _buildPriorityBadge(DemoRequest request) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 4.5,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
       decoration: BoxDecoration(
         color: request.badgeBg,
         borderRadius: BorderRadius.circular(10),

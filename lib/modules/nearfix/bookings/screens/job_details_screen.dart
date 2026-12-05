@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../earnings/screens/earning_screen.dart';
 import '../../home/screens/availability_screen.dart';
@@ -60,7 +64,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   @override
   void initState() {
     super.initState();
-    final effectiveBooking = widget.booking ??
+    final effectiveBooking =
+        widget.booking ??
         BookingRepository.getBookingById(widget.request.effectiveId);
 
     if (effectiveBooking == null ||
@@ -106,7 +111,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   }
 
   static ({double? serviceCharge, double? transportFee, double? totalCharge})
-      _resolveAgreedCharges(BookingModel booking) {
+  _resolveAgreedCharges(BookingModel booking) {
     final draft = DemoQuoteStore.getDraft(booking.id);
     double? serviceCharge;
     double? transportFee;
@@ -176,24 +181,42 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
 
   void _handleDone(BuildContext context) {
     Navigator.of(context).pushAndRemoveUntil<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => const ProviderDashboardScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const ProviderDashboardScreen()),
       (route) => false,
     );
   }
 
   Future<void> _handleStartJob(
-      BuildContext context, BookingModel booking) async {
+    BuildContext context,
+    BookingModel booking,
+  ) async {
     if (_isStartingJob) return;
     if (widget.isAuthorizedProvider == false) {
       _showFeedback(context, 'Unauthorized provider action.');
+      return;
+    }
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    final providerApi = container?.read(nearFixProviderApiRepositoryProvider);
+    if (providerApi == null && kReleaseMode) {
+      _showFeedback(context, 'Live provider session is unavailable.');
       return;
     }
     final requested = await _showStartJobConfirmationDialog(context, booking);
     if (requested != true || !mounted) return;
     setState(() => _isStartingJob = true);
     try {
+      if (providerApi != null) {
+        final jobId = await _resolveLiveJobId(container, booking.id);
+        if (jobId == null) {
+          throw StateError('Live job record not found for this booking.');
+        }
+        await providerApi.requestJobStart(jobId);
+      }
       final success = BookingRepository.requestArrivalConfirmation(
         booking.id,
         providerId: booking.providerId,
@@ -211,13 +234,35 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           'Unable to request arrival confirmation for this booking.',
         );
       }
+    } catch (_) {
+      if (!mounted) return;
+      _showFeedback(
+        this.context,
+        'Unable to request arrival confirmation for this booking.',
+      );
     } finally {
       if (mounted) setState(() => _isStartingJob = false);
     }
   }
 
+  Future<String?> _resolveLiveJobId(
+    ProviderContainer? container,
+    String bookingId,
+  ) async {
+    if (container == null) return null;
+    final bookingApi = container.read(nearFixBookingApiRepositoryProvider);
+    final jobs = await bookingApi.getJobs();
+    final job = jobs
+        .where((item) => item['bookingId']?.toString() == bookingId)
+        .firstOrNull;
+    final jobId = job?['jobId']?.toString();
+    return (jobId != null && jobId.isNotEmpty) ? jobId : null;
+  }
+
   Future<bool?> _showStartJobConfirmationDialog(
-      BuildContext context, BookingModel booking) {
+    BuildContext context,
+    BookingModel booking,
+  ) {
     return showDialog<bool>(
       context: context,
       barrierDismissible: true,
@@ -225,8 +270,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
           child: NearFixTapSpotlight(
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
@@ -373,16 +420,36 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   }
 
   Future<void> _handleCompleteJob(
-      BuildContext context, BookingModel booking) async {
+    BuildContext context,
+    BookingModel booking,
+  ) async {
     if (_isCompletingJob) return;
     if (widget.isAuthorizedProvider == false) {
       _showFeedback(context, 'Unauthorized provider action.');
+      return;
+    }
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    final providerApi = container?.read(nearFixProviderApiRepositoryProvider);
+    if (providerApi == null && kReleaseMode) {
+      _showFeedback(context, 'Live provider session is unavailable.');
       return;
     }
     final requested = await _showCompleteJobDialog(context, booking);
     if (requested != true || !mounted) return;
     setState(() => _isCompletingJob = true);
     try {
+      if (providerApi != null) {
+        final jobId = await _resolveLiveJobId(container, booking.id);
+        if (jobId == null) {
+          throw StateError('Live job record not found for this booking.');
+        }
+        await providerApi.completeJob(jobId);
+      }
       final success = BookingRepository.requestCompletionConfirmation(
         booking.id,
         providerId: booking.providerId,
@@ -400,13 +467,21 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           'Unable to request completion. Ensure the booking is in progress.',
         );
       }
+    } catch (_) {
+      if (!mounted) return;
+      _showFeedback(
+        this.context,
+        'Unable to request completion. Ensure the booking is in progress.',
+      );
     } finally {
       if (mounted) setState(() => _isCompletingJob = false);
     }
   }
 
   Future<bool?> _showCompleteJobDialog(
-      BuildContext context, BookingModel booking) {
+    BuildContext context,
+    BookingModel booking,
+  ) {
     final charges = _resolveAgreedCharges(booking);
     final serviceCharge = charges.serviceCharge;
     final transportFee = charges.transportFee;
@@ -419,8 +494,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
           child: NearFixTapSpotlight(
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
@@ -516,7 +593,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                       Expanded(
                         child: NearFixTapSpotlightTarget(
                           key: const Key(
-                              'request_completion_confirmation_button'),
+                            'request_completion_confirmation_button',
+                          ),
                           borderRadius: 16,
                           onTap: () => Navigator.of(dialogContext).pop(true),
                           child: Container(
@@ -575,7 +653,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: (serviceCharge == null &&
+      child:
+          (serviceCharge == null &&
               transportFee == null &&
               totalCustomerCharge == null)
           ? const Text(
@@ -619,7 +698,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   }
 
   Future<void> _handleCancelBooking(
-      BuildContext context, BookingModel booking) async {
+    BuildContext context,
+    BookingModel booking,
+  ) async {
     if (widget.isAuthorizedProvider == false) {
       _showFeedback(context, 'Unauthorized provider action.');
       return;
@@ -640,8 +721,12 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   }
 
   Future<void> _showDirectCancelDialog(
-      BuildContext context, BookingModel booking) async {
-    final remaining = booking.remainingDirectCancellationTime(BookingClock.now());
+    BuildContext context,
+    BookingModel booking,
+  ) async {
+    final remaining = booking.remainingDirectCancellationTime(
+      BookingClock.now(),
+    );
     final remainingLabel = _formatRemainingTime(remaining);
 
     await showDialog<void>(
@@ -651,8 +736,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
           child: NearFixTapSpotlight(
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
@@ -710,7 +797,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 8),
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFFF3E6),
                       borderRadius: BorderRadius.circular(12),
@@ -781,7 +870,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             // Revalidate booking status and 2-hour deadline before cancelling
                             final fresh =
                                 BookingRepository.getBookingById(booking.id) ??
-                                    booking;
+                                booking;
                             if (!fresh.canCancelDirectly(BookingClock.now())) {
                               Navigator.of(dialogContext).pop();
                               if (mounted) {
@@ -795,9 +884,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                             }
                             final cancelled =
                                 BookingRepository.cancelBookingDirectly(
-                              fresh.id,
-                              providerId: fresh.providerId,
-                            );
+                                  fresh.id,
+                                  providerId: fresh.providerId,
+                                );
                             Navigator.of(dialogContext).pop();
                             if (mounted) {
                               if (cancelled) {
@@ -844,7 +933,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   }
 
   Future<void> _showLateCancelOptionsDialog(
-      BuildContext context, BookingModel booking) async {
+    BuildContext context,
+    BookingModel booking,
+  ) async {
     final choice = await showDialog<String>(
       context: context,
       barrierDismissible: true,
@@ -852,8 +943,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       builder: (dialogContext) {
         return Dialog(
           backgroundColor: Colors.transparent,
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          insetPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 24,
+          ),
           child: NearFixTapSpotlight(
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 26, 20, 20),
@@ -913,10 +1006,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                     width: double.infinity,
                     child: ElevatedButton.icon(
                       key: const Key('late_cancel_admin_permission_button'),
-                      onPressed: () =>
-                          Navigator.of(dialogContext).pop('admin'),
-                      icon: const Icon(Icons.admin_panel_settings_outlined,
-                          size: 19),
+                      onPressed: () => Navigator.of(dialogContext).pop('admin'),
+                      icon: const Icon(
+                        Icons.admin_panel_settings_outlined,
+                        size: 19,
+                      ),
                       label: const Text(
                         'Request Admin Permission',
                         style: TextStyle(fontWeight: FontWeight.w700),
@@ -939,8 +1033,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                       key: const Key('late_cancel_valid_reason_button'),
                       onPressed: () =>
                           Navigator.of(dialogContext).pop('valid_reason'),
-                      icon: const Icon(Icons.assignment_late_outlined,
-                          size: 19),
+                      icon: const Icon(
+                        Icons.assignment_late_outlined,
+                        size: 19,
+                      ),
                       label: const Text(
                         'Provide Valid Reason',
                         style: TextStyle(fontWeight: FontWeight.w700),
@@ -1003,8 +1099,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     if (mounted) setState(() {});
   }
 
-  Widget _buildChargeSummaryRow(String label, String value,
-      {bool isTotal = false}) {
+  Widget _buildChargeSummaryRow(
+    String label,
+    String value, {
+    bool isTotal = false,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -1105,7 +1204,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     final bool isContactAuth =
         booking?.isContactAuthorized ?? request.isContactAuthorized;
     if (!isContactAuth) {
-      _showFeedback(context, 'Customer contact is not authorized for this booking.');
+      _showFeedback(
+        context,
+        'Customer contact is not authorized for this booking.',
+      );
       return;
     }
 
@@ -1140,7 +1242,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     final bool isContactAuth =
         booking?.isContactAuthorized ?? request.isContactAuthorized;
     if (!isContactAuth) {
-      _showFeedback(context, 'Customer contact is not authorized for this booking.');
+      _showFeedback(
+        context,
+        'Customer contact is not authorized for this booking.',
+      );
       return;
     }
 
@@ -1149,12 +1254,16 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         (booking.status == BookingStatus.cancelled ||
             booking.requestStatus == BookingRequestStatus.declined ||
             booking.requestStatus == BookingRequestStatus.cancelled)) {
-      _showFeedback(context, 'Customer chat is unavailable for cancelled bookings.');
+      _showFeedback(
+        context,
+        'Customer chat is unavailable for cancelled bookings.',
+      );
       return;
     }
 
     // Enforce booking confirmation requirement
-    final isConfirmed = booking != null &&
+    final isConfirmed =
+        booking != null &&
         (booking.status == BookingStatus.confirmed ||
             booking.status == BookingStatus.inProgress ||
             booking.status == BookingStatus.completed);
@@ -1174,7 +1283,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     // Look for existing conversation in ProviderNotificationStore
     ProviderNotificationItem? notif;
     for (final item in ProviderNotificationStore.allNotifications) {
-      if (item.bookingId == bookingId || item.conversationId == conversationId) {
+      if (item.bookingId == bookingId ||
+          item.conversationId == conversationId) {
         notif = item;
         break;
       }
@@ -1349,7 +1459,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                     await launchUrl(telUri);
                   } catch (_) {}
                 },
-                icon: const Icon(Icons.call_rounded, color: Colors.white, size: 20),
+                icon: const Icon(
+                  Icons.call_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
                 label: Text(
                   'Call $phone',
                   style: const TextStyle(
@@ -1384,10 +1498,12 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       builder: (context, _) {
         final draft = DemoQuoteStore.getDraft(widget.request.effectiveId);
         final bool isQuoteSent = draft != null && draft.isSent;
-        final liveBooking =
-            BookingRepository.getBookingById(widget.request.effectiveId);
+        final liveBooking = BookingRepository.getBookingById(
+          widget.request.effectiveId,
+        );
         final effectiveBooking = liveBooking ?? widget.booking;
-        final bookingStatus = effectiveBooking?.status ??
+        final bookingStatus =
+            effectiveBooking?.status ??
             (widget.request.isAccepted
                 ? BookingStatus.confirmed
                 : BookingStatus.pendingConfirmation);
@@ -1402,13 +1518,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         final bool isAuthorized = _isAuthorized(effectiveBooking);
         final bool isCancellationPending =
             bookingStatus == BookingStatus.confirmed &&
-                (effectiveBooking?.isCancellationPending ?? false);
+            (effectiveBooking?.isCancellationPending ?? false);
         final bool isAwaitingArrival =
             bookingStatus == BookingStatus.confirmed &&
-                (effectiveBooking?.isAwaitingArrivalConfirmation ?? false);
+            (effectiveBooking?.isAwaitingArrivalConfirmation ?? false);
         final bool isAwaitingCompletion =
             bookingStatus == BookingStatus.inProgress &&
-                (effectiveBooking?.isAwaitingCompletionConfirmation ?? false);
+            (effectiveBooking?.isAwaitingCompletionConfirmation ?? false);
 
         Color bannerBg;
         Color bannerIconBg;
@@ -1433,7 +1549,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           bannerIconBg = NearFixPalette.vividOrange;
           bannerIcon = Icons.schedule_rounded;
           bannerTextColor = const Color(0xFF9A3412);
-          bannerText = effectiveBooking!.cancellationPendingType ==
+          bannerText =
+              effectiveBooking!.cancellationPendingType ==
                   CancellationPendingType.adminPermission
               ? 'Cancellation Approval Pending'
               : 'Cancellation Reason Validation Pending';
@@ -1473,9 +1590,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                   right: 0,
                   width: 180,
                   height: 120,
-                  child: CustomPaint(
-                    painter: _JobCornerWavePainter(),
-                  ),
+                  child: CustomPaint(painter: _JobCornerWavePainter()),
                 ),
                 SafeArea(
                   child: Column(
@@ -1585,110 +1700,50 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                   ),
                                 ),
                               ),
-                          Container(
-                            margin: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 8,
-                            ),
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: NearFixPalette.white,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: NearFixPalette.cardShadow,
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 52,
-                                  height: 52,
-                                  decoration: BoxDecoration(
-                                    color: NearFixPalette.peachCream,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  clipBehavior: Clip.antiAlias,
-                                  child: Image.asset(
-                                    widget.request.service3DAssetPath,
-                                    width: 52,
-                                    height: 52,
-                                    fit: BoxFit.cover,
-                                    errorBuilder:
-                                        (context, error, stackTrace) => Center(
-                                      child: Icon(
-                                        widget.request.icon ??
-                                            Icons.build_rounded,
-                                        color: NearFixPalette.vividOrange,
-                                        size: 28,
-                                      ),
-                                    ),
-                                  ),
+                              Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 8,
                                 ),
-                                const SizedBox(width: 14),
-                                Container(
-                                  width: 1.5,
-                                  height: 42,
-                                  color: const Color(0xFFE2E8F0),
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: NearFixPalette.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                  boxShadow: NearFixPalette.cardShadow,
                                 ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        widget.request.title,
-                                        style: const TextStyle(
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w800,
-                                          color: NearFixPalette.navy,
-                                          letterSpacing: -0.3,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 3),
-                                      Text(
-                                        widget.request.service,
-                                        style: const TextStyle(
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: NearFixPalette.slate,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            margin: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 8,
-                            ),
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                              color: NearFixPalette.white,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: NearFixPalette.cardShadow,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
+                                child: Row(
                                   children: [
                                     Container(
-                                      width: 44,
-                                      height: 44,
+                                      width: 52,
+                                      height: 52,
                                       decoration: BoxDecoration(
                                         color: NearFixPalette.peachCream,
-                                        borderRadius:
-                                            BorderRadius.circular(12),
+                                        borderRadius: BorderRadius.circular(16),
                                       ),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.calendar_today_rounded,
-                                          color: NearFixPalette.vividOrange,
-                                          size: 22,
-                                        ),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: Image.asset(
+                                        widget.request.service3DAssetPath,
+                                        width: 52,
+                                        height: 52,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                Center(
+                                                  child: Icon(
+                                                    widget.request.icon ??
+                                                        Icons.build_rounded,
+                                                    color: NearFixPalette
+                                                        .vividOrange,
+                                                    size: 28,
+                                                  ),
+                                                ),
                                       ),
+                                    ),
+                                    const SizedBox(width: 14),
+                                    Container(
+                                      width: 1.5,
+                                      height: 42,
+                                      color: const Color(0xFFE2E8F0),
                                     ),
                                     const SizedBox(width: 14),
                                     Expanded(
@@ -1697,17 +1752,17 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                             CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            l10n.requestedTime,
+                                            widget.request.title,
                                             style: const TextStyle(
-                                              fontSize: 15.5,
+                                              fontSize: 18,
                                               fontWeight: FontWeight.w800,
                                               color: NearFixPalette.navy,
+                                              letterSpacing: -0.3,
                                             ),
                                           ),
                                           const SizedBox(height: 3),
                                           Text(
-                                            widget.request.time
-                                                .replaceAll(';', ','),
+                                            widget.request.service,
                                             style: const TextStyle(
                                               fontSize: 13.5,
                                               fontWeight: FontWeight.w600,
@@ -1719,270 +1774,37 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                     ),
                                   ],
                                 ),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 10),
-                                  child: Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: Color(0xFFF1F5F9),
-                                  ),
+                              ),
+                              Container(
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 8,
                                 ),
-                                Row(
+                                padding: const EdgeInsets.all(20),
+                                decoration: BoxDecoration(
+                                  color: NearFixPalette.white,
+                                  borderRadius: BorderRadius.circular(20),
+                                  boxShadow: NearFixPalette.cardShadow,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: NearFixPalette.peachCream,
-                                        borderRadius:
-                                            BorderRadius.circular(12),
-                                      ),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.location_on_rounded,
-                                          color: NearFixPalette.vividOrange,
-                                          size: 22,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            l10n.serviceArea,
-                                            style: const TextStyle(
-                                              fontSize: 15.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: NearFixPalette.navy,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          Text(
-                                            widget.request.location,
-                                            style: const TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: NearFixPalette.slate,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 10),
-                                  child: Divider(
-                                    height: 1,
-                                    thickness: 1,
-                                    color: Color(0xFFF1F5F9),
-                                  ),
-                                ),
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      decoration: BoxDecoration(
-                                        color: NearFixPalette.peachCream,
-                                        borderRadius:
-                                            BorderRadius.circular(12),
-                                      ),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons.chat_bubble_outline_rounded,
-                                          color: NearFixPalette.vividOrange,
-                                          size: 22,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 14),
-                                    Expanded(
-                                      child: Text(
-                                        l10n.customerNote,
-                                        style: const TextStyle(
-                                          fontSize: 15.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: NearFixPalette.navy,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFF6EE),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    widget.request.description,
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      color: NearFixPalette.navy,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          _buildCustomerLocationSection(
-                            context: context,
-                            isBeforeConfirmation: isBeforeConfirmation,
-                            isAuthorized: isAuthorized,
-                            bookingStatus: bookingStatus,
-                            booking: effectiveBooking,
-                            request: widget.request,
-                            l10n: l10n,
-                          ),
-                          if (bookingStatus == BookingStatus.completed)
-                            _buildCompletedStatusCard(
-                              effectiveBooking: effectiveBooking,
-                              l10n: l10n,
-                            )
-                          else if (bookingStatus == BookingStatus.cancelled)
-                            _buildCancelledStatusCard(
-                              effectiveBooking: effectiveBooking,
-                              l10n: l10n,
-                            )
-                          else if (isCancellationPending)
-                            _buildCancellationPendingCard(
-                              booking: effectiveBooking!,
-                            )
-                          else if (isAwaitingArrival)
-                            _buildAwaitingArrivalCard(
-                              booking: effectiveBooking!,
-                            )
-                          else if (isAwaitingCompletion)
-                            _buildAwaitingCompletionCard(
-                              booking: effectiveBooking!,
-                            )
-                          else if (bookingStatus == BookingStatus.inProgress)
-                            _buildInProgressCard(
-                              booking: effectiveBooking,
-                            )
-                          else if (effectiveBooking != null &&
-                              (effectiveBooking.cancellationRejectionReason !=
-                                      null ||
-                                  effectiveBooking.arrivalConfirmationStatus ==
-                                      ArrivalConfirmationStatus.rejected))
-                            _buildConfirmedRejectionFeedbackCard(
-                              booking: effectiveBooking,
-                            )
-                          else if (isQuoteSent)
-                            Builder(
-                              builder: (context) {
-                                final isApproved = draft.quoteStatus ==
-                                        DemoQuoteStatus.approved ||
-                                    (effectiveBooking?.isQuoteApproved ?? false);
-                                final isRejected = draft.quoteStatus ==
-                                    DemoQuoteStatus.rejected;
-
-                                if (isRejected) {
-                                  return Container(
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 8,
-                                    ),
-                                    padding: const EdgeInsets.all(16),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFFEF2F2),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: const Color(0xFFFECACA),
-                                        width: 1,
-                                      ),
-                                    ),
-                                    child: Row(
+                                    Row(
                                       children: [
                                         Container(
                                           width: 44,
                                           height: 44,
                                           decoration: BoxDecoration(
-                                            color: Color(0xFFFEE2E2),
-                                            borderRadius:
-                                                BorderRadius.all(Radius.circular(12)),
-                                          ),
-                                          child: Center(
-                                            child: Icon(
-                                              Icons.cancel_outlined,
-                                              color: Color(0xFFDC2626),
-                                              size: 24,
+                                            color: NearFixPalette.peachCream,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
                                             ),
-                                          ),
-                                        ),
-                                        SizedBox(width: 14),
-                                        Expanded(
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                'Quotation Declined',
-                                                style: TextStyle(
-                                                  fontSize: 15.5,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: NearFixPalette.navy,
-                                                ),
-                                              ),
-                                              SizedBox(height: 3),
-                                              Text(
-                                                'The customer declined this quotation. Work cannot proceed.',
-                                                style: TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: NearFixPalette.slate,
-                                                  height: 1.35,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }
-
-                                if (isApproved) {
-                                  return Container(
-                                    margin: const EdgeInsets.symmetric(
-                                      horizontal: 20,
-                                      vertical: 8,
-                                    ),
-                                    padding: const EdgeInsets.all(16),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF0FDF4),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color: const Color(0xFFBBF7D0),
-                                        width: 1,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 44,
-                                          height: 44,
-                                          decoration: const BoxDecoration(
-                                            color: Color(0xFFDCFCE7),
-                                            borderRadius:
-                                                BorderRadius.all(Radius.circular(12)),
                                           ),
                                           child: const Center(
                                             child: Icon(
-                                              Icons.task_alt_rounded,
-                                              color: Color(0xFF16A34A),
-                                              size: 24,
+                                              Icons.calendar_today_rounded,
+                                              color: NearFixPalette.vividOrange,
+                                              size: 22,
                                             ),
                                           ),
                                         ),
@@ -1992,9 +1814,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                             crossAxisAlignment:
                                                 CrossAxisAlignment.start,
                                             children: [
-                                              const Text(
-                                                'Quote Approved',
-                                                style: TextStyle(
+                                              Text(
+                                                l10n.requestedTime,
+                                                style: const TextStyle(
                                                   fontSize: 15.5,
                                                   fontWeight: FontWeight.w800,
                                                   color: NearFixPalette.navy,
@@ -2002,12 +1824,14 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                               ),
                                               const SizedBox(height: 3),
                                               Text(
-                                                'Simulated customer approval for LKR ${_formatCurrency(draft.total)}.',
+                                                widget.request.time.replaceAll(
+                                                  ';',
+                                                  ',',
+                                                ),
                                                 style: const TextStyle(
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w500,
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
                                                   color: NearFixPalette.slate,
-                                                  height: 1.35,
                                                 ),
                                               ),
                                             ],
@@ -2015,97 +1839,418 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                         ),
                                       ],
                                     ),
-                                  );
-                                }
-
-                                return Container(
-                                  margin: const EdgeInsets.symmetric(
-                                    horizontal: 20,
-                                    vertical: 8,
-                                  ),
-                                  padding: const EdgeInsets.all(16),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFFF3E6),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: const Color(0xFFFED7AA),
-                                      width: 1,
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 10,
+                                      ),
+                                      child: Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: Color(0xFFF1F5F9),
+                                      ),
                                     ),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 44,
-                                        height: 44,
-                                        decoration: BoxDecoration(
-                                          color: NearFixPalette.peachCream,
-                                          borderRadius:
-                                              BorderRadius.circular(12),
-                                        ),
-                                        child: const Center(
-                                          child: Icon(
-                                            Icons.schedule_rounded,
-                                            color: NearFixPalette.vividOrange,
-                                            size: 24,
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: NearFixPalette.peachCream,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.location_on_rounded,
+                                              color: NearFixPalette.vividOrange,
+                                              size: 22,
+                                            ),
                                           ),
                                         ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                l10n.serviceArea,
+                                                style: const TextStyle(
+                                                  fontSize: 15.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color: NearFixPalette.navy,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 3),
+                                              Text(
+                                                widget.request.location,
+                                                style: const TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: NearFixPalette.slate,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 10,
                                       ),
-                                      const SizedBox(width: 14),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
+                                      child: Divider(
+                                        height: 1,
+                                        thickness: 1,
+                                        color: Color(0xFFF1F5F9),
+                                      ),
+                                    ),
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 44,
+                                          height: 44,
+                                          decoration: BoxDecoration(
+                                            color: NearFixPalette.peachCream,
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                          child: const Center(
+                                            child: Icon(
+                                              Icons.chat_bubble_outline_rounded,
+                                              color: NearFixPalette.vividOrange,
+                                              size: 22,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Text(
+                                            l10n.customerNote,
+                                            style: const TextStyle(
+                                              fontSize: 15.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: NearFixPalette.navy,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFF6EE),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        widget.request.description,
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                          color: NearFixPalette.navy,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              _buildCustomerLocationSection(
+                                context: context,
+                                isBeforeConfirmation: isBeforeConfirmation,
+                                isAuthorized: isAuthorized,
+                                bookingStatus: bookingStatus,
+                                booking: effectiveBooking,
+                                request: widget.request,
+                                l10n: l10n,
+                              ),
+                              if (bookingStatus == BookingStatus.completed)
+                                _buildCompletedStatusCard(
+                                  effectiveBooking: effectiveBooking,
+                                  l10n: l10n,
+                                )
+                              else if (bookingStatus == BookingStatus.cancelled)
+                                _buildCancelledStatusCard(
+                                  effectiveBooking: effectiveBooking,
+                                  l10n: l10n,
+                                )
+                              else if (isCancellationPending)
+                                _buildCancellationPendingCard(
+                                  booking: effectiveBooking!,
+                                )
+                              else if (isAwaitingArrival)
+                                _buildAwaitingArrivalCard(
+                                  booking: effectiveBooking!,
+                                )
+                              else if (isAwaitingCompletion)
+                                _buildAwaitingCompletionCard(
+                                  booking: effectiveBooking!,
+                                )
+                              else if (bookingStatus ==
+                                  BookingStatus.inProgress)
+                                _buildInProgressCard(booking: effectiveBooking)
+                              else if (effectiveBooking != null &&
+                                  (effectiveBooking
+                                              .cancellationRejectionReason !=
+                                          null ||
+                                      effectiveBooking
+                                              .arrivalConfirmationStatus ==
+                                          ArrivalConfirmationStatus.rejected))
+                                _buildConfirmedRejectionFeedbackCard(
+                                  booking: effectiveBooking,
+                                )
+                              else if (isQuoteSent)
+                                Builder(
+                                  builder: (context) {
+                                    final isApproved =
+                                        draft.quoteStatus ==
+                                            DemoQuoteStatus.approved ||
+                                        (effectiveBooking?.isQuoteApproved ??
+                                            false);
+                                    final isRejected =
+                                        draft.quoteStatus ==
+                                        DemoQuoteStatus.rejected;
+
+                                    if (isRejected) {
+                                      return Container(
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 8,
+                                        ),
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEF2F2),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xFFFECACA),
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Row(
                                           children: [
-                                            Text(
-                                              l10n.awaitingCustomerApproval,
-                                              style: const TextStyle(
-                                                fontSize: 15.5,
-                                                fontWeight: FontWeight.w800,
-                                                color: NearFixPalette.navy,
+                                            Container(
+                                              width: 44,
+                                              height: 44,
+                                              decoration: BoxDecoration(
+                                                color: Color(0xFFFEE2E2),
+                                                borderRadius: BorderRadius.all(
+                                                  Radius.circular(12),
+                                                ),
+                                              ),
+                                              child: Center(
+                                                child: Icon(
+                                                  Icons.cancel_outlined,
+                                                  color: Color(0xFFDC2626),
+                                                  size: 24,
+                                                ),
                                               ),
                                             ),
-                                            const SizedBox(height: 3),
-                                            const Text(
-                                              'Quote sent • Awaiting customer approval before starting work.',
-                                              style: TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w500,
-                                                color: NearFixPalette.slate,
-                                                height: 1.35,
+                                            SizedBox(width: 14),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    'Quotation Declined',
+                                                    style: TextStyle(
+                                                      fontSize: 15.5,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color:
+                                                          NearFixPalette.navy,
+                                                    ),
+                                                  ),
+                                                  SizedBox(height: 3),
+                                                  Text(
+                                                    'The customer declined this quotation. Work cannot proceed.',
+                                                    style: TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color:
+                                                          NearFixPalette.slate,
+                                                      height: 1.35,
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                           ],
                                         ),
+                                      );
+                                    }
+
+                                    if (isApproved) {
+                                      return Container(
+                                        margin: const EdgeInsets.symmetric(
+                                          horizontal: 20,
+                                          vertical: 8,
+                                        ),
+                                        padding: const EdgeInsets.all(16),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF0FDF4),
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xFFBBF7D0),
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 44,
+                                              height: 44,
+                                              decoration: const BoxDecoration(
+                                                color: Color(0xFFDCFCE7),
+                                                borderRadius: BorderRadius.all(
+                                                  Radius.circular(12),
+                                                ),
+                                              ),
+                                              child: const Center(
+                                                child: Icon(
+                                                  Icons.task_alt_rounded,
+                                                  color: Color(0xFF16A34A),
+                                                  size: 24,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 14),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  const Text(
+                                                    'Quote Approved',
+                                                    style: TextStyle(
+                                                      fontSize: 15.5,
+                                                      fontWeight:
+                                                          FontWeight.w800,
+                                                      color:
+                                                          NearFixPalette.navy,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 3),
+                                                  Text(
+                                                    'Simulated customer approval for LKR ${_formatCurrency(draft.total)}.',
+                                                    style: const TextStyle(
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                      color:
+                                                          NearFixPalette.slate,
+                                                      height: 1.35,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    }
+
+                                    return Container(
+                                      margin: const EdgeInsets.symmetric(
+                                        horizontal: 20,
+                                        vertical: 8,
                                       ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 20,
-                              vertical: 16,
-                            ),
-                            child: _buildActionArea(
-                              context: context,
-                              latestBooking: effectiveBooking,
-                              latestStatus: bookingStatus,
-                              l10n: l10n,
-                            ),
+                                      padding: const EdgeInsets.all(16),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFFF3E6),
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: const Color(0xFFFED7AA),
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            width: 44,
+                                            height: 44,
+                                            decoration: BoxDecoration(
+                                              color: NearFixPalette.peachCream,
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: const Center(
+                                              child: Icon(
+                                                Icons.schedule_rounded,
+                                                color:
+                                                    NearFixPalette.vividOrange,
+                                                size: 24,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 14),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  l10n.awaitingCustomerApproval,
+                                                  style: const TextStyle(
+                                                    fontSize: 15.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: NearFixPalette.navy,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 3),
+                                                const Text(
+                                                  'Quote sent • Awaiting customer approval before starting work.',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w500,
+                                                    color: NearFixPalette.slate,
+                                                    height: 1.35,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  },
+                                ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 20,
+                                  vertical: 16,
+                                ),
+                                child: _buildActionArea(
+                                  context: context,
+                                  latestBooking: effectiveBooking,
+                                  latestStatus: bookingStatus,
+                                  l10n: l10n,
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+                            ],
                           ),
-                          const SizedBox(height: 20),
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
+          ),
+        );
       },
     );
   }
@@ -2118,13 +2263,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   }) {
     final bool isCancellationPending =
         latestStatus == BookingStatus.confirmed &&
-            (latestBooking?.isCancellationPending ?? false);
+        (latestBooking?.isCancellationPending ?? false);
     final bool isAwaitingArrival =
         latestStatus == BookingStatus.confirmed &&
-            (latestBooking?.isAwaitingArrivalConfirmation ?? false);
+        (latestBooking?.isAwaitingArrivalConfirmation ?? false);
     final bool isAwaitingCompletion =
         latestStatus == BookingStatus.inProgress &&
-            (latestBooking?.isAwaitingCompletionConfirmation ?? false);
+        (latestBooking?.isAwaitingCompletionConfirmation ?? false);
 
     // Screen 13: Cancellation pending (no conflicting action buttons)
     if (isCancellationPending) {
@@ -2159,10 +2304,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFFFFF3E6),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: const Color(0xFFFED7AA),
-                width: 1,
-              ),
+              border: Border.all(color: const Color(0xFFFED7AA), width: 1),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -2171,7 +2313,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFDCFCE7),
                         borderRadius: BorderRadius.circular(10),
@@ -2276,10 +2420,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                 height: 52,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [
-                      Color(0xFF2563EB),
-                      Color(0xFF1D4ED8),
-                    ],
+                    colors: [Color(0xFF2563EB), Color(0xFF1D4ED8)],
                   ),
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
@@ -2332,8 +2473,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
               child: OutlinedButton.icon(
                 key: const Key('cancel_booking_button'),
                 onPressed: () => _handleCancelBooking(context, latestBooking),
-                icon: const Icon(Icons.cancel_outlined,
-                    color: Color(0xFFDC2626), size: 20),
+                icon: const Icon(
+                  Icons.cancel_outlined,
+                  color: Color(0xFFDC2626),
+                  size: 20,
+                ),
                 label: const Text(
                   'Cancel Booking',
                   style: TextStyle(
@@ -2343,10 +2487,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                   ),
                 ),
                 style: OutlinedButton.styleFrom(
-                  side: const BorderSide(
-                    color: Color(0xFFFCA5A5),
-                    width: 1.5,
-                  ),
+                  side: const BorderSide(color: Color(0xFFFCA5A5), width: 1.5),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
@@ -2543,10 +2684,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         height: 52,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [
-              NearFixPalette.vividOrange,
-              NearFixPalette.gold,
-            ],
+            colors: [NearFixPalette.vividOrange, NearFixPalette.gold],
           ),
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
@@ -2582,10 +2720,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         icon: const Icon(Icons.hourglass_empty_rounded, size: 20),
         label: const Text(
           'Waiting for Customer',
-          style: TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w700,
-          ),
+          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
         ),
         style: ElevatedButton.styleFrom(
           disabledBackgroundColor: const Color(0xFFE2E8F0),
@@ -2601,7 +2736,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
 
   Widget _buildCancellationPendingCard({required BookingModel booking}) {
     final isAdmin =
-        booking.cancellationPendingType == CancellationPendingType.adminPermission;
+        booking.cancellationPendingType ==
+        CancellationPendingType.adminPermission;
     return Container(
       key: const Key('cancellation_pending_card'),
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -2929,8 +3065,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
             ),
             child: Row(
               children: [
-                const Icon(Icons.error_outline_rounded,
-                    color: Color(0xFFDC2626), size: 20),
+                const Icon(
+                  Icons.error_outline_rounded,
+                  color: Color(0xFFDC2626),
+                  size: 20,
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
@@ -2949,18 +3088,16 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     );
   }
 
-  Widget _buildConfirmedRejectionFeedbackCard({
-    required BookingModel booking,
-  }) {
-    final String? msg = booking.arrivalConfirmationStatus ==
-            ArrivalConfirmationStatus.rejected
+  Widget _buildConfirmedRejectionFeedbackCard({required BookingModel booking}) {
+    final String? msg =
+        booking.arrivalConfirmationStatus == ArrivalConfirmationStatus.rejected
         ? booking.arrivalRejectionMessage
         : booking.cancellationRejectionReason;
     if (msg == null || msg.trim().isEmpty) {
       return const SizedBox.shrink();
     }
-    final isArrivalRejection = booking.arrivalConfirmationStatus ==
-        ArrivalConfirmationStatus.rejected;
+    final isArrivalRejection =
+        booking.arrivalConfirmationStatus == ArrivalConfirmationStatus.rejected;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       padding: const EdgeInsets.all(14),
@@ -2971,8 +3108,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded,
-              color: Color(0xFFDC2626), size: 20),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: Color(0xFFDC2626),
+            size: 20,
+          ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -3011,9 +3151,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   }) {
     final isCustomerConfirmed =
         effectiveBooking?.completionConfirmationStatus ==
-            CompletionConfirmationStatus.confirmed;
-    final charges =
-        effectiveBooking != null ? _resolveAgreedCharges(effectiveBooking) : null;
+        CompletionConfirmationStatus.confirmed;
+    final charges = effectiveBooking != null
+        ? _resolveAgreedCharges(effectiveBooking)
+        : null;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -3021,10 +3162,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFFF0FDF4),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFBBF7D0),
-          width: 1,
-        ),
+        border: Border.all(color: const Color(0xFFBBF7D0), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3068,7 +3206,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFDCFCE7),
                             borderRadius: BorderRadius.circular(8),
@@ -3141,10 +3281,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFFFEF2F2),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFFFECACA),
-          width: 1,
-        ),
+        border: Border.all(color: const Color(0xFFFECACA), width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3186,7 +3323,9 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                         ),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 2),
+                            horizontal: 8,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFEE2E2),
                             borderRadius: BorderRadius.circular(8),
@@ -3272,10 +3411,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         decoration: BoxDecoration(
           color: const Color(0xFFFFF7ED),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: const Color(0xFFFED7AA),
-            width: 1,
-          ),
+          border: Border.all(color: const Color(0xFFFED7AA), width: 1),
           boxShadow: NearFixPalette.cardShadow,
         ),
         child: Row(
@@ -3321,10 +3457,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         decoration: BoxDecoration(
           color: const Color(0xFFFEF2F2),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: const Color(0xFFFECACA),
-            width: 1,
-          ),
+          border: Border.all(color: const Color(0xFFFECACA), width: 1),
           boxShadow: NearFixPalette.cardShadow,
         ),
         child: Row(
@@ -3369,10 +3502,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         decoration: BoxDecoration(
           color: const Color(0xFFFEF2F2),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: const Color(0xFFFECACA),
-            width: 1,
-          ),
+          border: Border.all(color: const Color(0xFFFECACA), width: 1),
           boxShadow: NearFixPalette.cardShadow,
         ),
         child: Row(
@@ -3409,7 +3539,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       );
     }
 
-    final String fullAddress = booking?.fullAddress ??
+    final String fullAddress =
+        booking?.fullAddress ??
         request.fullAddress ??
         '${request.location.split('-').first.trim()}, Sri Lanka';
     final String? landmark = booking?.landmark ?? request.landmark;
@@ -3472,9 +3603,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: CustomPaint(
-                    painter: _CustomerMapPainter(),
-                  ),
+                  child: CustomPaint(painter: _CustomerMapPainter()),
                 ),
                 Center(
                   child: Column(
@@ -3619,8 +3748,12 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child:
-                        _buildChatCustomerBtn(context, booking, request, l10n),
+                    child: _buildChatCustomerBtn(
+                      context,
+                      booking,
+                      request,
+                      l10n,
+                    ),
                   ),
                 ],
               );
@@ -3642,12 +3775,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       label: l10n.contactCustomer,
       child: GestureDetector(
         key: const Key('contact_customer_button'),
-        onTap: () => _handleContactCustomer(
-          context,
-          booking,
-          request,
-          l10n,
-        ),
+        onTap: () => _handleContactCustomer(context, booking, request, l10n),
         child: Container(
           width: double.infinity,
           height: 44,
@@ -3655,10 +3783,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           decoration: BoxDecoration(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: NearFixPalette.vividOrange,
-              width: 1.5,
-            ),
+            border: Border.all(color: NearFixPalette.vividOrange, width: 1.5),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -3700,12 +3825,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       label: l10n.chatWithCustomer,
       child: GestureDetector(
         key: const Key('chat_customer_button'),
-        onTap: () => _handleChatCustomer(
-          context,
-          booking,
-          request,
-          l10n,
-        ),
+        onTap: () => _handleChatCustomer(context, booking, request, l10n),
         child: Container(
           width: double.infinity,
           height: 44,
@@ -3713,10 +3833,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           decoration: BoxDecoration(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: NearFixPalette.vividOrange,
-              width: 1.5,
-            ),
+            border: Border.all(color: NearFixPalette.vividOrange, width: 1.5),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -3810,10 +3927,7 @@ class _JobCornerWavePainter extends CustomPainter {
       ..shader = const LinearGradient(
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
-        colors: [
-          Color(0x33FEBA35),
-          Color(0x18FE5800),
-        ],
+        colors: [Color(0x33FEBA35), Color(0x18FE5800)],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.fill;
 
@@ -3869,8 +3983,7 @@ class _RequestAdminPermissionPageState
     final explanation = _reasonController.text.trim();
     if (explanation.length < 5) {
       setState(() {
-        _errorText =
-            'Please provide a meaningful cancellation explanation (at least 5 characters).';
+        _errorText = 'Please provide a meaningful cancellation explanation (at least 5 characters).';
       });
       return;
     }
@@ -3915,8 +4028,10 @@ class _RequestAdminPermissionPageState
             child: Column(
               children: [
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
                       GestureDetector(
@@ -3927,8 +4042,9 @@ class _RequestAdminPermissionPageState
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: NearFixPalette.vividOrange
-                                  .withValues(alpha: 0.6),
+                              color: NearFixPalette.vividOrange.withValues(
+                                alpha: 0.6,
+                              ),
                               width: 1.5,
                             ),
                           ),
@@ -4011,13 +4127,15 @@ class _RequestAdminPermissionPageState
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFF3E6),
                             borderRadius: BorderRadius.circular(16),
-                            border:
-                                Border.all(color: const Color(0xFFFED7AA)),
+                            border: Border.all(color: const Color(0xFFFED7AA)),
                           ),
                           child: const Row(
                             children: [
-                              Icon(Icons.info_outline_rounded,
-                                  color: NearFixPalette.vividOrange, size: 20),
+                              Icon(
+                                Icons.info_outline_rounded,
+                                color: NearFixPalette.vividOrange,
+                                size: 20,
+                              ),
                               SizedBox(width: 10),
                               Expanded(
                                 child: Text(
@@ -4048,20 +4166,21 @@ class _RequestAdminPermissionPageState
                           controller: _reasonController,
                           maxLines: 4,
                           decoration: InputDecoration(
-                            hintText:
-                                'Explain why you need to cancel this booking...',
+                            hintText: 'Explain why you need to cancel this booking...',
                             filled: true,
                             fillColor: NearFixPalette.white,
                             errorText: _errorText,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE2E8F0),
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE2E8F0),
+                              ),
                             ),
                           ),
                         ),
@@ -4107,10 +4226,7 @@ class _ProvideValidReasonPage extends StatefulWidget {
   final BookingModel booking;
   final DemoRequest request;
 
-  const _ProvideValidReasonPage({
-    required this.booking,
-    required this.request,
-  });
+  const _ProvideValidReasonPage({required this.booking, required this.request});
 
   @override
   State<_ProvideValidReasonPage> createState() =>
@@ -4187,8 +4303,10 @@ class _ProvideValidReasonPageState extends State<_ProvideValidReasonPage> {
             child: Column(
               children: [
                 Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
                   child: Row(
                     children: [
                       GestureDetector(
@@ -4199,8 +4317,9 @@ class _ProvideValidReasonPageState extends State<_ProvideValidReasonPage> {
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: NearFixPalette.vividOrange
-                                  .withValues(alpha: 0.6),
+                              color: NearFixPalette.vividOrange.withValues(
+                                alpha: 0.6,
+                              ),
                               width: 1.5,
                             ),
                           ),
@@ -4291,7 +4410,9 @@ class _ProvideValidReasonPageState extends State<_ProvideValidReasonPage> {
                               },
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 12),
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
                                 decoration: BoxDecoration(
                                   color: _selectedReason == reason
                                       ? const Color(0xFFFFF3E6)
@@ -4346,19 +4467,20 @@ class _ProvideValidReasonPageState extends State<_ProvideValidReasonPage> {
                           controller: _explanationController,
                           maxLines: 3,
                           decoration: InputDecoration(
-                            hintText:
-                                'Provide details regarding this cancellation reason...',
+                            hintText: 'Provide details regarding this cancellation reason...',
                             filled: true,
                             fillColor: NearFixPalette.white,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE2E8F0),
+                              ),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(16),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                              borderSide: const BorderSide(
+                                color: Color(0xFFE2E8F0),
+                              ),
                             ),
                           ),
                         ),
@@ -4380,8 +4502,7 @@ class _ProvideValidReasonPageState extends State<_ProvideValidReasonPage> {
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFF3E6),
                             borderRadius: BorderRadius.circular(14),
-                            border:
-                                Border.all(color: const Color(0xFFFED7AA)),
+                            border: Border.all(color: const Color(0xFFFED7AA)),
                           ),
                           child: const Text(
                             'Your booking will remain active while this reason is awaiting verification.',

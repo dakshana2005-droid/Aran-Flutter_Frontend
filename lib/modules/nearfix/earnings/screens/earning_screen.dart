@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../home/widgets/provider_bottom_nav_bar.dart';
@@ -33,6 +36,24 @@ class EarningScreen extends StatefulWidget {
 }
 
 class _EarningScreenState extends State<EarningScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _syncLiveEarnings();
+  }
+
+  Future<void> _syncLiveEarnings() async {
+    if (BookingRepository.isDemoMode) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      await DemoEarningsStore.syncFromBackend(
+        container.read(nearFixProviderApiRepositoryProvider),
+      );
+    } catch (_) {
+      // Keep screen stable if ProviderScope is absent.
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = NearFixLocalizations.of(context);

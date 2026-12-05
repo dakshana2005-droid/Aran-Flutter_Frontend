@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../aran/authentication/services/provider_registration_flow.dart';
 import '../../aran/role_management/repositories/role_application_api_repository.dart';
 import '../bookings/models/customer_chat.dart';
 import '../service_discovery/screens/choose_service_screen.dart';
@@ -207,23 +208,20 @@ class ProviderApplicationRepository extends ChangeNotifier {
       ).join().toUpperCase();
       String recordId = 'NF-DEMO-$id';
       if (_apiRepository != null) {
-        try {
-          final apiResult = await _apiRepository!.submitApplication(
-            roleCode: 'nearfix_provider',
-            reason: draft.text('title').trim(),
-            specialization: draft.choices('categories').join(', '),
-            experienceYears: int.tryParse(
-              draft.text('experience').replaceAll(RegExp(r'\D'), ''),
-            ),
-            serviceArea: '${draft.text('city').trim()}, ${draft.text('district').trim()}',
-            professionalDescription: draft.text('about').trim(),
-          );
-          if (apiResult.applicationId.isNotEmpty) {
-            recordId = apiResult.applicationId;
-          }
-        } catch (_) {
-          // Non-fatal fallback when unauthenticated or offline.
+        final apiResult = await _apiRepository!.submitApplication(
+          roleCode: 'service_provider',
+          reason: draft.text('title').trim(),
+          specialization: draft.choices('categories').join(', '),
+          experienceYears: ProviderRegistrationFlow.experienceLowerBound(
+                draft.text('experience'),
+              ) ?? (throw StateError('Experience is unavailable')),
+          serviceArea: '${draft.text('city').trim()}, ${draft.text('district').trim()}',
+          professionalDescription: draft.text('about').trim(),
+        );
+        if (apiResult.applicationId.isEmpty || apiResult.status != 'Pending') {
+          throw StateError('Application response is invalid');
         }
+        recordId = apiResult.applicationId;
       }
       final application = ProviderApplication._({
         'id': recordId,

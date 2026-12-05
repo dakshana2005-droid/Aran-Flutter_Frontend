@@ -1,8 +1,11 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../providers/models/provider_model.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
@@ -33,6 +36,8 @@ class BookingConfirmationScreen extends StatefulWidget {
     this.initialTimeSlot,
     this.initialOtherServiceDescription,
     this.initialEstimatedTotal,
+    this.initialLatitude,
+    this.initialLongitude,
   });
 
   final String initialProviderId;
@@ -42,6 +47,8 @@ class BookingConfirmationScreen extends StatefulWidget {
   final String? initialTimeSlot;
   final String? initialOtherServiceDescription;
   final num? initialEstimatedTotal;
+  final double? initialLatitude;
+  final double? initialLongitude;
 
   @override
   State<BookingConfirmationScreen> createState() =>
@@ -76,6 +83,8 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       scheduledDate: defaultDate,
       timeSlot: defaultSlot,
       otherServiceDescription: widget.initialOtherServiceDescription,
+      latitude: widget.initialLatitude,
+      longitude: widget.initialLongitude,
     );
 
     _provider = ProviderRepository.getProviderById(_draft.providerId);
@@ -905,12 +914,15 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     }
 
     final hasServices = _draft.serviceNames.isNotEmpty;
-    final hasOther = _draft.otherServiceDescription != null &&
+    final hasOther =
+        _draft.otherServiceDescription != null &&
         _draft.otherServiceDescription!.trim().isNotEmpty;
     if (!hasServices && !hasOther) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: NearFixCustomerText('Please select at least one service before booking.'),
+          content: NearFixCustomerText(
+            'Please select at least one service before booking.',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -926,7 +938,9 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     if (!isFuture) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: NearFixCustomerText('Please select a future date and time for your booking.'),
+          content: NearFixCustomerText(
+            'Please select a future date and time for your booking.',
+          ),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -939,12 +953,95 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
 
     try {
       final total = _calculateEstimatedTotal();
+      String? liveBookingId;
+      var liveSubmission = false;
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
+      }
+      if (container == null && kReleaseMode) {
+        throw StateError('Live booking session is unavailable.');
+      }
+      if (container != null) {
+        if (_draft.latitude == null || _draft.longitude == null) {
+          throw StateError(
+            'An authorized live location is required for booking.',
+          );
+        }
+        final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
+        final bookingApi = container.read(nearFixBookingApiRepositoryProvider);
+        final providerServices = await discovery.getProviderServices(
+          _draft.providerId,
+        );
+        final selectedName = _draft.serviceNames.firstOrNull;
+        final service = providerServices
+            .cast<Map<String, dynamic>>()
+            .firstWhere(
+              (item) =>
+                  item['name']?.toString().trim().toLowerCase() ==
+                  selectedName?.trim().toLowerCase(),
+              orElse: () => const <String, dynamic>{},
+            );
+        final serviceId = service['serviceId']?.toString();
+        final labour = service['fixedLabourChargeLkr'] as num?;
+        final labourVersion = service['labourPriceVersionId']?.toString();
+        if (serviceId == null || labour == null || labourVersion == null) {
+          throw StateError(
+            'The selected service has no live authorised price.',
+          );
+        }
+        final timeMatch = RegExp(
+          r'^(\d{1,2}):(\d{2})\s*(AM|PM)?',
+          caseSensitive: false,
+        ).firstMatch(_draft.timeSlot);
+        var hour = int.tryParse(timeMatch?.group(1) ?? '') ?? 9;
+        final minute = int.tryParse(timeMatch?.group(2) ?? '') ?? 0;
+        final meridiem = timeMatch?.group(3)?.toUpperCase();
+        if (meridiem == 'PM' && hour < 12) hour += 12;
+        if (meridiem == 'AM' && hour == 12) hour = 0;
+        final preferred = DateTime(
+          _draft.scheduledDate.year,
+          _draft.scheduledDate.month,
+          _draft.scheduledDate.day,
+          hour,
+          minute,
+        );
+        final now = DateTime.now();
+        final sameDay =
+            preferred.year == now.year &&
+            preferred.month == now.month &&
+            preferred.day == now.day;
+        final bookingType = sameDay ? 'SameDay' : 'Advance';
+        final live = await bookingApi.createBooking(
+          providerId: _draft.providerId,
+          serviceId: serviceId,
+          workDescription:
+              _draft.otherServiceDescription?.trim().isNotEmpty == true
+              ? _draft.otherServiceDescription!.trim()
+              : _draft.serviceNames.join(', '),
+          customerLatitude: _draft.latitude,
+          customerLongitude: _draft.longitude,
+          preferredAtUtc: preferred,
+          bookingType: bookingType,
+          visibleLabourChargeLkr: labour,
+          labourPriceVersionId: labourVersion,
+        );
+        liveBookingId = live['bookingId']?.toString();
+        if (liveBookingId == null || liveBookingId.isEmpty) {
+          throw StateError('Backend booking confirmation is missing.');
+        }
+        liveSubmission = true;
+      }
       final booking = await BookingRepository.createBookingRequest(
         _draft,
         providerName: _provider.name,
         providerAvatar: _provider.avatarAsset,
         category: _provider.category,
         estimatedTotal: total,
+        liveBookingId: liveBookingId,
+        isSimulated: !liveSubmission,
       );
 
       if (!mounted) return;
@@ -1331,9 +1428,11 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                 Text(
                   _draft.serviceNames.isNotEmpty
                       ? (_draft.otherServiceDescription != null &&
-                              _draft.otherServiceDescription!.trim().isNotEmpty
-                          ? '${_draft.serviceNames.join(' • ')} • Other: ${_draft.otherServiceDescription}'
-                          : _draft.serviceNames.join(' • '))
+                                _draft.otherServiceDescription!
+                                    .trim()
+                                    .isNotEmpty
+                            ? '${_draft.serviceNames.join(' • ')} • Other: ${_draft.otherServiceDescription}'
+                            : _draft.serviceNames.join(' • '))
                       : 'Other: ${_draft.otherServiceDescription ?? "Custom Request"}',
                   key: const ValueKey('service_card_subtitle'),
                   maxLines: 2,

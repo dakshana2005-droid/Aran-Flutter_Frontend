@@ -9,10 +9,13 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../../providers/repositories/provider_repository.dart';
@@ -132,6 +135,54 @@ class _CustomerBookingWorkflowScreenState
         const Duration(seconds: 1),
         (_) => setState(() {}),
       );
+    }
+    _loadLiveQuotation();
+  }
+
+  Future<void> _loadLiveQuotation() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) return;
+    try {
+      final repository = container.read(nearFixQuotationApiRepositoryProvider);
+      final response = await repository.getQuotation(
+        bookingId: widget.bookingId,
+      );
+      if (response.isEmpty || !mounted) return;
+      final items = (response['items'] as List? ?? const [])
+          .whereType<Map>()
+          .map(
+            (item) => DemoQuoteItem(
+              id: item['itemId']?.toString() ?? '',
+              category: item['itemType']?.toString() ?? 'Materials',
+              description: item['description']?.toString() ?? '',
+              amount: (item['amountLkr'] as num).toDouble(),
+            ),
+          )
+          .toList();
+      final draft = DemoQuoteDraft(
+        requestId: widget.bookingId,
+        providerId: response['providerId']?.toString(),
+        serviceTitle: 'NearFix service',
+        items: items,
+        total: (response['customerTotalLkr'] as num).toDouble(),
+        savedAt:
+            DateTime.tryParse(response['submittedAtUtc']?.toString() ?? '') ??
+            DateTime.now(),
+        isSent: true,
+        quoteStatus: DemoQuoteStatus.fromString(
+          response['status']?.toString() ?? 'AwaitingApproval',
+        ),
+      );
+      DemoQuoteStore.restoreCustomerQuote(draft);
+      if (mounted) setState(() {});
+    } catch (_) {
+      // A missing live quotation remains an honest waiting state.
     }
   }
 
@@ -435,6 +486,129 @@ class _CustomerBookingWorkflowScreenState
     }
   }
 
+  Future<void> _approveQuotation(String bookingId) async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final repository = container.read(nearFixQuotationApiRepositoryProvider);
+      await repository.approveQuotation(bookingId: bookingId);
+      if (!mounted) return;
+      final success = BookingRepository.simulateQuoteApproval(bookingId);
+      if (success) {
+        _show('track');
+      } else {
+        throw StateError('The approved quotation could not refresh locally.');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: NearFixCustomerText(
+            'Quotation approval could not be confirmed. Please try again.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _rejectQuotation(String bookingId) async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final repository = container.read(nearFixQuotationApiRepositoryProvider);
+      final reason = _detail.text.trim().isNotEmpty
+          ? _detail.text.trim()
+          : 'Customer declined quotation';
+      await repository.rejectQuotation(bookingId: bookingId, reason: reason);
+      if (!mounted) return;
+      final success = BookingRepository.simulateQuoteRejection(bookingId);
+      if (success) {
+        _show('track');
+      } else {
+        throw StateError('The rejected quotation could not refresh locally.');
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: NearFixCustomerText(
+            'Quotation rejection could not be confirmed. Please try again.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _acceptJobStart(String bookingId) async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final api = container.read(nearFixBookingApiRepositoryProvider);
+      final jobs = await api.getJobs();
+      final job = jobs
+          .where((item) => item['bookingId']?.toString() == bookingId)
+          .firstOrNull;
+      final jobId = job?['jobId']?.toString();
+      final requestId = job?['activeStartRequestId']?.toString();
+      if (jobId == null || requestId == null || requestId.isEmpty) {
+        throw StateError('Live start request not found.');
+      }
+      await api.acceptJobStart(jobId, requestId: requestId);
+      if (!mounted) return;
+      final success = CustomerBookingWorkflow.respondToStart(
+        bookingId,
+        _requestAt!,
+        arrived: true,
+      );
+      if (success) _show('track');
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: NearFixCustomerText(
+            'Job start approval could not be confirmed by the backend.',
+          ),
+        ),
+      );
+    }
+  }
+
+  Future<void> _rejectJobStart(String bookingId) async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final api = container.read(nearFixBookingApiRepositoryProvider);
+      final jobs = await api.getJobs();
+      final job = jobs
+          .where((item) => item['bookingId']?.toString() == bookingId)
+          .firstOrNull;
+      final jobId = job?['jobId']?.toString();
+      final requestId = job?['activeStartRequestId']?.toString();
+      if (jobId == null || requestId == null || requestId.isEmpty) {
+        throw StateError('Live start request not found.');
+      }
+      await api.rejectJobStart(
+        jobId,
+        requestId: requestId,
+        reason: _detail.text.trim().isEmpty
+            ? 'Provider has not arrived'
+            : _detail.text.trim(),
+      );
+      if (!mounted) return;
+      final success = CustomerBookingWorkflow.respondToStart(
+        bookingId,
+        _requestAt!,
+        arrived: false,
+      );
+      if (success) _show('track');
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: NearFixCustomerText(
+            'Job start rejection could not be confirmed by the backend.',
+          ),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: BookingRepository.repositoryRevision,
@@ -452,13 +626,15 @@ class _CustomerBookingWorkflowScreenState
       }
       final stage = _stage ?? widget.stage;
       final option = CustomerBookingWorkflow.cancellationOption(booking);
-      final hasApprovedCharges = booking.status == BookingStatus.cancelled &&
+      final hasApprovedCharges =
+          booking.status == BookingStatus.cancelled &&
           lifecycle.cancellationState == CustomerCancellationState.approved &&
           lifecycle.cancellationTotal > 0;
       final stageForState =
           (stage == 'cancelled' && booking.status != BookingStatus.cancelled) ||
-          (stage == 'rejected' && lifecycle.completionRejectedAt == null) ||
-          ((stage == 'charges' || stage == 'receipt') && !hasApprovedCharges)
+              (stage == 'rejected' && lifecycle.completionRejectedAt == null) ||
+              ((stage == 'charges' || stage == 'receipt') &&
+                  !hasApprovedCharges)
           ? 'track'
           : stage == 'cancel' || stage == 'review'
           ? switch (option) {
@@ -487,7 +663,8 @@ class _CustomerBookingWorkflowScreenState
       final showSeparateDetails =
           stageForState == 'track' || stageForState == 'arrival';
       final provider = ProviderRepository.allProviders
-          .where((item) => item.id == booking.providerId).firstOrNull;
+          .where((item) => item.id == booking.providerId)
+          .firstOrNull;
       return Scaffold(
         backgroundColor: AppTheme.scaffoldBg,
         appBar: AppBar(
@@ -535,7 +712,8 @@ class _CustomerBookingWorkflowScreenState
                                   ),
                                 ),
                                 Text(booking.category),
-                                if (showSeparateDetails && provider?.isVerified == true)
+                                if (showSeparateDetails &&
+                                    provider?.isVerified == true)
                                   const NearFixCustomerText(
                                     'Verified',
                                     style: TextStyle(
@@ -849,29 +1027,11 @@ class _CustomerBookingWorkflowScreenState
             ),
             _action(
               'Confirm & Start Job',
-              canRespond
-                  ? () => _try(
-                      CustomerBookingWorkflow.respondToStart(
-                        id,
-                        _requestAt!,
-                        arrived: true,
-                      ),
-                      booking.isQuoteApproved ? 'track' : 'quote',
-                    )
-                  : null,
+              canRespond ? () => _acceptJobStart(id) : null,
             ),
             _action(
               'Provider Has Not Arrived',
-              canRespond
-                  ? () => _try(
-                      CustomerBookingWorkflow.respondToStart(
-                        id,
-                        _requestAt!,
-                        arrived: false,
-                      ),
-                      'track',
-                    )
-                  : null,
+              canRespond ? () => _rejectJobStart(id) : null,
               secondary: true,
               danger: true,
             ),
@@ -902,21 +1062,11 @@ class _CustomerBookingWorkflowScreenState
             ],
             _action(
               'Approve Quotation',
-              awaiting
-                  ? () => _try(
-                      BookingRepository.simulateQuoteApproval(id),
-                      'track',
-                    )
-                  : null,
+              awaiting ? () => _approveQuotation(id) : null,
             ),
             _action(
               'Reject Quotation',
-              awaiting
-                  ? () => _try(
-                      BookingRepository.simulateQuoteRejection(id),
-                      'track',
-                    )
-                  : null,
+              awaiting ? () => _rejectQuotation(id) : null,
               secondary: true,
               danger: true,
             ),

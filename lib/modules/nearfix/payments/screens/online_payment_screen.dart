@@ -1,10 +1,14 @@
 import '../../bookings/repositories/customer_booking_workflow.dart';
 import '../../bookings/screens/customer_booking_workflow_screen.dart';
+
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+
 import '../../../../app/theme/app_theme.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../earnings/services/demo_earnings_store.dart';
 import '../../bookings/repositories/booking_repository.dart';
@@ -99,11 +103,14 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       if (GoRouter.maybeOf(context) != null) {
         context.pushReplacement(bookingWorkflowRoute(toOpen.id, 'receipt'));
       } else {
-        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
-          builder: (_) => CustomerBookingWorkflowScreen(
-            bookingId: toOpen.id, stage: 'receipt',
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => CustomerBookingWorkflowScreen(
+              bookingId: toOpen.id,
+              stage: 'receipt',
+            ),
           ),
-        ));
+        );
       }
       return;
     }
@@ -125,19 +132,15 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       if (fromOnlinePayment) {
         Navigator.of(context).push(
           MaterialPageRoute<void>(
-            builder: (_) => CashOnDeliveryBillScreen(
-              booking: toOpen,
-              bookingId: toOpen.id,
-            ),
+            builder: (_) =>
+                CashOnDeliveryBillScreen(booking: toOpen, bookingId: toOpen.id),
           ),
         );
       } else {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute<void>(
-            builder: (_) => CashOnDeliveryBillScreen(
-              booking: toOpen,
-              bookingId: toOpen.id,
-            ),
+            builder: (_) =>
+                CashOnDeliveryBillScreen(booking: toOpen, bookingId: toOpen.id),
           ),
         );
       }
@@ -157,16 +160,16 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       _selectedPaymentOption == 'card' || _selectedPaymentOption == 'wallet';
 
   String? _getPaymentIneligibilityReason() {
-    if (!BookingRepository.isDemoMode) {
-      return 'Payment is unavailable for this booking.';
-    }
     if (widget.cancellationMode) {
       final state = _booking.customerLifecycle;
       return _booking.isSimulated &&
               _booking.status == BookingStatus.cancelled &&
-              state != null && state.cancellationTotal > 0 &&
-              state.cancellationPaidAt == null && _isValidPaymentOption
-          ? null : 'Payment is unavailable for this booking.';
+              state != null &&
+              state.cancellationTotal > 0 &&
+              state.cancellationPaidAt == null &&
+              _isValidPaymentOption
+          ? null
+          : 'Payment is unavailable for this booking.';
     }
     if (_booking.hasActualPayment) {
       return 'Payment has already been completed for this booking.';
@@ -257,7 +260,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
       if (widget.cancellationMode) {
         if (!CustomerBookingWorkflow.payDemoCancellation(_booking.id)) {
-          throw StateError('This cancellation is no longer eligible for payment.');
+          throw StateError(
+            'This cancellation is no longer eligible for payment.',
+          );
         }
         _openBillScreen();
         return;
@@ -267,18 +272,60 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
           ? 'Mobile Wallet (Demo)'
           : 'Credit / Debit Card (Demo)';
 
-      final updated = BookingRepository.confirmDemoPayment(
-        _booking.id,
-        method: chosenMethod,
-        allowBeforeCustomerConfirmation: true,
+      final container = ProviderScope.containerOf(context, listen: false);
+      final bookingApi = container.read(nearFixBookingApiRepositoryProvider);
+      final jobs = await bookingApi.getJobs();
+      final job = jobs
+          .where((item) => item['bookingId']?.toString() == _booking.id)
+          .firstOrNull;
+      final jobId = job?['jobId']?.toString();
+      if (jobId == null || jobId.isEmpty) {
+        throw StateError('Live completed job not found.');
+      }
+      await bookingApi.payCard(
+        jobId,
+        payload: const {
+          'testCardToken': 'NEARFIX_TEST_CARD_V1',
+          'outcome': 'Paid',
+        },
       );
+
+      final updated = BookingRepository.isDemoMode
+          ? BookingRepository.confirmDemoPayment(
+              _booking.id,
+              method: chosenMethod,
+              allowBeforeCustomerConfirmation: true,
+            )
+          : () {
+              final next = _booking.copyWith(
+                status: _booking.customerLifecycle == null
+                    ? null
+                    : BookingStatus.completed,
+                completionDateTime: _booking.customerLifecycle == null
+                    ? null
+                    : DateTime.now(),
+                serviceProgress:
+                    _booking.customerLifecycle == null ? null : 'Completed',
+                paymentStatus: 'Paid (Simulated)',
+                demoPaymentConfirmedAt: DateTime.now(),
+                selectedPaymentMethod: chosenMethod,
+                hasSavedBill: true,
+                billReference: _booking.billReference ??
+                    '#INV-${_booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}',
+              );
+              BookingRepository.updateBooking(next);
+              return next;
+            }();
       if (updated == null) {
         throw StateError('This booking is no longer eligible for payment.');
       }
 
-      if (updated.isFinalAmountConfirmed) {
+      if (BookingRepository.isDemoMode && updated.isFinalAmountConfirmed) {
         DemoEarningsStore.recordCompletedService(updated);
-        DemoEarningsStore.recordCustomerPayment(updated.id, method: chosenMethod);
+        DemoEarningsStore.recordCustomerPayment(
+          updated.id,
+          method: chosenMethod,
+        );
       }
 
       setState(() {
@@ -296,7 +343,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: const NearFixCustomerText('Payment simulation failed. No payment was recorded.'),
+          content: const NearFixCustomerText(
+            'Payment simulation failed. No payment was recorded.',
+          ),
           backgroundColor: const Color(0xFFDC2626),
           behavior: SnackBarBehavior.floating,
         ),
@@ -559,7 +608,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                     const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 1.5),
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFFF7ED),
                         borderRadius: BorderRadius.circular(4),
@@ -674,7 +725,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 6, vertical: 1.5),
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFDCFCE7),
                         borderRadius: BorderRadius.circular(4),
@@ -704,10 +757,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                 const SizedBox(height: 2),
                 const NearFixCustomerText(
                   'Includes verified labour & travel charges',
-                  style: TextStyle(
-                    color: Color(0xFF78716C),
-                    fontSize: 11,
-                  ),
+                  style: TextStyle(color: Color(0xFF78716C), fontSize: 11),
                 ),
               ],
             ),
@@ -868,7 +918,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                           ScaffoldMessenger.of(context).hideCurrentSnackBar();
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: NearFixCustomerText('Demo test card filled (DEMO CARDHOLDER)'),
+                              content: NearFixCustomerText(
+                                'Demo test card filled (DEMO CARDHOLDER)',
+                              ),
                               behavior: SnackBarBehavior.floating,
                               duration: Duration(seconds: 1),
                             ),
@@ -876,7 +928,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
                           decoration: BoxDecoration(
                             color: const Color(0xFFFFF7ED),
                             borderRadius: BorderRadius.circular(6),
@@ -898,8 +952,10 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
 
                   // Card Number Field (Read-only / Simulated)
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(8),
@@ -938,7 +994,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 9),
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(8),
@@ -960,7 +1018,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                       Expanded(
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 9),
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(8),
@@ -987,7 +1047,9 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   Container(
                     key: const ValueKey('demo_cardholder_name_field'),
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 9),
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(8),
@@ -1021,10 +1083,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   const SizedBox(height: 6),
                   const NearFixCustomerText(
                     'Test card simulation. No live card details are stored or transmitted.',
-                    style: TextStyle(
-                      color: Color(0xFF64748B),
-                      fontSize: 10.5,
-                    ),
+                    style: TextStyle(color: Color(0xFF64748B), fontSize: 10.5),
                   ),
                 ],
               ),
@@ -1134,10 +1193,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
                   Expanded(
                     child: NearFixCustomerText(
                       'Simulated demo wallet. One-tap payment without external app credentials.',
-                      style: TextStyle(
-                        color: Color(0xFF64748B),
-                        fontSize: 11,
-                      ),
+                      style: TextStyle(color: Color(0xFF64748B), fontSize: 11),
                     ),
                   ),
                 ],
@@ -1157,9 +1213,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
       padding: const EdgeInsets.fromLTRB(18, 10, 18, 14),
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          top: BorderSide(color: Color(0xFFF1F5F9)),
-        ),
+        border: Border(top: BorderSide(color: Color(0xFFF1F5F9))),
         boxShadow: [
           BoxShadow(
             color: Color(0x060F172A),
@@ -1281,11 +1335,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
         errorBuilder: (context, error, stackTrace) => Container(
           color: const Color(0xFFFEF3C7),
           child: const Center(
-            child: Icon(
-              Icons.bolt_rounded,
-              color: Color(0xFFD97706),
-              size: 32,
-            ),
+            child: Icon(Icons.bolt_rounded, color: Color(0xFFD97706), size: 32),
           ),
         ),
       );
@@ -1321,11 +1371,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
         errorBuilder: (context, error, stackTrace) => Container(
           color: const Color(0xFFFEF3C7),
           child: const Center(
-            child: Icon(
-              Icons.bolt_rounded,
-              color: Color(0xFFD97706),
-              size: 32,
-            ),
+            child: Icon(Icons.bolt_rounded, color: Color(0xFFD97706), size: 32),
           ),
         ),
       );
@@ -1404,11 +1450,7 @@ class _OnlinePaymentScreenState extends State<OnlinePaymentScreen> {
         errorBuilder: (context, error, stackTrace) => Container(
           color: const Color(0xFFF8FAFC),
           child: const Center(
-            child: Icon(
-              Icons.lock_rounded,
-              color: Color(0xFF475569),
-              size: 32,
-            ),
+            child: Icon(Icons.lock_rounded, color: Color(0xFF475569), size: 32),
           ),
         ),
       );

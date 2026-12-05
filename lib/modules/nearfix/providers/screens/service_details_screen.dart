@@ -1,6 +1,9 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/screens/booking_confirmation_screen.dart';
@@ -23,6 +26,8 @@ class ServiceDetailsScreen extends StatefulWidget {
     this.bookingId,
     this.approvedTotal,
     this.otherServiceDescription,
+    this.latitude,
+    this.longitude,
   }) : _legacyServiceName = serviceName;
 
   final String providerId;
@@ -34,13 +39,15 @@ class ServiceDetailsScreen extends StatefulWidget {
   final String? bookingId;
   final num? approvedTotal;
   final String? otherServiceDescription;
+  final double? latitude;
+  final double? longitude;
 
   @override
   State<ServiceDetailsScreen> createState() => _ServiceDetailsScreenState();
 }
 
 class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
-  late final NearFixProvider _provider;
+  late NearFixProvider _provider;
   late final List<String> _services;
 
   @override
@@ -59,6 +66,58 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       _services = [];
     } else {
       _services = ['AC Repair'];
+    }
+    _loadLiveProvider();
+  }
+
+  Future<void> _loadLiveProvider() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) return;
+    try {
+      final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
+      final details = await discovery.getProviderById(widget.providerId);
+      final servicesRows = await discovery.getProviderServices(widget.providerId);
+      if (!mounted) return;
+      final services = servicesRows
+          .map((row) => ProviderServiceItem(
+                name: row['name']?.toString().trim() ?? '',
+                dotColor: const Color(0xFF0D9488),
+              ))
+          .where((s) => s.name.isNotEmpty)
+          .toList();
+      setState(() {
+        _provider = NearFixProvider(
+          id: widget.providerId,
+          name: details['displayName']?.toString() ??
+              details['name']?.toString() ??
+              _provider.name,
+          category: details['primaryCategory']?.toString() ?? _provider.category,
+          avatarAsset: 'assets/images/nearfix/provider_avatar.png',
+          rating: _provider.rating,
+          reviewCount: _provider.reviewCount,
+          distanceKm: _provider.distanceKm,
+          isAvailable: details['isAvailable'] == true,
+          isVerified: details['verificationStatus']?.toString() == 'Verified' ||
+              details['isVerified'] == true,
+          completedJobs: '${details['completedJobsCount'] ?? 0}',
+          experienceYears: _provider.experienceYears,
+          positiveReviewsPercent: _provider.positiveReviewsPercent,
+          about: details['professionalDescription']?.toString() ?? _provider.about,
+          services: services.isNotEmpty ? services : _provider.services,
+          serviceArea: details['serviceArea']?.toString() ?? _provider.serviceArea,
+          serviceAreas: _provider.serviceAreas,
+          phone: _provider.phone,
+          sampleReviews: _provider.sampleReviews,
+        );
+      });
+    } catch (_) {
+      // Keep UI stable if live lookup fails.
     }
   }
 
@@ -85,7 +144,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     if (cat.contains('ac') || cat.contains('air cond')) {
       return true;
     }
-    final acRegex = RegExp(r'\b(ac|aircon|air conditioner|air conditioning|cooling)\b');
+    final acRegex = RegExp(
+      r'\b(ac|aircon|air conditioner|air conditioning|cooling)\b',
+    );
     return acRegex.hasMatch(s);
   }
 
@@ -173,6 +234,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
             initialLocation: widget.location,
             initialOtherServiceDescription: widget.otherServiceDescription,
             initialEstimatedTotal: grandTotal,
+            initialLatitude: widget.latitude,
+            initialLongitude: widget.longitude,
           ),
         ),
       );
@@ -238,7 +301,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
                           // Other Service Request Card (if customer entered custom request)
                           if (widget.otherServiceDescription != null &&
-                              widget.otherServiceDescription!.trim().isNotEmpty) ...[
+                              widget.otherServiceDescription!
+                                  .trim()
+                                  .isNotEmpty) ...[
                             if (_services.isNotEmpty)
                               const SizedBox(height: 20),
                             _buildOtherServiceRequestCard(),
@@ -367,17 +432,17 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                 widget.openedFromBookingSummary && widget.bookingId != null
                     ? 'Booking #${widget.bookingId!.replaceAll('#', '').replaceAll('REQ-', '')} • Details'
                     : (widget.isReadOnly
-                        ? 'Viewing service details (Read-only)'
-                        : (_services.isEmpty
-                            ? 'Custom service request • Review request'
-                            : (widget.otherServiceDescription != null &&
-                                    widget.otherServiceDescription!
-                                        .trim()
-                                        .isNotEmpty
-                                ? '${_services.length} services + 1 custom request • Review estimates'
-                                : (isMulti
-                                    ? '${_services.length} services selected • Review estimates'
-                                    : 'Review the service and estimated cost.')))),
+                          ? 'Viewing service details (Read-only)'
+                          : (_services.isEmpty
+                                ? 'Custom service request • Review request'
+                                : (widget.otherServiceDescription != null &&
+                                          widget.otherServiceDescription!
+                                              .trim()
+                                              .isNotEmpty
+                                      ? '${_services.length} services + 1 custom request • Review estimates'
+                                      : (isMulti
+                                            ? '${_services.length} services selected • Review estimates'
+                                            : 'Review the service and estimated cost.')))),
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Color(0xFF64748B),
@@ -393,8 +458,10 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
   }
 
   Widget _buildServiceBlock(String serviceName) {
-    final estimate =
-        ProviderRepository.getEstimate(widget.providerId, serviceName);
+    final estimate = ProviderRepository.getEstimate(
+      widget.providerId,
+      serviceName,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -583,7 +650,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
 
     // 2. Wiring Repair -> Electrician actively repairing electrical wiring with tools
-    if (s.contains('wiring') || s.contains('rewiring') || s.contains('short circuit')) {
+    if (s.contains('wiring') ||
+        s.contains('rewiring') ||
+        s.contains('short circuit')) {
       return Image.asset(
         'assets/images/nearfix/action_wiring_repair.jpg',
         fit: BoxFit.cover,
@@ -607,7 +676,10 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
 
     // 3. Lighting Setup -> Technician on stepladder actively installing ceiling recessed light
-    if (s.contains('light') || s.contains('lamp') || s.contains('chandelier') || s.contains('fixture')) {
+    if (s.contains('light') ||
+        s.contains('lamp') ||
+        s.contains('chandelier') ||
+        s.contains('fixture')) {
       return Image.asset(
         'assets/images/nearfix/action_lighting_setup.jpg',
         fit: BoxFit.cover,
@@ -625,7 +697,10 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
 
     // 4. Circuit Breaker -> Technician working on electrical panel / Breaker box
-    if (s.contains('breaker') || s.contains('switchboard') || s.contains('mcb') || s.contains('panel')) {
+    if (s.contains('breaker') ||
+        s.contains('switchboard') ||
+        s.contains('mcb') ||
+        s.contains('panel')) {
       return Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -697,7 +772,11 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                       child: const Center(
                         child: Text(
                           '|',
-                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -725,7 +804,11 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                       child: const Center(
                         child: Text(
                           '|',
-                          style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -739,7 +822,10 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
 
     // 5. Appliance Setup & Appliance Repair -> Technician servicing home appliance / washing machine with tools
-    if (s.contains('appliance') || s.contains('washing') || s.contains('fridge') || cat.contains('appliance')) {
+    if (s.contains('appliance') ||
+        s.contains('washing') ||
+        s.contains('fridge') ||
+        cat.contains('appliance')) {
       return Image.asset(
         'assets/images/nearfix/action_appliance.jpg',
         fit: BoxFit.cover,
@@ -763,7 +849,12 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
 
     // 6. Plumbing / Tap Repair / Pipe Repair / Leak Detection / Drain Cleaning
-    if (s.contains('plumb') || s.contains('pipe') || s.contains('tap') || s.contains('leak') || s.contains('drain') || cat.contains('plumb')) {
+    if (s.contains('plumb') ||
+        s.contains('pipe') ||
+        s.contains('tap') ||
+        s.contains('leak') ||
+        s.contains('drain') ||
+        cat.contains('plumb')) {
       return Image.asset(
         'assets/images/nearfix/action_plumbing.jpg',
         fit: BoxFit.cover,
@@ -844,7 +935,10 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     }
 
     // 10. Vehicle Service / Mechanic
-    if (s.contains('vehicle') || s.contains('car') || s.contains('mechanic') || cat.contains('vehicle')) {
+    if (s.contains('vehicle') ||
+        s.contains('car') ||
+        s.contains('mechanic') ||
+        cat.contains('vehicle')) {
       return Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -916,9 +1010,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
 
     // Default category visual fallback
     return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFF1F5F9),
-      ),
+      decoration: const BoxDecoration(color: Color(0xFFF1F5F9)),
       child: Center(
         child: Icon(
           _getCategoryIcon(category),
@@ -1138,11 +1230,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: const [
-          Icon(
-            Icons.info_outline_rounded,
-            color: Color(0xFF2563EB),
-            size: 18,
-          ),
+          Icon(Icons.info_outline_rounded, color: Color(0xFF2563EB), size: 18),
           SizedBox(width: 10),
           Expanded(
             child: NearFixCustomerText(
@@ -1214,7 +1302,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                     const SizedBox(height: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFFEF3C7),
                         borderRadius: BorderRadius.circular(6),
@@ -1307,7 +1397,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
     required double transportFee,
     required double grandTotal,
   }) {
-    final hasOther = widget.otherServiceDescription != null &&
+    final hasOther =
+        widget.otherServiceDescription != null &&
         widget.otherServiceDescription!.trim().isNotEmpty;
 
     return Container(
@@ -1371,7 +1462,10 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           for (final s in _services) ...[
             Builder(
               builder: (context) {
-                final est = ProviderRepository.getEstimate(widget.providerId, s);
+                final est = ProviderRepository.getEstimate(
+                  widget.providerId,
+                  s,
+                );
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
@@ -1443,7 +1537,9 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 7, vertical: 2),
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFFEF3C7),
                       borderRadius: BorderRadius.circular(4),
@@ -1553,9 +1649,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: Color(0xFFF1F5F9)),
-        ),
+        border: const Border(top: BorderSide(color: Color(0xFFF1F5F9))),
         boxShadow: const [
           BoxShadow(
             color: Color(0x100F172A),
@@ -1573,10 +1667,7 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           width: double.infinity,
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [
-                Color(0xFFFE5800),
-                Color(0xFFF59E0B),
-              ],
+              colors: [Color(0xFFFE5800), Color(0xFFF59E0B)],
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
             ),

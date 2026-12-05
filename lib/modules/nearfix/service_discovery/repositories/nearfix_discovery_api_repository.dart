@@ -65,7 +65,7 @@ class NearFixDiscoveryApiRepository {
     final response = await _apiClient.get<List<Map<String, dynamic>>>(
       searchPath,
       queryParameters: {
-        if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+        if (query != null && query.trim().isNotEmpty) 'keyword': query.trim(),
         if (categoryId != null && categoryId.trim().isNotEmpty)
           'categoryId': categoryId.trim(),
       },
@@ -111,7 +111,7 @@ class NearFixDiscoveryApiRepository {
       queryParameters: {
         'latitude': ?latitude,
         'longitude': ?longitude,
-        'radiusKm': ?radiusKm,
+        if (radiusKm != null) 'radiusMeters': radiusKm * 1000,
       },
       requiresAuth: false,
       cancelToken: cancelToken,

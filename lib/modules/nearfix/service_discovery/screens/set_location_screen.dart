@@ -1,6 +1,8 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
+
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
@@ -37,6 +39,8 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   late final TextEditingController _locationController;
   late final FocusNode _locationFocusNode;
   late String _currentAddress;
+  double? _currentLatitude;
+  double? _currentLongitude;
   bool _isLocating = false;
 
   @override
@@ -106,6 +110,13 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       final serviceEnabled = await Geolocator.isLocationServiceEnabled()
           .timeout(const Duration(milliseconds: 400), onTimeout: () => false);
       if (!serviceEnabled) {
+        if (kReleaseMode) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Location services are unavailable.')),
+          );
+          return;
+        }
         _applyDemoLocation(
           'Location service unavailable. Demo mode active: Colombo 03.',
         );
@@ -123,6 +134,13 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
           onTimeout: () => LocationPermission.denied,
         );
         if (permission == LocationPermission.denied) {
+          if (kReleaseMode) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Location permission is required.')),
+            );
+            return;
+          }
           _applyDemoLocation(
             'Location permission denied. Demo mode active: Colombo 03.',
           );
@@ -131,17 +149,45 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       }
 
       if (permission == LocationPermission.deniedForever) {
+        if (kReleaseMode) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Location permission was permanently denied.'),
+            ),
+          );
+          return;
+        }
         _applyDemoLocation(
           'Location permission permanently denied. Demo mode active: Colombo 03.',
         );
         return;
       }
 
-      // Without live backend/geocoding, use demo coordinates and clearly indicate demo mode
-      _applyDemoLocation(
-        'Demo location active: Colombo 03, Colombo (GPS simulation).',
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 8),
+        ),
       );
+      if (!mounted) return;
+      setState(() {
+        _isLocating = false;
+        _currentLatitude = position.latitude;
+        _currentLongitude = position.longitude;
+        _currentAddress = 'Current GPS location';
+        _locationController.text = 'Current GPS location';
+      });
     } catch (_) {
+      if (kReleaseMode) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not obtain an authorized location.'),
+          ),
+        );
+        return;
+      }
       _applyDemoLocation(
         'Demo location active: Colombo 03, Colombo (GPS simulation).',
       );
@@ -180,6 +226,8 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         extra: {
           'category': widget.selectedCategory,
           'location': _currentAddress,
+          'latitude': _currentLatitude,
+          'longitude': _currentLongitude,
         },
       );
     }

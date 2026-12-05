@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -15,6 +16,7 @@ import '../../providers/screens/provider_profile_screen.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
 import '../models/customer_chat.dart';
+import '../repositories/booking_repository.dart';
 import '../repositories/customer_chat_repository.dart';
 import 'booking_summary_screen.dart';
 
@@ -94,11 +96,29 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
   bool get _canAdd =>
       !_picking && (_composer.text.trim().isNotEmpty || _attachment != null);
 
-  void _add(CustomerChatConversation chat) {
-    if (!_canAdd ||
-        !_repository.addLocalMessage(chat, _composer.text, _attachment)) {
+  Future<void> _add(CustomerChatConversation chat) async {
+    if (!_canAdd) return;
+    final text = _composer.text.trim();
+    if (!BookingRepository.isDemoMode && text.isNotEmpty) {
+      try {
+        final container = ProviderScope.containerOf(context, listen: false);
+        await container
+            .read(nearFixBookingApiRepositoryProvider)
+            .sendMessage(chat.booking.id, text);
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: NearFixCustomerText('Message could not be sent.'),
+          ),
+        );
+        return;
+      }
+    }
+    if (!_repository.addLocalMessage(chat, _composer.text, _attachment)) {
       return;
     }
+    if (!mounted) return;
     setState(() {
       _composer.clear();
       _attachment = null;

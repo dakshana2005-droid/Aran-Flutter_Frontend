@@ -779,19 +779,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       return;
     }
 
-    if (_selectedRole == RegistrationRole.serviceProvider) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Service Provider registration and NIC verification are pending backend integration. Please register as a Customer first.',
-          ),
-          duration: Duration(seconds: 3),
-        ),
-      );
-      return;
-    }
-
     final controller = _resolveController();
     if (controller == null) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -818,6 +805,11 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
     if (regContext != null &&
         controller.state.status == RegistrationStatus.verificationRequired) {
+      if (_selectedRole == RegistrationRole.serviceProvider) {
+        ProviderScope.containerOf(context, listen: false)
+            .read(providerRegistrationFlowProvider)
+            .begin(draft);
+      }
       _passwordController.clear();
       _confirmPasswordController.clear();
 

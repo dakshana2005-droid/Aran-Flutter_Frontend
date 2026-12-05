@@ -18,9 +18,17 @@ import 'notification_api_repository.dart';
 class CustomerNotificationRepository {
   static const String _apiNotificationPrefix = 'api:';
   NotificationApiRepository? _apiRepository;
+  int _syncGeneration = 0;
 
   void attachApiRepository(NotificationApiRepository repository) {
     _apiRepository = repository;
+    clearBackendSession();
+  }
+
+  void clearBackendSession() {
+    _syncGeneration++;
+    _notifications.clear();
+    _notify();
   }
 
   /// Syncs notifications from `GET /api/notifications` when an API repository
@@ -28,23 +36,31 @@ class CustomerNotificationRepository {
   Future<void> syncFromBackend() async {
     final repo = _apiRepository;
     if (repo == null) return;
-    try {
-      final page = await repo.getNotifications(page: 1, pageSize: 50);
-      final mapped = page.items.map(_mapBackendNotification).toList();
-      _notifications.removeWhere((n) => n.id.startsWith(_apiNotificationPrefix));
-      _notifications.insertAll(0, mapped);
-      _notify();
-    } catch (_) {
-      // Non-fatal: keep existing local notifications when unauthenticated/offline.
+    final generation = ++_syncGeneration;
+    // Clear the previous account's data before requesting the current inbox.
+    _notifications.clear();
+    _notify();
+    final mapped = <CustomerNotification>[];
+    var pageNumber = 1;
+    while (true) {
+      final page = await repo.getNotifications(page: pageNumber, pageSize: 100);
+      if (generation != _syncGeneration) return;
+      mapped.addAll(page.items.where((item) => item.module == 'NearFix')
+          .map(_mapBackendNotification));
+      if (page.items.isEmpty || pageNumber * page.pageSize >= page.totalCount) break;
+      pageNumber++;
     }
+    _notifications
+      ..clear()
+      ..addAll(mapped);
+    _notify();
   }
 
   CustomerNotification _mapBackendNotification(BackendNotificationDto dto) {
     final now = DateTime.now();
     final createdLocal = dto.createdAt.toLocal();
-    final isToday = createdLocal.year == now.year &&
-        createdLocal.month == now.month &&
-        createdLocal.day == now.day;
+    final today = DateTime(now.year, now.month, now.day);
+    final date = DateTime(createdLocal.year, createdLocal.month, createdLocal.day);
     final lowerType = dto.notificationType.toLowerCase();
     final category = lowerType.contains('message') || lowerType.contains('chat')
         ? NotificationFilter.messages
@@ -58,16 +74,15 @@ class CustomerNotificationRepository {
       title: dto.title,
       description: dto.message,
       time: DateFormat('h:mm a').format(createdLocal),
-      dateGroup: isToday
-          ? NotificationDateGroup.today
-          : NotificationDateGroup.yesterday,
+      dateGroup: date == today ? NotificationDateGroup.today
+          : date == today.subtract(const Duration(days: 1))
+              ? NotificationDateGroup.yesterday : NotificationDateGroup.earlier,
       primaryCategory: category,
       applicableCategories: {category},
       isRead: dto.isRead,
       icon: Icons.notifications_active_outlined,
       iconColor: const Color(0xFF0284C7),
       iconBackgroundColor: const Color(0xFFE0F2FE),
-      bookingId: dto.referenceId,
       messageTimestamp: createdLocal,
     );
   }
@@ -183,10 +198,12 @@ class CustomerNotificationRepository {
       ValueNotifier<List<CustomerNotification>>([]);
 
   void _initDefaultNotifications() {
-    _notifications
-      ..clear()
-      ..addAll(_initialSeed())
-      ..insertAll(1, _demoMessageNotifications());
+    _notifications.clear();
+    if (BookingRepository.isDemoMode) {
+      _notifications
+        ..addAll(_initialSeed())
+        ..insertAll(1, _demoMessageNotifications());
+    }
     _notify();
   }
 
@@ -230,6 +247,7 @@ class CustomerNotificationRepository {
   }
 
   void clearCustomerMessageSession() {
+    if (_apiRepository != null) return;
     _notifications.removeWhere(
       (notification) => notification.primaryCategory == NotificationFilter.messages,
     );
@@ -264,6 +282,7 @@ class CustomerNotificationRepository {
   }
 
   void _syncLifecycle() {
+    if (_apiRepository != null) return;
     final previous = _notifications.where((notification) =>
         notification.id.startsWith('customer-lifecycle:')).toList();
     final next = BookingRepository.getAllBookings()
@@ -366,6 +385,7 @@ class CustomerNotificationRepository {
   static const _providerApplicationPrefix = 'provider-application:';
 
   void _syncProviderApplications() {
+    if (_apiRepository != null) return;
     _notifications.removeWhere((item) => item.id.startsWith(_providerApplicationPrefix));
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
@@ -495,6 +515,7 @@ class CustomerNotificationRepository {
     String? providerName,
     NotificationDateGroup dateGroup = NotificationDateGroup.today,
   }) {
+    if (_apiRepository != null) return null;
     // 1. Prevent duplicate notifications
     if (hasNotificationForMessage(messageId)) {
       return null;
@@ -556,6 +577,7 @@ class CustomerNotificationRepository {
   }
 
   void markAllAsRead() {
+    if (_apiRepository != null) return;
     if (_notifications.any((n) => !n.isRead && n.id.startsWith(_providerApplicationPrefix))) {
       ProviderApplicationRepository.instance.markDecisionRead(null).ignore();
     }
@@ -570,8 +592,37 @@ class CustomerNotificationRepository {
     }
     if (changed) {
       _saveLifecycleReads();
-      _apiRepository?.markAllAsRead().then((_) {}, onError: (_) {});
       _notify();
+    }
+  }
+
+  Future<void> markBackendRead(String id) async {
+    final repository = _apiRepository;
+    if (repository == null || !id.startsWith(_apiNotificationPrefix)) {
+      markAsRead(id);
+      return;
+    }
+    final generation = _syncGeneration;
+    await repository.markAsRead(id.substring(_apiNotificationPrefix.length));
+    if (generation != _syncGeneration) return;
+    final index = _notifications.indexWhere((item) => item.id == id);
+    if (index >= 0) {
+      _notifications[index] = _notifications[index].copyWith(isRead: true);
+      _notify();
+    }
+  }
+
+  Future<void> markVisibleAsRead() async {
+    if (_apiRepository == null) {
+      markAllAsRead();
+      return;
+    }
+    final ids = _notifications.where((item) => !item.isRead)
+        .map((item) => item.id).toList();
+    final generation = _syncGeneration;
+    for (final id in ids) {
+      if (generation != _syncGeneration) return;
+      await markBackendRead(id);
     }
   }
 

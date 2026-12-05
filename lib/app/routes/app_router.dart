@@ -1,5 +1,6 @@
 import '../../modules/nearfix/provider_application/provider_application_screen.dart';
 import '../../modules/nearfix/bookings/screens/customer_booking_workflow_screen.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -33,6 +34,7 @@ import '../../modules/aran/authentication/screens/role_selection_screen.dart';
 import '../../modules/aran/authentication/screens/terms_privacy_screen.dart';
 import '../../modules/aran/authentication/screens/verification_pending_screen.dart';
 import '../../modules/aran/authentication/services/password_recovery_service.dart';
+import '../../modules/aran/authentication/services/provider_registration_flow.dart';
 import '../../modules/aran/home/screens/aran_home_screen.dart';
 import '../../modules/aran/home/screens/aran_sos_emergency_screen.dart';
 import '../../modules/aran/onboarding/models/provider_profile_draft.dart';
@@ -59,6 +61,7 @@ import '../../modules/nearfix/home/screens/provider_dashboard_screen.dart';
 import '../../modules/nearfix/notifications/models/customer_notification.dart';
 import '../../modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import '../../modules/nearfix/payments/screens/cash_on_delivery_bill_screen.dart';
+import '../../modules/nearfix/quotations/repositories/nearfix_quotation_api_repository.dart';
 import '../../modules/nearfix/payments/screens/online_payment_screen.dart';
 import '../../modules/nearfix/providers/screens/provider_profile_screen.dart';
 import '../../modules/nearfix/providers/screens/service_details_screen.dart';
@@ -178,7 +181,9 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
 });
 
 /// Password recovery service provider bound to [apiClientProvider].
-final passwordRecoveryServiceProvider = Provider<PasswordRecoveryService>((ref) {
+final passwordRecoveryServiceProvider = Provider<PasswordRecoveryService>((
+  ref,
+) {
   final apiClient = ref.watch(apiClientProvider);
   return ApiPasswordRecoveryService(apiClient: apiClient);
 });
@@ -190,8 +195,9 @@ final guestRepositoryProvider = Provider<GuestRepository>((ref) {
 });
 
 /// Guest session coordinator provider for optional backend guest tracking.
-final guestSessionCoordinatorProvider =
-    Provider<GuestSessionCoordinator>((ref) {
+final guestSessionCoordinatorProvider = Provider<GuestSessionCoordinator>((
+  ref,
+) {
   final repo = ref.watch(guestRepositoryProvider);
   final coordinator = GuestSessionCoordinator(repository: repo);
   ref.onDispose(coordinator.dispose);
@@ -199,43 +205,70 @@ final guestSessionCoordinatorProvider =
 });
 
 /// Notification API repository provider bound to [apiClientProvider].
-final notificationApiRepositoryProvider =
-    Provider<NotificationApiRepository>((ref) {
+final notificationApiRepositoryProvider = Provider<NotificationApiRepository>((
+  ref,
+) {
   final apiClient = ref.watch(apiClientProvider);
   final repo = NotificationApiRepository(apiClient: apiClient);
-  CustomerNotificationRepository.instance.attachApiRepository(repo);
+  final notifications = CustomerNotificationRepository.instance;
+  notifications.attachApiRepository(repo);
+  final session = ref.watch(authSessionServiceProvider);
+  var userId = session.state.isAuthenticated ? session.state.userId : null;
+  void onSessionChanged() {
+    final next = session.state.isAuthenticated ? session.state.userId : null;
+    if (next != userId) {
+      userId = next;
+      notifications.clearBackendSession();
+    }
+  }
+
+  session.addListener(onSessionChanged);
+  ref.onDispose(() => session.removeListener(onSessionChanged));
   return repo;
 });
 
 /// Role application API repository provider bound to [apiClientProvider].
 final roleApplicationApiRepositoryProvider =
     Provider<RoleApplicationApiRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  final repo = RoleApplicationApiRepository(apiClient: apiClient);
-  ProviderApplicationRepository.instance.attachApiRepository(repo);
-  return repo;
+      final apiClient = ref.watch(apiClientProvider);
+      final repo = RoleApplicationApiRepository(apiClient: apiClient);
+      ProviderApplicationRepository.instance.attachApiRepository(repo);
+      return repo;
+    });
+
+final providerRegistrationFlowProvider = Provider<ProviderRegistrationFlow>((
+  ref,
+) {
+  return ProviderRegistrationFlow();
 });
 
 /// NearFix service discovery & provider lookup API repository provider.
 final nearFixDiscoveryApiRepositoryProvider =
     Provider<NearFixDiscoveryApiRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return NearFixDiscoveryApiRepository(apiClient: apiClient);
-});
+      final apiClient = ref.watch(apiClientProvider);
+      return NearFixDiscoveryApiRepository(apiClient: apiClient);
+    });
 
 /// NearFix customer booking, job, payment & review API repository provider.
 final nearFixBookingApiRepositoryProvider =
     Provider<NearFixBookingApiRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return NearFixBookingApiRepository(apiClient: apiClient);
-});
+      final apiClient = ref.watch(apiClientProvider);
+      return NearFixBookingApiRepository(apiClient: apiClient);
+    });
 
 /// NearFix provider operations API repository provider.
 final nearFixProviderApiRepositoryProvider =
     Provider<NearFixProviderApiRepository>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return NearFixProviderApiRepository(apiClient: apiClient);
-});
+      final apiClient = ref.watch(apiClientProvider);
+      return NearFixProviderApiRepository(apiClient: apiClient);
+    });
+
+/// NearFix itemized quotation API repository provider.
+final nearFixQuotationApiRepositoryProvider =
+    Provider<NearFixQuotationApiRepository>((ref) {
+      final apiClient = ref.watch(apiClientProvider);
+      return NearFixQuotationApiRepository(apiClient: apiClient);
+    });
 
 /// Riverpod provider delivering the application's GoRouter configuration.
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -461,6 +494,8 @@ GoRouter createRouter({
               : null;
           return VerificationPendingScreen(
             draft: draft,
+            isGenuineVerification: state.extra == true,
+            isEmailVerified: state.extra == true,
           );
         },
       ),
@@ -688,12 +723,16 @@ GoRouter createRouter({
           String category = 'AC Repair';
           String location = 'Colombo 03, Colombo';
           bool isPicker = false;
+          double? latitude;
+          double? longitude;
 
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
             category = map['category'] as String? ?? category;
             location = map['location'] as String? ?? location;
             isPicker = map['isPicker'] as bool? ?? isPicker;
+            latitude = (map['latitude'] as num?)?.toDouble();
+            longitude = (map['longitude'] as num?)?.toDouble();
           } else if (state.extra is String) {
             category = state.extra as String;
           }
@@ -708,6 +747,8 @@ GoRouter createRouter({
             selectedCategory: category,
             confirmedLocation: location,
             isPicker: isPicker,
+            latitude: latitude,
+            longitude: longitude,
           );
         },
       ),
@@ -719,11 +760,15 @@ GoRouter createRouter({
           String? category = state.uri.queryParameters['category'];
           List<String>? initialServices;
           String? otherDescription;
+          double? latitude;
+          double? longitude;
 
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
             location = map['location'] as String? ?? location;
             category = map['category'] as String? ?? category;
+            latitude = (map['latitude'] as num?)?.toDouble();
+            longitude = (map['longitude'] as num?)?.toDouble();
             if (map['services'] is List) {
               initialServices = (map['services'] as List)
                   .map((e) => e.toString())
@@ -751,6 +796,8 @@ GoRouter createRouter({
             initialCategory: category,
             initialServices: initialServices,
             initialOtherServiceDescription: otherDescription,
+            initialLatitude: latitude,
+            initialLongitude: longitude,
           );
         },
       ),
@@ -862,6 +909,8 @@ GoRouter createRouter({
           List<String> serviceNames = [];
           String location = 'Colombo 03, Colombo';
           String? otherServiceDescription;
+          double? latitude;
+          double? longitude;
 
           num? estimatedTotal;
           if (state.extra is Map<String, dynamic>) {
@@ -885,6 +934,8 @@ GoRouter createRouter({
             if (map['estimatedTotal'] is num) {
               estimatedTotal = map['estimatedTotal'] as num;
             }
+            latitude = (map['latitude'] as num?)?.toDouble();
+            longitude = (map['longitude'] as num?)?.toDouble();
           }
 
           providerId = state.uri.queryParameters['providerId'] ?? providerId;
@@ -919,6 +970,8 @@ GoRouter createRouter({
             initialLocation: location,
             initialOtherServiceDescription: otherServiceDescription,
             initialEstimatedTotal: estimatedTotal,
+            initialLatitude: latitude,
+            initialLongitude: longitude,
           );
         },
       ),
@@ -1017,7 +1070,8 @@ GoRouter createRouter({
           return OnlinePaymentScreen(
             booking: booking,
             bookingId: bookingId,
-            cancellationMode: state.uri.queryParameters['mode'] == 'cancellation',
+            cancellationMode:
+                state.uri.queryParameters['mode'] == 'cancellation',
           );
         },
       ),
@@ -1029,9 +1083,8 @@ GoRouter createRouter({
       ),
       GoRoute(
         path: '/nearfix/bookings/review',
-        builder: (context, state) => RateBookingScreen(
-          bookingId: state.uri.queryParameters['id'] ?? '',
-        ),
+        builder: (context, state) =>
+            RateBookingScreen(bookingId: state.uri.queryParameters['id'] ?? ''),
       ),
       GoRoute(
         path: '/nearfix/bookings/concern',

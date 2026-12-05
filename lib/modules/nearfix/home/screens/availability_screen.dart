@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
+import '../../../../app/routes/app_router.dart';
+import '../repositories/nearfix_provider_api_repository.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// In-memory store for provider availability preview state.
@@ -115,6 +118,20 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
   DateTime? _vacationStartDate;
   DateTime? _vacationEndDate;
   late bool _emergencyPause;
+  NearFixProviderApiRepository? _api;
+  bool _loading = false;
+  bool _loadFailed = false;
+  bool _saving = false;
+  int _version = 0;
+  String _timeZone = 'Asia/Colombo';
+  String? _sessionUserId;
+
+  bool get _sameSession {
+    final state = ProviderScope.containerOf(context, listen: false)
+        .read(authSessionServiceProvider).state;
+    return state.isAuthenticated && _sessionUserId != null &&
+        state.userId == _sessionUserId;
+  }
 
   @override
   void initState() {
@@ -126,6 +143,64 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     _vacationStartDate = DemoAvailabilityStore.vacationStartDate;
     _vacationEndDate = DemoAvailabilityStore.vacationEndDate;
     _emergencyPause = DemoAvailabilityStore.emergencyPause;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      // Standalone previews do not have an application session.
+    }
+    if (container != null) {
+      try {
+        if (container.read(authSessionServiceProvider).state.isAuthenticated) {
+          _sessionUserId = container.read(authSessionServiceProvider).state.userId;
+          _selectedDays = {1, 2, 3, 4, 5, 6};
+          _startTime = const TimeOfDay(hour: 9, minute: 0);
+          _endTime = const TimeOfDay(hour: 19, minute: 0);
+          _vacationMode = false;
+          _vacationStartDate = null;
+          _vacationEndDate = null;
+          _emergencyPause = false;
+          _api = container.read(nearFixProviderApiRepositoryProvider);
+          _loading = true;
+          _loadSchedule();
+        } else {
+          _loadFailed = true;
+        }
+      } catch (_) {
+        _loadFailed = true;
+      }
+    }
+  }
+
+  Future<void> _loadSchedule() async {
+    try {
+      final data = await _api!.getMySchedule();
+      if (!mounted) return;
+      if (!_sameSession) throw StateError('Session changed');
+      if (data != null) {
+        final mask = data['workingDaysMask'] as int;
+        TimeOfDay parseTime(String value) {
+          final parts = value.split(':');
+          return TimeOfDay(hour: int.parse(parts[0]), minute: int.parse(parts[1]));
+        }
+        setState(() {
+          _selectedDays = {for (var day = 1; day <= 7; day++) if (mask & (1 << (day - 1)) != 0) day};
+          _startTime = parseTime(data['startTime'] as String);
+          _endTime = parseTime(data['endTime'] as String);
+          _timeZone = data['timeZone'] as String;
+          _vacationMode = data['vacationEnabled'] as bool;
+          _vacationStartDate = DateTime.tryParse(data['vacationStart'] as String? ?? '');
+          _vacationEndDate = DateTime.tryParse(data['vacationEnd'] as String? ?? '');
+          _emergencyPause = data['emergencyPause'] as bool;
+          _version = data['version'] as int;
+        });
+      }
+      if (mounted) setState(() => _loading = false);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() { _loading = false; _loadFailed = true; });
+      _showError('Availability could not be loaded. Please reopen this screen.');
+    }
   }
 
   void _toggleDay(int dayId) {
@@ -234,7 +309,12 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
     );
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_loading || _saving) return;
+    if (_loadFailed) {
+      _showError('Availability is unavailable. Please sign in and reopen this screen.');
+      return;
+    }
     final l10n = NearFixLocalizations.of(context);
     // 1. Validate working days
     if (_selectedDays.isEmpty) {
@@ -262,16 +342,45 @@ class _AvailabilityScreenState extends State<AvailabilityScreen> {
       return;
     }
 
-    // 4. Save to DemoAvailabilityStore
-    DemoAvailabilityStore.update(
-      newDays: _selectedDays,
-      newStartTime: _startTime,
-      newEndTime: _endTime,
-      newVacationMode: _vacationMode,
-      newVacationStartDate: _vacationStartDate,
-      newVacationEndDate: _vacationEndDate,
-      newEmergencyPause: _emergencyPause,
-    );
+    if (_api != null) {
+      if (!_sameSession) {
+        _showError('Your session changed. Please reopen this screen.');
+        return;
+      }
+      setState(() => _saving = true);
+      String time(TimeOfDay value) => '${value.hour.toString().padLeft(2, '0')}:${value.minute.toString().padLeft(2, '0')}:00';
+      String? date(DateTime? value) => value == null ? null : '${value.year.toString().padLeft(4, '0')}-${value.month.toString().padLeft(2, '0')}-${value.day.toString().padLeft(2, '0')}';
+      try {
+        final result = await _api!.setMySchedule({
+          'workingDaysMask': _selectedDays.fold<int>(0, (mask, day) => mask | (1 << (day - 1))),
+          'startTime': time(_startTime), 'endTime': time(_endTime), 'timeZone': _timeZone,
+          'vacationEnabled': _vacationMode, 'vacationStart': date(_vacationStartDate),
+          'vacationEnd': date(_vacationEndDate), 'emergencyPause': _emergencyPause, 'version': _version,
+        });
+        if (!mounted) return;
+        if (!_sameSession) throw StateError('Session changed');
+        _version = result['version'] as int;
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _saving = false);
+        _showError('Availability could not be saved. Please reopen and try again.');
+        return;
+      }
+      if (mounted) setState(() => _saving = false);
+    }
+
+    // Keep the existing preview store synchronized after a confirmed save.
+    if (_api == null) {
+      DemoAvailabilityStore.update(
+        newDays: _selectedDays,
+        newStartTime: _startTime,
+        newEndTime: _endTime,
+        newVacationMode: _vacationMode,
+        newVacationStartDate: _vacationStartDate,
+        newVacationEndDate: _vacationEndDate,
+        newEmergencyPause: _emergencyPause,
+      );
+    }
 
     // 5. Success feedback
     ScaffoldMessenger.of(context).hideCurrentSnackBar();

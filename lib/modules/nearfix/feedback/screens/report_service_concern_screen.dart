@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../bookings/models/customer_chat.dart';
@@ -209,6 +211,30 @@ class _ReportServiceConcernScreenState
     if (type == null || _description.text.trim().isEmpty) return;
     FocusScope.of(context).unfocus();
     setState(() => _submitting = true);
+    if (!BookingRepository.isDemoMode) {
+      try {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final api = container.read(nearFixBookingApiRepositoryProvider);
+        final jobs = await api.getJobs();
+        final job = jobs
+            .where((j) => j['bookingId']?.toString() == widget.bookingId)
+            .firstOrNull;
+        await api.submitComplaint(
+          idempotencyKey: _draftId,
+          category: type.name,
+          description: _description.text.trim(),
+          jobId: job?['jobId']?.toString(),
+        );
+      } catch (_) {
+        if (!mounted) return;
+        setState(() {
+          _submitting = false;
+          _submissionError =
+              'Could not submit the concern to the backend. Please try again.';
+        });
+        return;
+      }
+    }
     final saved = ServiceConcernRepository.save(
       draftId: _draftId,
       bookingId: widget.bookingId,
@@ -226,6 +252,7 @@ class _ReportServiceConcernScreenState
       });
       return;
     }
+    if (!mounted) return;
     final viewBooking = await showDialog<bool>(
       context: context,
       barrierDismissible: false,

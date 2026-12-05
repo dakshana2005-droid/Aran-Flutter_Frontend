@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/validators.dart';
 import '../../home/screens/aran_home_screen.dart';
 import '../controllers/login_controller.dart';
@@ -124,6 +125,54 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (ok) {
       _passwordController.clear();
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        // The screen can also run independently of the application scope.
+      }
+      final providerFlow = container?.read(providerRegistrationFlowProvider);
+      if (container != null && providerFlow != null && providerFlow.matchesEmail(trimmedEmail)) {
+        setState(() => _isSubmitting = true);
+        try {
+          await providerFlow.submit(container.read(roleApplicationApiRepositoryProvider));
+          if (!mounted) return;
+          setState(() => _isSubmitting = false);
+          context.go(AppRoutes.verificationPending, extra: true);
+          return;
+        } on AppException catch (e) {
+          if (!mounted) return;
+          setState(() => _isSubmitting = false);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text('${e.message} Your information is still available.'),
+              duration: const Duration(seconds: 4),
+            ));
+          return;
+        } on StateError catch (e) {
+          if (!mounted) return;
+          setState(() => _isSubmitting = false);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text('${e.message} Your information is still available.'),
+              duration: const Duration(seconds: 4),
+            ));
+          return;
+        } catch (_) {
+          if (!mounted) return;
+          setState(() => _isSubmitting = false);
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(const SnackBar(
+              content: Text('Application could not be submitted. Your information is still available.'),
+              duration: Duration(seconds: 4),
+            ));
+          return;
+        }
+      }
+      providerFlow?.clear();
       final router = GoRouter.maybeOf(context);
       if (router != null) {
         context.go(AppRoutes.aranHome);

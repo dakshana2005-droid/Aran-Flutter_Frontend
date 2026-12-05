@@ -1,8 +1,12 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../feedback/models/customer_review.dart';
 import '../models/provider_model.dart';
 import '../repositories/provider_repository.dart';
@@ -19,6 +23,8 @@ class ProviderProfileScreen extends StatefulWidget {
     this.initialCategory,
     this.initialServices,
     this.initialOtherServiceDescription,
+    this.initialLatitude,
+    this.initialLongitude,
   });
 
   final String providerId;
@@ -26,6 +32,8 @@ class ProviderProfileScreen extends StatefulWidget {
   final String? initialCategory;
   final List<String>? initialServices;
   final String? initialOtherServiceDescription;
+  final double? initialLatitude;
+  final double? initialLongitude;
 
   @override
   State<ProviderProfileScreen> createState() => _ProviderProfileScreenState();
@@ -62,6 +70,103 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           break;
         }
       }
+    }
+    _loadLiveProvider();
+  }
+
+  Future<void> _loadLiveProvider() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) return;
+    try {
+      final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
+      final details = await discovery.getProviderById(widget.providerId);
+      final servicesRows = await discovery.getProviderServices(widget.providerId);
+      final availability = await discovery.getProviderAvailability(widget.providerId);
+      final reviewsRows = await discovery.getProviderReviews(widget.providerId);
+      if (!mounted) return;
+
+      final services = servicesRows
+          .map((row) {
+            final name = row['name']?.toString().trim() ?? '';
+            return ProviderServiceItem(
+              name: name,
+              dotColor: const Color(0xFF0D9488),
+            );
+          })
+          .where((s) => s.name.isNotEmpty)
+          .toList();
+
+      final reviews = reviewsRows.map((row) {
+        final reviewer = row['customerName']?.toString().trim() ?? 'Customer';
+        final parts = reviewer.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+        final initials = parts.length >= 2
+            ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+            : (reviewer.isNotEmpty ? reviewer[0].toUpperCase() : 'C');
+        return CustomerReview(
+          id: row['ratingId']?.toString() ?? '',
+          providerId: widget.providerId,
+          reviewerName: reviewer,
+          initials: initials,
+          rating: (row['stars'] as num?)?.toDouble() ?? 5.0,
+          date: row['createdAtUtc']?.toString().split('T').first ?? 'Recent',
+          isVerifiedCustomer: true,
+          comment: row['reviewText']?.toString() ?? '',
+        );
+      }).toList();
+
+      final avgRating = reviews.isNotEmpty
+          ? reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length
+          : (_provider.rating);
+      final isAvailable = availability['isAvailable'] == true ||
+          details['isAvailable'] == true ||
+          availability['status']?.toString().toLowerCase() == 'available';
+
+      final liveProvider = NearFixProvider(
+        id: widget.providerId,
+        name: details['displayName']?.toString() ??
+            details['name']?.toString() ??
+            _provider.name,
+        category: widget.initialCategory ??
+            details['primaryCategory']?.toString() ??
+            _provider.category,
+        avatarAsset: 'assets/images/nearfix/provider_avatar.png',
+        rating: avgRating,
+        reviewCount: reviews.length,
+        distanceKm: _provider.distanceKm,
+        isAvailable: isAvailable,
+        isVerified: details['verificationStatus']?.toString() == 'Verified' ||
+            details['isVerified'] == true,
+        completedJobs: '${details['completedJobsCount'] ?? 0}',
+        experienceYears: details['experienceYears'] != null
+            ? '${details['experienceYears']}+ Yrs'
+            : _provider.experienceYears,
+        positiveReviewsPercent: reviews.isEmpty ? '100%' : '100%',
+        about: details['professionalDescription']?.toString() ??
+            details['about']?.toString() ??
+            _provider.about,
+        services: services.isNotEmpty ? services : _provider.services,
+        serviceArea: details['serviceArea']?.toString() ?? _provider.serviceArea,
+        serviceAreas: details['serviceArea'] != null
+            ? [details['serviceArea'].toString()]
+            : _provider.serviceAreas,
+        phone: details['phone']?.toString() ?? _provider.phone,
+        sampleReviews: reviews,
+      );
+
+      setState(() {
+        _provider = liveProvider;
+        if (_selectedServiceNames.isEmpty && liveProvider.services.isNotEmpty) {
+          _selectedServiceNames.add(liveProvider.services.first.name);
+        }
+      });
+    } catch (_) {
+      // Keep screen stable if live lookup fails.
     }
   }
 
@@ -166,7 +271,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                                 const SizedBox(height: 4),
                                 Text(
                                   servicesText,
-                                  key: const ValueKey('share_provider_services'),
+                                  key: const ValueKey(
+                                    'share_provider_services',
+                                  ),
                                   style: const TextStyle(
                                     color: Color(0xFF64748B),
                                     fontSize: 12.5,
@@ -193,7 +300,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                           ScaffoldMessenger.of(context).hideCurrentSnackBar();
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: NearFixCustomerText('Provider details copied'),
+                              content: NearFixCustomerText(
+                                'Provider details copied',
+                              ),
                               duration: Duration(seconds: 2),
                               behavior: SnackBarBehavior.floating,
                             ),
@@ -319,10 +428,13 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           'providerId': _provider.id,
           'services': services,
           'serviceNames': services,
-          'serviceName':
-              services.isNotEmpty ? services.first : 'Other service request',
+          'serviceName': services.isNotEmpty
+              ? services.first
+              : 'Other service request',
           'location': location,
           'otherServiceDescription': otherServiceDescription,
+          'latitude': widget.initialLatitude,
+          'longitude': widget.initialLongitude,
         },
       );
     } else {
@@ -331,10 +443,13 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           builder: (_) => ServiceDetailsScreen(
             providerId: _provider.id,
             serviceNames: services,
-            serviceName:
-                services.isNotEmpty ? services.first : 'Other service request',
+            serviceName: services.isNotEmpty
+                ? services.first
+                : 'Other service request',
             location: location,
             otherServiceDescription: otherServiceDescription,
+            latitude: widget.initialLatitude,
+            longitude: widget.initialLongitude,
           ),
         ),
       );
@@ -972,11 +1087,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           ),
 
           // Divider
-          Container(
-            width: 1,
-            height: 32,
-            color: const Color(0xFFE2E8F0),
-          ),
+          Container(width: 1, height: 32, color: const Color(0xFFE2E8F0)),
 
           // Stat 2: Experience
           Expanded(
@@ -987,11 +1098,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           ),
 
           // Divider
-          Container(
-            width: 1,
-            height: 32,
-            color: const Color(0xFFE2E8F0),
-          ),
+          Container(width: 1, height: 32, color: const Color(0xFFE2E8F0)),
 
           // Stat 3: Positive Reviews
           Expanded(
@@ -1073,8 +1180,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   }
 
   Widget _buildServicesTiles() {
-    final serviceTiles =
-        _provider.services.map((s) => _buildServiceTile(s)).toList();
+    final serviceTiles = _provider.services
+        .map((s) => _buildServiceTile(s))
+        .toList();
     final allTiles = <Widget>[...serviceTiles, _buildOthersTile()];
 
     final half = (allTiles.length / 2).ceil();
@@ -1085,18 +1193,10 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Column 1
-        Expanded(
-          child: Column(
-            children: col1,
-          ),
-        ),
+        Expanded(child: Column(children: col1)),
         const SizedBox(width: 10),
         // Column 2
-        Expanded(
-          child: Column(
-            children: col2,
-          ),
-        ),
+        Expanded(child: Column(children: col2)),
       ],
     );
   }
@@ -1125,8 +1225,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             color: isSelected ? const Color(0xFFFFF7ED) : Colors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color:
-                  isSelected ? AppTheme.primaryOrange : const Color(0xFFE2E8F0),
+              color: isSelected
+                  ? AppTheme.primaryOrange
+                  : const Color(0xFFE2E8F0),
               width: isSelected ? 1.6 : 1.0,
             ),
             boxShadow: const [
@@ -1156,8 +1257,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color:
-                        isSelected ? AppTheme.primaryOrange : AppTheme.darkNavy,
+                    color: isSelected
+                        ? AppTheme.primaryOrange
+                        : AppTheme.darkNavy,
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                     letterSpacing: -0.1,
@@ -1203,8 +1305,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color:
-                    hasError ? const Color(0xFFDC2626) : const Color(0xFFE2E8F0),
+                color: hasError
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFFE2E8F0),
                 width: hasError ? 1.4 : 1.0,
               ),
               boxShadow: const [
@@ -1296,8 +1399,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             color: isSelected ? const Color(0xFFFFF7ED) : Colors.white,
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color:
-                  isSelected ? AppTheme.primaryOrange : const Color(0xFFE2E8F0),
+              color: isSelected
+                  ? AppTheme.primaryOrange
+                  : const Color(0xFFE2E8F0),
               width: isSelected ? 1.6 : 1.0,
             ),
             boxShadow: const [
@@ -1327,8 +1431,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color:
-                        isSelected ? AppTheme.primaryOrange : AppTheme.darkNavy,
+                    color: isSelected
+                        ? AppTheme.primaryOrange
+                        : AppTheme.darkNavy,
                     fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                     letterSpacing: -0.1,
@@ -1591,9 +1696,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        border: const Border(
-          top: BorderSide(color: Color(0xFFF1F5F9)),
-        ),
+        border: const Border(top: BorderSide(color: Color(0xFFF1F5F9))),
         boxShadow: const [
           BoxShadow(
             color: Color(0x100F172A),
@@ -1616,10 +1719,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(25),
-                  border: Border.all(
-                    color: AppTheme.primaryOrange,
-                    width: 1.8,
-                  ),
+                  border: Border.all(color: AppTheme.primaryOrange, width: 1.8),
                 ),
                 child: const FittedBox(
                   fit: BoxFit.scaleDown,

@@ -8,6 +8,8 @@ class BookingDraft {
     required this.scheduledDate,
     required this.timeSlot,
     this.otherServiceDescription,
+    this.latitude,
+    this.longitude,
   });
 
   final String providerId;
@@ -17,6 +19,8 @@ class BookingDraft {
   final DateTime scheduledDate;
   final String timeSlot;
   final String? otherServiceDescription;
+  final double? latitude;
+  final double? longitude;
 
   BookingDraft copyWith({
     String? providerId,
@@ -26,6 +30,8 @@ class BookingDraft {
     DateTime? scheduledDate,
     String? timeSlot,
     String? otherServiceDescription,
+    double? latitude,
+    double? longitude,
   }) {
     return BookingDraft(
       providerId: providerId ?? this.providerId,
@@ -38,6 +44,8 @@ class BookingDraft {
       timeSlot: timeSlot ?? this.timeSlot,
       otherServiceDescription:
           otherServiceDescription ?? this.otherServiceDescription,
+      latitude: latitude ?? this.latitude,
+      longitude: longitude ?? this.longitude,
     );
   }
 }

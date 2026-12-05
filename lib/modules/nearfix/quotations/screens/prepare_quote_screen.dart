@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/routes/app_router.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/screens/new_requests_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
@@ -53,10 +57,10 @@ class _ItemEntry {
     required this.description,
     required double? initialAmount,
     this.requiresManualEntry = false,
-  })  : amountController = TextEditingController(
-          text: initialAmount != null ? initialAmount.round().toString() : '',
-        ),
-        descController = TextEditingController(text: description);
+  }) : amountController = TextEditingController(
+         text: initialAmount != null ? initialAmount.round().toString() : '',
+       ),
+       descController = TextEditingController(text: description);
 
   void dispose() {
     amountController.dispose();
@@ -75,7 +79,8 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
   void initState() {
     super.initState();
 
-    _request = widget.request ??
+    _request =
+        widget.request ??
         DemoRequest.findById(widget.requestId) ??
         const DemoRequest(
           id: 'req_unknown',
@@ -212,7 +217,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
   /// Resolves the transport fee amount, descriptive subtitle, and manual entry requirement
   /// based on provider settings and customer distance.
   ({double? amount, String subtitle, bool requiresManualEntry})
-      _resolveTravelOption() {
+  _resolveTravelOption() {
     final providerId = _resolvedProviderId;
 
     final repo = TransportFeeRepository.instance;
@@ -248,7 +253,10 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
       case TransportFeeType.distanceBased:
         final distance = _request.distanceKm;
         final rate = settings.chargePerKm;
-        if (distance != null && distance.isFinite && distance >= 0 && rate > 0) {
+        if (distance != null &&
+            distance.isFinite &&
+            distance >= 0 &&
+            rate > 0) {
           final fee = settings.calculateFee(distance);
           final distStr = distance % 1 == 0
               ? distance.toInt().toString()
@@ -376,25 +384,26 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                     );
                   },
                 ),
-              if (!hasTravel) () {
-                final travelOpt = _resolveTravelOption();
-                return _buildAddItemOption(
-                  title: 'Travel',
-                  subtitle: travelOpt.subtitle,
-                  defaultAmount: travelOpt.amount,
-                  icon: Icons.directions_car_rounded,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    _addItem(
-                      id: 'travel',
-                      category: 'Travel',
-                      description: 'Transport & travel fee',
-                      amount: travelOpt.amount,
-                      requiresManualEntry: travelOpt.requiresManualEntry,
-                    );
-                  },
-                );
-              }(),
+              if (!hasTravel)
+                () {
+                  final travelOpt = _resolveTravelOption();
+                  return _buildAddItemOption(
+                    title: 'Travel',
+                    subtitle: travelOpt.subtitle,
+                    defaultAmount: travelOpt.amount,
+                    icon: Icons.directions_car_rounded,
+                    onTap: () {
+                      Navigator.of(sheetContext).pop();
+                      _addItem(
+                        id: 'travel',
+                        category: 'Travel',
+                        description: 'Transport & travel fee',
+                        amount: travelOpt.amount,
+                        requiresManualEntry: travelOpt.requiresManualEntry,
+                      );
+                    },
+                  );
+                }(),
               _buildAddItemOption(
                 title: 'Custom Item',
                 subtitle: 'Add additional parts or labor',
@@ -449,8 +458,11 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                     color: NearFixPalette.peachCream,
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child:
-                      Icon(icon, color: NearFixPalette.vividOrange, size: 22),
+                  child: Icon(
+                    icon,
+                    color: NearFixPalette.vividOrange,
+                    size: 22,
+                  ),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
@@ -506,6 +518,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
           ? 'Cannot send quote: Please enter travel fee.'
           : 'Cannot send quote: Please enter valid positive amounts.';
 
+      if (!mounted) return;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -530,51 +543,39 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
       return;
     }
 
-    final draftItems = _items.map((e) {
-      final val = double.tryParse(
-              e.amountController.text.replaceAll(',', '').trim()) ??
+    final apiItems = _items.map((item) {
+      final amount =
+          double.tryParse(
+            item.amountController.text.replaceAll(',', '').trim(),
+          ) ??
           0.0;
-      return DemoQuoteItem(
-        id: e.id,
-        category: e.category,
-        description: e.description,
-        amount: val,
-      );
+      final category = item.category.toLowerCase();
+      final itemType = category.contains('labour') || category.contains('labor')
+          ? 'Labour'
+          : category.contains('material')
+          ? 'Materials'
+          : category.contains('inspection')
+          ? 'Inspection'
+          : category.contains('travel')
+          ? 'Travel'
+          : 'Materials';
+      return <String, dynamic>{
+        'itemType': itemType,
+        'description': item.description,
+        'amountLkr': amount,
+      };
     }).toList();
 
-    final draft = DemoQuoteDraft(
-      requestId: _request.effectiveId,
-      providerId: _resolvedProviderId,
-      serviceTitle: _request.title,
-      items: draftItems,
-      total: _total,
-      savedAt: DateTime.now(),
-      isSent: true,
-      quoteStatus: DemoQuoteStatus.awaitingApproval,
-    );
-
-    // Prevent duplicate submission or overwriting an already submitted quotation
     final existingDraft = DemoQuoteStore.getDraft(_request.effectiveId);
-    final existingBooking =
-        BookingRepository.getBookingById(_request.effectiveId);
-    final quoteLocked = existingBooking?.isCustomerConfirmationPending == true ||
-        existingBooking?.isFinalAmountConfirmed == true;
-    if (quoteLocked ||
-        (existingDraft != null &&
-            (existingDraft.isSent ||
-                existingDraft.quoteStatus != DemoQuoteStatus.awaitingApproval))) {
-      String errorMessage;
-      if (quoteLocked || existingDraft?.quoteStatus == DemoQuoteStatus.approved) {
-        errorMessage =
-            'Cannot modify quote: This quotation has already been approved by the customer.';
-      } else if (existingDraft?.quoteStatus == DemoQuoteStatus.rejected) {
-        errorMessage =
-            'Cannot modify quote: This quotation was declined by the customer.';
-      } else {
-        errorMessage =
-            'Cannot modify quote: Quotation has already been submitted and is awaiting approval.';
-      }
-
+    if (existingDraft != null &&
+        (existingDraft.isSent ||
+            existingDraft.quoteStatus != DemoQuoteStatus.awaitingApproval)) {
+      final errorMessage = existingDraft.quoteStatus == DemoQuoteStatus.approved
+          ? 'Cannot modify quote: This quotation has already been approved by the customer.'
+          : existingDraft.quoteStatus == DemoQuoteStatus.rejected
+          ? 'Cannot modify quote: This quotation was declined by the customer.'
+          : 'Cannot modify quote: Quotation has already been submitted and is awaiting approval.';
+      if (!mounted) return;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -584,14 +585,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          content: Text(
-            errorMessage,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-            ),
-          ),
+          content: Text(errorMessage),
           duration: const Duration(seconds: 2),
         ),
       );
@@ -599,13 +593,82 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
       return;
     }
 
-    final bool saved = DemoQuoteStore.saveDraft(
-      draft,
-      preventOverwriteIfApproved: true,
-      preventOverwriteIfSubmitted: true,
-    );
-
-    if (!saved) {
+    DemoQuoteDraft draft;
+    var liveSubmission = false;
+    try {
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
+      }
+      if (container == null && kReleaseMode) {
+        throw StateError('Live quotation session is unavailable.');
+      }
+      if (container == null) {
+        final draftItems = _items
+            .map(
+              (item) => DemoQuoteItem(
+                id: item.id,
+                category: item.category,
+                description: item.description,
+                amount:
+                    double.tryParse(
+                      item.amountController.text.replaceAll(',', '').trim(),
+                    ) ??
+                    0.0,
+              ),
+            )
+            .toList();
+        draft = DemoQuoteDraft(
+          requestId: _request.effectiveId,
+          providerId: _resolvedProviderId,
+          serviceTitle: _request.title,
+          items: draftItems,
+          total: _total,
+          savedAt: DateTime.now(),
+          isSent: true,
+          quoteStatus: DemoQuoteStatus.awaitingApproval,
+        );
+        DemoQuoteStore.restoreCustomerQuote(draft);
+        DemoQuoteStore.saveDraft(draft);
+      } else {
+        liveSubmission = true;
+        final repository = container.read(
+          nearFixQuotationApiRepositoryProvider,
+        );
+        final response = await repository.createQuotation(
+          bookingId: _request.effectiveId,
+          items: apiItems,
+        );
+        if (response.isEmpty) throw StateError('Quotation response was empty.');
+        final responseItems = (response['items'] as List? ?? const [])
+            .whereType<Map>()
+            .map(
+              (item) => DemoQuoteItem(
+                id: item['itemId']?.toString() ?? '',
+                category: item['itemType']?.toString() ?? 'Materials',
+                description: item['description']?.toString() ?? '',
+                amount: (item['amountLkr'] as num).toDouble(),
+              ),
+            )
+            .toList();
+        draft = DemoQuoteDraft(
+          requestId: _request.effectiveId,
+          providerId: _resolvedProviderId,
+          serviceTitle: _request.title,
+          items: responseItems,
+          total: (response['customerTotalLkr'] as num).toDouble(),
+          savedAt: DateTime.now(),
+          isSent: true,
+          quoteStatus: DemoQuoteStatus.fromString(
+            response['status']?.toString() ?? 'AwaitingApproval',
+          ),
+        );
+        DemoQuoteStore.restoreCustomerQuote(draft);
+      }
+    } catch (_) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -616,7 +679,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
           ),
           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           content: const Text(
-            'Cannot modify quote: This quotation has already been approved by the customer.',
+            'Quotation could not be sent. Please try again.',
             style: TextStyle(
               color: Colors.white,
               fontWeight: FontWeight.w600,
@@ -630,27 +693,21 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
       return;
     }
 
-    // Synchronize the pending quotation with the existing booking.
-    if (existingBooking != null) {
-      BookingRepository.updateBooking(
-        existingBooking.copyWith(
-          isQuoteApproved: false,
-          clearApprovedQuoteAmount: true,
-        ),
-      );
+    if (!mounted) {
+      _isSubmitting = false;
+      return;
     }
-
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         behavior: SnackBarBehavior.floating,
         backgroundColor: NearFixPalette.navy,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        content: const Text(
-          'Demo quote sent — awaiting customer approval.',
+        content: Text(
+          liveSubmission
+              ? 'Quote sent — awaiting customer approval.'
+              : 'Demo quote sent — awaiting customer approval.',
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w600,
@@ -743,11 +800,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
               ],
             ),
           ),
-          Container(
-            width: 1.5,
-            height: 32,
-            color: const Color(0xFFE2E8F0),
-          ),
+          Container(width: 1.5, height: 32, color: const Color(0xFFE2E8F0)),
           const SizedBox(width: 8),
 
           // LKR amount on right
@@ -767,8 +820,9 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                 child: TextField(
                   key: _getKeyForItem(item.id, item.category),
                   controller: item.amountController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   textAlign: TextAlign.right,
                   style: const TextStyle(
                     fontSize: 15.5,
@@ -838,9 +892,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                   right: 0,
                   width: 180,
                   height: 120,
-                  child: CustomPaint(
-                    painter: _QuoteHeaderWavePainter(),
-                  ),
+                  child: CustomPaint(painter: _QuoteHeaderWavePainter()),
                 ),
                 SafeArea(
                   child: Column(
@@ -925,8 +977,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                       height: 52,
                                       decoration: BoxDecoration(
                                         color: NearFixPalette.peachCream,
-                                        borderRadius:
-                                            BorderRadius.circular(16),
+                                        borderRadius: BorderRadius.circular(16),
                                       ),
                                       clipBehavior: Clip.antiAlias,
                                       child: Image.asset(
@@ -937,14 +988,14 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                         errorBuilder:
                                             (context, error, stackTrace) =>
                                                 Center(
-                                          child: Icon(
-                                            _request.icon ??
-                                                Icons.build_rounded,
-                                            color:
-                                                NearFixPalette.vividOrange,
-                                            size: 28,
-                                          ),
-                                        ),
+                                                  child: Icon(
+                                                    _request.icon ??
+                                                        Icons.build_rounded,
+                                                    color: NearFixPalette
+                                                        .vividOrange,
+                                                    size: 28,
+                                                  ),
+                                                ),
                                       ),
                                     ),
                                     const SizedBox(width: 14),
@@ -1007,14 +1058,14 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                           height: 32,
                                           decoration: BoxDecoration(
                                             color: NearFixPalette.peachCream,
-                                            borderRadius:
-                                                BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                           ),
                                           child: const Center(
                                             child: Icon(
                                               Icons.receipt_long_rounded,
-                                              color:
-                                                  NearFixPalette.vividOrange,
+                                              color: NearFixPalette.vividOrange,
                                               size: 20,
                                             ),
                                           ),
@@ -1046,13 +1097,15 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                       onTap: _showAddItemOptions,
                                       child: Container(
                                         key: const Key(
-                                            'prepare_quote_add_item_button'),
+                                          'prepare_quote_add_item_button',
+                                        ),
                                         width: double.infinity,
                                         height: 44,
                                         decoration: BoxDecoration(
                                           color: const Color(0xFFFFF7F2),
-                                          borderRadius:
-                                              BorderRadius.circular(24),
+                                          borderRadius: BorderRadius.circular(
+                                            24,
+                                          ),
                                           border: Border.all(
                                             color: NearFixPalette.vividOrange,
                                             width: 1.5,
@@ -1064,8 +1117,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                           children: [
                                             Icon(
                                               Icons.add_rounded,
-                                              color:
-                                                  NearFixPalette.vividOrange,
+                                              color: NearFixPalette.vividOrange,
                                               size: 20,
                                             ),
                                             SizedBox(width: 6),
@@ -1092,13 +1144,13 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: NearFixPalette.peachCream,
-                                        borderRadius:
-                                            BorderRadius.circular(14),
+                                        borderRadius: BorderRadius.circular(14),
                                         border: Border.all(
                                           color: _total >= 0
                                               ? const Color(0xFFFDE8D4)
-                                              : Colors.redAccent
-                                                  .withValues(alpha: 0.5),
+                                              : Colors.redAccent.withValues(
+                                                  alpha: 0.5,
+                                                ),
                                           width: 1.2,
                                         ),
                                       ),
@@ -1203,8 +1255,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                   isNavigation: true,
                                   onTap: _handleSendQuote,
                                   child: Container(
-                                    key: const Key(
-                                        'prepare_quote_send_button'),
+                                    key: const Key('prepare_quote_send_button'),
                                     width: double.infinity,
                                     height: 52,
                                     decoration: BoxDecoration(
@@ -1214,8 +1265,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                                           NearFixPalette.gold,
                                         ],
                                       ),
-                                      borderRadius:
-                                          BorderRadius.circular(16),
+                                      borderRadius: BorderRadius.circular(16),
                                       boxShadow: [
                                         BoxShadow(
                                           color: NearFixPalette.vividOrange
@@ -1265,10 +1315,7 @@ class _QuoteHeaderWavePainter extends CustomPainter {
       ..shader = const LinearGradient(
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
-        colors: [
-          Color(0x33FEBA35),
-          Color(0x18FE5800),
-        ],
+        colors: [Color(0x33FEBA35), Color(0x18FE5800)],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.fill;
 

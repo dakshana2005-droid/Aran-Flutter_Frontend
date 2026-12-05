@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/utils/booking_schedule_utils.dart';
+import '../../home/repositories/nearfix_provider_api_repository.dart';
 import '../../home/screens/notifications_screen.dart';
 import '../../home/widgets/nearfix_assets.dart';
 import '../models/earnings_models.dart';
@@ -101,6 +102,94 @@ class DemoEarningsStore {
 
   /// Optional override for testing time-relative date filters.
   static DateTime? filterReferenceDate;
+  static bool _syncedLive = false;
+
+  /// Clears demo records and syncs live earnings & commission history from
+  /// `NearFixProviderApiRepository` when running with `NEARFIX_DEMO_MODE=false`.
+  static Future<void> syncFromBackend(NearFixProviderApiRepository api) async {
+    if (BookingRepository.isDemoMode) return;
+    if (!_syncedLive) {
+      _records.clear();
+      _settlements.clear();
+      notifier.value++;
+    }
+    try {
+      final earningsHistory = await api.getEarningsHistory();
+      final commissionHistory = await api.getCommissionHistory();
+      final commissionByJob = <String, Map<String, dynamic>>{
+        for (final row in commissionHistory)
+          if (row['jobId'] != null) row['jobId'].toString(): row,
+      };
+      final mapped = <DemoJobEarningsRecord>[];
+      final settlements = <DemoCommissionSettlementRecord>[];
+      for (final row in earningsHistory) {
+        final jobId = row['jobId']?.toString() ?? '';
+        if (jobId.isEmpty) continue;
+        final comm = commissionByJob[jobId];
+        final labour = (row['labourLkr'] as num?)?.toDouble() ??
+            (row['labourEarningsLkr'] as num?)?.toDouble() ??
+            0.0;
+        final materials = (row['materialsLkr'] as num?)?.toDouble() ?? 0.0;
+        final deducted = (comm?['deductedLkr'] as num?)?.toDouble() ?? 0.0;
+        final outstanding = (comm?['outstandingLkr'] as num?)?.toDouble() ?? 0.0;
+        final paidAt = DateTime.tryParse(row['paidAtUtc']?.toString() ?? '') ??
+            DateTime.now();
+        final statusStr = row['status']?.toString().toLowerCase() ?? 'paid';
+        final isPaid = statusStr.contains('paid') || row['paidAtUtc'] != null;
+        final settlementStatus = outstanding <= 0 && deducted > 0
+            ? CommissionSettlementStatus.settled
+            : deducted > 0
+                ? CommissionSettlementStatus.partiallySettled
+                : CommissionSettlementStatus.unsettled;
+        mapped.add(
+          DemoJobEarningsRecord(
+            id: jobId,
+            jobReference: 'JOB-${jobId.substring(0, jobId.length >= 8 ? 8 : jobId.length).toUpperCase()}',
+            serviceName: row['serviceName']?.toString() ?? 'NearFix Service',
+            serviceCategory: 'NearFix',
+            serviceAssetPath: NearFixAssets.serviceLightInstallation3D,
+            serviceIcon: Icons.build_rounded,
+            completionDate: paidAt,
+            paymentDate: isPaid ? paidAt : null,
+            laborAmount: labour,
+            materialsAmount: materials,
+            paymentStatus: isPaid
+                ? CustomerPaymentStatus.paid
+                : CustomerPaymentStatus.pending,
+            paymentMethod: row['method']?.toString(),
+            commissionCollected: deducted,
+            commissionSettlementStatus: settlementStatus,
+            receiptReference: row['paymentId']?.toString(),
+          ),
+        );
+        if (deducted > 0) {
+          settlements.add(
+            DemoCommissionSettlementRecord(
+              settlementReference: 'SET-${jobId.substring(0, jobId.length >= 8 ? 8 : jobId.length).toUpperCase()}',
+              jobReference: 'JOB-${jobId.substring(0, jobId.length >= 8 ? 8 : jobId.length).toUpperCase()}',
+              serviceName: row['serviceName']?.toString() ?? 'NearFix Service',
+              amountCollected: deducted,
+              settlementDate: paidAt,
+              paymentMethod: row['method']?.toString() ?? 'Card',
+              receiptReference: comm?['paymentId']?.toString() ?? jobId,
+            ),
+          );
+        }
+      }
+      _records
+        ..clear()
+        ..addAll(mapped);
+      _settlements
+        ..clear()
+        ..addAll(settlements);
+      _syncedLive = true;
+      notifier.value++;
+    } catch (_) {
+      _records.clear();
+      _settlements.clear();
+      notifier.value++;
+    }
+  }
 
   /// All records in the store.
   static List<DemoJobEarningsRecord> get records =>

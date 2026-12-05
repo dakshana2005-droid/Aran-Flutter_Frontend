@@ -1,10 +1,13 @@
 import '../models/customer_booking_lifecycle.dart';
 import 'customer_booking_workflow.dart';
 import '../../feedback/models/booking_review.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+
 import '../../../../core/storage/local_booking_storage.dart';
 import '../models/booking_draft.dart';
 import '../models/booking_model.dart';
@@ -42,11 +45,7 @@ class SimulatedCustomerNotificationEvent {
 }
 
 /// Response types emitted when a provider response event occurs.
-enum BookingResponseType {
-  accepted,
-  declined,
-  expired,
-}
+enum BookingResponseType { accepted, declined, expired }
 
 /// Event payload carrying booking response notification.
 class BookingResponseEvent {
@@ -123,7 +122,8 @@ class BookingRepository {
   static final ValueNotifier<int> repositoryRevision = ValueNotifier<int>(0);
 
   /// Broadcast stream for provider response simulation events.
-  static final StreamController<BookingResponseEvent> _responseStreamController =
+  static final StreamController<BookingResponseEvent>
+  _responseStreamController =
       StreamController<BookingResponseEvent>.broadcast();
 
   /// Stream of provider response events.
@@ -137,7 +137,9 @@ class BookingRepository {
       _customerProviderEvents.stream;
 
   static void publishCustomerProviderEvent(
-    BookingModel booking, CustomerProviderEventType type, DateTime timestamp, {
+    BookingModel booking,
+    CustomerProviderEventType type,
+    DateTime timestamp, {
     String? reason,
   }) {
     _customerProviderEvents.add((
@@ -150,12 +152,16 @@ class BookingRepository {
     ));
     final title = switch (type) {
       CustomerProviderEventType.cancellationConfirmed => 'Booking Cancelled',
-      CustomerProviderEventType.arrivalConfirmed => 'Customer Confirmed Arrival',
-      CustomerProviderEventType.startRejected => 'Customer Has Not Confirmed Arrival',
+      CustomerProviderEventType.arrivalConfirmed =>
+        'Customer Confirmed Arrival',
+      CustomerProviderEventType.startRejected =>
+        'Customer Has Not Confirmed Arrival',
       CustomerProviderEventType.quotationApproved => 'Quotation Approved',
       CustomerProviderEventType.quotationRejected => 'Quotation Rejected',
-      CustomerProviderEventType.completionConfirmed => 'Service Completion Confirmed',
-      CustomerProviderEventType.completionRejected => 'Service Completion Not Confirmed',
+      CustomerProviderEventType.completionConfirmed =>
+        'Service Completion Confirmed',
+      CustomerProviderEventType.completionRejected =>
+        'Service Completion Not Confirmed',
     };
     if (type != CustomerProviderEventType.quotationApproved &&
         type != CustomerProviderEventType.quotationRejected) {
@@ -170,7 +176,6 @@ class BookingRepository {
         bookingId: booking.id,
       );
     }
-
   }
 
   static void initializeCustomerWorkflowEvents() {
@@ -179,21 +184,29 @@ class BookingRepository {
       return booking?.customerLifecycle != null &&
           booking!.status == BookingStatus.confirmed &&
           !booking.customerLifecycle!.cancellationPending &&
-          !booking.isQuoteApproved && booking.providerId == draft.providerId &&
+          !booking.isQuoteApproved &&
+          booking.providerId == draft.providerId &&
           draft.savedAt.isAfter(existing.savedAt);
     };
     DemoQuoteStore.onSubmitted = (draft) {
       final booking = getBookingById(draft.requestId);
       final lifecycle = booking?.customerLifecycle;
-      if (booking == null || lifecycle == null || !booking.isActive ||
-          lifecycle.cancellationPending || booking.isQuoteApproved ||
+      if (booking == null ||
+          lifecycle == null ||
+          !booking.isActive ||
+          lifecycle.cancellationPending ||
+          booking.isQuoteApproved ||
           draft.providerId != booking.providerId ||
           draft.quoteStatus != DemoQuoteStatus.awaitingApproval) {
         return;
       }
-      updateBooking(booking.copyWith(customerLifecycle: lifecycle.withChanges({
-        'quotation': draft.toCustomerJson(),
-      })));
+      updateBooking(
+        booking.copyWith(
+          customerLifecycle: lifecycle.withChanges({
+            'quotation': draft.toCustomerJson(),
+          }),
+        ),
+      );
     };
   }
 
@@ -235,13 +248,15 @@ class BookingRepository {
     if (!_demoMode) return;
     _ensureLoaded();
 
-    final staleFixtures = _bookings.where(
-      (booking) =>
-          booking.isWorkflowDemo &&
-          _workflowScenarioId.hasMatch(booking.id) &&
-          (booking.isActive ||
-              (booking.isPending && !booking.isCancelledDeclinedOrExpired)),
-    ).toSet();
+    final staleFixtures = _bookings
+        .where(
+          (booking) =>
+              booking.isWorkflowDemo &&
+              _workflowScenarioId.hasMatch(booking.id) &&
+              (booking.isActive ||
+                  (booking.isPending && !booking.isCancelledDeclinedOrExpired)),
+        )
+        .toSet();
     final archive = {
       for (final booking in LocalBookingStorage.loadWorkflowPaymentArchive())
         booking.id: booking,
@@ -275,7 +290,8 @@ class BookingRepository {
         final id = previousId.toUpperCase();
         if (!id.startsWith('$scenarioId-')) continue;
         final previous = int.tryParse(id.substring(scenarioId.length + 1));
-        if (previous != null && previous >= generation) generation = previous + 1;
+        if (previous != null && previous >= generation)
+          generation = previous + 1;
       }
       demos.add(
         BookingModel(
@@ -356,16 +372,31 @@ class BookingRepository {
       'Sep',
       'Oct',
       'Nov',
-      'Dec'
+      'Dec',
     ];
-    final pastDate1 = DateTime(slNow.year, slNow.month, slNow.day, 10, 0)
-        .subtract(const Duration(days: 2));
+    final pastDate1 = DateTime(
+      slNow.year,
+      slNow.month,
+      slNow.day,
+      10,
+      0,
+    ).subtract(const Duration(days: 2));
     final pastMonth1 = months[pastDate1.month - 1];
-    final pastDate2 = DateTime(slNow.year, slNow.month, slNow.day, 11, 0)
-        .subtract(const Duration(days: 4));
+    final pastDate2 = DateTime(
+      slNow.year,
+      slNow.month,
+      slNow.day,
+      11,
+      0,
+    ).subtract(const Duration(days: 4));
     final pastMonth2 = months[pastDate2.month - 1];
-    final pastDate3 = DateTime(slNow.year, slNow.month, slNow.day, 15, 0)
-        .subtract(const Duration(days: 5));
+    final pastDate3 = DateTime(
+      slNow.year,
+      slNow.month,
+      slNow.day,
+      15,
+      0,
+    ).subtract(const Duration(days: 5));
     final pastMonth3 = months[pastDate3.month - 1];
 
     final List<BookingModel> seed = [
@@ -659,8 +690,9 @@ class BookingRepository {
       final addr = colomboAddresses[i % colomboAddresses.length];
       final monthName = months[scheduled.month - 1];
       final ampm = startHour >= 12 ? 'PM' : 'AM';
-      final displayHourNum =
-          startHour == 0 ? 12 : (startHour > 12 ? startHour - 12 : startHour);
+      final displayHourNum = startHour == 0
+          ? 12
+          : (startHour > 12 ? startHour - 12 : startHour);
       final displayHour = displayHourNum.toString().padLeft(2, '0');
       final timeStr = '$displayHour:30 $ampm';
 
@@ -704,8 +736,13 @@ class BookingRepository {
     // Generate 5 cancelled demo bookings for the same provider
     for (int i = 0; i < cancelledCount; i++) {
       final daysAgo = 5 + (i * 7); // 5, 12, 19, 26, 33 days ago
-      final scheduled = DateTime(slNow.year, slNow.month, slNow.day, 14, 0)
-          .subtract(Duration(days: daysAgo));
+      final scheduled = DateTime(
+        slNow.year,
+        slNow.month,
+        slNow.day,
+        14,
+        0,
+      ).subtract(Duration(days: daysAgo));
       final cancellation = scheduled.subtract(const Duration(hours: 3));
       final serviceInfo = providerServices[(i + 4) % providerServices.length];
       final serviceName = serviceInfo['service']!;
@@ -806,8 +843,7 @@ class BookingRepository {
             status: BookingStatus.cancelled,
             cancellationDateTime: b.requestExpiryTimestamp,
             cancelledBy: 'System',
-            cancellationReason:
-                'The provider did not respond before the booking request deadline.',
+            cancellationReason: 'The provider did not respond before the booking request deadline.',
             hasShownResponsePopup: false,
             paymentStatus: 'Not Paid',
             clearRefundStatus: true,
@@ -844,6 +880,8 @@ class BookingRepository {
     required String providerAvatar,
     required String category,
     required num estimatedTotal,
+    String? liveBookingId,
+    bool isSimulated = true,
   }) async {
     _ensureLoaded();
 
@@ -856,13 +894,13 @@ class BookingRepository {
       now,
     );
     if (!isFuture) {
-      throw ArgumentError(
-        'Scheduled date and time must be in the future.',
-      );
+      throw ArgumentError('Scheduled date and time must be in the future.');
     }
 
     final randomNum = math.Random().nextInt(90000) + 10000;
-    final requestId = 'NF-$randomNum';
+    final requestId = liveBookingId?.trim().isNotEmpty == true
+        ? liveBookingId!.trim()
+        : 'NF-$randomNum';
 
     final booking = BookingModel(
       id: requestId,
@@ -872,9 +910,9 @@ class BookingRepository {
       serviceNames: draft.serviceNames.isNotEmpty
           ? List<String>.from(draft.serviceNames)
           : (draft.otherServiceDescription != null &&
-                  draft.otherServiceDescription!.trim().isNotEmpty
-              ? ['Other: ${draft.otherServiceDescription!}']
-              : ['Custom Service']),
+                    draft.otherServiceDescription!.trim().isNotEmpty
+                ? ['Other: ${draft.otherServiceDescription!}']
+                : ['Custom Service']),
       category: category,
       location: draft.location,
       locationLabel: draft.locationLabel,
@@ -885,9 +923,10 @@ class BookingRepository {
       createdAt: now,
       customerId: CustomerChatSession.id,
       estimatedTotal: estimatedTotal,
-      isQuoteApproved: false, // Quotation requires separate provider prep & approval
+      isQuoteApproved:
+          false, // Quotation requires separate provider prep & approval
       isWorkFinished: false,
-      isSimulated: true,
+      isSimulated: isSimulated,
       otherServiceDescription: draft.otherServiceDescription,
       hasSavedBill: false,
       selectedPaymentMethod: null,
@@ -951,9 +990,13 @@ class BookingRepository {
       case 'active':
         return bookings.where((b) => b.isActive).toList();
       case 'completed':
-        return bookings.where((b) => b.status == BookingStatus.completed).toList();
+        return bookings
+            .where((b) => b.status == BookingStatus.completed)
+            .toList();
       case 'cancelled':
-        return bookings.where((b) => b.status == BookingStatus.cancelled).toList();
+        return bookings
+            .where((b) => b.status == BookingStatus.cancelled)
+            .toList();
       default:
         return bookings;
     }
@@ -974,10 +1017,7 @@ class BookingRepository {
 
   /// Simulates provider accepting a pending booking request.
   /// Prevents invalid transitions from expired, cancelled, or declined states.
-  static bool simulateProviderAcceptance(
-    String id, {
-    DateTime? responseTime,
-  }) {
+  static bool simulateProviderAcceptance(String id, {DateTime? responseTime}) {
     _ensureLoaded();
     final now = responseTime ?? BookingClock.now();
     checkAndExpireRequests(atTime: now);
@@ -998,7 +1038,8 @@ class BookingRepository {
           : 'Provider Accepted – Awaiting Provider Arrival',
       providerResponseTimestamp: now,
       acceptanceTimestamp: b.acceptanceTimestamp ?? now,
-      isQuoteApproved: false, // Provider acceptance ALONE does not approve quote!
+      isQuoteApproved:
+          false, // Provider acceptance ALONE does not approve quote!
       hasSavedBill: false,
       clearBillReference: true,
       hasShownResponsePopup: false,
@@ -1086,19 +1127,20 @@ class BookingRepository {
 
     // Exact booking identifier match - no loose substring or prefix stripping
     // Reject ambiguous booking matches - must match exactly one booking
-    final matches =
-        _bookings.where((b) => b.id.toLowerCase() == normalizedId).toList();
+    final matches = _bookings
+        .where((b) => b.id.toLowerCase() == normalizedId)
+        .toList();
     if (matches.length != 1) return false;
 
     final idx = _bookings.indexWhere((b) => b.id.toLowerCase() == normalizedId);
     if (idx == -1) return false;
     final b = _bookings[idx];
     if (b.customerLifecycle != null &&
-        (b.status != BookingStatus.confirmed || b.isQuoteApproved ||
+        (b.status != BookingStatus.confirmed ||
+            b.isQuoteApproved ||
             b.isCancellationPending)) {
       return false;
     }
-
 
     // Ensure booking has an established, non-blank provider identity
     if (b.providerId.trim().isEmpty) {
@@ -1115,7 +1157,8 @@ class BookingRepository {
     // Provider isolation check: if providerId is supplied, it cannot be blank and must match the booking
     if (providerId != null) {
       if (providerId.trim().isEmpty ||
-          providerId.trim().toLowerCase() != b.providerId.trim().toLowerCase()) {
+          providerId.trim().toLowerCase() !=
+              b.providerId.trim().toLowerCase()) {
         return false;
       }
     }
@@ -1167,8 +1210,11 @@ class BookingRepository {
     final billItems = <String, num>{};
     for (final item in draft.items) {
       final label = '${item.category}: ${item.description}';
-      billItems.update(label, (amount) => amount + item.amount,
-          ifAbsent: () => item.amount);
+      billItems.update(
+        label,
+        (amount) => amount + item.amount,
+        ifAbsent: () => item.amount,
+      );
     }
     _bookings[idx] = b.copyWith(
       isQuoteApproved: true,
@@ -1187,7 +1233,11 @@ class BookingRepository {
     _saveToStorage();
     _notify();
     if (b.customerLifecycle != null) {
-      publishCustomerProviderEvent(b, CustomerProviderEventType.quotationApproved, BookingClock.now());
+      publishCustomerProviderEvent(
+        b,
+        CustomerProviderEventType.quotationApproved,
+        BookingClock.now(),
+      );
     }
     return true;
   }
@@ -1209,15 +1259,17 @@ class BookingRepository {
 
     // Exact booking identifier match - no loose substring or prefix stripping
     // Reject ambiguous booking matches - must match exactly one booking
-    final matches =
-        _bookings.where((b) => b.id.toLowerCase() == normalizedId).toList();
+    final matches = _bookings
+        .where((b) => b.id.toLowerCase() == normalizedId)
+        .toList();
     if (matches.length != 1) return false;
 
     final idx = _bookings.indexWhere((b) => b.id.toLowerCase() == normalizedId);
     if (idx == -1) return false;
     final b = _bookings[idx];
     if (b.customerLifecycle != null &&
-        (b.status != BookingStatus.confirmed || b.isQuoteApproved ||
+        (b.status != BookingStatus.confirmed ||
+            b.isQuoteApproved ||
             b.isCancellationPending)) {
       return false;
     }
@@ -1239,13 +1291,15 @@ class BookingRepository {
     // Provider isolation check: if providerId is supplied, it cannot be blank and must match the booking
     if (providerId != null) {
       if (providerId.trim().isEmpty ||
-          providerId.trim().toLowerCase() != b.providerId.trim().toLowerCase()) {
+          providerId.trim().toLowerCase() !=
+              b.providerId.trim().toLowerCase()) {
         return false;
       }
     }
 
     final draft = DemoQuoteStore.getDraft(b.id);
-    if (draft == null || draft.quoteStatus != DemoQuoteStatus.awaitingApproval) {
+    if (draft == null ||
+        draft.quoteStatus != DemoQuoteStatus.awaitingApproval) {
       return false;
     }
 
@@ -1271,7 +1325,11 @@ class BookingRepository {
     _saveToStorage();
     _notify();
     if (b.customerLifecycle != null) {
-      publishCustomerProviderEvent(b, CustomerProviderEventType.quotationRejected, BookingClock.now());
+      publishCustomerProviderEvent(
+        b,
+        CustomerProviderEventType.quotationRejected,
+        BookingClock.now(),
+      );
     }
     return true;
   }
@@ -1282,11 +1340,13 @@ class BookingRepository {
   /// True only for a current customer's approved, unfinished demo job.
   static bool canSimulateProviderFinishingWork(BookingModel booking) =>
       booking.isSimulated &&
-      (booking.customerId == null || booking.customerId == CustomerChatSession.id) &&
+      (booking.customerId == null ||
+          booking.customerId == CustomerChatSession.id) &&
       booking.isProviderAccepted &&
       booking.isQuoteApproved &&
       (booking.status == BookingStatus.confirmed ||
-          (booking.status == BookingStatus.inProgress && !booking.isWorkFinished));
+          (booking.status == BookingStatus.inProgress &&
+              !booking.isWorkFinished));
 
   /// Demo customer shortcut for testing the provider milestone without a backend.
   static bool simulateProviderFinishingWork(String id) {
@@ -1311,8 +1371,7 @@ class BookingRepository {
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
     final b = _bookings[idx];
-    if (b.status != BookingStatus.inProgress ||
-        b.isWorkFinished) {
+    if (b.status != BookingStatus.inProgress || b.isWorkFinished) {
       return false;
     }
     if (!b.isQuoteApproved) {
@@ -1329,7 +1388,8 @@ class BookingRepository {
     _bookings[idx] = b.copyWith(
       isWorkFinished: true,
       completionConfirmationStatus: lifecycle == null
-          ? null : CompletionConfirmationStatus.awaitingCustomer,
+          ? null
+          : CompletionConfirmationStatus.awaitingCustomer,
       completionRequestedAt: requestedAt,
       clearCompletionRejectionMessage: lifecycle != null,
       customerLifecycle: lifecycle?.withChanges({
@@ -1344,11 +1404,7 @@ class BookingRepository {
 
   /// Cancels an eligible booking (e.g. Pending confirmation or Active).
   /// Completed and already cancelled bookings cannot be cancelled.
-  static bool cancelBooking(
-    String id, {
-    String? reason,
-    String? cancelledBy,
-  }) {
+  static bool cancelBooking(String id, {String? reason, String? cancelledBy}) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx != -1) {
@@ -1375,7 +1431,8 @@ class BookingRepository {
         clearSelectedPaymentMethod: !wasAccepted,
         isQuoteApproved: wasAccepted ? b.isQuoteApproved : false,
         clearApprovedQuoteAmount: !wasAccepted,
-        hasSavedBill: wasAccepted && !b.hasUnconfirmedPaidLabel && b.hasSavedBill,
+        hasSavedBill:
+            wasAccepted && !b.hasUnconfirmedPaidLabel && b.hasSavedBill,
         clearBillReference: !wasAccepted || b.hasUnconfirmedPaidLabel,
         cancellationPendingType: CancellationPendingType.none,
         isLocationAuthorized: wasAccepted ? false : b.isLocationAuthorized,
@@ -1396,7 +1453,10 @@ class BookingRepository {
   }
 
   /// Checks if a booking is scheduled for today in Sri Lanka time.
-  static bool isScheduledToday(BookingModel booking, {DateTime? referenceDate}) {
+  static bool isScheduledToday(
+    BookingModel booking, {
+    DateTime? referenceDate,
+  }) {
     final timeLower = booking.timeSlot.toLowerCase();
     if (timeLower.contains('today')) {
       return true;
@@ -1453,9 +1513,11 @@ class BookingRepository {
   static int get activeJobsCount {
     _ensureLoaded();
     return _bookings
-        .where((b) =>
-            b.status == BookingStatus.confirmed ||
-            b.status == BookingStatus.inProgress)
+        .where(
+          (b) =>
+              b.status == BookingStatus.confirmed ||
+              b.status == BookingStatus.inProgress,
+        )
         .length;
   }
 
@@ -1464,10 +1526,12 @@ class BookingRepository {
   static bool hasActiveBookingForProvider(String providerId) {
     _ensureLoaded();
     if (providerId.isEmpty) return false;
-    return _bookings.any((b) =>
-        b.providerId == providerId &&
-        (b.status == BookingStatus.confirmed ||
-            b.status == BookingStatus.inProgress));
+    return _bookings.any(
+      (b) =>
+          b.providerId == providerId &&
+          (b.status == BookingStatus.confirmed ||
+              b.status == BookingStatus.inProgress),
+    );
   }
 
   /// Returns the count of active bookings for a specific provider (should be 0 or 1).
@@ -1475,10 +1539,12 @@ class BookingRepository {
     _ensureLoaded();
     if (providerId.isEmpty) return 0;
     return _bookings
-        .where((b) =>
-            b.providerId == providerId &&
-            (b.status == BookingStatus.confirmed ||
-                b.status == BookingStatus.inProgress))
+        .where(
+          (b) =>
+              b.providerId == providerId &&
+              (b.status == BookingStatus.confirmed ||
+                  b.status == BookingStatus.inProgress),
+        )
         .length;
   }
 
@@ -1487,10 +1553,12 @@ class BookingRepository {
     _ensureLoaded();
     if (providerId.isEmpty) return null;
     try {
-      return _bookings.firstWhere((b) =>
-          b.providerId == providerId &&
-          (b.status == BookingStatus.confirmed ||
-              b.status == BookingStatus.inProgress));
+      return _bookings.firstWhere(
+        (b) =>
+            b.providerId == providerId &&
+            (b.status == BookingStatus.confirmed ||
+                b.status == BookingStatus.inProgress),
+      );
     } catch (_) {
       return null;
     }
@@ -1514,20 +1582,25 @@ class BookingRepository {
       }
       final lifecycle = b.customerLifecycle;
       if (lifecycle != null) {
-        if (!b.isProviderAccepted || lifecycle.cancellationPending ||
-            lifecycle.awaitingStart || lifecycle.arrivalConfirmedAt != null) {
+        if (!b.isProviderAccepted ||
+            lifecycle.cancellationPending ||
+            lifecycle.awaitingStart ||
+            lifecycle.arrivalConfirmedAt != null) {
           return false;
         }
         final requestedAt = _nextWorkflowEvent(lifecycle.startRejectedAt);
-        updateBooking(b.copyWith(
-          serviceProgress: 'Awaiting Start Confirmation',
-          arrivalConfirmationStatus: ArrivalConfirmationStatus.awaitingCustomer,
-          arrivalRequestedAt: requestedAt,
-          clearArrivalRejectionMessage: true,
-          customerLifecycle: lifecycle.withChanges({
-            'startRequestedAt': requestedAt.toIso8601String(),
-          }),
-        ));
+        updateBooking(
+          b.copyWith(
+            serviceProgress: 'Awaiting Start Confirmation',
+            arrivalConfirmationStatus:
+                ArrivalConfirmationStatus.awaitingCustomer,
+            arrivalRequestedAt: requestedAt,
+            clearArrivalRejectionMessage: true,
+            customerLifecycle: lifecycle.withChanges({
+              'startRequestedAt': requestedAt.toIso8601String(),
+            }),
+          ),
+        );
         return true;
       }
       if (!b.isQuoteApproved) {
@@ -1571,7 +1644,8 @@ class BookingRepository {
       if (!b.isQuoteApproved) {
         return false;
       }
-      if (b.customerLifecycle != null || (b.isSimulated && b.customerId != null)) {
+      if (b.customerLifecycle != null ||
+          (b.isSimulated && b.customerId != null)) {
         return simulateWorkFinished(id);
       }
       _bookings[idx] = b.copyWith(
@@ -1757,7 +1831,9 @@ class BookingRepository {
         id,
         requestAt: b.customerLifecycle!.cancellationRequestedAt!,
         approved: approved,
-        reason: rejectionReason ?? 'Admin did not approve the cancellation request.',
+        reason:
+            rejectionReason ??
+            'Admin did not approve the cancellation request.',
       );
     }
     if (b.status != BookingStatus.confirmed || !b.isCancellationPending) {
@@ -1766,8 +1842,9 @@ class BookingRepository {
 
     final pendingType = b.cancellationPendingType;
     final now = BookingClock.now();
-    final serviceName =
-        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+    final serviceName = b.serviceNames.isNotEmpty
+        ? b.serviceNames.first
+        : b.category;
 
     if (approved) {
       final method = pendingType == CancellationPendingType.adminPermission
@@ -1776,7 +1853,7 @@ class BookingRepository {
       final reasonText = pendingType == CancellationPendingType.adminPermission
           ? (b.cancellationExplanation ?? 'Cancelled with Admin permission.')
           : '${b.selectedValidReasonCategory ?? 'Valid Reason'}: ${b.cancellationExplanation ?? ''}'
-              .trim();
+                .trim();
 
       _bookings[idx] = b.copyWith(
         status: BookingStatus.cancelled,
@@ -1797,8 +1874,7 @@ class BookingRepository {
         providerId: b.providerId,
         type: 'cancellation',
         title: 'Booking Cancelled (Simulated)',
-        message:
-            'Your $serviceName booking (#${b.id}) has been cancelled.',
+        message: 'Your $serviceName booking (#${b.id}) has been cancelled.',
       );
       final title = pendingType == CancellationPendingType.adminPermission
           ? 'Cancellation Approved'
@@ -1819,9 +1895,10 @@ class BookingRepository {
     } else {
       final defaultReject =
           pendingType == CancellationPendingType.adminPermission
-              ? 'Admin did not approve the cancellation request.'
-              : 'Provided valid reason could not be verified.';
-      final reason = (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+          ? 'Admin did not approve the cancellation request.'
+          : 'Provided valid reason could not be verified.';
+      final reason =
+          (rejectionReason != null && rejectionReason.trim().isNotEmpty)
           ? rejectionReason.trim()
           : defaultReject;
 
@@ -1853,10 +1930,7 @@ class BookingRepository {
   }
 
   /// Submits an arrival confirmation request to the customer without starting the job yet.
-  static bool requestArrivalConfirmation(
-    String id, {
-    String? providerId,
-  }) {
+  static bool requestArrivalConfirmation(String id, {String? providerId}) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
@@ -1866,12 +1940,14 @@ class BookingRepository {
         b.providerId != providerId) {
       return false;
     }
-    if (b.customerLifecycle != null) return startJob(id, providerId: providerId);
+    if (b.customerLifecycle != null)
+      return startJob(id, providerId: providerId);
     if (!b.canRequestArrival) return false;
 
     final now = BookingClock.now();
-    final serviceName =
-        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+    final serviceName = b.serviceNames.isNotEmpty
+        ? b.serviceNames.first
+        : b.category;
 
     _bookings[idx] = b.copyWith(
       arrivalConfirmationStatus: ArrivalConfirmationStatus.awaitingCustomer,
@@ -1910,17 +1986,21 @@ class BookingRepository {
     }
     if (b.customerLifecycle case final lifecycle?) {
       final requestedAt = lifecycle.startRequestedAt;
-      return requestedAt != null && CustomerBookingWorkflow.respondToStart(
-        id, requestedAt, arrived: confirmed,
-      );
+      return requestedAt != null &&
+          CustomerBookingWorkflow.respondToStart(
+            id,
+            requestedAt,
+            arrived: confirmed,
+          );
     }
     if (!b.isAwaitingArrivalConfirmation || b.isCancellationPending) {
       return false;
     }
 
     final now = BookingClock.now();
-    final serviceName =
-        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+    final serviceName = b.serviceNames.isNotEmpty
+        ? b.serviceNames.first
+        : b.category;
 
     if (confirmed) {
       _bookings[idx] = b.copyWith(
@@ -1942,7 +2022,8 @@ class BookingRepository {
         bookingId: b.id,
       );
     } else {
-      final reason = (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+      final reason =
+          (rejectionReason != null && rejectionReason.trim().isNotEmpty)
           ? rejectionReason.trim()
           : 'Customer indicated you have not arrived at the service location yet.';
       _bookings[idx] = b.copyWith(
@@ -1967,10 +2048,7 @@ class BookingRepository {
   }
 
   /// Submits a service completion confirmation request without closing the job or creating earnings yet.
-  static bool requestCompletionConfirmation(
-    String id, {
-    String? providerId,
-  }) {
+  static bool requestCompletionConfirmation(String id, {String? providerId}) {
     _ensureLoaded();
     final idx = _bookings.indexWhere((b) => b.id == id);
     if (idx == -1) return false;
@@ -1980,12 +2058,14 @@ class BookingRepository {
         b.providerId != providerId) {
       return false;
     }
-    if (b.customerLifecycle != null) return completeJob(id, providerId: providerId);
+    if (b.customerLifecycle != null)
+      return completeJob(id, providerId: providerId);
     if (!b.canRequestCompletion || !b.isQuoteApproved) return false;
 
     final now = BookingClock.now();
-    final serviceName =
-        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+    final serviceName = b.serviceNames.isNotEmpty
+        ? b.serviceNames.first
+        : b.category;
 
     _bookings[idx] = b.copyWith(
       completionConfirmationStatus:
@@ -2028,11 +2108,14 @@ class BookingRepository {
       final requestedAt = lifecycle.completionRequestedAt;
       if (requestedAt == null) return false;
       return confirmed
-          ? confirmCustomerCompletion(id, '', expectedRequestAt: requestedAt) != null
+          ? confirmCustomerCompletion(id, '', expectedRequestAt: requestedAt) !=
+                null
           : CustomerBookingWorkflow.rejectCompletion(
-              id, requestedAt,
+              id,
+              requestedAt,
               rejectionReason?.trim().isNotEmpty == true
-                  ? rejectionReason! : 'Customer reported unfinished work.',
+                  ? rejectionReason!
+                  : 'Customer reported unfinished work.',
               category: 'Incomplete work',
             );
     }
@@ -2043,8 +2126,9 @@ class BookingRepository {
     }
 
     final now = BookingClock.now();
-    final serviceName =
-        b.serviceNames.isNotEmpty ? b.serviceNames.first : b.category;
+    final serviceName = b.serviceNames.isNotEmpty
+        ? b.serviceNames.first
+        : b.category;
 
     if (confirmed) {
       final updated = b.copyWith(
@@ -2058,8 +2142,8 @@ class BookingRepository {
       );
       _bookings[idx] = updated;
       DemoEarningsStore.recordCompletedService(updated);
-      final totalCharge = (updated.serviceCharge ?? 0) +
-          (updated.transportFee ?? 0);
+      final totalCharge =
+          (updated.serviceCharge ?? 0) + (updated.transportFee ?? 0);
       final effectiveTotal = totalCharge > 0
           ? totalCharge
           : (updated.approvedQuoteAmount ?? updated.estimatedTotal);
@@ -2068,8 +2152,7 @@ class BookingRepository {
         id: 'notif_comp_confirmed_${b.id}',
         title: 'Service Completion Confirmed',
         sender: b.customerName ?? 'Customer',
-        message:
-            'Customer confirmed completion of $serviceName (#${b.id}).',
+        message: 'Customer confirmed completion of $serviceName (#${b.id}).',
         category: ProviderNotificationCategory.bookings,
         providerId: b.providerId,
         timestamp: now,
@@ -2089,7 +2172,8 @@ class BookingRepository {
         targetRoute: 'pending_payments',
       );
     } else {
-      final reason = (rejectionReason != null && rejectionReason.trim().isNotEmpty)
+      final reason =
+          (rejectionReason != null && rejectionReason.trim().isNotEmpty)
           ? rejectionReason.trim()
           : 'Customer indicated the requested service is not completed yet.';
       _bookings[idx] = b.copyWith(
@@ -2137,14 +2221,19 @@ class BookingRepository {
     }
 
     final paid = booking.copyWith(
-      status: booking.customerLifecycle == null ? null : BookingStatus.completed,
-      completionDateTime: booking.customerLifecycle == null ? null : BookingClock.now(),
+      status: booking.customerLifecycle == null
+          ? null
+          : BookingStatus.completed,
+      completionDateTime: booking.customerLifecycle == null
+          ? null
+          : BookingClock.now(),
       serviceProgress: booking.customerLifecycle == null ? null : 'Completed',
       paymentStatus: 'Paid (Simulated)',
       demoPaymentConfirmedAt: BookingClock.now(),
       selectedPaymentMethod: method,
       hasSavedBill: true,
-      billReference: booking.billReference ??
+      billReference:
+          booking.billReference ??
           '#INV-${booking.id.replaceAll(RegExp(r'^(REQ-|NF-)'), '')}',
     );
     updateBooking(paid);
@@ -2166,7 +2255,8 @@ class BookingRepository {
     }
     final lifecycle = booking.customerLifecycle;
     if (lifecycle != null) {
-      if (expectedRequestAt != null && lifecycle.completionRequestedAt != expectedRequestAt) {
+      if (expectedRequestAt != null &&
+          lifecycle.completionRequestedAt != expectedRequestAt) {
         return null;
       }
       final confirmed = booking.copyWith(
@@ -2181,7 +2271,8 @@ class BookingRepository {
       );
       updateBooking(confirmed);
       publishCustomerProviderEvent(
-        confirmed, CustomerProviderEventType.completionConfirmed,
+        confirmed,
+        CustomerProviderEventType.completionConfirmed,
         confirmed.customerLifecycle!.completionConfirmedAt!,
       );
       return confirmed;
@@ -2210,7 +2301,10 @@ class BookingRepository {
       booking.providerId.trim().isNotEmpty &&
       booking.customerReview == null;
 
-  static Future<bool> saveCustomerReview(String id, BookingReview review) async {
+  static Future<bool> saveCustomerReview(
+    String id,
+    BookingReview review,
+  ) async {
     final booking = getBookingById(id);
     if (booking == null ||
         !canReview(booking) ||
@@ -2224,8 +2318,11 @@ class BookingRepository {
     _bookings[index] = booking.copyWith(customerReview: review);
     if (!await LocalBookingStorage.saveBookings(_bookings)) {
       final current = _bookings.indexWhere((entry) => entry.id == booking.id);
-      if (current != -1 && identical(_bookings[current].customerReview, review)) {
-        _bookings[current] = _bookings[current].copyWith(clearCustomerReview: true);
+      if (current != -1 &&
+          identical(_bookings[current].customerReview, review)) {
+        _bookings[current] = _bookings[current].copyWith(
+          clearCustomerReview: true,
+        );
         await LocalBookingStorage.saveBookings(_bookings);
       }
       return false;
@@ -2245,9 +2342,11 @@ class BookingRepository {
     _ensureLoaded();
     checkAndExpireRequests();
     final effectiveId = request.effectiveId;
-    final existingIdx = _bookings.indexWhere((b) =>
-        b.id.toLowerCase() == effectiveId.toLowerCase() ||
-        b.id.toLowerCase() == request.id.toLowerCase());
+    final existingIdx = _bookings.indexWhere(
+      (b) =>
+          b.id.toLowerCase() == effectiveId.toLowerCase() ||
+          b.id.toLowerCase() == request.id.toLowerCase(),
+    );
 
     if (existingIdx != -1) {
       final existing = _bookings[existingIdx];
@@ -2255,15 +2354,18 @@ class BookingRepository {
         throw StateError(existing.outcomeDescription);
       }
       // Guard: reject re-confirmation if provider already has a *different* active booking
-      final otherActive = _bookings.any((b) =>
-          b.id != existing.id &&
-          b.providerId == existing.providerId &&
-          (b.status == BookingStatus.confirmed ||
-              b.status == BookingStatus.inProgress));
+      final otherActive = _bookings.any(
+        (b) =>
+            b.id != existing.id &&
+            b.providerId == existing.providerId &&
+            (b.status == BookingStatus.confirmed ||
+                b.status == BookingStatus.inProgress),
+      );
       if (otherActive) {
         throw StateError(
-            'Provider ${existing.providerId} already has an active booking. '
-            'Complete or cancel it before accepting another request.');
+          'Provider ${existing.providerId} already has an active booking. '
+          'Complete or cancel it before accepting another request.',
+        );
       }
       final now = BookingClock.now();
       if (existing.isAwaitingAcceptance) {
@@ -2294,14 +2396,19 @@ class BookingRepository {
     // Guard: block new booking creation if provider already has an active booking
     if (hasActiveBookingForProvider(assignedProviderId)) {
       throw StateError(
-          'Provider already has an active booking. '
-          'Complete or cancel it before accepting another request.');
+        'Provider already has an active booking. '
+        'Complete or cancel it before accepting another request.',
+      );
     }
 
     final slNow = getSriLankaNow();
     final isTomorrow = request.time.toLowerCase().contains('tomorrow');
     final scheduledDate = isTomorrow
-        ? DateTime(slNow.year, slNow.month, slNow.day).add(const Duration(days: 1))
+        ? DateTime(
+            slNow.year,
+            slNow.month,
+            slNow.day,
+          ).add(const Duration(days: 1))
         : DateTime(slNow.year, slNow.month, slNow.day);
 
     // Snapshot agreed service charge and transport fee at acceptance time
@@ -2345,7 +2452,8 @@ class BookingRepository {
       isQuoteApproved: isDirectCharge, // Direct-charge request acceptance skips separate quote approval; quotation path leaves false.
       isWorkFinished: false,
       isSimulated: true,
-      fullAddress: request.fullAddress ??
+      fullAddress:
+          request.fullAddress ??
           ((request.location.contains('-') || request.location.contains('—'))
               ? 'No. 24, ${request.location.split(RegExp(r'[-—]')).first.trim()}, Sri Lanka'
               : 'No. 24, ${request.location.trim()}'),

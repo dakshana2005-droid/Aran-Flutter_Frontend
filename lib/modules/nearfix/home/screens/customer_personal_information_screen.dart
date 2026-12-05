@@ -4,9 +4,12 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../../../shared/widgets/app_button.dart';
 import '../models/customer_demo_profile.dart';
 
@@ -74,8 +77,31 @@ class _CustomerPersonalInformationScreenState
     super.dispose();
   }
 
-  void _save() {
+  Future<void> _save() async {
     if (!_canSave) return;
+    if (!BookingRepository.isDemoMode) {
+      try {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final session = container.read(authSessionServiceProvider);
+        if (session.state.isAuthenticated) {
+          await container
+              .read(authRepositoryProvider)
+              .updateMyProfile(displayName: _name.text.trim());
+          await session.refreshProfile();
+        }
+      } catch (_) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: NearFixCustomerText(
+              'Unable to update profile on backend. Please try again.',
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
     Navigator.of(context).pop(
       widget.profile.copyWith(
         name: _name.text.trim(),

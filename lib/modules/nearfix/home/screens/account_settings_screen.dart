@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import 'change_password_screen.dart';
@@ -182,6 +185,20 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
     );
 
     if (confirm == true && mounted) {
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        // Standalone preview does not have an application session.
+      }
+      final session = container?.read(authSessionServiceProvider);
+      if (session != null && session.state.isAuthenticated) {
+        await session.logout();
+        if (!mounted) return;
+        final router = GoRouter.maybeOf(context);
+        if (router != null) context.go(AppRoutes.login);
+        return;
+      }
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

@@ -57,6 +57,39 @@ void main() {
   });
 
   group('ApiClient', () {
+    test('sends authenticated multipart data with a matching boundary', () async {
+      final client = ApiClient(
+        config: devConfig,
+        accessTokenProvider: () => 'test-token',
+      );
+      String? contentType;
+      String? authorization;
+      String? cacheControl;
+      List<int>? body;
+      client.setHttpClientAdapter(
+        _MockHttpClientAdapter((options, stream, _) async {
+          contentType = options.headers[Headers.contentTypeHeader] as String?;
+          authorization = options.headers['Authorization'] as String?;
+          cacheControl = options.headers['Cache-Control'] as String?;
+          body = await stream!.expand((chunk) => chunk).toList();
+          return _jsonBody({'status': 'Draft'}, 200);
+        }),
+      );
+      final data = FormData.fromMap({
+        'file': MultipartFile.fromBytes([1, 2, 3], filename: 'synthetic.png'),
+      });
+
+      await client.put<Map<String, dynamic>>(
+        '/role-applications/example/identity/front',
+        data: data,
+      );
+
+      expect(contentType, 'multipart/form-data; boundary=${data.boundary}');
+      expect(authorization, 'Bearer test-token');
+      expect(cacheControl, 'no-store');
+      expect(latin1.decode(body!), contains('--${data.boundary}'));
+    });
+
     test('constructs JSON requests, normalizes /api prefix, and omits Authorization on anonymous routes', () async {
       RequestOptions? captured;
       final client = ApiClient(
