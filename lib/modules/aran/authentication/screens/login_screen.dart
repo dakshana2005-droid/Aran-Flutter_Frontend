@@ -173,6 +173,20 @@ class _LoginScreenState extends State<LoginScreen> {
         }
       }
       providerFlow?.clear();
+      if (container != null) {
+        try {
+          final status = await container.read(roleApplicationApiRepositoryProvider).getProviderStatus();
+          if (!mounted) return;
+          if (status.applicationId != null && !status.providerAccessEnabled &&
+              (status.applicationStatus == 'Pending' || status.applicationStatus == 'Approved')) {
+            context.go(AppRoutes.verificationPending, extra: true);
+            return;
+          }
+        } catch (_) {
+          // A status lookup failure does not grant provider access.
+        }
+      }
+      if (!mounted) return;
       final router = GoRouter.maybeOf(context);
       if (router != null) {
         context.go(AppRoutes.aranHome);

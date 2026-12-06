@@ -7,6 +7,7 @@ import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../models/registration_draft.dart';
 import '../widgets/aran_logo.dart';
+import '../../role_management/repositories/role_application_api_repository.dart';
 import 'provider_approval_success_screen.dart';
 
 /// Verification lifecycle states for an ARAN Service Provider application.
@@ -80,6 +81,7 @@ class VerificationPendingScreen extends StatefulWidget {
 
 class _VerificationPendingScreenState extends State<VerificationPendingScreen> {
   late ProviderVerificationStatus _status;
+  bool _checking = false;
 
   @override
   void initState() {
@@ -89,13 +91,25 @@ class _VerificationPendingScreenState extends State<VerificationPendingScreen> {
   }
 
   Future<void> _loadStatus() async {
+    if (_checking) return;
+    _checking = true;
     try {
-      final repository = ProviderScope.containerOf(context, listen: false)
-          .read(roleApplicationApiRepositoryProvider);
+      final container = ProviderScope.containerOf(context, listen: false);
+      final repository = container.read(roleApplicationApiRepositoryProvider);
       final status = await repository.getProviderStatus();
       if (!mounted) return;
+      if (status.applicationStatus == 'Approved') {
+        final token = await container.read(authSessionServiceProvider).refreshSession();
+        if (!mounted) return;
+        if (token == null) {
+          throw StateError('Unable to refresh the approved session.');
+        }
+      }
+      if (status.applicationStatus == 'Approved' && !status.providerAccessEnabled && status.applicationId != null) {
+        await _activateProvider(repository, status.applicationId!);
+        return;
+      }
       if (status.applicationId == null ||
-          (status.applicationStatus == 'Approved' && !status.providerAccessEnabled) ||
           (status.applicationStatus == 'Rejected' &&
               status.identityVerificationStatus != 'Rejected')) {
         context.go(AppRoutes.aranHome);
@@ -116,7 +130,50 @@ class _VerificationPendingScreenState extends State<VerificationPendingScreen> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Login could not be completed. Please try again.'),
       ));
+    } finally {
+      _checking = false;
     }
+  }
+
+  Future<void> _activateProvider(RoleApplicationApiRepository repository, String applicationId) async {
+    RoleApplicationDto? application;
+    for (var page = 1; page <= 100; page++) {
+      final items = await repository.getMyApplications(page: page, pageSize: 100);
+      for (final item in items) {
+        if (item.applicationId == applicationId && item.roleCode == 'service_provider' && item.scope == 'nearfix' && item.status == 'Approved') application = item;
+      }
+      if (application != null || items.length < 100) break;
+    }
+    if (application?.experienceYears == null || application?.professionalDescription == null) throw StateError('Approved application details are unavailable.');
+    final categories = await repository.getActiveProviderCategories();
+    if (!mounted) return;
+    final name = TextEditingController();
+    final selected = <String>{};
+    final choice = await showDialog<bool>(context: context, builder: (dialogContext) => StatefulBuilder(
+      builder: (context, update) => AlertDialog(
+        title: const Text('Activate provider profile'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: name, maxLength: 150, decoration: const InputDecoration(labelText: 'Display name')),
+          const Text('Select active service categories:'),
+          for (final category in categories) CheckboxListTile(
+            title: Text(category['name']!), value: selected.contains(category['id']),
+            onChanged: (checked) => update(() { if (checked == true) { selected.add(category['id']!); } else { selected.remove(category['id']); } }),
+          ),
+          if (categories.isEmpty) const Text('No active service categories are available.'),
+        ])),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          TextButton(onPressed: () { if (name.text.trim().isNotEmpty && selected.isNotEmpty) Navigator.pop(dialogContext, true); }, child: const Text('Activate'))],
+      ),
+    ));
+    final displayName = name.text.trim();
+    name.dispose();
+    if (choice != true || !mounted) return;
+    await repository.activateProvider(displayName: displayName, categoryIds: selected.toList(),
+      experienceYears: application!.experienceYears!, description: application.professionalDescription!);
+    final status = await repository.getProviderStatus();
+    if (!mounted) return;
+    if (!status.providerAccessEnabled) throw StateError('Provider activation was not confirmed.');
+    setState(() => _status = ProviderVerificationStatus.approved);
   }
 
   void _handleBack() {
@@ -296,6 +353,13 @@ class _VerificationPendingScreenState extends State<VerificationPendingScreen> {
 
                       // Application Status Card (Final main UI card on screen)
                       _buildApplicationStatusCard(),
+
+                      if (widget.isGenuineVerification) ...[
+                        const SizedBox(height: AppSpacing.lg),
+                        ElevatedButton(onPressed: _status == ProviderVerificationStatus.approved
+                          ? () => context.go(AppRoutes.nearfixProviderDashboard) : _loadStatus,
+                          child: Text(_status == ProviderVerificationStatus.approved ? 'Open Provider Dashboard' : 'Check Status')),
+                      ],
 
                       // Debug-only preview button and truthful notice when backend integration is unavailable
                       if (kDebugMode && !widget.isGenuineVerification) ...[

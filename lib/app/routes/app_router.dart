@@ -123,6 +123,29 @@ class AppRoutes {
   static const String myBookings = '/nearfix/bookings';
 }
 
+class _ProviderDashboardGate extends ConsumerStatefulWidget {
+  const _ProviderDashboardGate();
+  @override
+  ConsumerState<_ProviderDashboardGate> createState() => _ProviderDashboardGateState();
+}
+
+class _ProviderDashboardGateState extends ConsumerState<_ProviderDashboardGate> {
+  late final Future<bool> _access = ref.read(roleApplicationApiRepositoryProvider)
+      .getProviderStatus().then((status) => status.providerAccessEnabled);
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+    future: _access,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      }
+      if (snapshot.data == true) return const ProviderDashboardScreen();
+      return const VerificationPendingScreen(isGenuineVerification: true, isEmailVerified: true);
+    },
+  );
+}
+
 /// Application routing table using GoRouter.
 class AppRouter {
   AppRouter._();
@@ -577,7 +600,7 @@ GoRouter createRouter({
       GoRoute(
         path: AppRoutes.nearfixProviderDashboard,
         name: 'nearfix-provider-dashboard',
-        builder: (context, state) => const ProviderDashboardScreen(),
+        builder: (context, state) => const _ProviderDashboardGate(),
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,

@@ -240,6 +240,31 @@ class RoleApplicationApiRepository {
     return data;
   }
 
+  Future<List<Map<String, String>>> getActiveProviderCategories() async {
+    final response = await _apiClient.get<List<Map<String, String>>>(
+      '/nearfix/service-categories',
+      decoder: (json) {
+        if (json is! List) throw const MalformedResponseException();
+        return json.map((item) {
+          if (item is! Map || item['categoryId'] is! String || item['name'] is! String) {
+            throw const MalformedResponseException();
+          }
+          return {'id': item['categoryId'] as String, 'name': item['name'] as String};
+        }).toList();
+      },
+    );
+    return response.data ?? (throw const MalformedResponseException());
+  }
+
+  Future<void> activateProvider({required String displayName, required List<String> categoryIds,
+    required int experienceYears, required String description}) async {
+    final response = await _apiClient.post<Map<String, dynamic>>('/providers', requiresAuth: true, data: {
+      'displayName': displayName, 'categoryIds': categoryIds,
+      'experienceYears': experienceYears, 'description': description,
+    }, decoder: (json) => Map<String, dynamic>.from(json as Map));
+    if (response.data?['providerId'] is! String) throw const MalformedResponseException();
+  }
+
   Future<void> withdrawApplication(
     String applicationId, {
     CancelToken? cancelToken,
