@@ -101,12 +101,14 @@ class _VolunteerEmailOtpDialogState extends State<VolunteerEmailOtpDialog> {
   static const int _otpLength = 6;
   static const Color _navy = Color(0xFF0A2248);
   static const Color _accentTeal = Color(0xFF007671);
+  static const Color _focusTeal = Color(0xFF00ACA5);
   static const Color _mutedSlate = Color(0xFF5D6C7D);
-  static const Color _boxFill = Color(0xFFF3F6F9);
-  static const Color _boxBorder = Color(0xFFE6ECF2);
+  static const Color _boxBorder = Color(0xFFD6DFE8);
   static const Color _disabledButtonBg = Color(0xFFE5EAEE);
   static const Color _disabledButtonFg = Color(0xFF697888);
   static const Color _errorRed = Color(0xFFDC2626);
+  static const Color _errorBg = Color(0xFFFEEEEE);
+  static const Color _errorInk = Color(0xFF991B1B);
 
   late final List<TextEditingController> _controllers;
   late final List<FocusNode> _focusNodes;
@@ -433,17 +435,24 @@ class _VolunteerEmailOtpDialogState extends State<VolunteerEmailOtpDialog> {
                 const SizedBox(height: 20),
 
                 // Six individual numeric OTP boxes
-                Row(
-                  children: List.generate(_otpLength, (index) {
-                    return Expanded(
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          right: index < _otpLength - 1 ? 8 : 0,
-                        ),
-                        child: _buildOtpBox(index),
-                      ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final gap = constraints.maxWidth < 280 ? 6.0 : 8.0;
+                    final boxWidth =
+                        ((constraints.maxWidth - (gap * (_otpLength - 1))) /
+                                _otpLength)
+                            .clamp(34.0, 52.0);
+                    final boxHeight = (boxWidth * 1.18).clamp(46.0, 56.0);
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        for (var i = 0; i < _otpLength; i++) ...[
+                          if (i > 0) SizedBox(width: gap),
+                          _buildOtpBox(i, width: boxWidth, height: boxHeight),
+                        ],
+                      ],
                     );
-                  }),
+                  },
                 ),
 
                 if (_errorMessage != null) ...[
@@ -517,60 +526,88 @@ class _VolunteerEmailOtpDialogState extends State<VolunteerEmailOtpDialog> {
     );
   }
 
-  Widget _buildOtpBox(int index) {
+  Widget _buildOtpBox(
+    int index, {
+    required double width,
+    required double height,
+  }) {
     final isFocused = _focusNodes[index].hasFocus;
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 120),
-      height: 50,
-      decoration: BoxDecoration(
-        color: isFocused ? Colors.white : _boxFill,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isFocused ? _accentTeal : _boxBorder,
-          width: isFocused ? 1.8 : 1.0,
+    final hasError = _errorMessage != null;
+    final fillColor = hasError ? _errorBg : Colors.white;
+    final borderColor = hasError
+        ? _errorRed
+        : (isFocused ? _focusTeal : _boxBorder);
+    final borderWidth = (hasError || isFocused) ? 1.6 : 1.2;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: _isSubmitting ? null : () => _focusNodes[index].requestFocus(),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: fillColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: borderColor,
+            width: borderWidth,
+          ),
+          boxShadow: isFocused && !hasError
+              ? const [
+                  BoxShadow(
+                    color: Color(0x3300ACA5),
+                    blurRadius: 0,
+                    spreadRadius: 2.0,
+                  ),
+                ]
+              : null,
         ),
-        boxShadow: isFocused
-            ? [
-                BoxShadow(
-                  color: _accentTeal.withValues(alpha: 0.14),
-                  blurRadius: 6,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : null,
-      ),
-      alignment: Alignment.center,
-      child: TextField(
-        key: Key('volunteer_otp_box_$index'),
-        controller: _controllers[index],
-        focusNode: _focusNodes[index],
-        keyboardType: TextInputType.number,
-        textAlign: TextAlign.center,
-        textInputAction: index < _otpLength - 1
-            ? TextInputAction.next
-            : TextInputAction.done,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(_otpLength),
-        ],
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-          color: _navy,
+        alignment: Alignment.center,
+        child: Center(
+          child: TextField(
+            key: Key('volunteer_otp_box_$index'),
+            controller: _controllers[index],
+            focusNode: _focusNodes[index],
+            enabled: !_isSubmitting,
+            keyboardType: TextInputType.number,
+            textAlign: TextAlign.center,
+            textAlignVertical: TextAlignVertical.center,
+            cursorColor: _accentTeal,
+            textInputAction: index < _otpLength - 1
+                ? TextInputAction.next
+                : TextInputAction.done,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(_otpLength),
+            ],
+            style: TextStyle(
+              fontSize: width < 40 ? 18 : 20,
+              fontWeight: FontWeight.w800,
+              color: hasError ? _errorInk : _navy,
+              height: 1.1,
+            ),
+            decoration: const InputDecoration(
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
+              filled: false,
+              fillColor: Colors.transparent,
+              counterText: '',
+              contentPadding: EdgeInsets.zero,
+              isCollapsed: true,
+            ),
+            onChanged: (value) => _handleDigitChanged(value, index),
+            onSubmitted: (_) {
+              if (_isComplete) {
+                _handleVerify();
+              }
+            },
+          ),
         ),
-        decoration: const InputDecoration(
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          contentPadding: EdgeInsets.zero,
-          isDense: true,
-        ),
-        onChanged: (value) => _handleDigitChanged(value, index),
-        onSubmitted: (_) {
-          if (_isComplete) {
-            _handleVerify();
-          }
-        },
       ),
     );
   }

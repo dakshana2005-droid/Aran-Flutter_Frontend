@@ -15,11 +15,19 @@ import '../widgets/volunteer_sos_countdown_sheet.dart'
     show VolunteerSosPersistOfflineCallback, VolunteerSosSubmitCallback;
 import 'volunteer_application_approved_screen.dart'
     show VolunteerRoleAuthorizationCheck;
+import 'volunteer_active_delivery_screen.dart';
+import 'volunteer_collection_confirmed_screen.dart'
+    show VolunteerStartDeliveryCallback;
+import 'volunteer_confirm_delivery_screen.dart';
 import 'volunteer_donor_pickup_screen.dart';
 import 'volunteer_emergency_sos_screen.dart' show VolunteerSosGpsDetector;
 import 'volunteer_offline_sos_screen.dart' show VolunteerSmsComposerCallback;
 import 'volunteer_sos_sent_screen.dart';
 import 'volunteer_task_details_screen.dart';
+import 'volunteer_verify_pickup_screen.dart'
+    show
+        VolunteerRequestDonorCodeRecoveryCallback,
+        VolunteerVerifyPickupCodeCallback;
 
 /// Async callback to persist volunteer availability change (`true` = online,
 /// `false` = offline) with backend/service confirmation.
@@ -70,6 +78,20 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
   final VolunteerPhoneDialCallback? onCallDonor;
   final VolunteerIssuePickupQrTokenCallback? onIssueQrToken;
   final VolunteerNextEnterDonorCodeCallback? onNextEnterDonorCode;
+  final VolunteerVerifyPickupCodeCallback? onVerifyPickupCode;
+  final VolunteerRequestDonorCodeRecoveryCallback? onRequestDonorCodeRecovery;
+  final VolunteerStartDeliveryCallback? onStartDelivery;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedDeliveryLocationListenable;
+  final VolunteerDetectDeliveryLocationCallback? onDetectDeliveryLocation;
+  final VolunteerStartDeliveryNavigationCallback? onStartDeliveryNavigation;
+  final VolunteerMarkDeliveryArrivedCallback? onMarkDeliveryArrived;
+  final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
+  final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
+  final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
+  final ValueChanged<VolunteerTaskItem>? onBackToHome;
+  final bool hasDurableOfflineSync;
   final Uint8List? volunteerPhotoBytes;
   final ValueChanged<VolunteerNavTab>? onTabSelected;
   final VoidCallback? onExitUnauthorized;
@@ -107,6 +129,19 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
     this.onCallDonor,
     this.onIssueQrToken,
     this.onNextEnterDonorCode,
+    this.onVerifyPickupCode,
+    this.onRequestDonorCodeRecovery,
+    this.onStartDelivery,
+    this.simulatedDeliveryLocationListenable,
+    this.onDetectDeliveryLocation,
+    this.onStartDeliveryNavigation,
+    this.onMarkDeliveryArrived,
+    this.onVerifyDeliveryCode,
+    this.onRequestRecipientRecovery,
+    this.onPickDeliveryPhoto,
+    this.onDeliveryCompleted,
+    this.onBackToHome,
+    this.hasDurableOfflineSync = false,
     this.volunteerPhotoBytes,
     this.onTabSelected,
     this.onExitUnauthorized,
@@ -452,6 +487,23 @@ class _VolunteerHomeDashboardScreenState
         nearbyTasks: updatedList,
       );
     });
+  }
+
+  void _applyDeliveryCompleted(
+    VolunteerTaskItem completedTask,
+    int? updatedCompletedToday,
+  ) {
+    if (!mounted) return;
+    final currentActive = _dashboardState.activeTask;
+    final clearsCurrentActive =
+        currentActive == null || currentActive.id == completedTask.id;
+    setState(() {
+      _dashboardState = _dashboardState.copyWith(
+        clearActiveTask: clearsCurrentActive,
+        completedToday: updatedCompletedToday ?? _dashboardState.completedToday,
+      );
+    });
+    widget.onDeliveryCompleted?.call(completedTask, updatedCompletedToday);
   }
 
   Future<void> _handleSosTriggered() async {
@@ -869,7 +921,9 @@ class _VolunteerHomeDashboardScreenState
 
   Widget _buildStatsRow(VolunteerRegistrationL10n l10n) {
     final activeTask = _dashboardState.activeTask;
-    final hasAssignedActiveTask = activeTask != null && activeTask.isAssigned;
+    final hasAssignedActiveTask = activeTask != null &&
+        activeTask.isAssigned &&
+        !activeTask.isDeliveryCompleted;
     final activeTitle =
         hasAssignedActiveTask ? activeTask.title : l10n.noneRightNowLabel;
     return IntrinsicHeight(
@@ -895,7 +949,15 @@ class _VolunteerHomeDashboardScreenState
                       activeTask.category ==
                           VolunteerTaskCategory.donationPickup &&
                       _hasAccess
-                  ? () => _openDonorPickupScreen(activeTask)
+                  ? () {
+                      if (activeTask.pickupStage ==
+                              VolunteerPickupStage.collected ||
+                          activeTask.collectionConfirmation != null) {
+                        _openActiveDeliveryScreen(activeTask);
+                      } else {
+                        _openDonorPickupScreen(activeTask);
+                      }
+                    }
                   : null,
               child: _buildStatCard(
                 key: const Key('volunteer_dashboard_active_task_card'),
@@ -1156,6 +1218,21 @@ class _VolunteerHomeDashboardScreenState
           onCallDonor: widget.onCallDonor,
           onIssueQrToken: widget.onIssueQrToken,
           onNextEnterDonorCode: widget.onNextEnterDonorCode,
+          onVerifyPickupCode: widget.onVerifyPickupCode,
+          onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+          onStartDelivery: widget.onStartDelivery,
+          simulatedDeliveryLocationListenable:
+              widget.simulatedDeliveryLocationListenable,
+          onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+          onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+          onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onDeliveryCompleted: _applyDeliveryCompleted,
+          onBackToHome: widget.onBackToHome,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          hasDurableOfflineSync: widget.hasDurableOfflineSync,
           volunteerPhotoBytes: widget.volunteerPhotoBytes,
           onReportProblem: widget.onReportTaskProblem,
           onNotificationsPressed: widget.onNotificationsPressed,
@@ -1188,13 +1265,31 @@ class _VolunteerHomeDashboardScreenState
           onTaskUpdated: (nextTask) {
             if (!mounted) return;
             setState(() {
-              _dashboardState = _dashboardState.copyWith(activeTask: nextTask);
+              _dashboardState = _dashboardState.copyWith(
+                activeTask: nextTask,
+                clearActiveTask: nextTask.isDeliveryCompleted,
+              );
             });
           },
           onCallDonor: widget.onCallDonor,
           onReportProblem: widget.onReportTaskProblem,
           onIssueQrToken: widget.onIssueQrToken,
           onNextEnterDonorCode: widget.onNextEnterDonorCode,
+          onVerifyPickupCode: widget.onVerifyPickupCode,
+          onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+          onStartDelivery: widget.onStartDelivery,
+          simulatedDeliveryLocationListenable:
+              widget.simulatedDeliveryLocationListenable,
+          onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+          onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+          onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onDeliveryCompleted: _applyDeliveryCompleted,
+          onBackToHome: widget.onBackToHome,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          hasDurableOfflineSync: widget.hasDurableOfflineSync,
           volunteerPhotoBytes: widget.volunteerPhotoBytes,
           onNotificationsPressed: widget.onNotificationsPressed,
           onTabSelected: widget.onTabSelected,
@@ -1205,7 +1300,57 @@ class _VolunteerHomeDashboardScreenState
     );
     if (!mounted || updated == null) return;
     setState(() {
-      _dashboardState = _dashboardState.copyWith(activeTask: updated);
+      _dashboardState = _dashboardState.copyWith(
+        activeTask: updated,
+        clearActiveTask: updated.isDeliveryCompleted,
+      );
+    });
+  }
+
+  Future<void> _openActiveDeliveryScreen(VolunteerTaskItem activeTask) async {
+    if (activeTask.isDeliveryCompleted) return;
+    final updated = await Navigator.of(context).push<VolunteerTaskItem>(
+      MaterialPageRoute<VolunteerTaskItem>(
+        settings: const RouteSettings(name: '/volunteer-active-delivery'),
+        builder: (_) => VolunteerActiveDeliveryScreen(
+          applicationRecord: widget.applicationRecord,
+          task: activeTask,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          simulatedDeliveryLocationListenable:
+              widget.simulatedDeliveryLocationListenable,
+          onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+          onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+          onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onReportProblem: widget.onReportTaskProblem,
+          onTaskUpdated: (nextTask) {
+            if (!mounted) return;
+            setState(() {
+              _dashboardState = _dashboardState.copyWith(
+                activeTask: nextTask,
+                clearActiveTask: nextTask.isDeliveryCompleted,
+              );
+            });
+          },
+          onDeliveryCompleted: _applyDeliveryCompleted,
+          onBackToHome: widget.onBackToHome,
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: widget.onTabSelected,
+          onSosTriggered: _handleSosTriggered,
+          nowProvider: widget.nowProvider,
+        ),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _dashboardState = _dashboardState.copyWith(
+        activeTask: updated,
+        clearActiveTask: updated.isDeliveryCompleted,
+      );
     });
   }
 

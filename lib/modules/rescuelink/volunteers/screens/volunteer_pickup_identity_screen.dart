@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:qr/qr.dart';
 
@@ -9,6 +9,9 @@ import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_bottom_nav_bar.dart';
 import '../widgets/volunteer_registration_chrome.dart';
+import 'volunteer_active_delivery_screen.dart';
+import 'volunteer_collection_confirmed_screen.dart';
+import 'volunteer_confirm_delivery_screen.dart';
 import 'volunteer_donor_pickup_screen.dart'
     show
         VolunteerHeaderNotificationBell,
@@ -17,6 +20,7 @@ import 'volunteer_donor_pickup_screen.dart'
         VolunteerPickupProgressBar;
 import 'volunteer_task_details_screen.dart'
     show VolunteerTaskProblemReportCallback, showVolunteerTaskProblemDialog;
+import 'volunteer_verify_pickup_screen.dart';
 
 /// Screen 20: Your Volunteer ID.
 ///
@@ -33,6 +37,22 @@ class VolunteerPickupIdentityScreen extends StatefulWidget {
   final Uint8List? volunteerPhotoBytes;
   final VolunteerIssuePickupQrTokenCallback? onIssueQrToken;
   final VolunteerNextEnterDonorCodeCallback? onNextEnterDonorCode;
+  final VolunteerVerifyPickupCodeCallback? onVerifyPickupCode;
+  final VolunteerRequestDonorCodeRecoveryCallback? onRequestDonorCodeRecovery;
+  final VolunteerStartDeliveryCallback? onStartDelivery;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedDeliveryLocationListenable;
+  final VolunteerDetectDeliveryLocationCallback? onDetectDeliveryLocation;
+  final VolunteerStartDeliveryNavigationCallback? onStartDeliveryNavigation;
+  final VolunteerMarkDeliveryArrivedCallback? onMarkDeliveryArrived;
+  final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
+  final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
+  final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
+  final ValueChanged<VolunteerTaskItem>? onBackToHome;
+  final ValueChanged<VolunteerTaskItem>? onTaskUpdated;
+  final bool hasInternetConnection;
+  final bool hasDurableOfflineSync;
   final VolunteerTaskProblemReportCallback? onReportProblem;
   final VoidCallback? onNotificationsPressed;
   final ValueChanged<VolunteerNavTab>? onTabSelected;
@@ -49,6 +69,21 @@ class VolunteerPickupIdentityScreen extends StatefulWidget {
     this.volunteerPhotoBytes,
     this.onIssueQrToken,
     this.onNextEnterDonorCode,
+    this.onVerifyPickupCode,
+    this.onRequestDonorCodeRecovery,
+    this.onStartDelivery,
+    this.simulatedDeliveryLocationListenable,
+    this.onDetectDeliveryLocation,
+    this.onStartDeliveryNavigation,
+    this.onMarkDeliveryArrived,
+    this.onVerifyDeliveryCode,
+    this.onRequestRecipientRecovery,
+    this.onPickDeliveryPhoto,
+    this.onDeliveryCompleted,
+    this.onBackToHome,
+    this.onTaskUpdated,
+    this.hasInternetConnection = true,
+    this.hasDurableOfflineSync = false,
     this.onReportProblem,
     this.onNotificationsPressed,
     this.onTabSelected,
@@ -63,8 +98,10 @@ class VolunteerPickupIdentityScreen extends StatefulWidget {
 
 class _VolunteerPickupIdentityScreenState
     extends State<VolunteerPickupIdentityScreen> {
+  late VolunteerTaskItem _task;
   VolunteerPickupQrToken? _qrToken;
   Timer? _countdownTimer;
+  final ValueNotifier<int> _qrUiTick = ValueNotifier<int>(0);
   bool _isLoadingQr = false;
   bool _isReportingProblem = false;
   String? _qrErrorMessage;
@@ -76,18 +113,19 @@ class _VolunteerPickupIdentityScreenState
 
   bool get _isAuthorized =>
       widget.applicationRecord.canAccessVolunteerDashboard &&
-      widget.task.isAssigned &&
+      _task.isAssigned &&
       (widget.applicationRecord.volunteerId?.trim().isNotEmpty ?? false);
 
   @override
   void initState() {
     super.initState();
+    _task = widget.task;
     final initial = widget.initialQrToken;
     final volunteerId = widget.applicationRecord.volunteerId?.trim() ?? '';
     if (_isAuthorized &&
         initial != null &&
         initial.isValidFor(
-          activeTaskId: widget.task.id,
+          activeTaskId: _task.id,
           activeVolunteerId: volunteerId,
           now: _now(),
         )) {
@@ -101,10 +139,24 @@ class _VolunteerPickupIdentityScreenState
   }
 
   @override
+  void didUpdateWidget(covariant VolunteerPickupIdentityScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.task != widget.task) {
+      _task = widget.task;
+    }
+  }
+
+  @override
   void dispose() {
     _countdownTimer?.cancel();
     _countdownTimer = null;
+    _qrUiTick.dispose();
     super.dispose();
+  }
+
+  void _notifyQrUiChanged() {
+    if (!mounted) return;
+    _qrUiTick.value++;
   }
 
   void _startCountdownTicker() {
@@ -125,6 +177,7 @@ class _VolunteerPickupIdentityScreenState
         }
       } else {
         setState(() {});
+        _notifyQrUiChanged();
       }
     });
   }
@@ -138,24 +191,25 @@ class _VolunteerPickupIdentityScreenState
       _isLoadingQr = true;
       _qrErrorMessage = null;
     });
+    _notifyQrUiChanged();
 
     VolunteerPickupQrToken? issued;
     if (widget.onIssueQrToken != null) {
       try {
         issued = await widget.onIssueQrToken!(
           widget.applicationRecord,
-          widget.task,
+          _task,
         );
       } catch (_) {
         issued = null;
       }
     } else if (widget.applicationRecord.isSimulatedPreview ||
-        widget.task.isSimulatedPreviewData) {
+        _task.isSimulatedPreviewData) {
       final now = _now();
       issued = VolunteerPickupQrToken(
         qrPayload:
-            'RESCUELINK:PREVIEW:VOL:$volunteerId:TASK:${widget.task.id}:${now.millisecondsSinceEpoch}',
-        taskId: widget.task.id,
+            'RESCUELINK:PREVIEW:VOL:$volunteerId:TASK:${_task.id}:${now.millisecondsSinceEpoch}',
+        taskId: _task.id,
         volunteerId: volunteerId,
         issuedAt: now,
         expiresAt: now.add(const Duration(seconds: 45)),
@@ -167,7 +221,7 @@ class _VolunteerPickupIdentityScreenState
     final now = _now();
     final valid = issued != null &&
         issued.isValidFor(
-          activeTaskId: widget.task.id,
+          activeTaskId: _task.id,
           activeVolunteerId: volunteerId,
           now: now,
         );
@@ -182,6 +236,7 @@ class _VolunteerPickupIdentityScreenState
         _qrErrorMessage = l10n.qrUnavailableError;
       }
     });
+    _notifyQrUiChanged();
 
     if (valid) {
       _startCountdownTicker();
@@ -203,33 +258,117 @@ class _VolunteerPickupIdentityScreenState
   }
 
   String _cleanTaskCode() {
-    final raw = (widget.task.referenceCode ?? '').trim();
-    if (raw.isEmpty) return widget.task.id;
+    final raw = (_task.referenceCode ?? '').trim();
+    if (raw.isEmpty) return _task.id;
     return raw.replaceFirst(RegExp(r'^Task\s+', caseSensitive: false), '').trim();
   }
 
   String _taskHeaderSubtitle() {
-    final ref = (widget.task.referenceCode ?? '').trim();
+    final ref = (_task.referenceCode ?? '').trim();
     if (ref.isNotEmpty) {
-      return '$ref · ${widget.task.title}';
+      return '$ref · ${_task.title}';
     }
-    return '${widget.task.id} · ${widget.task.title}';
+    return '${_task.id} · ${_task.title}';
   }
 
   void _handleBack() {
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
-      navigator.pop(widget.task);
+      navigator.pop(_task);
     }
   }
 
   Future<void> _handleNextEnterDonorCode() async {
-    final l10n = _l10n;
     if (widget.onNextEnterDonorCode != null) {
-      await widget.onNextEnterDonorCode!(context, widget.task, _qrToken);
+      await widget.onNextEnterDonorCode!(context, _task, _qrToken);
       return;
     }
-    _showSnackBar(l10n.donorCodeScreenMissingNotice);
+
+    if (_task.pickupStage == VolunteerPickupStage.collected &&
+        _task.collectionConfirmation != null) {
+      await Navigator.of(context).push<VolunteerTaskItem>(
+        MaterialPageRoute<VolunteerTaskItem>(
+          settings: const RouteSettings(name: '/volunteer-collection-confirmed'),
+          builder: (_) => VolunteerCollectionConfirmedScreen(
+            applicationRecord: widget.applicationRecord,
+            task: _task,
+            confirmation: _task.collectionConfirmation!,
+            initialLanguage: widget.initialLanguage,
+            unreadNotificationCount: widget.unreadNotificationCount,
+            onStartDelivery: widget.onStartDelivery,
+            hasInternetConnection: widget.hasInternetConnection,
+            simulatedDeliveryLocationListenable:
+                widget.simulatedDeliveryLocationListenable,
+            onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+            onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+            onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+            onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+            onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+            onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+            onDeliveryCompleted: widget.onDeliveryCompleted,
+            onBackToHome: widget.onBackToHome,
+            nowProvider: widget.nowProvider,
+            onReportProblem: widget.onReportProblem,
+            onTaskUpdated: (updated) {
+              if (!mounted) return;
+              setState(() {
+                _task = updated;
+              });
+              widget.onTaskUpdated?.call(updated);
+            },
+            onNotificationsPressed: widget.onNotificationsPressed,
+            onTabSelected: widget.onTabSelected,
+            onSosTriggered: widget.onSosTriggered,
+          ),
+        ),
+      );
+      return;
+    }
+
+    final returned = await Navigator.of(context).push<VolunteerTaskItem>(
+      MaterialPageRoute<VolunteerTaskItem>(
+        settings: const RouteSettings(name: '/volunteer-verify-pickup'),
+        builder: (_) => VolunteerVerifyPickupScreen(
+          applicationRecord: widget.applicationRecord,
+          task: _task,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: widget.unreadNotificationCount,
+          hasInternetConnection: widget.hasInternetConnection,
+          hasDurableOfflineSync: widget.hasDurableOfflineSync,
+          activeQrToken: _qrToken,
+          onVerifyPickupCode: widget.onVerifyPickupCode,
+          onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+          onStartDelivery: widget.onStartDelivery,
+          simulatedDeliveryLocationListenable:
+              widget.simulatedDeliveryLocationListenable,
+          onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+          onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+          onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onDeliveryCompleted: widget.onDeliveryCompleted,
+          onBackToHome: widget.onBackToHome,
+          onReportProblem: widget.onReportProblem,
+          onTaskUpdated: (updated) {
+            if (!mounted) return;
+            setState(() {
+              _task = updated;
+            });
+            widget.onTaskUpdated?.call(updated);
+          },
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: widget.onTabSelected,
+          onSosTriggered: widget.onSosTriggered,
+          nowProvider: widget.nowProvider,
+        ),
+      ),
+    );
+    if (!mounted || returned == null) return;
+    setState(() {
+      _task = returned;
+    });
+    widget.onTaskUpdated?.call(returned);
   }
 
   Future<void> _handleDonorNotHere() async {
@@ -254,7 +393,7 @@ class _VolunteerPickupIdentityScreenState
 
     var ok = false;
     try {
-      ok = await widget.onReportProblem!(widget.task, reason);
+      ok = await widget.onReportProblem!(_task, reason);
     } catch (_) {
       ok = false;
     }
@@ -326,6 +465,7 @@ class _VolunteerPickupIdentityScreenState
               leadingButtonKey:
                   const Key('volunteer_pickup_identity_back_button'),
               showLeadingButton: true,
+              alignLeadingInTitleRow: true,
               showLanguageSelector: false,
               trailingAction: VolunteerHeaderNotificationBell(
                 buttonKey:
@@ -344,7 +484,7 @@ class _VolunteerPickupIdentityScreenState
                   color: VolunteerRegPalette.sheetBg,
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -377,11 +517,16 @@ class _VolunteerPickupIdentityScreenState
                         const SizedBox(height: 14),
                         VolunteerPickupProgressBar(
                           l10n: l10n,
-                          activeStage: VolunteerPickupStage.arrived,
+                          activeStage: _task.pickupStage ==
+                                  VolunteerPickupStage.collected
+                              ? VolunteerPickupStage.collected
+                              : VolunteerPickupStage.arrived,
+                          allCompleted:
+                              _task.pickupStage == VolunteerPickupStage.collected,
                         ),
-                        const SizedBox(height: 18),
-                        _buildIdentityCard(l10n),
                         const SizedBox(height: 16),
+                        _buildIdentityCard(l10n),
+                        const SizedBox(height: 14),
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -408,7 +553,7 @@ class _VolunteerPickupIdentityScreenState
                             ),
                           ],
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 18),
                         ElevatedButton(
                           key: const Key(
                             'volunteer_pickup_next_enter_code_button',
@@ -446,7 +591,7 @@ class _VolunteerPickupIdentityScreenState
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 10),
                         Center(
                           child: InkWell(
                             key: const Key('volunteer_pickup_donor_not_here_link'),
@@ -503,10 +648,39 @@ class _VolunteerPickupIdentityScreenState
     );
   }
 
-  Widget _buildIdentityCard(VolunteerRegistrationL10n l10n) {
+  void _openQrModalPopup() {
+    final l10n = _l10n;
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.56),
+      builder: (dialogContext) => Dialog(
+        key: const Key('volunteer_pickup_qr_dialog'),
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: ValueListenableBuilder<int>(
+              valueListenable: _qrUiTick,
+              builder: (_, _, _) => _buildQrModalContent(dialogContext, l10n),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQrModalContent(
+    BuildContext dialogContext,
+    VolunteerRegistrationL10n l10n,
+  ) {
     final record = widget.applicationRecord;
     final volunteerId = record.volunteerId?.trim() ?? '';
-    final isVerified = record.canAccessVolunteerDashboard;
     final token = _qrToken;
     final remaining = _remainingDuration;
     final hasValidQr = _isAuthorized &&
@@ -518,6 +692,174 @@ class _VolunteerPickupIdentityScreenState
         );
     final showSimulatedQr =
         (token?.isSimulated ?? false) || record.isSimulatedPreview;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: VolunteerRegPalette.sectionIconBadgeBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.qr_code_2_rounded,
+                size: 20,
+                color: VolunteerRegPalette.accentTeal,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                l10n.volunteerQrCodeTitle,
+                key: const Key('volunteer_pickup_qr_dialog_title'),
+                style: l10n.applyStyle(
+                  const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    color: VolunteerRegPalette.navy,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              key: const Key('volunteer_pickup_qr_dialog_close_button'),
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              tooltip: l10n.closeTooltip,
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              icon: const Icon(
+                Icons.close_rounded,
+                size: 22,
+                color: VolunteerRegPalette.mutedSlate,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Center(
+          child: _buildQrBox(
+            hasValidQr: hasValidQr,
+            qrData: token?.qrPayload,
+            boxSize: 184,
+            showBorder: true,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(
+          l10n.qrValidForThisTaskOnly,
+          textAlign: TextAlign.center,
+          style: l10n.applyStyle(
+            const TextStyle(
+              fontSize: 14.5,
+              fontWeight: FontWeight.w800,
+              color: VolunteerRegPalette.navy,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        if (hasValidQr) ...[
+          Text(
+            l10n.codeRefreshesInText(_formatCountdown(remaining)),
+            key: const Key('volunteer_pickup_qr_countdown_text'),
+            textAlign: TextAlign.center,
+            style: l10n.applyStyle(
+              const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: VolunteerRegPalette.accentTeal,
+                height: 1.35,
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l10n.expiredOrUsedCodesNote,
+            textAlign: TextAlign.center,
+            style: l10n.applyStyle(
+              const TextStyle(
+                fontSize: 12.5,
+                color: VolunteerRegPalette.mutedSlate,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ] else ...[
+          Text(
+            _qrErrorMessage ?? l10n.qrUnavailableError,
+            key: const Key('volunteer_pickup_qr_error_text'),
+            textAlign: TextAlign.center,
+            style: l10n.applyStyle(
+              const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: VolunteerRegPalette.stillNeededWarningInk,
+                height: 1.35,
+              ),
+            ),
+          ),
+          if (_isAuthorized && !_isLoadingQr) ...[
+            const SizedBox(height: 8),
+            Center(
+              child: TextButton(
+                key: const Key('volunteer_pickup_qr_refresh_button'),
+                onPressed: _issueOrRefreshQrToken,
+                style: TextButton.styleFrom(
+                  foregroundColor: VolunteerRegPalette.accentTeal,
+                ),
+                child: Text(
+                  l10n.refreshQrButton,
+                  style: l10n.applyStyle(
+                    const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.underline,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+        if (showSimulatedQr) ...[
+          const SizedBox(height: 12),
+          Center(
+            child: Container(
+              key: const Key('volunteer_pickup_simulated_qr_badge'),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF4EC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFFFD8A8)),
+              ),
+              child: Text(
+                l10n.simulatedQrPreviewBadge,
+                textAlign: TextAlign.center,
+                style: l10n.applyStyle(
+                  const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFC05621),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildIdentityCard(VolunteerRegistrationL10n l10n) {
+    final record = widget.applicationRecord;
+    final volunteerId = record.volunteerId?.trim() ?? '';
+    final isVerified = record.canAccessVolunteerDashboard;
 
     return Container(
       key: const Key('volunteer_pickup_identity_card'),
@@ -554,17 +896,58 @@ class _VolunteerPickupIdentityScreenState
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    Row(
+                LayoutBuilder(
+                  builder: (context, headerConstraints) {
+                    const brandStyle = TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    );
+                    final badgeStyle = l10n.applyStyle(
+                      const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: VolunteerRegPalette.verifiedPillInk,
+                      ),
+                    );
+                    final textDirection = Directionality.of(context);
+                    final textScaler = MediaQuery.textScalerOf(context);
+
+                    final brandPainter = TextPainter(
+                      text: const TextSpan(
+                        text: 'RescueLink LK',
+                        style: brandStyle,
+                      ),
+                      maxLines: 1,
+                      textDirection: textDirection,
+                      textScaler: textScaler,
+                    )..layout();
+                    final brandWidth = 22.0 + 8.0 + brandPainter.width;
+
+                    var badgeWidth = 0.0;
+                    if (isVerified) {
+                      final badgePainter = TextPainter(
+                        text: TextSpan(
+                          text: l10n.verifiedVolunteerBadge,
+                          style: badgeStyle,
+                        ),
+                        maxLines: 1,
+                        textDirection: textDirection,
+                        textScaler: textScaler,
+                      )..layout();
+                      badgeWidth = 20.0 + 13.5 + 4.0 + badgePainter.width + 2.0;
+                    }
+
+                    const qrSize = 36.0;
+                    final fitsSingleRow = !isVerified ||
+                        (brandWidth + 10.0 + badgeWidth + 8.0 + qrSize <=
+                            headerConstraints.maxWidth);
+
+                    final brandWidget = Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Image.asset(
@@ -579,65 +962,139 @@ class _VolunteerPickupIdentityScreenState
                           ),
                         ),
                         const SizedBox(width: 8),
-                        const Text(
-                          'RescueLink LK',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                        const Flexible(
+                          child: Text(
+                            'RescueLink LK',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: brandStyle,
                           ),
                         ),
                       ],
-                    ),
-                    if (isVerified)
-                      Container(
-                        key: const Key('volunteer_pickup_verified_badge'),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: VolunteerRegPalette.verifiedPillBg,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.check_rounded,
-                              size: 13.5,
-                              color: VolunteerRegPalette.verifiedPillInk,
+                    );
+
+                    final badgeWidget = isVerified
+                        ? Container(
+                            key: const Key(
+                              'volunteer_pickup_verified_badge',
                             ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                l10n.verifiedVolunteerBadge,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: l10n.applyStyle(
-                                  const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: VolunteerRegPalette.verifiedPillInk,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: VolunteerRegPalette.verifiedPillBg,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.check_rounded,
+                                  size: 13.5,
+                                  color: VolunteerRegPalette.verifiedPillInk,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    l10n.verifiedVolunteerBadge,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: badgeStyle,
                                   ),
                                 ),
+                              ],
+                            ),
+                          )
+                        : null;
+
+                    final qrButtonWidget = Semantics(
+                      button: true,
+                      label: l10n.volunteerQrCodeTitle,
+                      child: Tooltip(
+                        message: l10n.volunteerQrCodeTitle,
+                        child: Material(
+                          color: Colors.white.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(11),
+                          child: InkWell(
+                            key: const Key(
+                              'volunteer_pickup_open_qr_button',
+                            ),
+                            onTap: _openQrModalPopup,
+                            borderRadius: BorderRadius.circular(11),
+                            child: Container(
+                              width: qrSize,
+                              height: qrSize,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.30),
+                                ),
+                              ),
+                              child: const Icon(
+                                Icons.qr_code_2_rounded,
+                                size: 20,
+                                color: Colors.white,
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                  ],
+                    );
+
+                    if (fitsSingleRow) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          brandWidget,
+                          const Spacer(),
+                          if (badgeWidget != null) ...[
+                            badgeWidget,
+                            const SizedBox(width: 8),
+                          ],
+                          qrButtonWidget,
+                        ],
+                      );
+                    }
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(child: brandWidget),
+                            const SizedBox(width: 8),
+                            qrButtonWidget,
+                          ],
+                        ),
+                        if (badgeWidget != null) ...[
+                          const SizedBox(height: 10),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                maxWidth: headerConstraints.maxWidth,
+                              ),
+                              child: badgeWidget,
+                            ),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  key: const Key('volunteer_pickup_profile_row'),
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     _buildVolunteerPortrait(),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
+                        key: const Key('volunteer_pickup_profile_info_column'),
+                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
@@ -652,8 +1109,8 @@ class _VolunteerPickupIdentityScreenState
                               height: 1.15,
                             ),
                           ),
-                          const SizedBox(height: 4),
-                          if (volunteerId.isNotEmpty)
+                          if (volunteerId.isNotEmpty) ...[
+                            const SizedBox(height: 4),
                             Text(
                               l10n.volunteerIdLine(volunteerId),
                               key: const Key('volunteer_pickup_volunteer_id'),
@@ -667,159 +1124,81 @@ class _VolunteerPickupIdentityScreenState
                                 ),
                               ),
                             ),
-                          const SizedBox(height: 10),
-                          Text(
-                            l10n.assignedTaskEyebrow,
-                            style: l10n.applyStyle(
-                              TextStyle(
-                                fontSize: 10.5,
-                                letterSpacing: 0.7,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white.withValues(alpha: 0.72),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _cleanTaskCode(),
-                            key: const Key('volunteer_pickup_assigned_task_id'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
+                          ],
                         ],
                       ),
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  child: Divider(
-                    height: 1,
-                    color: Colors.white.withValues(alpha: 0.18),
+                const SizedBox(height: 16),
+                Container(
+                  key: const Key('volunteer_pickup_assigned_task_container'),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
                   ),
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    _buildQrBox(hasValidQr: hasValidQr, qrData: token?.qrPayload),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.16),
+                    ),
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, rowConstraints) {
+                      final taskLabel =
+                          widget.initialLanguage == VolunteerLanguage.en
+                              ? 'Assigned task'
+                              : l10n.assignedTaskEyebrow;
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Text(
-                            l10n.qrValidForThisTaskOnly,
-                            style: l10n.applyStyle(
-                              const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w800,
+                          Icon(
+                            Icons.assignment_outlined,
+                            key: const Key('volunteer_pickup_assigned_task_icon'),
+                            size: 17,
+                            color: Colors.white.withValues(alpha: 0.84),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              taskLabel,
+                              key: const Key(
+                                'volunteer_pickup_assigned_task_label',
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: l10n.applyStyle(
+                                TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withValues(alpha: 0.86),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxWidth: rowConstraints.maxWidth * 0.48,
+                            ),
+                            child: Text(
+                              _cleanTaskCode(),
+                              key: const Key('volunteer_pickup_assigned_task_id'),
+                              textAlign: TextAlign.right,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
                                 color: Colors.white,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 6),
-                          if (hasValidQr) ...[
-                            Text(
-                              l10n.codeRefreshesInText(
-                                _formatCountdown(remaining),
-                              ),
-                              key: const Key(
-                                'volunteer_pickup_qr_countdown_text',
-                              ),
-                              style: l10n.applyStyle(
-                                TextStyle(
-                                  fontSize: 12.5,
-                                  color: Colors.white.withValues(alpha: 0.90),
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 3),
-                            Text(
-                              l10n.expiredOrUsedCodesNote,
-                              style: l10n.applyStyle(
-                                TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.white.withValues(alpha: 0.80),
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                          ] else ...[
-                            Text(
-                              _qrErrorMessage ?? l10n.qrUnavailableError,
-                              key: const Key('volunteer_pickup_qr_error_text'),
-                              style: l10n.applyStyle(
-                                const TextStyle(
-                                  fontSize: 12,
-                                  color: Color(0xFFFDE68A),
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                            if (_isAuthorized && !_isLoadingQr) ...[
-                              const SizedBox(height: 6),
-                              TextButton(
-                                key: const Key(
-                                  'volunteer_pickup_qr_refresh_button',
-                                ),
-                                onPressed: _issueOrRefreshQrToken,
-                                style: TextButton.styleFrom(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: const Size(0, 28),
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                  foregroundColor:
-                                      VolunteerRegPalette.verifiedPillBg,
-                                ),
-                                child: Text(
-                                  l10n.refreshQrButton,
-                                  style: l10n.applyStyle(
-                                    const TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w700,
-                                      decoration: TextDecoration.underline,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                          if (showSimulatedQr) ...[
-                            const SizedBox(height: 8),
-                            Container(
-                              key: const Key(
-                                'volunteer_pickup_simulated_qr_badge',
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFF4EC),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                l10n.simulatedQrPreviewBadge,
-                                style: l10n.applyStyle(
-                                  const TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Color(0xFFC05621),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
-                      ),
-                    ),
-                  ],
+                      );
+                    },
+                  ),
                 ),
               ],
             ),
@@ -852,15 +1231,20 @@ class _VolunteerPickupIdentityScreenState
   Widget _buildQrBox({
     required bool hasValidQr,
     String? qrData,
+    double boxSize = 114,
+    bool showBorder = false,
   }) {
     return Container(
       key: const Key('volunteer_pickup_qr_container'),
-      width: 114,
-      height: 114,
-      padding: const EdgeInsets.all(10),
+      width: boxSize,
+      height: boxSize,
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
+        border: showBorder
+            ? Border.all(color: VolunteerRegPalette.cardBorder, width: 1.2)
+            : null,
       ),
       child: _isLoadingQr
           ? const Center(
@@ -877,7 +1261,7 @@ class _VolunteerPickupIdentityScreenState
               : const Center(
                   child: Icon(
                     Icons.qr_code_2_rounded,
-                    size: 46,
+                    size: 52,
                     color: VolunteerRegPalette.stepMuted,
                   ),
                 ),

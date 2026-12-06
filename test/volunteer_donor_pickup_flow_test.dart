@@ -1,17 +1,24 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aran/modules/rescuelink/volunteers/l10n/volunteer_registration_l10n.dart';
 import 'package:aran/modules/rescuelink/volunteers/models/volunteer_registration_models.dart';
+import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_collection_confirmed_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_donor_pickup_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_home_dashboard_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_pickup_identity_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_task_details_screen.dart';
+import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_verify_pickup_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/widgets/volunteer_bottom_nav_bar.dart';
 import 'package:aran/modules/rescuelink/volunteers/widgets/volunteer_emergency_sos_popup.dart';
+import 'package:aran/rescuelink_volunteer_preview.dart';
 
 void main() {
+  tearDown(() {
+    VolunteerPickupVerificationSessionStore.instance.clear();
+  });
   VolunteerApplicationRecord buildApprovedVolunteer({
     bool isSimulatedPreview = false,
     bool approved = true,
@@ -520,14 +527,50 @@ void main() {
           find.byKey(const Key('volunteer_pickup_verified_badge')),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const Key('volunteer_pickup_open_qr_button')),
+          findsOneWidget,
+        );
+        // QR code is no longer permanently visible on the ID card
+        expect(find.byKey(const Key('volunteer_pickup_qr_paint')), findsNothing);
+        // Never leaks NIC/registration sensitive strings
+        expect(find.textContaining('••••••••1234'), findsNothing);
+
+        // Verified badge and QR icon button do not overlap
+        final badgeRect = tester.getRect(
+          find.byKey(const Key('volunteer_pickup_verified_badge')),
+        );
+        final qrBtnRect = tester.getRect(
+          find.byKey(const Key('volunteer_pickup_open_qr_button')),
+        );
+        expect(badgeRect.overlaps(qrBtnRect), isFalse);
+
+        // Tap QR icon button -> opens compact modal popup with QR & validity
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_open_qr_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('volunteer_pickup_qr_dialog')),
+          findsOneWidget,
+        );
+        expect(find.text('Volunteer QR Code'), findsOneWidget);
+        expect(find.byKey(const Key('volunteer_pickup_qr_paint')), findsOneWidget);
+        expect(find.text('Valid for this task only'), findsOneWidget);
         expect(find.text('Code refreshes in 0:42.'), findsOneWidget);
         expect(
           find.text('Expired or already-used codes will not work.'),
           findsOneWidget,
         );
         expect(find.textContaining("Screenshots won't work"), findsNothing);
-        // Never leaks NIC/registration sensitive strings
-        expect(find.textContaining('••••••••1234'), findsNothing);
+
+        // Close modal popup returns cleanly to unchanged Screen 20
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_qr_dialog_close_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('volunteer_pickup_qr_dialog')), findsNothing);
+        expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
 
         // Back from Screen 20 to Screen 19 preserves Arrived state & avoids duplicate arrival calls
         await tester.tap(
@@ -596,23 +639,45 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(issueCount, 1);
+        // Permanently visible QR is omitted from card until button is tapped
+        expect(find.byKey(const Key('volunteer_pickup_qr_paint')), findsNothing);
+
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_open_qr_button')),
+        );
+        await tester.pumpAndSettle();
         expect(find.text('Code refreshes in 0:03.'), findsOneWidget);
         expect(
           find.byKey(const Key('volunteer_pickup_simulated_qr_badge')),
           findsOneWidget,
         );
 
-        // Advance clock by 2 seconds & pump periodic timer -> 0:01
+        // Closing popup and advancing 2s does NOT reset token validity (stays single issue, 0:01 remaining)
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_qr_dialog_close_button')),
+        );
+        await tester.pumpAndSettle();
         clock = clock.add(const Duration(seconds: 2));
         await tester.pump(const Duration(seconds: 1));
+        expect(issueCount, 1);
+
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_open_qr_button')),
+        );
+        await tester.pumpAndSettle();
         expect(find.text('Code refreshes in 0:01.'), findsOneWidget);
 
-        // Expire token -> auto-refreshes via onIssueQrToken
+        // Expire token while open -> auto-refreshes via onIssueQrToken
         clock = clock.add(const Duration(seconds: 1));
         await tester.pump(const Duration(seconds: 1));
         await tester.pumpAndSettle();
         expect(issueCount, 2);
         expect(find.text('Code refreshes in 0:45.'), findsOneWidget);
+
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_qr_dialog_close_button')),
+        );
+        await tester.pumpAndSettle();
 
         // Donor not here reuses existing problem report flow
         await tester.ensureVisible(
@@ -655,11 +720,19 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_open_qr_button')),
+        );
+        await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('volunteer_pickup_qr_error_text')),
           findsOneWidget,
         );
         expect(find.byKey(const Key('volunteer_pickup_qr_paint')), findsNothing);
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_qr_dialog_close_button')),
+        );
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },
     );
@@ -777,8 +850,557 @@ void main() {
           expect(find.text(l10n.yourVolunteerIdTitle), findsOneWidget);
           expect(find.text(l10n.verifiedVolunteerBadge), findsOneWidget);
           expect(find.text(l10n.nextEnterDonorCodeButton), findsOneWidget);
+          expect(
+            find.byKey(const Key('volunteer_pickup_open_qr_button')),
+            findsOneWidget,
+          );
+          final cardBadgeRect = tester.getRect(
+            find.byKey(const Key('volunteer_pickup_verified_badge')),
+          );
+          final cardQrBtnRect = tester.getRect(
+            find.byKey(const Key('volunteer_pickup_open_qr_button')),
+          );
+          expect(cardBadgeRect.overlaps(cardQrBtnRect), isFalse);
+
+          // Open localized QR popup and verify without overflow
+          await tester.tap(
+            find.byKey(const Key('volunteer_pickup_open_qr_button')),
+          );
+          await tester.pumpAndSettle();
+          expect(find.text(l10n.volunteerQrCodeTitle), findsOneWidget);
+          expect(find.text(l10n.qrValidForThisTaskOnly), findsOneWidget);
+          expect(find.text(l10n.expiredOrUsedCodesNote), findsOneWidget);
+          await tester.tap(
+            find.byKey(const Key('volunteer_pickup_qr_dialog_close_button')),
+          );
+          await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
+
+        // Compact smaller screen size check (320x640) for Screen 20 card & QR popup
+        tester.view.physicalSize = const Size(320, 640);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('s20_compact_ta'),
+            home: VolunteerPickupIdentityScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDonorPickupTask(
+                pickupStage: VolunteerPickupStage.arrived,
+              ),
+              initialLanguage: VolunteerLanguage.ta,
+              nowProvider: () => now,
+              initialQrToken: VolunteerPickupQrToken(
+                qrPayload: 'TOKEN-COMPACT',
+                taskId: 'task-dn-4082',
+                volunteerId: 'VOL-1024',
+                issuedAt: now,
+                expiresAt: now.add(const Duration(seconds: 42)),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .getRect(find.byKey(const Key('volunteer_pickup_verified_badge')))
+              .overlaps(
+                tester.getRect(
+                  find.byKey(const Key('volunteer_pickup_open_qr_button')),
+                ),
+              ),
+          isFalse,
+        );
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_open_qr_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('volunteer_pickup_qr_dialog')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Screen 20 maintains header, card, and spacing alignment across 320px, 360px, 390px, and 430px widths in English, Tamil, and Sinhala without overflow',
+      (WidgetTester tester) async {
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+        final now = DateTime(2026, 12, 6, 12, 0);
+
+        for (final width in const [320.0, 360.0, 390.0, 430.0]) {
+          for (final lang in VolunteerLanguage.values) {
+            tester.view.physicalSize = Size(width, 844);
+            tester.view.devicePixelRatio = 1.0;
+
+            await tester.pumpWidget(
+              MaterialApp(
+                key: ValueKey('s20_align_${lang.code}_$width'),
+                home: VolunteerPickupIdentityScreen(
+                  applicationRecord: buildApprovedVolunteer(),
+                  task: buildDonorPickupTask(
+                    pickupStage: VolunteerPickupStage.arrived,
+                  ),
+                  initialLanguage: lang,
+                  unreadNotificationCount: 3,
+                  nowProvider: () => now,
+                  initialQrToken: VolunteerPickupQrToken(
+                    qrPayload: 'TOKEN-${lang.code}-$width',
+                    taskId: 'task-dn-4082',
+                    volunteerId: 'VOL-1024',
+                    issuedAt: now,
+                    expiresAt: now.add(const Duration(seconds: 42)),
+                  ),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+
+            // Header back arrow, logo/header, and notification bell align horizontally
+            final backRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_identity_back_button')),
+            );
+            final bellRect = tester.getRect(
+              find.byKey(
+                const Key('volunteer_pickup_identity_notification_button'),
+              ),
+            );
+            expect(
+              (backRect.center.dy - bellRect.center.dy).abs(),
+              lessThan(8.0),
+            );
+
+            // Card branding, verified badge, QR button, portrait, and volunteer name remain within bounds without overlap
+            final cardRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_identity_card')),
+            );
+            final badgeRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_verified_badge')),
+            );
+            final qrBtnRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_open_qr_button')),
+            );
+            final portraitRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_portrait_box')),
+            );
+            final nameRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_volunteer_name')),
+            );
+            final infoColRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_profile_info_column')),
+            );
+            final assignedBoxRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_assigned_task_container')),
+            );
+            final assignedIconRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_assigned_task_icon')),
+            );
+            final assignedLabelRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_assigned_task_label')),
+            );
+            final assignedIdRect = tester.getRect(
+              find.byKey(const Key('volunteer_pickup_assigned_task_id')),
+            );
+            final scrollRect = tester.getRect(
+              find.byType(SingleChildScrollView),
+            );
+            final navRect = tester.getRect(find.byType(VolunteerBottomNavBar));
+
+            expect(cardRect.left, closeTo(20.0, 0.5));
+            expect(cardRect.right, closeTo(width - 20.0, 0.5));
+            expect(badgeRect.overlaps(qrBtnRect), isFalse);
+            expect(qrBtnRect.right, lessThanOrEqualTo(cardRect.right));
+            expect(badgeRect.right, lessThanOrEqualTo(cardRect.right));
+            expect(portraitRect.overlaps(nameRect), isFalse);
+            expect(
+              (infoColRect.center.dy - portraitRect.center.dy).abs(),
+              lessThan(2.0),
+            );
+            expect(assignedBoxRect.top, greaterThan(portraitRect.bottom));
+            expect(assignedBoxRect.left, closeTo(cardRect.left + 18.0, 0.5));
+            expect(assignedBoxRect.right, closeTo(cardRect.right - 18.0, 0.5));
+            expect(assignedIconRect.right, lessThanOrEqualTo(assignedLabelRect.left));
+            expect(assignedLabelRect.right, lessThanOrEqualTo(assignedIdRect.left));
+            expect(assignedIdRect.right, lessThanOrEqualTo(assignedBoxRect.right));
+            expect(
+              tester
+                  .widget<Text>(
+                    find.byKey(const Key('volunteer_pickup_assigned_task_label')),
+                  )
+                  .data,
+              lang == VolunteerLanguage.en
+                  ? 'Assigned task'
+                  : VolunteerRegistrationL10n(lang).assignedTaskEyebrow,
+            );
+            expect(find.text('DN-4082'), findsOneWidget);
+            expect(scrollRect.bottom, lessThanOrEqualTo(navRect.top));
+
+            // Both actions can be reached cleanly without overlapping fixed bottom nav
+            final nextBtnFinder = find.byKey(
+              const Key('volunteer_pickup_next_enter_code_button'),
+            );
+            final donorNotHereFinder = find.byKey(
+              const Key('volunteer_pickup_donor_not_here_link'),
+            );
+            await tester.ensureVisible(donorNotHereFinder);
+            await tester.pumpAndSettle();
+            expect(
+              tester.getRect(nextBtnFinder).bottom,
+              lessThanOrEqualTo(navRect.top),
+            );
+            expect(
+              tester.getRect(donorNotHereFinder).bottom,
+              lessThanOrEqualTo(navRect.top),
+            );
+            expect(tester.takeException(), isNull);
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'Development preview sidebar Simulate Within 100m Arrival immediately updates active Donor Pickup screen (including preview_task_2), clears cleanly back to disabled, and navigates to Screen 20',
+      (WidgetTester tester) async {
+        final previewPng = base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+        );
+
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final fixedNow = DateTime(2026, 12, 4, 14, 0);
+        await tester.pumpWidget(
+          RescueLinkVolunteerPreviewApp(
+            nowProvider: () => fixedNow,
+            onPickDocumentImage: (side) async => VolunteerPickedImage(
+              bytes: previewPng,
+              fileName: 'preview_${side.name}.png',
+              mimeType: 'image/png',
+            ),
+            onCaptureFacePhoto: () async => VolunteerPickedImage(
+              bytes: previewPng,
+              fileName: 'preview_face.png',
+              mimeType: 'image/png',
+              isSimulated: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Step 1: OTP -> location -> contact -> Continue
+        await tester.tap(find.byKey(const Key('volunteer_send_otp_button')));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('volunteer_otp_box_0')),
+          '123456',
+        );
+        await tester.pump();
+        await tester.tap(find.byKey(const Key('volunteer_otp_verify_button')));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('volunteer_district_dropdown')));
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          ),
+          const Offset(0, -220),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Jaffna'));
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('volunteer_ds_division_dropdown')),
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(Scrollable),
+          ),
+          const Offset(0, -220),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Nallur'));
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('volunteer_current_address_field')),
+          '12 Temple Road, Nallur',
+        );
+        final contactName = find.byKey(
+          const Key('volunteer_emergency_name_field_0'),
+        );
+        await tester.ensureVisible(contactName);
+        await tester.enterText(contactName, 'Kala Kumar');
+        final relDropdown = find.byKey(
+          const Key('volunteer_emergency_relationship_dropdown_0'),
+        );
+        await tester.ensureVisible(relDropdown);
+        await tester.tap(relDropdown);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mother'));
+        await tester.pumpAndSettle();
+        final ecPhone = find.byKey(
+          const Key('volunteer_emergency_phone_field_0'),
+        );
+        await tester.ensureVisible(ecPhone);
+        await tester.enterText(ecPhone, '0771234567');
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_continue_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_continue_button')));
+        await tester.pumpAndSettle();
+
+        // Step 2: Pick First aid / Medical + Availability + Distance (no Driving)
+        await tester.tap(
+          find.byKey(const Key('volunteer_skill_chip_First aid / Medical')),
+        );
+        await tester.pumpAndSettle();
+        final availPill = find.byKey(
+          const Key('volunteer_availability_pill_Anytime'),
+        );
+        await tester.ensureVisible(availPill);
+        await tester.tap(availPill);
+        await tester.pumpAndSettle();
+        final distPill = find.byKey(
+          const Key('volunteer_travel_pill_Up to 25 km'),
+        );
+        await tester.ensureVisible(distPill);
+        await tester.tap(distPill);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_continue_button')),
+        );
+        await tester.tap(find.byKey(const Key('volunteer_continue_button')));
+        await tester.pumpAndSettle();
+
+        // Step 3: NIC + photos + confirm + submit -> Simulated Admin Approval -> Dashboard
+        await tester.enterText(
+          find.byKey(const Key('volunteer_document_number_field')),
+          '200012345678',
+        );
+        final frontCard = find.byKey(const Key('volunteer_doc_front_card'));
+        await tester.ensureVisible(frontCard);
+        await tester.tap(frontCard);
+        await tester.pumpAndSettle();
+        final backCard = find.byKey(const Key('volunteer_doc_back_card'));
+        await tester.ensureVisible(backCard);
+        await tester.tap(backCard);
+        await tester.pumpAndSettle();
+        final takeFaceBtn = find.byKey(
+          const Key('volunteer_take_face_photo_button'),
+        );
+        await tester.ensureVisible(takeFaceBtn);
+        await tester.tap(takeFaceBtn);
+        await tester.pumpAndSettle();
+        final confirmBox = find.byKey(
+          const Key('volunteer_confirmation_checkbox'),
+        );
+        await tester.ensureVisible(confirmBox);
+        await tester.tap(confirmBox);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('volunteer_submit_button')));
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pumpAndSettle();
+
+        await tester.tap(
+          find.byKey(const Key('volunteer_preview_simulate_approval_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('volunteer_open_dashboard_button')),
+        );
+        await tester.pumpAndSettle();
+
+        // Go Online on Dashboard
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_availability_circle_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.drag(
+          find.byKey(const Key('volunteer_dashboard_swipe_thumb')),
+          const Offset(260, 0),
+        );
+        await tester.pumpAndSettle();
+
+        // Open preview_task_2 (non-6615 coordinates!) & accept -> Screen 18
+        final viewTask2 = find.byKey(
+          const Key('volunteer_dashboard_view_task_preview_task_2'),
+        );
+        await tester.ensureVisible(viewTask2);
+        await tester.tap(viewTask2);
+        await tester.pumpAndSettle();
+
+        final acceptBtn = find.byKey(
+          const Key('volunteer_task_accept_button'),
+        );
+        await tester.ensureVisible(acceptBtn);
+        await tester.tap(acceptBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
+        expect(find.text('Navigate to pickup'), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
+          findsOneWidget,
+        );
+        ElevatedButton arrivedBtn = tester.widget<ElevatedButton>(
+          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+        );
+        expect(arrivedBtn.onPressed, isNull);
+
+        // Click DEV ONLY: Simulate Within 100m Arrival -> button updates & Screen 19 enables immediately!
+        final simToggleBtn = find.byKey(
+          const Key('volunteer_preview_simulate_arrival_button'),
+        );
+        expect(
+          find.text('DEV ONLY: Simulate Within 100m Arrival'),
+          findsOneWidget,
+        );
+        await tester.tap(simToggleBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('DEV ONLY: Clear Simulated <100m GPS'),
+          findsOneWidget,
+        );
+        expect(find.text('Navigate again'), findsOneWidget);
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
+          findsNothing,
+        );
+        arrivedBtn = tester.widget<ElevatedButton>(
+          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+        );
+        expect(arrivedBtn.onPressed, isNotNull);
+
+        // Click DEV ONLY: Clear Simulated <100m GPS -> reverts immediately to disabled Screen 18!
+        await tester.tap(simToggleBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('DEV ONLY: Simulate Within 100m Arrival'),
+          findsOneWidget,
+        );
+        expect(find.text('Navigate to pickup'), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
+          findsOneWidget,
+        );
+        arrivedBtn = tester.widget<ElevatedButton>(
+          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+        );
+        expect(arrivedBtn.onPressed, isNull);
+
+        // Activate simulation again & tap I've arrived -> Screen 20 preserving Task PREVIEW-4091
+        await tester.tap(simToggleBtn);
+        await tester.pumpAndSettle();
+        final arrivedFinder = find.byKey(
+          const Key('volunteer_donor_pickup_arrived_button'),
+        );
+        await tester.ensureVisible(arrivedFinder);
+        await tester.tap(arrivedFinder);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
+        expect(find.text('PREVIEW-4091'), findsOneWidget);
+        expect(
+          find.text(
+            'Task PREVIEW-4091 · DEV PREVIEW · Family ration donation pickup',
+          ),
+          findsOneWidget,
+        );
+
+        // Verify simulated preview handover code rejects 724816 and accepts 123456
+        final nextCodeBtn = find.byKey(
+          const Key('volunteer_pickup_next_enter_code_button'),
+        );
+        await tester.ensureVisible(nextCodeBtn);
+        await tester.tap(nextCodeBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VolunteerVerifyPickupScreen), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('volunteer_verify_code_box_0')),
+          '724816',
+        );
+        await tester.pump();
+        final confirmBtn = find.byKey(
+          const Key('volunteer_verify_confirm_collection_button'),
+        );
+        await tester.ensureVisible(confirmBtn);
+        await tester.tap(confirmBtn);
+        await tester.pumpAndSettle();
+        expect(find.text('Incorrect code · 2 tries left'), findsOneWidget);
+
+        await tester.enterText(
+          find.byKey(const Key('volunteer_verify_code_box_0')),
+          '123456',
+        );
+        await tester.pump();
+        await tester.ensureVisible(confirmBtn);
+        await tester.tap(confirmBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(VolunteerCollectionConfirmedScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Active simulated location is not overwritten by a delayed background GPS lookup',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final now = DateTime(2026, 12, 4, 14, 0);
+        final gpsCompleter = Completer<VolunteerPickupLocationSample?>();
+        final simNotifier = ValueNotifier<VolunteerPickupLocationSample?>(null);
+        addTearDown(simNotifier.dispose);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerDonorPickupScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDonorPickupTask(),
+              nowProvider: () => now,
+              simulatedLocationListenable: simNotifier,
+              onDetectPickupLocation: () => gpsCompleter.future,
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // Activate simulated GPS BEFORE the background GPS lookup resolves
+        simNotifier.value = VolunteerPickupLocationSample(
+          latitude: 9.6615,
+          longitude: 80.0255,
+          accuracyMeters: 10,
+          recordedAt: now,
+          isSimulated: true,
+        );
+        await tester.pumpAndSettle();
+
+        // Delayed background GPS resolves with unavailable/out-of-range -> must NOT clobber active sim!
+        gpsCompleter.complete(
+          const VolunteerPickupLocationSample(isUnavailable: true),
+        );
+        await tester.pumpAndSettle();
+
+        final arrivedBtn = tester.widget<ElevatedButton>(
+          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+        );
+        expect(arrivedBtn.onPressed, isNotNull);
+        expect(find.text('Navigate again'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
   });
