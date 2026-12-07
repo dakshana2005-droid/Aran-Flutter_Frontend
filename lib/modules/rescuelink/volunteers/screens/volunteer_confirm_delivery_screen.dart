@@ -98,7 +98,7 @@ class _VolunteerConfirmDeliveryScreenState
 
   late VolunteerTaskItem _task;
   late List<VolunteerDeliveryQuantityEntry> _quantityEntries;
-  bool _isQuantityConfirmed = true;
+  bool _isQuantityConfirmed = false;
   VolunteerPickedImage? _photoEvidence;
   bool _isCapturingPhoto = false;
   bool _hasCodeError = false;

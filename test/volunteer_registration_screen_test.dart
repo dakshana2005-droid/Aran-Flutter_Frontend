@@ -1930,6 +1930,13 @@ void main() {
         await tester.tap(anytimePill);
         await tester.pumpAndSettle();
 
+        final travelPill = find.byKey(
+          const Key('volunteer_travel_pill_Up to 25 km'),
+        );
+        await tester.ensureVisible(travelPill);
+        await tester.tap(travelPill);
+        await tester.pumpAndSettle();
+
         final step2Continue = find.byKey(const Key('volunteer_continue_button'));
         await tester.ensureVisible(step2Continue);
         await tester.tap(step2Continue);
@@ -2651,6 +2658,12 @@ void main() {
         await tester.tap(
           find.byKey(const Key('volunteer_skill_chip_Driving')),
         );
+        await tester.pumpAndSettle();
+        final vehicleField = find.byKey(
+          const Key('volunteer_skills_vehicle_field'),
+        );
+        await tester.ensureVisible(vehicleField);
+        await tester.enterText(vehicleField, 'Three-wheeler');
         await tester.pumpAndSettle();
         final availPill = find.byKey(
           const Key('volunteer_availability_pill_Anytime'),
@@ -3833,6 +3846,12 @@ void main() {
         await tester.ensureVisible(availPill);
         await tester.tap(availPill);
         await tester.pumpAndSettle();
+        final travelPill = find.text(
+          siL10n.travelDistanceDisplayLabel('Up to 25 km'),
+        );
+        await tester.ensureVisible(travelPill);
+        await tester.tap(travelPill);
+        await tester.pumpAndSettle();
         final cont2 = find.byKey(const Key('volunteer_continue_button'));
         await tester.ensureVisible(cont2);
         await tester.tap(cont2);
@@ -4083,6 +4102,247 @@ void main() {
           );
           expect(tester.takeException(), isNull);
         }
+      },
+    );
+  });
+
+  group('Volunteer Registration Step 2 — Skills & Availability Validation', () {
+    VolunteerPersonalDetailsData buildStep1PersonalDetails() {
+      return const VolunteerPersonalDetailsData(
+        account: VolunteerAccountSummary(
+          fullName: 'Suresh Kumar',
+          phoneNumber: '+94 77 123 4521',
+          email: 'kumar@gmail.com',
+          isEmailVerified: true,
+        ),
+        district: 'Jaffna',
+        dsDivision: 'Nallur',
+        currentAddress: '12 Temple Road, Nallur',
+        emergencyContacts: [
+          VolunteerEmergencyContactData(
+            name: 'Kala Kumar',
+            relationship: 'Mother',
+            phoneNumber: '0771234567',
+          ),
+        ],
+        languageCode: 'EN',
+      );
+    }
+
+    bool isContinueEnabled(WidgetTester tester) {
+      final btn = tester.widget<Material>(
+        find.ancestor(
+          of: find.byKey(const Key('volunteer_continue_button')),
+          matching: find.byType(Material),
+        ).first,
+      );
+      final inkWell = tester.widget<InkWell>(
+        find.byKey(const Key('volunteer_continue_button')),
+      );
+      return btn.color == VolunteerRegPalette.accentTeal && inkWell.onTap != null;
+    }
+
+    testWidgets(
+      'Enforces mandatory Skills, Availability, and Travel Distance, conditional Driving/Other fields, whitespace rejection, immediate updates, and Step 3 navigation',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerSkillsAvailabilityScreen(
+              personalDetails: buildStep1PersonalDetails(),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Initial Continue button disabled; conditional fields hidden; travel distance has red asterisk
+        expect(isContinueEnabled(tester), isFalse);
+        expect(
+          find.byKey(const Key('volunteer_skills_vehicle_field')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('volunteer_skills_other_field')),
+          findsNothing,
+        );
+        expect(
+          find.textContaining('How far can you travel? *', findRichText: true),
+          findsOneWidget,
+        );
+
+        // 2. Missing skill selection (only availability + travel selected) -> disabled
+        final anytimePill = find.byKey(
+          const Key('volunteer_availability_pill_Anytime'),
+        );
+        await tester.ensureVisible(anytimePill);
+        await tester.tap(anytimePill);
+        await tester.pump();
+        final travelPill = find.byKey(
+          const Key('volunteer_travel_pill_Up to 25 km'),
+        );
+        await tester.ensureVisible(travelPill);
+        await tester.tap(travelPill);
+        await tester.pump();
+        expect(isContinueEnabled(tester), isFalse);
+
+        // 3. Missing availability / missing travel distance -> disabled
+        await tester.tap(travelPill); // deselect travel
+        await tester.pump();
+        final firstAidChip = find.byKey(
+          const Key('volunteer_skill_chip_First aid / Medical'),
+        );
+        await tester.ensureVisible(firstAidChip);
+        await tester.tap(firstAidChip);
+        await tester.pump();
+        expect(isContinueEnabled(tester), isFalse); // missing travel distance
+
+        // 4. All three sections completed -> enabled immediately
+        await tester.ensureVisible(travelPill);
+        await tester.tap(travelPill);
+        await tester.pump();
+        expect(isContinueEnabled(tester), isTrue);
+
+        // 5. Driving selected with empty or whitespace-only vehicle details -> disabled
+        final drivingChip = find.byKey(
+          const Key('volunteer_skill_chip_Driving'),
+        );
+        await tester.ensureVisible(drivingChip);
+        await tester.tap(drivingChip);
+        await tester.pump();
+        final vehicleField = find.byKey(
+          const Key('volunteer_skills_vehicle_field'),
+        );
+        expect(vehicleField, findsOneWidget);
+        expect(
+          find.textContaining(
+            'Vehicle available (for driving) *',
+            findRichText: true,
+          ),
+          findsOneWidget,
+        );
+        expect(isContinueEnabled(tester), isFalse);
+
+        await tester.enterText(vehicleField, '   ');
+        await tester.pump();
+        expect(isContinueEnabled(tester), isFalse);
+
+        await tester.enterText(vehicleField, 'Van');
+        await tester.pump();
+        expect(isContinueEnabled(tester), isTrue);
+
+        // 6. Both Driving and Other selected -> requires both non-empty
+        final otherChip = find.byKey(const Key('volunteer_skill_chip_Other'));
+        await tester.ensureVisible(otherChip);
+        await tester.tap(otherChip);
+        await tester.pump();
+        final otherField = find.byKey(
+          const Key('volunteer_skills_other_field'),
+        );
+        expect(otherField, findsOneWidget);
+        expect(
+          find.textContaining('Please specify (for other) *', findRichText: true),
+          findsOneWidget,
+        );
+        expect(isContinueEnabled(tester), isFalse);
+
+        await tester.enterText(otherField, '   ');
+        await tester.pump();
+        expect(isContinueEnabled(tester), isFalse);
+
+        await tester.enterText(otherField, 'Sign language');
+        await tester.pump();
+        expect(isContinueEnabled(tester), isTrue);
+
+        // Clearing Driving field disables Continue even while Other is valid
+        await tester.enterText(vehicleField, '');
+        await tester.pump();
+        expect(isContinueEnabled(tester), isFalse);
+
+        // 7. Deselecting Driving & Other hides fields and removes conditional requirements
+        await tester.ensureVisible(drivingChip);
+        await tester.tap(drivingChip);
+        await tester.pump();
+        expect(
+          find.byKey(const Key('volunteer_skills_vehicle_field')),
+          findsNothing,
+        );
+        expect(isContinueEnabled(tester), isTrue);
+
+        await tester.ensureVisible(otherChip);
+        await tester.tap(otherChip);
+        await tester.pump();
+        expect(
+          find.byKey(const Key('volunteer_skills_other_field')),
+          findsNothing,
+        );
+        expect(isContinueEnabled(tester), isTrue);
+
+        // 8. Navigate to Step 3 cleanly
+        final continueBtn = find.byKey(
+          const Key('volunteer_continue_button'),
+        );
+        await tester.ensureVisible(continueBtn);
+        await tester.tap(continueBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(VolunteerIdentityVerificationScreen),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'Preserves previously entered Step 2 selections and does not submit deselected conditional fields',
+      (WidgetTester tester) async {
+        VolunteerSkillsAvailabilityData? submitted;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerSkillsAvailabilityScreen(
+              personalDetails: buildStep1PersonalDetails(),
+              initialData: const VolunteerSkillsAvailabilityData(
+                selectedSkills: {'Driving', 'Other'},
+                vehicleAvailable: 'Three-wheeler',
+                otherSkillDetail: 'Boat handling',
+                availability: 'Weekends',
+                travelDistance: 'Whole district',
+              ),
+              onContinue: (data) => submitted = data,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(isContinueEnabled(tester), isTrue);
+        expect(find.text('Three-wheeler'), findsOneWidget);
+        expect(find.text('Boat handling'), findsOneWidget);
+
+        // Deselect Driving -> hides vehicle field & excludes irrelevant vehicleAvailable
+        await tester.tap(find.byKey(const Key('volunteer_skill_chip_Driving')));
+        await tester.pump();
+        expect(
+          find.byKey(const Key('volunteer_skills_vehicle_field')),
+          findsNothing,
+        );
+
+        final continueBtn = find.byKey(
+          const Key('volunteer_continue_button'),
+        );
+        await tester.ensureVisible(continueBtn);
+        await tester.tap(continueBtn);
+        await tester.pumpAndSettle();
+
+        expect(submitted, isNotNull);
+        expect(submitted!.selectedSkills, {'Other'});
+        expect(submitted!.vehicleAvailable, isNull);
+        expect(submitted!.otherSkillDetail, 'Boat handling');
+        expect(submitted!.availability, 'Weekends');
+        expect(submitted!.travelDistance, 'Whole district');
       },
     );
   });

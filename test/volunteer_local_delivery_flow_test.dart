@@ -9,6 +9,7 @@ import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_collection_
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_confirm_delivery_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_delivery_completed_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/screens/volunteer_home_dashboard_screen.dart';
+import 'package:aran/modules/rescuelink/volunteers/widgets/volunteer_bottom_nav_bar.dart';
 import 'package:aran/rescuelink_volunteer_preview.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -291,11 +292,11 @@ void main() {
         );
 
         // Start navigation works
-        await tester.tap(
-          find.byKey(
-            const Key('volunteer_active_delivery_start_navigation_button'),
-          ),
+        final startNavFinder = find.byKey(
+          const Key('volunteer_active_delivery_start_navigation_button'),
         );
+        await tester.ensureVisible(startNavFinder);
+        await tester.tap(startNavFinder);
         await tester.pumpAndSettle();
         expect(navigationInvoked, isTrue);
 
@@ -531,8 +532,19 @@ void main() {
           isNull,
         );
 
-        // Wrong code attempt 1 triggers error state without tapping already-checked quantity
+        // Wrong code attempt 1 triggers error state once quantity is manually checked
         await enterDigits(tester, '999999');
+        expect(
+          tester.widget<ElevatedButton>(confirmBtnFinder).onPressed,
+          isNull,
+        );
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_confirm_delivery_quantity_checkbox')),
+        );
+        await tester.tap(
+          find.byKey(const Key('volunteer_confirm_delivery_quantity_checkbox')),
+        );
+        await tester.pump();
         await tester.ensureVisible(confirmBtnFinder);
         await tester.tap(confirmBtnFinder);
         await tester.pumpAndSettle();
@@ -845,8 +857,22 @@ void main() {
           findsOneWidget,
         );
 
-        // Enter code & confirm (quantity checkbox starts checked) -> 24D
+        // Enter code -> Confirm delivery remains disabled until quantity checkbox is manually checked -> 24D
         await enterDigits(tester, '123456');
+        expect(
+          tester
+              .widget<ElevatedButton>(
+                find.byKey(const Key('volunteer_confirm_delivery_submit_button')),
+              )
+              .onPressed,
+          isNull,
+        );
+        final qtyCheckbox = find.byKey(
+          const Key('volunteer_confirm_delivery_quantity_checkbox'),
+        );
+        await tester.ensureVisible(qtyCheckbox);
+        await tester.tap(qtyCheckbox);
+        await tester.pump();
         await tester.ensureVisible(
           find.byKey(const Key('volunteer_confirm_delivery_submit_button')),
         );
@@ -1075,6 +1101,281 @@ void main() {
           find.byKey(const Key('volunteer_delivery_simulated_gps_banner')),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'Screen 24 contact card displays RECIPIENT for Local Delivery, HUB COORDINATOR for Hub Transfer, handles missing contact, unauthorized access, and Call action',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final calledNumbers = <String>[];
+        final localTask = buildDeliveryTask().copyWith(
+          deliveryMethod: VolunteerDeliveryMethod.localDelivery,
+          protectedRecipientName: 'R. Anushan',
+          protectedRecipientPhone: '077 234 5678',
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerActiveDeliveryScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: localTask,
+              onDetectDeliveryLocation: () async =>
+                  const VolunteerPickupLocationSample(isUnavailable: true),
+              onCallContact: (phone) async {
+                calledNumbers.add(phone);
+                return true;
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('volunteer_active_delivery_contact_card')),
+          findsOneWidget,
+        );
+        expect(find.text('RECIPIENT'), findsOneWidget);
+        expect(find.text('R. Anushan'), findsOneWidget);
+        expect(find.text('077 234 5678'), findsOneWidget);
+        expect(find.text("Can't reach them? Report a problem"), findsOneWidget);
+        expect(calledNumbers, isEmpty);
+
+        // Call button dials recipient without auto-calling
+        final callBtn = find.byKey(
+          const Key('volunteer_active_delivery_call_button'),
+        );
+        await tester.ensureVisible(callBtn);
+        await tester.tap(callBtn);
+        await tester.pumpAndSettle();
+        expect(calledNumbers, ['077 234 5678']);
+
+        // Hub Transfer displays HUB COORDINATOR and hides recipient info
+        final hubTask = buildDeliveryTask().copyWith(
+          deliveryMethod: VolunteerDeliveryMethod.hubTransfer,
+          protectedRecipientName: 'Hidden Recipient',
+          protectedRecipientPhone: '077 999 9999',
+          protectedHubCoordinatorName: 'K. Nirmalan',
+          protectedHubCoordinatorPhone: '077 345 6789',
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('hub_transfer_contact_app'),
+            home: VolunteerActiveDeliveryScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: hubTask,
+              onDetectDeliveryLocation: () async =>
+                  const VolunteerPickupLocationSample(isUnavailable: true),
+              onCallContact: (phone) async {
+                calledNumbers.add(phone);
+                return true;
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('HUB COORDINATOR'), findsOneWidget);
+        expect(find.text('K. Nirmalan'), findsOneWidget);
+        expect(find.text('077 345 6789'), findsOneWidget);
+        expect(find.text('Hidden Recipient'), findsNothing);
+        expect(find.text('077 999 9999'), findsNothing);
+
+        await tester.ensureVisible(callBtn);
+        await tester.tap(callBtn);
+        await tester.pumpAndSettle();
+        expect(calledNumbers, ['077 234 5678', '077 345 6789']);
+
+        // Missing contact details disables Call and shows unavailable state
+        final missingContactTask = buildDeliveryTask().copyWith(
+          deliveryMethod: VolunteerDeliveryMethod.localDelivery,
+          protectedRecipientName: '',
+          protectedRecipientPhone: '',
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('missing_contact_app'),
+            home: VolunteerActiveDeliveryScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: missingContactTask,
+              onDetectDeliveryLocation: () async =>
+                  const VolunteerPickupLocationSample(isUnavailable: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Contact details unavailable'), findsOneWidget);
+        expect(find.text('Phone number unavailable'), findsOneWidget);
+        expect(
+          tester.widget<OutlinedButton>(callBtn).onPressed,
+          isNull,
+        );
+
+        // Unauthorized view hides contact card and private details
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('unauth_contact_app'),
+            home: VolunteerActiveDeliveryScreen(
+              applicationRecord: buildApprovedVolunteer(approved: false),
+              task: localTask,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('volunteer_active_delivery_contact_card')),
+          findsNothing,
+        );
+        expect(find.text('R. Anushan'), findsNothing);
+        expect(find.text('077 234 5678'), findsNothing);
+
+        // Responsive check across 320px and 430px in Tamil & Sinhala
+        for (final width in const [320.0, 430.0]) {
+          for (final lang in const [
+            VolunteerLanguage.ta,
+            VolunteerLanguage.si,
+          ]) {
+            tester.view.physicalSize = Size(width, 844);
+            await tester.pumpWidget(
+              MaterialApp(
+                key: ValueKey('contact_resp_${lang.code}_$width'),
+                home: VolunteerActiveDeliveryScreen(
+                  applicationRecord: buildApprovedVolunteer(),
+                  task: localTask,
+                  initialLanguage: lang,
+                  onDetectDeliveryLocation: () async =>
+                      const VolunteerPickupLocationSample(isUnavailable: true),
+                ),
+              ),
+            );
+            await tester.pumpAndSettle();
+            expect(
+              find.byKey(const Key('volunteer_active_delivery_contact_card')),
+              findsOneWidget,
+            );
+            expect(tester.takeException(), isNull);
+          }
+        }
+      },
+    );
+
+    testWidgets(
+      'Screen 24C quantity confirmation checkbox starts unchecked, is not auto-checked by code or photo, resets on quantity edit, and keeps Confirm delivery above bottom nav',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerConfirmDeliveryScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDeliveryTask(
+                deliveryStage: VolunteerDeliveryStage.arrived,
+              ),
+              onPickDeliveryPhoto: () async => VolunteerPickedImage(
+                bytes: _kSamplePngBytes,
+                fileName: 'delivery_proof.png',
+                mimeType: 'image/png',
+              ),
+              onVerifyDeliveryCode: (req) async =>
+                  VolunteerDeliveryVerificationResult(
+                status: VolunteerDeliveryVerificationStatus.verified,
+                confirmation: VolunteerDeliveryConfirmation(
+                  taskId: req.task.id,
+                  volunteerId: req.volunteer.volunteerId!,
+                  destinationName: 'Jaffna Relief Centre',
+                  recipientName: 'R. Anushan',
+                  items: req.items,
+                  confirmedAt: DateTime(2026, 12, 7, 14, 30),
+                  idempotencyKey: req.idempotencyKey,
+                  isSynced: true,
+                ),
+                updatedTask: req.task.copyWith(
+                  status: VolunteerTaskStatus.completed,
+                  deliveryStage: VolunteerDeliveryStage.delivered,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final confirmBtnFinder = find.byKey(
+          const Key('volunteer_confirm_delivery_submit_button'),
+        );
+        final checkboxFinder = find.byKey(
+          const Key('volunteer_confirm_delivery_quantity_checkbox'),
+        );
+
+        // 1. Starts unchecked & Confirm delivery disabled
+        expect(tester.widget<ElevatedButton>(confirmBtnFinder).onPressed, isNull);
+        expect(find.byIcon(Icons.check_rounded), findsNothing);
+
+        // 2. Entering 6-digit code does NOT auto-check checkbox
+        await tester.enterText(
+          find.byKey(const Key('volunteer_confirm_delivery_code_box_0')),
+          '123456',
+        );
+        await tester.pump();
+        expect(tester.widget<ElevatedButton>(confirmBtnFinder).onPressed, isNull);
+
+        // 3. Attaching a photo does NOT auto-check checkbox
+        final addPhotoBtn = find.byKey(
+          const Key('volunteer_confirm_delivery_add_photo_button'),
+        );
+        await tester.ensureVisible(addPhotoBtn);
+        await tester.tap(addPhotoBtn);
+        await tester.pumpAndSettle();
+        expect(tester.widget<ElevatedButton>(confirmBtnFinder).onPressed, isNull);
+
+        // 4. Manually checking checkbox enables Confirm delivery
+        await tester.ensureVisible(checkboxFinder);
+        await tester.tap(checkboxFinder);
+        await tester.pump();
+        expect(
+          tester.widget<ElevatedButton>(confirmBtnFinder).onPressed,
+          isNotNull,
+        );
+
+        // Confirm delivery button sits cleanly above bottom nav
+        await tester.ensureVisible(confirmBtnFinder);
+        await tester.pumpAndSettle();
+        final confirmRect = tester.getRect(confirmBtnFinder);
+        final navRect = tester.getRect(find.byType(VolunteerBottomNavBar));
+        expect(confirmRect.bottom, lessThanOrEqualTo(navRect.top));
+
+        // 5. Editing delivered quantity resets checkbox to unchecked
+        final editQtyBtn = find.byKey(
+          const Key('volunteer_confirm_delivery_edit_quantity_link'),
+        );
+        await tester.ensureVisible(editQtyBtn);
+        await tester.tap(editQtyBtn);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byKey(const Key('volunteer_confirm_delivery_edit_quantity_input_0')),
+          '19',
+        );
+        await tester.tap(
+          find.byKey(const Key('volunteer_confirm_delivery_edit_quantity_save')),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<ElevatedButton>(confirmBtnFinder).onPressed, isNull);
+
+        // Re-check manually and submit
+        await tester.ensureVisible(checkboxFinder);
+        await tester.tap(checkboxFinder);
+        await tester.pump();
+        expect(
+          tester.widget<ElevatedButton>(confirmBtnFinder).onPressed,
+          isNotNull,
+        );
+        expect(tester.takeException(), isNull);
       },
     );
   });

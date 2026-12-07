@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:qr/qr.dart';
 
 import '../../../../core/constants/app_constants.dart' show RescueLinkAssets;
@@ -18,9 +20,27 @@ import 'volunteer_donor_pickup_screen.dart'
         VolunteerIssuePickupQrTokenCallback,
         VolunteerNextEnterDonorCodeCallback,
         VolunteerPickupProgressBar;
+import 'volunteer_hub_handover_screen.dart'
+    show
+        VolunteerRequestCoordinatorRecoveryCallback,
+        VolunteerVerifyHubHandoverCallback;
 import 'volunteer_task_details_screen.dart'
     show VolunteerTaskProblemReportCallback, showVolunteerTaskProblemDialog;
 import 'volunteer_verify_pickup_screen.dart';
+
+/// Optional callback to scan a donor's pickup verification QR code.
+typedef VolunteerScanDonorQrCallback = Future<String?> Function(
+  BuildContext context,
+  VolunteerTaskItem task,
+);
+
+/// Optional backend/service callback validating a scanned donor pickup QR code.
+typedef VolunteerVerifyDonorQrCallback
+    = Future<VolunteerDonorQrVerificationResult> Function(
+  VolunteerApplicationRecord volunteer,
+  VolunteerTaskItem task,
+  String scannedQrPayload,
+);
 
 /// Screen 20: Your Volunteer ID.
 ///
@@ -37,6 +57,8 @@ class VolunteerPickupIdentityScreen extends StatefulWidget {
   final Uint8List? volunteerPhotoBytes;
   final VolunteerIssuePickupQrTokenCallback? onIssueQrToken;
   final VolunteerNextEnterDonorCodeCallback? onNextEnterDonorCode;
+  final VolunteerScanDonorQrCallback? onScanDonorQr;
+  final VolunteerVerifyDonorQrCallback? onVerifyDonorQr;
   final VolunteerVerifyPickupCodeCallback? onVerifyPickupCode;
   final VolunteerRequestDonorCodeRecoveryCallback? onRequestDonorCodeRecovery;
   final VolunteerStartDeliveryCallback? onStartDelivery;
@@ -48,6 +70,9 @@ class VolunteerPickupIdentityScreen extends StatefulWidget {
   final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
   final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
   final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
   final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
   final ValueChanged<VolunteerTaskItem>? onBackToHome;
   final ValueChanged<VolunteerTaskItem>? onTaskUpdated;
@@ -69,6 +94,8 @@ class VolunteerPickupIdentityScreen extends StatefulWidget {
     this.volunteerPhotoBytes,
     this.onIssueQrToken,
     this.onNextEnterDonorCode,
+    this.onScanDonorQr,
+    this.onVerifyDonorQr,
     this.onVerifyPickupCode,
     this.onRequestDonorCodeRecovery,
     this.onStartDelivery,
@@ -79,6 +106,8 @@ class VolunteerPickupIdentityScreen extends StatefulWidget {
     this.onVerifyDeliveryCode,
     this.onRequestRecipientRecovery,
     this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
     this.onDeliveryCompleted,
     this.onBackToHome,
     this.onTaskUpdated,
@@ -103,6 +132,7 @@ class _VolunteerPickupIdentityScreenState
   Timer? _countdownTimer;
   final ValueNotifier<int> _qrUiTick = ValueNotifier<int>(0);
   bool _isLoadingQr = false;
+  bool _isVerifyingQr = false;
   bool _isReportingProblem = false;
   String? _qrErrorMessage;
 
@@ -305,6 +335,8 @@ class _VolunteerPickupIdentityScreenState
             onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
             onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
             onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+            onVerifyHubHandover: widget.onVerifyHubHandover,
+            onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
             onDeliveryCompleted: widget.onDeliveryCompleted,
             onBackToHome: widget.onBackToHome,
             nowProvider: widget.nowProvider,
@@ -347,6 +379,8 @@ class _VolunteerPickupIdentityScreenState
           onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
           onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
           onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
           onDeliveryCompleted: widget.onDeliveryCompleted,
           onBackToHome: widget.onBackToHome,
           onReportProblem: widget.onReportProblem,
@@ -369,6 +403,189 @@ class _VolunteerPickupIdentityScreenState
       _task = returned;
     });
     widget.onTaskUpdated?.call(returned);
+  }
+
+  Future<void> _handleScanQrCode() async {
+    if (!_isAuthorized || _isVerifyingQr) return;
+    final l10n = _l10n;
+
+    if (_task.pickupStage == VolunteerPickupStage.collected &&
+        _task.collectionConfirmation != null) {
+      await _handleNextEnterDonorCode();
+      return;
+    }
+
+    final verifyQrCallback = widget.onVerifyDonorQr;
+    if (verifyQrCallback == null) {
+      _showSnackBar(l10n.qrVerificationServiceUnavailableError, isError: true);
+      return;
+    }
+
+    String? scannedPayload;
+    if (widget.onScanDonorQr != null) {
+      scannedPayload = await widget.onScanDonorQr!(context, _task);
+    } else {
+      scannedPayload = await _openCameraQrScanner(l10n);
+    }
+
+    if (!mounted || scannedPayload == null) {
+      return;
+    }
+    if (scannedPayload == VolunteerDonorQrScannerScreen.manualEntryResult) {
+      await _handleNextEnterDonorCode();
+      return;
+    }
+    if (scannedPayload.trim().isEmpty) {
+      return;
+    }
+
+    setState(() {
+      _isVerifyingQr = true;
+    });
+
+    VolunteerDonorQrVerificationResult result;
+    try {
+      result = await verifyQrCallback(
+        widget.applicationRecord,
+        _task,
+        scannedPayload.trim(),
+      );
+    } catch (_) {
+      result = VolunteerDonorQrVerificationResult(
+        status: VolunteerDonorQrVerificationStatus.networkError,
+        errorMessage: l10n.verificationNetworkError,
+      );
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _isVerifyingQr = false;
+    });
+
+    switch (result.status) {
+      case VolunteerDonorQrVerificationStatus.verified:
+        final returned = await Navigator.of(context).push<VolunteerTaskItem>(
+          MaterialPageRoute<VolunteerTaskItem>(
+            settings: const RouteSettings(name: '/volunteer-verify-pickup'),
+            builder: (_) => VolunteerVerifyPickupScreen(
+              applicationRecord: widget.applicationRecord,
+              task: _task,
+              initialLanguage: widget.initialLanguage,
+              unreadNotificationCount: widget.unreadNotificationCount,
+              hasInternetConnection: widget.hasInternetConnection,
+              hasDurableOfflineSync: widget.hasDurableOfflineSync,
+              activeQrToken: _qrToken,
+              isQrVerified: true,
+              prefilledVerifiedCode: result.verifiedCode,
+              onVerifyPickupCode: widget.onVerifyPickupCode,
+              onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+              onStartDelivery: widget.onStartDelivery,
+              simulatedDeliveryLocationListenable:
+                  widget.simulatedDeliveryLocationListenable,
+              onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+              onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+              onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+              onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+              onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+              onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+              onVerifyHubHandover: widget.onVerifyHubHandover,
+              onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
+              onDeliveryCompleted: widget.onDeliveryCompleted,
+              onBackToHome: widget.onBackToHome,
+              onReportProblem: widget.onReportProblem,
+              onTaskUpdated: (updated) {
+                if (!mounted) return;
+                setState(() {
+                  _task = updated;
+                });
+                widget.onTaskUpdated?.call(updated);
+              },
+              onNotificationsPressed: widget.onNotificationsPressed,
+              onTabSelected: widget.onTabSelected,
+              onSosTriggered: widget.onSosTriggered,
+              nowProvider: widget.nowProvider,
+            ),
+          ),
+        );
+        if (!mounted || returned == null) return;
+        setState(() {
+          _task = returned;
+        });
+        widget.onTaskUpdated?.call(returned);
+        return;
+      case VolunteerDonorQrVerificationStatus.invalid:
+        _showSnackBar(
+          result.errorMessage ?? l10n.donorQrInvalidError,
+          isError: true,
+        );
+        return;
+      case VolunteerDonorQrVerificationStatus.expired:
+        _showSnackBar(
+          result.errorMessage ?? l10n.donorQrExpiredError,
+          isError: true,
+        );
+        return;
+      case VolunteerDonorQrVerificationStatus.unrelatedTask:
+        _showSnackBar(
+          result.errorMessage ?? l10n.donorQrUnrelatedTaskError,
+          isError: true,
+        );
+        return;
+      case VolunteerDonorQrVerificationStatus.alreadyUsed:
+        _showSnackBar(
+          result.errorMessage ?? l10n.donorQrAlreadyUsedError,
+          isError: true,
+        );
+        return;
+      case VolunteerDonorQrVerificationStatus.unauthorized:
+        _showSnackBar(
+          result.errorMessage ?? l10n.donorPickupUnauthorizedBody,
+          isError: true,
+        );
+        return;
+      case VolunteerDonorQrVerificationStatus.networkError:
+        _showSnackBar(
+          result.errorMessage ?? l10n.verificationNetworkError,
+          isError: true,
+        );
+        return;
+      case VolunteerDonorQrVerificationStatus.serviceUnavailable:
+        _showSnackBar(
+          result.errorMessage ?? l10n.qrVerificationServiceUnavailableError,
+          isError: true,
+        );
+        return;
+    }
+  }
+
+  Future<String?> _openCameraQrScanner(VolunteerRegistrationL10n l10n) async {
+    try {
+      if (!kIsWeb) {
+        var status = await Permission.camera.status;
+        if (!status.isGranted) {
+          status = await Permission.camera.request();
+        }
+        if (!status.isGranted) {
+          if (mounted) {
+            _showSnackBar(l10n.qrScannerPermissionDeniedError, isError: true);
+          }
+          return null;
+        }
+      }
+      if (!mounted) return null;
+      return await Navigator.of(context).push<String>(
+        MaterialPageRoute<String>(
+          fullscreenDialog: true,
+          settings: const RouteSettings(name: '/volunteer-scan-donor-qr'),
+          builder: (_) => VolunteerDonorQrScannerScreen(l10n: l10n),
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        _showSnackBar(l10n.qrScannerUnavailableError, isError: true);
+      }
+      return null;
+    }
   }
 
   Future<void> _handleDonorNotHere() async {
@@ -554,11 +771,11 @@ class _VolunteerPickupIdentityScreenState
                           ],
                         ),
                         const SizedBox(height: 18),
-                        ElevatedButton(
+                        ElevatedButton.icon(
                           key: const Key(
                             'volunteer_pickup_next_enter_code_button',
                           ),
-                          onPressed: _isAuthorized
+                          onPressed: _isAuthorized && !_isVerifyingQr
                               ? _handleNextEnterDonorCode
                               : null,
                           style: ElevatedButton.styleFrom(
@@ -570,28 +787,97 @@ class _VolunteerPickupIdentityScreenState
                               borderRadius: BorderRadius.circular(26),
                             ),
                           ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  l10n.nextEnterDonorCodeButton,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: l10n.applyStyle(
-                                    const TextStyle(
-                                      fontSize: 15.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                          icon: const Icon(Icons.dialpad_rounded, size: 19),
+                          label: Text(
+                            l10n.enterDonorCodeButton,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: l10n.applyStyle(
+                              const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        Row(
+                          key: const Key('volunteer_pickup_or_separator'),
+                          children: [
+                            const Expanded(
+                              child: Divider(
+                                height: 1,
+                                color: VolunteerRegPalette.cardBorder,
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              child: Text(
+                                l10n.orDividerLabel,
+                                style: l10n.applyStyle(
+                                  const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.8,
+                                    color: VolunteerRegPalette.mutedSlate,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              const Icon(Icons.arrow_forward_rounded, size: 19),
-                            ],
+                            ),
+                            const Expanded(
+                              child: Divider(
+                                height: 1,
+                                color: VolunteerRegPalette.cardBorder,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton.icon(
+                          key: const Key('volunteer_pickup_scan_qr_button'),
+                          onPressed: _isAuthorized && !_isVerifyingQr
+                              ? _handleScanQrCode
+                              : null,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: VolunteerRegPalette.accentTeal,
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(
+                              color: VolunteerRegPalette.accentTeal,
+                              width: 1.4,
+                            ),
+                            minimumSize: const Size.fromHeight(52),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(26),
+                            ),
+                          ),
+                          icon: _isVerifyingQr
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: VolunteerRegPalette.accentTeal,
+                                  ),
+                                )
+                              : const Icon(
+                                  Icons.qr_code_scanner_rounded,
+                                  size: 19,
+                                ),
+                          label: Text(
+                            l10n.scanQrCodeButton,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: l10n.applyStyle(
+                              const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         Center(
                           child: InkWell(
                             key: const Key('volunteer_pickup_donor_not_here_link'),
@@ -1316,4 +1602,280 @@ class _VolunteerQrPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _VolunteerQrPainter oldDelegate) =>
       oldDelegate.data != data;
+}
+
+class VolunteerDonorQrScannerScreen extends StatefulWidget {
+  static const String manualEntryResult = '__MANUAL_ENTRY__';
+
+  final VolunteerRegistrationL10n l10n;
+  @visibleForTesting
+  final WidgetBuilder? scannerFeedOverride;
+
+  const VolunteerDonorQrScannerScreen({
+    super.key,
+    required this.l10n,
+    this.scannerFeedOverride,
+  });
+
+  @override
+  State<VolunteerDonorQrScannerScreen> createState() =>
+      _VolunteerDonorQrScannerScreenState();
+}
+
+class _VolunteerDonorQrScannerScreenState
+    extends State<VolunteerDonorQrScannerScreen> {
+  MobileScannerController? _controller;
+  bool _hasPopped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.scannerFeedOverride == null) {
+      _controller = MobileScannerController(
+        facing: CameraFacing.back,
+        detectionSpeed: DetectionSpeed.noDuplicates,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  void _handleBarcodeCapture(BarcodeCapture capture) {
+    if (_hasPopped || !mounted) return;
+    for (final barcode in capture.barcodes) {
+      final raw = barcode.rawValue?.trim();
+      if (raw != null && raw.isNotEmpty) {
+        _hasPopped = true;
+        Navigator.of(context).pop(raw);
+        return;
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
+        backgroundColor: VolunteerRegPalette.navy,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        leading: IconButton(
+          key: const Key('volunteer_donor_qr_scanner_back_button'),
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: l10n.backTooltip,
+          onPressed: () {
+            if (_hasPopped) return;
+            _hasPopped = true;
+            Navigator.of(context).pop();
+          },
+        ),
+        title: Text(
+          l10n.scanDonorQrTitle,
+          style: l10n.applyStyle(
+            const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (widget.scannerFeedOverride != null)
+                  widget.scannerFeedOverride!(context)
+                else
+                  MobileScanner(
+                    controller: _controller!,
+                    onDetect: _handleBarcodeCapture,
+                    errorBuilder: (_, _) => Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          l10n.qrScannerUnavailableError,
+                          textAlign: TextAlign.center,
+                          style: l10n.applyStyle(
+                            const TextStyle(
+                              fontSize: 14.5,
+                              color: Colors.white,
+                              height: 1.4,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                const IgnorePointer(
+                  child: CustomPaint(
+                    key: Key('volunteer_donor_qr_scanner_frame'),
+                    painter: _DonorQrFramePainter(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            width: double.infinity,
+            color: VolunteerRegPalette.navy,
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              20 + MediaQuery.paddingOf(context).bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  l10n.scanDonorQrInstruction,
+                  key: const Key('volunteer_donor_qr_scanner_instruction'),
+                  textAlign: TextAlign.center,
+                  style: l10n.applyStyle(
+                    const TextStyle(
+                      fontSize: 13.5,
+                      color: Colors.white,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton(
+                  key: const Key('volunteer_donor_qr_scanner_manual_button'),
+                  onPressed: () {
+                    if (_hasPopped) return;
+                    _hasPopped = true;
+                    Navigator.of(context).pop(
+                      VolunteerDonorQrScannerScreen.manualEntryResult,
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(
+                      color: VolunteerRegPalette.accentTeal,
+                      width: 1.4,
+                    ),
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                  ),
+                  child: Text(
+                    l10n.enterDonorCodeManuallyButton,
+                    style: l10n.applyStyle(
+                      const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DonorQrFramePainter extends CustomPainter {
+  const _DonorQrFramePainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final frameSize = (size.shortestSide * 0.64).clamp(180.0, 260.0);
+    final frameRect = Rect.fromCenter(
+      center: Offset(size.width / 2, size.height / 2),
+      width: frameSize,
+      height: frameSize,
+    );
+
+    final scrimPath = Path()
+      ..addRect(Offset.zero & size)
+      ..addRRect(RRect.fromRectAndRadius(frameRect, const Radius.circular(18)))
+      ..fillType = PathFillType.evenOdd;
+    canvas.drawPath(
+      scrimPath,
+      Paint()..color = Colors.black.withValues(alpha: 0.45),
+    );
+
+    final cornerPaint = Paint()
+      ..color = VolunteerRegPalette.accentTeal
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    const cornerLen = 28.0;
+    const r = 16.0;
+    // Top-left
+    canvas.drawPath(
+      Path()
+        ..moveTo(frameRect.left, frameRect.top + cornerLen)
+        ..lineTo(frameRect.left, frameRect.top + r)
+        ..quadraticBezierTo(
+          frameRect.left,
+          frameRect.top,
+          frameRect.left + r,
+          frameRect.top,
+        )
+        ..lineTo(frameRect.left + cornerLen, frameRect.top),
+      cornerPaint,
+    );
+    // Top-right
+    canvas.drawPath(
+      Path()
+        ..moveTo(frameRect.right - cornerLen, frameRect.top)
+        ..lineTo(frameRect.right - r, frameRect.top)
+        ..quadraticBezierTo(
+          frameRect.right,
+          frameRect.top,
+          frameRect.right,
+          frameRect.top + r,
+        )
+        ..lineTo(frameRect.right, frameRect.top + cornerLen),
+      cornerPaint,
+    );
+    // Bottom-left
+    canvas.drawPath(
+      Path()
+        ..moveTo(frameRect.left, frameRect.bottom - cornerLen)
+        ..lineTo(frameRect.left, frameRect.bottom - r)
+        ..quadraticBezierTo(
+          frameRect.left,
+          frameRect.bottom,
+          frameRect.left + r,
+          frameRect.bottom,
+        )
+        ..lineTo(frameRect.left + cornerLen, frameRect.bottom),
+      cornerPaint,
+    );
+    // Bottom-right
+    canvas.drawPath(
+      Path()
+        ..moveTo(frameRect.right - cornerLen, frameRect.bottom)
+        ..lineTo(frameRect.right - r, frameRect.bottom)
+        ..quadraticBezierTo(
+          frameRect.right,
+          frameRect.bottom,
+          frameRect.right,
+          frameRect.bottom - r,
+        )
+        ..lineTo(frameRect.right, frameRect.bottom - cornerLen),
+      cornerPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonorQrFramePainter oldDelegate) => false;
 }

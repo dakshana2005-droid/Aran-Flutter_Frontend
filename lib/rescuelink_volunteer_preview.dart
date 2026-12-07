@@ -15,6 +15,8 @@ import 'modules/rescuelink/volunteers/screens/volunteer_application_submitted_sc
 import 'modules/rescuelink/volunteers/screens/volunteer_confirm_delivery_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_delivery_completed_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_home_dashboard_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_hub_handover_completed_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_hub_handover_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_identity_verification_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_registration_screen.dart';
 import 'modules/rescuelink/volunteers/widgets/volunteer_email_otp_dialog.dart';
@@ -360,6 +362,146 @@ class _PreviewSimulatedDeliveryVerifier {
   }
 }
 
+/// Preview-only simulated 6-digit hub coordinator handover verification &
+/// attempt limiter strictly isolated from production code and from Donor/Local Delivery.
+class _PreviewSimulatedHubHandoverVerifier {
+  static const int maxPreviewAttempts = 3;
+  static const String previewSimulatedCoordinatorCode = '123456';
+
+  final DateTime Function() nowProvider;
+  final Map<String, int> _remainingByTask = {};
+  final Map<String, VolunteerHubHandoverConfirmation> _confirmationsByTask = {};
+
+  _PreviewSimulatedHubHandoverVerifier({DateTime Function()? nowProvider})
+      : nowProvider = nowProvider ?? DateTime.now;
+
+  void reset() {
+    _remainingByTask.clear();
+    _confirmationsByTask.clear();
+  }
+
+  VolunteerHubHandoverRecoveryResult recoverTask(String taskId) {
+    _remainingByTask[taskId] = maxPreviewAttempts;
+    return const VolunteerHubHandoverRecoveryResult(
+      supported: true,
+      didResetAttempts: true,
+      remainingAttempts: maxPreviewAttempts,
+      isSimulated: true,
+      message:
+          'DEV PREVIEW · Simulated coordinator code recovery completed (3 attempts restored). Simulated coordinator code: $previewSimulatedCoordinatorCode.',
+    );
+  }
+
+  Future<VolunteerHubHandoverVerificationResult> verifyAndComplete(
+    VolunteerHubHandoverVerificationRequest request,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    final task = request.task;
+    final volunteerId = request.volunteer.volunteerId?.trim() ?? '';
+    if (!request.volunteer.canAccessVolunteerDashboard ||
+        !task.isAssigned ||
+        volunteerId.isEmpty) {
+      return const VolunteerHubHandoverVerificationResult(
+        status: VolunteerHubHandoverVerificationStatus.unauthorized,
+      );
+    }
+
+    if (task.deliveryStage.index < VolunteerDeliveryStage.arrived.index) {
+      return const VolunteerHubHandoverVerificationResult(
+        status: VolunteerHubHandoverVerificationStatus.notArrived,
+      );
+    }
+
+    if (request.photoEvidence.bytes.isEmpty) {
+      return const VolunteerHubHandoverVerificationResult(
+        status: VolunteerHubHandoverVerificationStatus.missingPhoto,
+      );
+    }
+
+    final existing = _confirmationsByTask[task.id];
+    if (existing != null) {
+      if (existing.idempotencyKey == request.idempotencyKey) {
+        return VolunteerHubHandoverVerificationResult(
+          status: VolunteerHubHandoverVerificationStatus.verified,
+          confirmation: existing,
+          updatedTask: task.copyWith(
+            status: VolunteerTaskStatus.completed,
+            deliveryStage: VolunteerDeliveryStage.delivered,
+            deliveredAt: existing.confirmedAt,
+            hubHandoverConfirmation: existing,
+            isCompletedToday: true,
+          ),
+        );
+      }
+      return const VolunteerHubHandoverVerificationResult(
+        status: VolunteerHubHandoverVerificationStatus.alreadyHandedOver,
+      );
+    }
+
+    if (request.items.isEmpty ||
+        request.items.any((entry) => entry.deliveredQuantity <= 0)) {
+      return const VolunteerHubHandoverVerificationResult(
+        status: VolunteerHubHandoverVerificationStatus.invalidQuantity,
+      );
+    }
+
+    final currentRemaining =
+        _remainingByTask.putIfAbsent(task.id, () => maxPreviewAttempts);
+    if (currentRemaining <= 0) {
+      return const VolunteerHubHandoverVerificationResult(
+        status: VolunteerHubHandoverVerificationStatus.attemptsExhausted,
+        remainingAttempts: 0,
+      );
+    }
+
+    if (request.enteredCode.trim() != previewSimulatedCoordinatorCode) {
+      final nextRemaining = currentRemaining - 1;
+      _remainingByTask[task.id] = nextRemaining;
+      if (nextRemaining <= 0) {
+        return const VolunteerHubHandoverVerificationResult(
+          status: VolunteerHubHandoverVerificationStatus.attemptsExhausted,
+          remainingAttempts: 0,
+        );
+      }
+      return VolunteerHubHandoverVerificationResult(
+        status: VolunteerHubHandoverVerificationStatus.incorrectCode,
+        remainingAttempts: nextRemaining,
+      );
+    }
+
+    final confirmedAt = nowProvider();
+    final confirmation = VolunteerHubHandoverConfirmation(
+      taskId: task.id,
+      volunteerId: volunteerId,
+      hubName: (task.deliveryDestinationName ??
+              task.protectedDropoffAddress ??
+              'Relief Hub')
+          .replaceFirst(RegExp(r'^DEV PREVIEW\s*·\s*', caseSensitive: false), ''),
+      coordinatorName: (task.protectedHubCoordinatorName ?? 'Coordinator')
+          .replaceFirst(RegExp(r'^DEV PREVIEW\s*·\s*', caseSensitive: false), ''),
+      items: request.items,
+      confirmedAt: confirmedAt,
+      idempotencyKey: request.idempotencyKey,
+      isSynced: true,
+      isSimulated: true,
+      photoFileName: request.photoEvidence.fileName,
+    );
+    _confirmationsByTask[task.id] = confirmation;
+
+    return VolunteerHubHandoverVerificationResult(
+      status: VolunteerHubHandoverVerificationStatus.verified,
+      confirmation: confirmation,
+      updatedTask: task.copyWith(
+        status: VolunteerTaskStatus.completed,
+        deliveryStage: VolunteerDeliveryStage.delivered,
+        deliveredAt: confirmedAt,
+        hubHandoverConfirmation: confirmation,
+        isCompletedToday: true,
+      ),
+    );
+  }
+}
+
 class RescueLinkVolunteerPreviewApp extends StatefulWidget {
   final int resendCooldownSeconds;
   final Duration otpValidityDuration;
@@ -399,6 +541,7 @@ class _RescueLinkVolunteerPreviewAppState
   late final _PreviewSimulatedOtpController _previewOtpController;
   late final _PreviewSimulatedPickupVerifier _previewPickupVerifier;
   late final _PreviewSimulatedDeliveryVerifier _previewDeliveryVerifier;
+  late final _PreviewSimulatedHubHandoverVerifier _previewHubHandoverVerifier;
   VolunteerApplicationRecord? _submittedRecord;
   VolunteerTaskItem? _activePreviewTask;
   Timer? _simulatedApprovalTimer;
@@ -417,6 +560,9 @@ class _RescueLinkVolunteerPreviewAppState
       nowProvider: widget.nowProvider,
     );
     _previewDeliveryVerifier = _PreviewSimulatedDeliveryVerifier(
+      nowProvider: widget.nowProvider,
+    );
+    _previewHubHandoverVerifier = _PreviewSimulatedHubHandoverVerifier(
       nowProvider: widget.nowProvider,
     );
   }
@@ -528,6 +674,7 @@ class _RescueLinkVolunteerPreviewAppState
       deliveryDestinationLatitude: 9.6685,
       deliveryDestinationLongitude: 80.0205,
       protectedRecipientName: 'R. Anushan',
+      protectedRecipientPhone: 'DEV PREVIEW · 077 234 5678',
       deliveryDistanceLabel: '3.2 km',
       deliveryEtaLabel: 'about 15 min',
       isDeliveryRoutingSimulated: true,
@@ -821,6 +968,7 @@ class _RescueLinkVolunteerPreviewAppState
                 deliveryDestinationLatitude: 9.6685,
                 deliveryDestinationLongitude: 80.0205,
                 protectedRecipientName: 'R. Anushan',
+                protectedRecipientPhone: 'DEV PREVIEW · 077 234 5678',
                 deliveryDistanceLabel: '3.2 km',
                 deliveryEtaLabel: 'about 15 min',
                 isDeliveryRoutingSimulated: true,
@@ -855,6 +1003,8 @@ class _RescueLinkVolunteerPreviewAppState
                 deliveryDestinationLatitude: 9.6742,
                 deliveryDestinationLongitude: 80.0292,
                 protectedRecipientName: 'DEV PREVIEW · S. Fernando',
+                protectedHubCoordinatorName: 'DEV PREVIEW · K. Nirmalan',
+                protectedHubCoordinatorPhone: 'DEV PREVIEW · 077 345 6789',
                 deliveryDistanceLabel: '5.4 km',
                 deliveryEtaLabel: 'about 22 min',
                 isDeliveryRoutingSimulated: true,
@@ -895,7 +1045,7 @@ class _RescueLinkVolunteerPreviewAppState
             if (widget.simulateJourney && task.hasPickupCoordinates) {
               _simulatedPickupLocationNotifier.value =
                   VolunteerPickupLocationSample(
-                latitude: task.pickupLatitude,
+                latitude: task.pickupLatitude! + 0.00036,
                 longitude: task.pickupLongitude,
                 accuracyMeters: 10,
                 recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
@@ -987,6 +1137,9 @@ class _RescueLinkVolunteerPreviewAppState
           onVerifyDeliveryCode: _previewDeliveryVerifier.verifyAndComplete,
           onRequestRecipientRecovery: (_, task) async =>
               _previewDeliveryVerifier.recoverTask(task.id),
+          onVerifyHubHandover: _previewHubHandoverVerifier.verifyAndComplete,
+          onRequestCoordinatorRecovery: (_, task) async =>
+              _previewHubHandoverVerifier.recoverTask(task.id),
           onDeliveryCompleted: (completedTask, _) {
             _activePreviewTask = completedTask;
           },
@@ -1184,6 +1337,20 @@ class _RescueLinkVolunteerPreviewAppState
             onVerifyDeliveryCode: _previewDeliveryVerifier.verifyAndComplete,
             onRequestRecipientRecovery: (_, t) async =>
                 _previewDeliveryVerifier.recoverTask(t.id),
+            onVerifyHubHandover: _previewHubHandoverVerifier.verifyAndComplete,
+            onRequestCoordinatorRecovery: (_, t) async =>
+                _previewHubHandoverVerifier.recoverTask(t.id),
+            onCallContact: (phone) async {
+              final navContext = _navKey.currentContext;
+              if (navContext != null && navContext.mounted) {
+                ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                  SnackBar(
+                    content: Text('DEV PREVIEW · Simulated dialer for $phone'),
+                  ),
+                );
+              }
+              return true;
+            },
             onReportProblem: (_, _) async => true,
             nowProvider: widget.nowProvider,
           );
@@ -1216,6 +1383,71 @@ class _RescueLinkVolunteerPreviewAppState
             applicationRecord: record,
             task: task,
             confirmation: task.deliveryConfirmation!,
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+          );
+        },
+        '/volunteer-hub-handover': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          final task = _buildPreviewCollectedDeliveryTask(
+            stage: VolunteerDeliveryStage.arrived,
+          ).copyWith(
+            deliveryMethod: VolunteerDeliveryMethod.hubTransfer,
+            deliveryDestinationName: 'DEV PREVIEW · Nallur Relief Hub',
+            deliveryDestinationAddress: 'Temple Road, Nallur',
+            protectedHubCoordinatorName: 'DEV PREVIEW · Ms. Nirmala Devi',
+            protectedHubCoordinatorPhone: 'DEV PREVIEW · 076 987 6543',
+          );
+          return VolunteerHubHandoverScreen(
+            applicationRecord: record,
+            task: task,
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+            onVerifyHubHandover: _previewHubHandoverVerifier.verifyAndComplete,
+            onRequestCoordinatorRecovery: (_, t) async =>
+                _previewHubHandoverVerifier.recoverTask(t.id),
+            onReportProblem: (_, _) async => true,
+            nowProvider: widget.nowProvider,
+          );
+        },
+        '/volunteer-hub-handover-completed': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          final now = widget.nowProvider?.call() ?? DateTime.now();
+          final confirmation = VolunteerHubHandoverConfirmation(
+            taskId: 'preview_task_2',
+            volunteerId: record.volunteerId ?? 'RL-VOL-0482',
+            hubName: 'Nallur Relief Hub',
+            coordinatorName: 'Ms. Nirmala Devi',
+            items: const [
+              VolunteerDeliveryQuantityEntry(
+                itemId: 'item_1',
+                itemName: 'food packs',
+                unit: 'food packs',
+                collectedQuantity: 20,
+                deliveredQuantity: 20,
+              ),
+            ],
+            confirmedAt: now,
+            idempotencyKey: 'preview-hub-dn-4082',
+            isSynced: true,
+            isSimulated: true,
+            photoFileName: 'handover.jpg',
+          );
+          final task = _buildPreviewCollectedDeliveryTask(
+            stage: VolunteerDeliveryStage.delivered,
+          ).copyWith(
+            deliveryMethod: VolunteerDeliveryMethod.hubTransfer,
+            status: VolunteerTaskStatus.completed,
+            hubHandoverConfirmation: confirmation,
+          );
+          return VolunteerHubHandoverCompletedScreen(
+            applicationRecord: record,
+            task: task,
+            confirmation: confirmation,
             initialLanguage: VolunteerLanguage.fromProfileName(
               RescueProfileRepository.instance.currentProfile.preferredLanguage,
             ),
@@ -1384,10 +1616,12 @@ class _RescueLinkVolunteerPreviewAppState
                               _activePreviewTask = null;
                               _previewPickupVerifier.reset();
                               _previewDeliveryVerifier.reset();
+                              _previewHubHandoverVerifier.reset();
                               VolunteerPickupVerificationSessionStore.instance
                                   .clear();
                               VolunteerDeliveryVerificationSessionStore.instance
                                   .clear();
+                              VolunteerHubHandoverSessionStore.instance.clear();
                               _setSubmittedRecord(null);
                               _navKey.currentState
                                   ?.popUntil((route) => route.isFirst);

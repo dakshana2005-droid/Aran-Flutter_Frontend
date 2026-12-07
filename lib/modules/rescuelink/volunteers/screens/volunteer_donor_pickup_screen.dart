@@ -13,6 +13,10 @@ import 'volunteer_active_delivery_screen.dart';
 import 'volunteer_collection_confirmed_screen.dart'
     show VolunteerStartDeliveryCallback;
 import 'volunteer_confirm_delivery_screen.dart';
+import 'volunteer_hub_handover_screen.dart'
+    show
+        VolunteerRequestCoordinatorRecoveryCallback,
+        VolunteerVerifyHubHandoverCallback;
 import 'volunteer_pickup_identity_screen.dart';
 import 'volunteer_sos_sent_screen.dart' show VolunteerPhoneDialCallback;
 import 'volunteer_task_details_screen.dart'
@@ -86,6 +90,9 @@ class VolunteerDonorPickupScreen extends StatefulWidget {
   final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
   final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
   final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
   final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
   final ValueChanged<VolunteerTaskItem>? onBackToHome;
   final bool hasInternetConnection;
@@ -122,6 +129,8 @@ class VolunteerDonorPickupScreen extends StatefulWidget {
     this.onVerifyDeliveryCode,
     this.onRequestRecipientRecovery,
     this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
     this.onDeliveryCompleted,
     this.onBackToHome,
     this.hasInternetConnection = true,
@@ -146,7 +155,6 @@ class _VolunteerDonorPickupScreenState
   bool _isSubmittingArrival = false;
   bool _isReportingProblem = false;
   bool _isRefreshingLocation = false;
-  bool _hasTriggeredAutoNavigation = false;
 
   VolunteerRegistrationL10n get _l10n =>
       VolunteerRegistrationL10n(widget.initialLanguage);
@@ -178,6 +186,19 @@ class _VolunteerDonorPickupScreenState
         age > kVolunteerPickupMaxGpsAge;
   }
 
+  int? _currentDistanceMeters() {
+    final sample = _locationSample;
+    if (!_task.hasPickupCoordinates || sample == null || !sample.hasCoordinates) {
+      return null;
+    }
+    return calculateDistanceMeters(
+      sample.latitude!,
+      sample.longitude!,
+      _task.pickupLatitude!,
+      _task.pickupLongitude!,
+    ).round();
+  }
+
   String? _gpsIssueMessage(VolunteerRegistrationL10n l10n) {
     final sample = _locationSample;
     if (sample != null && sample.isPermissionDenied) {
@@ -202,7 +223,6 @@ class _VolunteerDonorPickupScreenState
     if (_locationSample == null && _isAuthorized) {
       unawaited(_refreshPickupLocation());
     }
-    _scheduleAutoArrivalCheck();
   }
 
   @override
@@ -222,11 +242,6 @@ class _VolunteerDonorPickupScreenState
         widget.initialLocationSample != null) {
       _locationSample = widget.initialLocationSample;
     }
-    if (!_isWithinArrivalRange && !_hasAlreadyArrived) {
-      _hasTriggeredAutoNavigation = false;
-    } else {
-      _scheduleAutoArrivalCheck();
-    }
   }
 
   @override
@@ -245,11 +260,6 @@ class _VolunteerDonorPickupScreenState
     });
     if (sim == null && _isAuthorized && widget.initialLocationSample == null) {
       unawaited(_refreshPickupLocation());
-    }
-    if (!_isWithinArrivalRange && !_hasAlreadyArrived) {
-      _hasTriggeredAutoNavigation = false;
-    } else {
-      _scheduleAutoArrivalCheck();
     }
   }
 
@@ -305,11 +315,6 @@ class _VolunteerDonorPickupScreenState
           detected ??
           const VolunteerPickupLocationSample(isUnavailable: true);
     });
-    if (!_isWithinArrivalRange && !_hasAlreadyArrived) {
-      _hasTriggeredAutoNavigation = false;
-    } else {
-      _scheduleAutoArrivalCheck();
-    }
   }
 
   Future<VolunteerPickupLocationSample> _tryDeviceGpsLookup() async {
@@ -453,41 +458,22 @@ class _VolunteerDonorPickupScreenState
     );
   }
 
-  void _scheduleAutoArrivalCheck() {
-    if (_hasTriggeredAutoNavigation || _isSubmittingArrival) return;
-    if (!_isAuthorized || (!_isWithinArrivalRange && !_hasAlreadyArrived)) {
-      return;
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(_maybeTriggerAutomaticArrival());
-    });
-  }
-
-  Future<void> _maybeTriggerAutomaticArrival() async {
-    if (!mounted ||
-        !_isAuthorized ||
-        _isSubmittingArrival ||
-        _hasTriggeredAutoNavigation) {
-      return;
-    }
-    if (!_isWithinArrivalRange && !_hasAlreadyArrived) {
-      return;
-    }
-    _hasTriggeredAutoNavigation = true;
-    await _handleIveArrived();
-  }
-
   Future<void> _handleIveArrived() async {
-    if (!_isAuthorized ||
-        _isSubmittingArrival ||
-        (!_isWithinArrivalRange && !_hasAlreadyArrived)) {
+    if (!_isAuthorized || _isSubmittingArrival) {
       return;
     }
     final l10n = _l10n;
 
     if (_hasAlreadyArrived) {
       await _openVolunteerIdScreen(_task);
+      return;
+    }
+
+    if (!_isWithinArrivalRange) {
+      _showSnackBar(
+        _gpsIssueMessage(l10n) ?? l10n.arrivalUpdateFailedError,
+        isError: true,
+      );
       return;
     }
 
@@ -549,6 +535,8 @@ class _VolunteerDonorPickupScreenState
           onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
           onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
           onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
           onDeliveryCompleted: widget.onDeliveryCompleted,
           onBackToHome: widget.onBackToHome,
           hasInternetConnection: widget.hasInternetConnection,
@@ -811,6 +799,10 @@ class _VolunteerDonorPickupScreenState
             showSimulatedBadge: showSimulatedBadge,
             showSimulatedArrival: showSimulatedArrival,
           ),
+          if (arrivalReady) ...[
+            const SizedBox(height: 10),
+            _buildArrivalDistanceBadge(l10n),
+          ],
           const SizedBox(height: 14),
           _buildDonorInfoCard(
             l10n,
@@ -880,7 +872,16 @@ class _VolunteerDonorPickupScreenState
                 ),
               ),
             ],
-          ] else
+          ] else ...[
+            _buildPrimaryTealButton(
+              key: const Key('volunteer_donor_pickup_arrived_button'),
+              icon: Icons.check_rounded,
+              label: l10n.iveArrivedButton,
+              isLoading: _isSubmittingArrival,
+              onPressed: _isSubmittingArrival ? null : _handleIveArrived,
+              l10n: l10n,
+            ),
+            const SizedBox(height: 10),
             OutlinedButton(
               key: const Key('volunteer_donor_pickup_navigate_button'),
               onPressed: _isSubmittingArrival ? null : _handleNavigateToPickup,
@@ -906,6 +907,45 @@ class _VolunteerDonorPickupScreenState
                 ),
               ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildArrivalDistanceBadge(VolunteerRegistrationL10n l10n) {
+    final meters = _currentDistanceMeters();
+    final label = meters != null
+        ? l10n.withinPickupDistanceBadge(meters)
+        : l10n.within100mPickupBadge;
+    return Container(
+      key: const Key('volunteer_donor_pickup_arrival_badge'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE6F4EA),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFBBF7D0)),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.check_circle_rounded,
+            size: 18,
+            color: Color(0xFF15803D),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              label,
+              style: l10n.applyStyle(
+                const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF166534),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -1118,6 +1158,38 @@ class _VolunteerDonorPickupScreenState
                       color: VolunteerRegPalette.mutedSlate,
                       fontWeight: FontWeight.w500,
                     ),
+                  ),
+                ],
+                if (donorName.isNotEmpty &&
+                    (_task.protectedPickupAddress ?? '').trim().isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Padding(
+                        padding: EdgeInsets.only(top: 1.5),
+                        child: Icon(
+                          Icons.location_on_outlined,
+                          size: 14,
+                          color: VolunteerRegPalette.accentTeal,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          _task.protectedPickupAddress!.trim(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: l10n.applyStyle(
+                            const TextStyle(
+                              fontSize: 12.5,
+                              color: VolunteerRegPalette.mutedSlate,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ],
