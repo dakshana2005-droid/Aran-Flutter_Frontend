@@ -981,7 +981,9 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
 
-        await tester.pumpWidget(const RescueLinkVolunteerPreviewApp());
+        await tester.pumpWidget(
+          const RescueLinkVolunteerPreviewApp(showDevControls: true),
+        );
         await tester.pumpAndSettle();
 
         for (final route in const [
@@ -994,6 +996,85 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
+      },
+    );
+
+    testWidgets(
+      'DEV preview delivery arrival toggle enables Arrived at destination, displays within-100m banner only when in range, navigates to 24C, and disables again on clear',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1280, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          const RescueLinkVolunteerPreviewApp(showDevControls: true),
+        );
+        await tester.pumpAndSettle();
+
+        final BuildContext ctx = tester.element(find.byType(Navigator).first);
+        Navigator.of(ctx).pushNamed('/volunteer-active-delivery');
+        await tester.pumpAndSettle();
+
+        final arrivedBtnFinder = find.byKey(
+          const Key('volunteer_active_delivery_arrived_button'),
+        );
+        final simToggleFinder = find.byKey(
+          const Key('volunteer_preview_simulate_delivery_arrival_button'),
+        );
+
+        // Initial out-of-range fallback must keep Arrived disabled and must NOT show within-100m banner
+        expect(
+          tester.widget<ElevatedButton>(arrivedBtnFinder).onPressed,
+          isNull,
+        );
+        expect(
+          find.byKey(const Key('volunteer_delivery_simulated_gps_banner')),
+          findsNothing,
+        );
+        expect(simToggleFinder, findsOneWidget);
+
+        // Enable DEV simulated within-100m delivery arrival -> enables Arrived + shows banner
+        await tester.ensureVisible(simToggleFinder);
+        await tester.tap(simToggleFinder);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<ElevatedButton>(arrivedBtnFinder).onPressed,
+          isNotNull,
+        );
+        expect(
+          find.byKey(const Key('volunteer_delivery_simulated_gps_banner')),
+          findsOneWidget,
+        );
+
+        // Tapping Arrived at destination navigates to Screen 24C
+        await tester.ensureVisible(arrivedBtnFinder);
+        await tester.tap(arrivedBtnFinder);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const Key('volunteer_confirm_delivery_title')),
+          findsOneWidget,
+        );
+
+        // Navigate back to 24B and clear simulated delivery GPS -> disables Arrived + hides banner
+        await tester.tap(
+          find.byKey(const Key('volunteer_confirm_delivery_back_button')),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(simToggleFinder);
+        await tester.tap(simToggleFinder);
+        await tester.pumpAndSettle();
+
+        expect(
+          tester.widget<ElevatedButton>(arrivedBtnFinder).onPressed,
+          isNull,
+        );
+        expect(
+          find.byKey(const Key('volunteer_delivery_simulated_gps_banner')),
+          findsNothing,
+        );
       },
     );
   });

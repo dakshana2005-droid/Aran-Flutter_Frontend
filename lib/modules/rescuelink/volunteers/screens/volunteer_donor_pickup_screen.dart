@@ -145,6 +145,8 @@ class _VolunteerDonorPickupScreenState
   Timer? _gpsTimeoutTimer;
   bool _isSubmittingArrival = false;
   bool _isReportingProblem = false;
+  bool _isRefreshingLocation = false;
+  bool _hasTriggeredAutoNavigation = false;
 
   VolunteerRegistrationL10n get _l10n =>
       VolunteerRegistrationL10n(widget.initialLanguage);
@@ -166,6 +168,30 @@ class _VolunteerDonorPickupScreenState
   bool get _hasAlreadyArrived =>
       _task.pickupStage.index >= VolunteerPickupStage.arrived.index;
 
+  bool get _isLocationStale {
+    final sample = _locationSample;
+    if (sample == null || !sample.hasCoordinates) return false;
+    final recordedAt = sample.recordedAt;
+    if (recordedAt == null) return true;
+    final age = _now().difference(recordedAt);
+    return age < const Duration(seconds: -5) ||
+        age > kVolunteerPickupMaxGpsAge;
+  }
+
+  String? _gpsIssueMessage(VolunteerRegistrationL10n l10n) {
+    final sample = _locationSample;
+    if (sample != null && sample.isPermissionDenied) {
+      return l10n.arrivalPermissionDeniedHelper;
+    }
+    if ((sample != null && sample.isUnavailable) || !_task.hasPickupCoordinates) {
+      return l10n.arrivalLocationUnavailableHelper;
+    }
+    if (_isLocationStale) {
+      return l10n.arrivalLocationStaleHelper;
+    }
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -176,6 +202,7 @@ class _VolunteerDonorPickupScreenState
     if (_locationSample == null && _isAuthorized) {
       unawaited(_refreshPickupLocation());
     }
+    _scheduleAutoArrivalCheck();
   }
 
   @override
@@ -195,6 +222,11 @@ class _VolunteerDonorPickupScreenState
         widget.initialLocationSample != null) {
       _locationSample = widget.initialLocationSample;
     }
+    if (!_isWithinArrivalRange && !_hasAlreadyArrived) {
+      _hasTriggeredAutoNavigation = false;
+    } else {
+      _scheduleAutoArrivalCheck();
+    }
   }
 
   @override
@@ -213,6 +245,11 @@ class _VolunteerDonorPickupScreenState
     });
     if (sim == null && _isAuthorized && widget.initialLocationSample == null) {
       unawaited(_refreshPickupLocation());
+    }
+    if (!_isWithinArrivalRange && !_hasAlreadyArrived) {
+      _hasTriggeredAutoNavigation = false;
+    } else {
+      _scheduleAutoArrivalCheck();
     }
   }
 
@@ -245,7 +282,10 @@ class _VolunteerDonorPickupScreenState
   }
 
   Future<void> _refreshPickupLocation() async {
-    if (!_isAuthorized) return;
+    if (!_isAuthorized || _isRefreshingLocation) return;
+    setState(() {
+      _isRefreshingLocation = true;
+    });
     VolunteerPickupLocationSample? detected;
     try {
       if (widget.onDetectPickupLocation != null) {
@@ -260,10 +300,16 @@ class _VolunteerDonorPickupScreenState
     if (!mounted) return;
     final activeSimulated = widget.simulatedLocationListenable?.value;
     setState(() {
+      _isRefreshingLocation = false;
       _locationSample = activeSimulated ??
           detected ??
           const VolunteerPickupLocationSample(isUnavailable: true);
     });
+    if (!_isWithinArrivalRange && !_hasAlreadyArrived) {
+      _hasTriggeredAutoNavigation = false;
+    } else {
+      _scheduleAutoArrivalCheck();
+    }
   }
 
   Future<VolunteerPickupLocationSample> _tryDeviceGpsLookup() async {
@@ -276,10 +322,16 @@ class _VolunteerDonorPickupScreenState
         return const VolunteerPickupLocationSample(isUnavailable: true);
       }
 
-      final permission = await _awaitWithCancelableTimeout(
+      var permission = await _awaitWithCancelableTimeout(
         Geolocator.checkPermission(),
         const Duration(seconds: 2),
       );
+      if (permission == LocationPermission.denied && mounted) {
+        permission = await _awaitWithCancelableTimeout(
+          Geolocator.requestPermission(),
+          const Duration(seconds: 5),
+        );
+      }
       if (permission == null ||
           permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever ||
@@ -401,8 +453,35 @@ class _VolunteerDonorPickupScreenState
     );
   }
 
+  void _scheduleAutoArrivalCheck() {
+    if (_hasTriggeredAutoNavigation || _isSubmittingArrival) return;
+    if (!_isAuthorized || (!_isWithinArrivalRange && !_hasAlreadyArrived)) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(_maybeTriggerAutomaticArrival());
+    });
+  }
+
+  Future<void> _maybeTriggerAutomaticArrival() async {
+    if (!mounted ||
+        !_isAuthorized ||
+        _isSubmittingArrival ||
+        _hasTriggeredAutoNavigation) {
+      return;
+    }
+    if (!_isWithinArrivalRange && !_hasAlreadyArrived) {
+      return;
+    }
+    _hasTriggeredAutoNavigation = true;
+    await _handleIveArrived();
+  }
+
   Future<void> _handleIveArrived() async {
-    if (_isSubmittingArrival || (!_isWithinArrivalRange && !_hasAlreadyArrived)) {
+    if (!_isAuthorized ||
+        _isSubmittingArrival ||
+        (!_isWithinArrivalRange && !_hasAlreadyArrived)) {
       return;
     }
     final l10n = _l10n;
@@ -778,53 +857,30 @@ class _VolunteerDonorPickupScreenState
               onPressed: _handleNavigateToPickup,
               l10n: l10n,
             ),
-            const SizedBox(height: 10),
-            ElevatedButton(
-              key: const Key('volunteer_donor_pickup_arrived_button'),
-              onPressed: null,
-              style: ElevatedButton.styleFrom(
-                elevation: 0,
-                backgroundColor: VolunteerRegPalette.disabledButtonBg,
-                disabledBackgroundColor: VolunteerRegPalette.disabledButtonBg,
-                foregroundColor: VolunteerRegPalette.disabledButtonFg,
-                disabledForegroundColor: VolunteerRegPalette.disabledButtonFg,
-                minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(24),
-                ),
-              ),
-              child: Text(
-                l10n.iveArrivedButton,
+            if (_gpsIssueMessage(l10n) case final issueMessage?) ...[
+              const SizedBox(height: 10),
+              Text(
+                issueMessage,
+                key: const Key('volunteer_donor_pickup_gps_issue_text'),
+                textAlign: TextAlign.center,
                 style: l10n.applyStyle(
                   const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5,
+                    color: VolunteerRegPalette.mutedSlate,
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              _helperStatusText(l10n),
-              key: const Key('volunteer_donor_pickup_distance_helper'),
-              textAlign: TextAlign.center,
-              style: l10n.applyStyle(
-                const TextStyle(
-                  fontSize: 12.5,
-                  color: VolunteerRegPalette.mutedSlate,
+              Center(
+                child: TextButton.icon(
+                  key: const Key('volunteer_donor_pickup_retry_gps_button'),
+                  onPressed:
+                      _isRefreshingLocation ? null : _refreshPickupLocation,
+                  icon: const Icon(Icons.refresh_rounded, size: 17),
+                  label: Text(l10n.retryNowButton),
                 ),
               ),
-            ),
-          ] else ...[
-            _buildPrimaryTealButton(
-              key: const Key('volunteer_donor_pickup_arrived_button'),
-              icon: Icons.check_rounded,
-              label: l10n.iveArrivedButton,
-              isLoading: _isSubmittingArrival,
-              onPressed: _isSubmittingArrival ? null : _handleIveArrived,
-              l10n: l10n,
-            ),
-            const SizedBox(height: 10),
+            ],
+          ] else
             OutlinedButton(
               key: const Key('volunteer_donor_pickup_navigate_button'),
               onPressed: _isSubmittingArrival ? null : _handleNavigateToPickup,
@@ -850,21 +906,9 @@ class _VolunteerDonorPickupScreenState
                 ),
               ),
             ),
-          ],
         ],
       ),
     );
-  }
-
-  String _helperStatusText(VolunteerRegistrationL10n l10n) {
-    final sample = _locationSample;
-    if (sample != null && sample.isPermissionDenied) {
-      return '${l10n.unlocksWithin100mHelper}\n${l10n.arrivalPermissionDeniedHelper}';
-    }
-    if ((sample != null && sample.isUnavailable) || !_task.hasPickupCoordinates) {
-      return '${l10n.unlocksWithin100mHelper}\n${l10n.arrivalLocationUnavailableHelper}';
-    }
-    return l10n.unlocksWithin100mHelper;
   }
 
   Widget _buildPrimaryTealButton({

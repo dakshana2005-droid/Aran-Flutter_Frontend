@@ -217,6 +217,26 @@ void main() {
         expect(tester.widget<TextField>(box4).controller!.text, '1');
         expect(tester.widget<TextField>(box5).controller!.text, '6');
 
+        // Quantity checkbox remains unchecked by default even after 6 digits are entered
+        expect(tester.widget<ElevatedButton>(confirmBtn).onPressed, isNull);
+
+        // Manually check quantity confirmation, verify uncheck disables again, then re-check
+        final qtyCheckbox = find.byKey(
+          const Key('volunteer_verify_quantity_checkbox'),
+        );
+        await tester.ensureVisible(qtyCheckbox);
+        await tester.tap(qtyCheckbox);
+        await tester.pump();
+        expect(tester.widget<ElevatedButton>(confirmBtn).onPressed, isNotNull);
+
+        await tester.tap(qtyCheckbox);
+        await tester.pump();
+        expect(tester.widget<ElevatedButton>(confirmBtn).onPressed, isNull);
+
+        await tester.tap(qtyCheckbox);
+        await tester.pump();
+        expect(tester.widget<ElevatedButton>(confirmBtn).onPressed, isNotNull);
+
         // Confirm collection -> submits "042816" and opens Screen 23
         await tester.ensureVisible(confirmBtn);
         await tester.tap(confirmBtn);
@@ -300,6 +320,12 @@ void main() {
           '724199',
         );
         await tester.pump();
+        final qtyCheckbox = find.byKey(
+          const Key('volunteer_verify_quantity_checkbox'),
+        );
+        await tester.ensureVisible(qtyCheckbox);
+        await tester.tap(qtyCheckbox);
+        await tester.pump();
         final confirmFinder = find.byKey(
           const Key('volunteer_verify_confirm_collection_button'),
         );
@@ -343,7 +369,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Incorrect code · 2 tries left'), findsOneWidget);
 
-        // 2nd wrong attempt -> 1 try left
+        // 2nd wrong attempt -> 1 try left (re-check quantity checkbox after reopen)
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_verify_quantity_checkbox')),
+        );
+        await tester.tap(
+          find.byKey(const Key('volunteer_verify_quantity_checkbox')),
+        );
+        await tester.pump();
         await tester.enterText(
           find.byKey(const Key('volunteer_verify_code_box_0')),
           '111111',
@@ -454,6 +487,14 @@ void main() {
         );
         expect(find.text('• Food packs: 20 food packs'), findsOneWidget);
         expect(find.text('• Water bottles: 10 water bottles'), findsOneWidget);
+
+        // Manually check quantity checkbox before editing, then verify edit resets it to unchecked
+        final initialQtyCheckbox = find.byKey(
+          const Key('volunteer_verify_quantity_checkbox'),
+        );
+        await tester.ensureVisible(initialQtyCheckbox);
+        await tester.tap(initialQtyCheckbox);
+        await tester.pump();
 
         // Open Edit Quantity dialog
         final editLink = find.byKey(
@@ -610,6 +651,13 @@ void main() {
           '123456',
         );
         await tester.pump();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_verify_quantity_checkbox')),
+        );
+        await tester.tap(
+          find.byKey(const Key('volunteer_verify_quantity_checkbox')),
+        );
+        await tester.pump();
         final confirmBtn = find.byKey(
           const Key('volunteer_verify_confirm_collection_button'),
         );
@@ -669,6 +717,13 @@ void main() {
         await tester.enterText(
           find.byKey(const Key('volunteer_verify_code_box_0')),
           '123456',
+        );
+        await tester.pump();
+        await tester.ensureVisible(
+          find.byKey(const Key('volunteer_verify_quantity_checkbox')),
+        );
+        await tester.tap(
+          find.byKey(const Key('volunteer_verify_quantity_checkbox')),
         );
         await tester.pump();
 

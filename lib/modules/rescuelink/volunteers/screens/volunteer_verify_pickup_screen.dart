@@ -110,7 +110,7 @@ class _VolunteerVerifyPickupScreenState
 
   late VolunteerTaskItem _task;
   late List<VolunteerCollectionQuantityEntry> _quantityEntries;
-  bool _isQuantityConfirmed = true;
+  bool _isQuantityConfirmed = false;
   bool _hasCodeError = false;
   String? _lastRejectedCode;
   String? _codeErrorMessage;
@@ -386,9 +386,9 @@ class _VolunteerVerifyPickupScreenState
 
     setState(() {
       _quantityEntries = updated;
+      // Always reset confirmation checkbox after saving edited quantities.
+      _isQuantityConfirmed = false;
       if (didChange) {
-        // Require explicit re-confirmation after quantity changes.
-        _isQuantityConfirmed = false;
         _idempotencyKey = _generateIdempotencyKey();
       }
     });

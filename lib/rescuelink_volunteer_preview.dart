@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -21,12 +23,28 @@ import 'modules/rescuelink/volunteers/widgets/volunteer_registration_chrome.dart
 /// Standalone development preview entry point for RescueLink LK
 /// Volunteer Registration (VOL-01..VOL-07).
 ///
-/// Launch directly with:
+/// Launch directly in Mobile Preview Mode (DEV sidebar hidden by default):
 /// `flutter run -d edge -t lib/rescuelink_volunteer_preview.dart`
+///
+/// Launch in Developer Testing Mode (with DEV sidebar):
+/// `flutter run -d edge -t lib/rescuelink_volunteer_preview.dart --dart-define=VOLUNTEER_DEV_CONTROLS=true`
+///
+/// Launch in Simulated Mobile Journey Mode (no DEV sidebar):
+/// `flutter run -d edge -t lib/rescuelink_volunteer_preview.dart --dart-define=VOLUNTEER_SIMULATE_JOURNEY=true`
 ///
 /// NOTE: Simulated email OTP (`123456`), simulated application submission,
 /// and simulated admin approval/withdrawal in this file are strictly isolated
 /// to the development preview. Document & face capture use the live camera.
+const bool kEnableVolunteerDevControls = bool.fromEnvironment(
+  'VOLUNTEER_DEV_CONTROLS',
+  defaultValue: false,
+);
+
+const bool kSimulateVolunteerJourney = bool.fromEnvironment(
+  'VOLUNTEER_SIMULATE_JOURNEY',
+  defaultValue: false,
+);
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const RescueLinkVolunteerPreviewApp());
@@ -348,6 +366,8 @@ class RescueLinkVolunteerPreviewApp extends StatefulWidget {
   final DateTime Function()? nowProvider;
   final VolunteerDocumentPickerCallback? onPickDocumentImage;
   final VolunteerFaceCaptureCallback? onCaptureFacePhoto;
+  final bool showDevControls;
+  final bool simulateJourney;
 
   const RescueLinkVolunteerPreviewApp({
     super.key,
@@ -356,6 +376,8 @@ class RescueLinkVolunteerPreviewApp extends StatefulWidget {
     this.nowProvider,
     this.onPickDocumentImage,
     this.onCaptureFacePhoto,
+    this.showDevControls = kEnableVolunteerDevControls,
+    this.simulateJourney = kSimulateVolunteerJourney,
   });
 
   @override
@@ -379,6 +401,10 @@ class _RescueLinkVolunteerPreviewAppState
   late final _PreviewSimulatedDeliveryVerifier _previewDeliveryVerifier;
   VolunteerApplicationRecord? _submittedRecord;
   VolunteerTaskItem? _activePreviewTask;
+  Timer? _simulatedApprovalTimer;
+
+  bool get _useSimulatedPreviewServices =>
+      widget.showDevControls || widget.simulateJourney;
 
   @override
   void initState() {
@@ -397,6 +423,7 @@ class _RescueLinkVolunteerPreviewAppState
 
   @override
   void dispose() {
+    _simulatedApprovalTimer?.cancel();
     _submittedRecordNotifier.dispose();
     _simulatedPickupLocationNotifier.dispose();
     _simulatedDeliveryLocationNotifier.dispose();
@@ -617,6 +644,19 @@ class _RescueLinkVolunteerPreviewAppState
         ),
       );
       _setSubmittedRecord(record);
+      if (widget.simulateJourney && !widget.showDevControls) {
+        _simulatedApprovalTimer?.cancel();
+        _simulatedApprovalTimer = Timer(const Duration(milliseconds: 600), () {
+          if (!mounted) return;
+          final latest = _submittedRecord;
+          if (latest == null ||
+              latest.applicationId != record.applicationId ||
+              latest.canAccessVolunteerDashboard) {
+            return;
+          }
+          _simulateAdminApprovalInPreview(latest);
+        });
+      }
     }
     return record;
   }
@@ -624,6 +664,7 @@ class _RescueLinkVolunteerPreviewAppState
   Future<bool> _withdrawApplicationInPreview(
     VolunteerApplicationRecord record,
   ) async {
+    _simulatedApprovalTimer?.cancel();
     await Future<void>.delayed(const Duration(milliseconds: 200));
     if (mounted) {
       _setSubmittedRecord(null);
@@ -767,7 +808,7 @@ class _RescueLinkVolunteerPreviewAppState
                 quantityAndWeightLabel: '20 food packs · about 10 kg',
                 priority: VolunteerTaskPriority.urgent,
                 deliveryMethod: VolunteerDeliveryMethod.localDelivery,
-                requiredSkills: const ['First Aid'],
+                requiredSkills: const ['First aid / Medical'],
                 requiredVehicleLabel: 'van or three-wheeler',
                 completionWindow: const Duration(hours: 2),
                 pickupWindowLabel: 'Today, 10 AM – 12 PM',
@@ -826,16 +867,20 @@ class _RescueLinkVolunteerPreviewAppState
             unreadNotificationCount: 1,
           ),
           nowProvider: widget.nowProvider,
-          simulatedPickupLocationListenable: _simulatedPickupLocationNotifier,
-          onDetectPickupLocation: () async =>
-              _simulatedPickupLocationNotifier.value ??
-              VolunteerPickupLocationSample(
-                latitude: 9.6710,
-                longitude: 80.0350,
-                accuracyMeters: 15,
-                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
-                isSimulated: true,
-              ),
+          simulatedPickupLocationListenable: _useSimulatedPreviewServices
+              ? _simulatedPickupLocationNotifier
+              : null,
+          onDetectPickupLocation: _useSimulatedPreviewServices
+              ? () async =>
+                  _simulatedPickupLocationNotifier.value ??
+                  VolunteerPickupLocationSample(
+                    latitude: 9.6710,
+                    longitude: 80.0350,
+                    accuracyMeters: 15,
+                    recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                    isSimulated: true,
+                  )
+              : null,
           onNavigateToPickup: (task) async {
             final navContext = _navKey.currentContext;
             if (navContext != null && navContext.mounted) {
@@ -845,6 +890,16 @@ class _RescueLinkVolunteerPreviewAppState
                     'DEV PREVIEW · Simulated map navigation for ${task.referenceCode ?? task.id}',
                   ),
                 ),
+              );
+            }
+            if (widget.simulateJourney && task.hasPickupCoordinates) {
+              _simulatedPickupLocationNotifier.value =
+                  VolunteerPickupLocationSample(
+                latitude: task.pickupLatitude,
+                longitude: task.pickupLongitude,
+                accuracyMeters: 10,
+                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                isSimulated: true,
               );
             }
             return true;
@@ -883,17 +938,20 @@ class _RescueLinkVolunteerPreviewAppState
           onVerifyPickupCode: _previewPickupVerifier.verifyAndConfirm,
           onRequestDonorCodeRecovery: (_, task) async =>
               _previewPickupVerifier.recoverTask(task.id),
-          simulatedDeliveryLocationListenable:
-              _simulatedDeliveryLocationNotifier,
-          onDetectDeliveryLocation: () async =>
-              _simulatedDeliveryLocationNotifier.value ??
-              VolunteerPickupLocationSample(
-                latitude: 9.6850,
-                longitude: 80.0450,
-                accuracyMeters: 15,
-                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
-                isSimulated: true,
-              ),
+          simulatedDeliveryLocationListenable: _useSimulatedPreviewServices
+              ? _simulatedDeliveryLocationNotifier
+              : null,
+          onDetectDeliveryLocation: _useSimulatedPreviewServices
+              ? () async =>
+                  _simulatedDeliveryLocationNotifier.value ??
+                  VolunteerPickupLocationSample(
+                    latitude: 9.6850,
+                    longitude: 80.0450,
+                    accuracyMeters: 15,
+                    recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                    isSimulated: true,
+                  )
+              : null,
           onStartDeliveryNavigation: (task) async {
             final navContext = _navKey.currentContext;
             if (navContext != null && navContext.mounted) {
@@ -903,6 +961,16 @@ class _RescueLinkVolunteerPreviewAppState
                     'DEV PREVIEW · Simulated delivery navigation for ${task.referenceCode ?? task.id}',
                   ),
                 ),
+              );
+            }
+            if (widget.simulateJourney && task.hasDeliveryCoordinates) {
+              _simulatedDeliveryLocationNotifier.value =
+                  VolunteerPickupLocationSample(
+                latitude: task.deliveryDestinationLatitude,
+                longitude: task.deliveryDestinationLongitude,
+                accuracyMeters: 10,
+                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                isSimulated: true,
               );
             }
             return true;
@@ -947,6 +1015,17 @@ class _RescueLinkVolunteerPreviewAppState
                   VolunteerPickupLocationSample(
                 latitude: accepted.pickupLatitude,
                 longitude: accepted.pickupLongitude,
+                accuracyMeters: 10,
+                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                isSimulated: true,
+              );
+            }
+            if (_simulatedDeliveryLocationNotifier.value != null &&
+                accepted.hasDeliveryCoordinates) {
+              _simulatedDeliveryLocationNotifier.value =
+                  VolunteerPickupLocationSample(
+                latitude: accepted.deliveryDestinationLatitude,
+                longitude: accepted.deliveryDestinationLongitude,
                 accuracyMeters: 10,
                 recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
                 isSimulated: true,
@@ -1055,7 +1134,15 @@ class _RescueLinkVolunteerPreviewAppState
                       _activePreviewTask!.collectionConfirmation != null))
               ? _activePreviewTask!
               : _buildPreviewCollectedDeliveryTask();
-          _activePreviewTask ??= task;
+          if (_activePreviewTask == null || _submittedRecord == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              setState(() {
+                _activePreviewTask ??= task;
+                _submittedRecord ??= record;
+              });
+            });
+          }
           return VolunteerActiveDeliveryScreen(
             applicationRecord: record,
             task: task,
@@ -1063,18 +1150,33 @@ class _RescueLinkVolunteerPreviewAppState
               RescueProfileRepository.instance.currentProfile.preferredLanguage,
             ),
             unreadNotificationCount: 1,
-            simulatedDeliveryLocationListenable:
-                _simulatedDeliveryLocationNotifier,
-            onDetectDeliveryLocation: () async =>
-                _simulatedDeliveryLocationNotifier.value ??
-                VolunteerPickupLocationSample(
-                  latitude: 9.6850,
-                  longitude: 80.0450,
-                  accuracyMeters: 15,
+            simulatedDeliveryLocationListenable: _useSimulatedPreviewServices
+                ? _simulatedDeliveryLocationNotifier
+                : null,
+            onDetectDeliveryLocation: _useSimulatedPreviewServices
+                ? () async =>
+                    _simulatedDeliveryLocationNotifier.value ??
+                    VolunteerPickupLocationSample(
+                      latitude: 9.6850,
+                      longitude: 80.0450,
+                      accuracyMeters: 15,
+                      recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                      isSimulated: true,
+                    )
+                : null,
+            onStartDeliveryNavigation: (t) async {
+              if (widget.simulateJourney && t.hasDeliveryCoordinates) {
+                _simulatedDeliveryLocationNotifier.value =
+                    VolunteerPickupLocationSample(
+                  latitude: t.deliveryDestinationLatitude,
+                  longitude: t.deliveryDestinationLongitude,
+                  accuracyMeters: 10,
                   recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
                   isSimulated: true,
-                ),
-            onStartDeliveryNavigation: (_) async => true,
+                );
+              }
+              return true;
+            },
             onMarkDeliveryArrived: (t, _) async => t.copyWith(
               deliveryStage: VolunteerDeliveryStage.arrived,
               deliveryArrivedAt: widget.nowProvider?.call() ?? DateTime.now(),
@@ -1173,8 +1275,9 @@ class _RescueLinkVolunteerPreviewAppState
             );
 
             final currentRecord = _submittedRecord;
-            final showDesktopDevPanel =
-                currentRecord != null && screenWidth >= 760;
+            final showDesktopDevPanel = widget.showDevControls &&
+                currentRecord != null &&
+                screenWidth >= 760;
 
             return ColoredBox(
               color: const Color(0xFF06152B),
@@ -1275,6 +1378,7 @@ class _RescueLinkVolunteerPreviewAppState
                                   }
                                 : null,
                             onResetPreview: () {
+                              _simulatedApprovalTimer?.cancel();
                               _simulatedPickupLocationNotifier.value = null;
                               _simulatedDeliveryLocationNotifier.value = null;
                               _activePreviewTask = null;
