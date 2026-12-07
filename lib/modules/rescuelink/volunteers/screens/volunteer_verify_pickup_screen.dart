@@ -11,6 +11,10 @@ import 'volunteer_collection_confirmed_screen.dart';
 import 'volunteer_confirm_delivery_screen.dart';
 import 'volunteer_donor_pickup_screen.dart'
     show VolunteerHeaderNotificationBell, VolunteerPickupProgressBar;
+import 'volunteer_hub_handover_screen.dart'
+    show
+        VolunteerRequestCoordinatorRecoveryCallback,
+        VolunteerVerifyHubHandoverCallback;
 import 'volunteer_task_details_screen.dart'
     show VolunteerTaskProblemReportCallback, showVolunteerTaskProblemDialog;
 
@@ -40,6 +44,8 @@ class VolunteerVerifyPickupScreen extends StatefulWidget {
   final bool hasDurableOfflineSync;
   final int? initialRemainingAttempts;
   final VolunteerPickupQrToken? activeQrToken;
+  final bool isQrVerified;
+  final String? prefilledVerifiedCode;
   final VolunteerVerifyPickupCodeCallback? onVerifyPickupCode;
   final VolunteerRequestDonorCodeRecoveryCallback? onRequestDonorCodeRecovery;
   final VolunteerStartDeliveryCallback? onStartDelivery;
@@ -51,6 +57,9 @@ class VolunteerVerifyPickupScreen extends StatefulWidget {
   final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
   final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
   final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
   final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
   final ValueChanged<VolunteerTaskItem>? onBackToHome;
   final VolunteerTaskProblemReportCallback? onReportProblem;
@@ -70,6 +79,8 @@ class VolunteerVerifyPickupScreen extends StatefulWidget {
     this.hasDurableOfflineSync = false,
     this.initialRemainingAttempts,
     this.activeQrToken,
+    this.isQrVerified = false,
+    this.prefilledVerifiedCode,
     this.onVerifyPickupCode,
     this.onRequestDonorCodeRecovery,
     this.onStartDelivery,
@@ -80,6 +91,8 @@ class VolunteerVerifyPickupScreen extends StatefulWidget {
     this.onVerifyDeliveryCode,
     this.onRequestRecipientRecovery,
     this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
     this.onDeliveryCompleted,
     this.onBackToHome,
     this.onReportProblem,
@@ -163,7 +176,7 @@ class _VolunteerVerifyPickupScreenState
       !_isLockedOut &&
       !_isSubmitting &&
       !_isRejectedCodeUnchanged &&
-      _hasCompleteCode &&
+      (widget.isQrVerified || _hasCompleteCode) &&
       _hasValidQuantities &&
       _isQuantityConfirmed;
 
@@ -529,7 +542,9 @@ class _VolunteerVerifyPickupScreenState
       _syncStatusMessage = null;
     });
 
-    final entered = _enteredCode;
+    final entered = widget.isQrVerified
+        ? (widget.prefilledVerifiedCode ?? _enteredCode)
+        : _enteredCode;
     VolunteerPickupVerificationResult result;
     try {
       result = await verifyCallback(
@@ -540,6 +555,7 @@ class _VolunteerVerifyPickupScreenState
           items: List.unmodifiable(_quantityEntries),
           idempotencyKey: _idempotencyKey,
           activeQrToken: widget.activeQrToken,
+          isQrVerified: widget.isQrVerified,
         ),
       );
     } catch (_) {
@@ -620,6 +636,8 @@ class _VolunteerVerifyPickupScreenState
             onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
             onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
             onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+            onVerifyHubHandover: widget.onVerifyHubHandover,
+            onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
             onDeliveryCompleted: widget.onDeliveryCompleted,
             onBackToHome: widget.onBackToHome,
             nowProvider: widget.nowProvider,
@@ -948,7 +966,56 @@ class _VolunteerVerifyPickupScreenState
                 ),
               ],
             ),
-            child: Column(
+            child: widget.isQrVerified
+                ? Row(
+                    key: const Key('volunteer_verify_qr_verified_banner'),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE6F4F1),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Icon(
+                          Icons.verified_rounded,
+                          color: VolunteerRegPalette.accentTeal,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              l10n.donorQrVerifiedBannerTitle,
+                              style: l10n.applyStyle(
+                                const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: VolunteerRegPalette.navy,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              l10n.donorQrVerifiedBannerSubtitle,
+                              style: l10n.applyStyle(
+                                const TextStyle(
+                                  fontSize: 13,
+                                  color: VolunteerRegPalette.mutedSlate,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(

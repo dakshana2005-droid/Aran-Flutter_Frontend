@@ -17,6 +17,10 @@ import 'volunteer_donor_pickup_screen.dart'
         VolunteerPickupArrivedCallback,
         VolunteerPickupLocationDetector,
         VolunteerPickupNavigateCallback;
+import 'volunteer_hub_handover_screen.dart'
+    show
+        VolunteerRequestCoordinatorRecoveryCallback,
+        VolunteerVerifyHubHandoverCallback;
 import 'volunteer_sos_sent_screen.dart' show VolunteerPhoneDialCallback;
 import 'volunteer_verify_pickup_screen.dart'
     show
@@ -70,6 +74,9 @@ class VolunteerTaskDetailsScreen extends StatefulWidget {
   final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
   final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
   final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
   final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
   final ValueChanged<VolunteerTaskItem>? onBackToHome;
   final bool hasInternetConnection;
@@ -108,6 +115,8 @@ class VolunteerTaskDetailsScreen extends StatefulWidget {
     this.onVerifyDeliveryCode,
     this.onRequestRecipientRecovery,
     this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
     this.onDeliveryCompleted,
     this.onBackToHome,
     this.hasInternetConnection = true,
@@ -237,6 +246,8 @@ class _VolunteerTaskDetailsScreenState
             onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
             onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
             onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+            onVerifyHubHandover: widget.onVerifyHubHandover,
+            onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
             onDeliveryCompleted: widget.onDeliveryCompleted,
             onBackToHome: widget.onBackToHome,
             hasInternetConnection: widget.hasInternetConnection,

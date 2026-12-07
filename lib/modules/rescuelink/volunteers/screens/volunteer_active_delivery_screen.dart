@@ -14,6 +14,9 @@ import 'volunteer_confirm_delivery_screen.dart';
 import 'volunteer_delivery_completed_screen.dart';
 import 'volunteer_donor_pickup_screen.dart'
     show VolunteerHeaderNotificationBell;
+import 'volunteer_hub_handover_completed_screen.dart';
+import 'volunteer_hub_handover_screen.dart';
+import 'volunteer_sos_sent_screen.dart' show VolunteerPhoneDialCallback;
 import 'volunteer_task_details_screen.dart'
     show VolunteerTaskProblemReportCallback, showVolunteerTaskProblemDialog;
 
@@ -54,6 +57,11 @@ class VolunteerActiveDeliveryScreen extends StatefulWidget {
   final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
   final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
   final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
+  final VolunteerPickHubHandoverPhotoCallback? onPickHubHandoverPhoto;
+  final VolunteerPhoneDialCallback? onCallContact;
   final VolunteerTaskProblemReportCallback? onReportProblem;
   final ValueChanged<VolunteerTaskItem>? onTaskUpdated;
   final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
@@ -77,6 +85,10 @@ class VolunteerActiveDeliveryScreen extends StatefulWidget {
     this.onVerifyDeliveryCode,
     this.onRequestRecipientRecovery,
     this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
+    this.onPickHubHandoverPhoto,
+    this.onCallContact,
     this.onReportProblem,
     this.onTaskUpdated,
     this.onDeliveryCompleted,
@@ -384,6 +396,28 @@ class _VolunteerActiveDeliveryScreenState
     return l10n.unlocksWithin100mDestinationHelper;
   }
 
+  Future<void> _handleCallContact(String phoneNumber) async {
+    final l10n = _l10n;
+    final cleaned = phoneNumber.trim();
+    if (cleaned.isEmpty) return;
+
+    var opened = false;
+    try {
+      if (widget.onCallContact != null) {
+        opened = await widget.onCallContact!(cleaned);
+      } else {
+        final dialable = cleaned.replaceAll(RegExp(r'[^0-9+*#]'), '');
+        final uri = Uri(scheme: 'tel', path: dialable);
+        opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      opened = false;
+    }
+
+    if (!mounted || opened) return;
+    _showSnackBar(l10n.dialerUnsupportedNotice(cleaned), isError: true);
+  }
+
   void _handleBack() {
     final navigator = Navigator.of(context);
     if (navigator.canPop()) {
@@ -493,41 +527,87 @@ class _VolunteerActiveDeliveryScreenState
 
     final result = await Navigator.of(context).push<VolunteerTaskItem>(
       MaterialPageRoute<VolunteerTaskItem>(
-        builder: (_) => VolunteerConfirmDeliveryScreen(
-          applicationRecord: widget.applicationRecord,
-          task: updatedTask!,
-          initialLanguage: widget.initialLanguage,
-          unreadNotificationCount: widget.unreadNotificationCount,
-          hasInternetConnection: widget.hasInternetConnection,
-          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
-          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
-          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
-          onReportProblem: widget.onReportProblem,
-          onTaskUpdated: (changed) {
-            if (mounted) {
-              setState(() {
-                _task = changed;
-              });
-            }
-            widget.onTaskUpdated?.call(changed);
-          },
-          onDeliveryCompleted: (completedTask, updatedCompletedToday) {
-            if (mounted) {
-              setState(() {
-                _task = completedTask;
-              });
-            }
-            widget.onDeliveryCompleted?.call(
-              completedTask,
-              updatedCompletedToday,
-            );
-          },
-          onBackToHome: widget.onBackToHome,
-          onNotificationsPressed: widget.onNotificationsPressed,
-          onTabSelected: widget.onTabSelected,
-          onSosTriggered: widget.onSosTriggered,
-          nowProvider: widget.nowProvider,
+        settings: RouteSettings(
+          name: _task.deliveryMethod == VolunteerDeliveryMethod.hubTransfer
+              ? '/volunteer-hub-handover'
+              : '/volunteer-confirm-delivery',
         ),
+        builder: (_) {
+          if (_task.deliveryMethod == VolunteerDeliveryMethod.hubTransfer) {
+            return VolunteerHubHandoverScreen(
+              applicationRecord: widget.applicationRecord,
+              task: updatedTask!,
+              initialLanguage: widget.initialLanguage,
+              unreadNotificationCount: widget.unreadNotificationCount,
+              hasInternetConnection: widget.hasInternetConnection,
+              onVerifyHubHandover: widget.onVerifyHubHandover,
+              onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
+              onPickHandoverPhoto:
+                  widget.onPickHubHandoverPhoto ?? widget.onPickDeliveryPhoto,
+              onCallContact: widget.onCallContact,
+              onReportProblem: widget.onReportProblem,
+              onTaskUpdated: (changed) {
+                if (mounted) {
+                  setState(() {
+                    _task = changed;
+                  });
+                }
+                widget.onTaskUpdated?.call(changed);
+              },
+              onHandoverCompleted: (completedTask, updatedCompletedToday) {
+                if (mounted) {
+                  setState(() {
+                    _task = completedTask;
+                  });
+                }
+                widget.onDeliveryCompleted?.call(
+                  completedTask,
+                  updatedCompletedToday,
+                );
+              },
+              onBackToMyTasks: widget.onBackToHome,
+              onNotificationsPressed: widget.onNotificationsPressed,
+              onTabSelected: widget.onTabSelected,
+              onSosTriggered: widget.onSosTriggered,
+              nowProvider: widget.nowProvider,
+            );
+          }
+          return VolunteerConfirmDeliveryScreen(
+            applicationRecord: widget.applicationRecord,
+            task: updatedTask!,
+            initialLanguage: widget.initialLanguage,
+            unreadNotificationCount: widget.unreadNotificationCount,
+            hasInternetConnection: widget.hasInternetConnection,
+            onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+            onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+            onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+            onReportProblem: widget.onReportProblem,
+            onTaskUpdated: (changed) {
+              if (mounted) {
+                setState(() {
+                  _task = changed;
+                });
+              }
+              widget.onTaskUpdated?.call(changed);
+            },
+            onDeliveryCompleted: (completedTask, updatedCompletedToday) {
+              if (mounted) {
+                setState(() {
+                  _task = completedTask;
+                });
+              }
+              widget.onDeliveryCompleted?.call(
+                completedTask,
+                updatedCompletedToday,
+              );
+            },
+            onBackToHome: widget.onBackToHome,
+            onNotificationsPressed: widget.onNotificationsPressed,
+            onTabSelected: widget.onTabSelected,
+            onSosTriggered: widget.onSosTriggered,
+            nowProvider: widget.nowProvider,
+          );
+        },
       ),
     );
 
@@ -541,6 +621,29 @@ class _VolunteerActiveDeliveryScreenState
   }
 
   void _openCompletedScreen() {
+    if (_task.deliveryMethod == VolunteerDeliveryMethod.hubTransfer &&
+        _task.hubHandoverConfirmation != null) {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(
+            name: '/volunteer-hub-handover-completed',
+          ),
+          builder: (_) => VolunteerHubHandoverCompletedScreen(
+            applicationRecord: widget.applicationRecord,
+            task: _task,
+            confirmation: _task.hubHandoverConfirmation!,
+            initialLanguage: widget.initialLanguage,
+            unreadNotificationCount: widget.unreadNotificationCount,
+            hasInternetConnection: widget.hasInternetConnection,
+            onBackToMyTasks: widget.onBackToHome,
+            onNotificationsPressed: widget.onNotificationsPressed,
+            onTabSelected: widget.onTabSelected,
+            onSosTriggered: widget.onSosTriggered,
+          ),
+        ),
+      );
+      return;
+    }
     final confirmation = _task.deliveryConfirmation;
     if (confirmation == null) {
       _showSnackBar(_l10n.alreadyDeliveredNotice);
@@ -769,7 +872,33 @@ class _VolunteerActiveDeliveryScreenState
                                   ],
                                   const SizedBox(height: 14),
                                   _buildDeliverToCard(l10n),
-                                  const SizedBox(height: 16),
+                                  const SizedBox(height: 14),
+                                  _buildContactCard(l10n),
+                                  const SizedBox(height: 10),
+                                  Center(
+                                    child: TextButton(
+                                      key: const Key(
+                                        'volunteer_active_delivery_report_problem_link',
+                                      ),
+                                      onPressed: _isReportingProblem
+                                          ? null
+                                          : _handleReportProblem,
+                                      child: Text(
+                                        l10n.cantReachReportProblemLink,
+                                        style: l10n.applyStyle(
+                                          const TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                            color:
+                                                VolunteerRegPalette.mutedSlate,
+                                            decoration:
+                                                TextDecoration.underline,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
                                   if (isDelivered) ...[
                                     SizedBox(
                                       height: 50,
@@ -919,30 +1048,6 @@ class _VolunteerActiveDeliveryScreenState
                                         ),
                                       ),
                                   ],
-                                  const SizedBox(height: 10),
-                                  Center(
-                                    child: TextButton(
-                                      key: const Key(
-                                        'volunteer_active_delivery_report_problem_link',
-                                      ),
-                                      onPressed: _isReportingProblem
-                                          ? null
-                                          : _handleReportProblem,
-                                      child: Text(
-                                        l10n.reportProblemSimpleLink,
-                                        style: l10n.applyStyle(
-                                          const TextStyle(
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w700,
-                                            color:
-                                                VolunteerRegPalette.mutedSlate,
-                                            decoration:
-                                                TextDecoration.underline,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
                                 ],
                               ),
                             ),
@@ -1151,6 +1256,131 @@ class _VolunteerActiveDeliveryScreenState
             value: _formattedStatusValue(l10n),
             valueKey: const Key('volunteer_active_delivery_status_value'),
             valueColor: const Color(0xFF157347),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildContactCard(VolunteerRegistrationL10n l10n) {
+    final isHubTransfer =
+        _task.deliveryMethod == VolunteerDeliveryMethod.hubTransfer;
+    final eyebrow = isHubTransfer
+        ? l10n.hubCoordinatorSectionEyebrow
+        : l10n.recipientSectionEyebrow;
+    final rawName = isHubTransfer
+        ? (_task.protectedHubCoordinatorName ?? '').trim()
+        : (_task.protectedRecipientName ?? '').trim();
+    final rawPhone = isHubTransfer
+        ? (_task.protectedHubCoordinatorPhone ?? '').trim()
+        : (_task.protectedRecipientPhone ?? '').trim();
+    final displayName =
+        rawName.isNotEmpty ? rawName : l10n.contactUnavailableLabel;
+
+    return Container(
+      key: const Key('volunteer_active_delivery_contact_card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: VolunteerRegPalette.cardBorder),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x090A2248),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5F6F4),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.person_outline_rounded,
+              color: VolunteerRegPalette.accentTeal,
+              size: 23,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  eyebrow,
+                  key: const Key('volunteer_active_delivery_contact_eyebrow'),
+                  style: l10n.applyStyle(
+                    const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.7,
+                      color: VolunteerRegPalette.stepMuted,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  displayName,
+                  key: const Key('volunteer_active_delivery_contact_name'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: l10n.applyStyle(
+                    const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      color: VolunteerRegPalette.navy,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  rawPhone.isNotEmpty
+                      ? rawPhone
+                      : l10n.contactPhoneUnavailableLabel,
+                  key: const Key('volunteer_active_delivery_contact_phone'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: VolunteerRegPalette.mutedSlate,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          OutlinedButton.icon(
+            key: const Key('volunteer_active_delivery_call_button'),
+            onPressed:
+                rawPhone.isEmpty ? null : () => _handleCallContact(rawPhone),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: VolunteerRegPalette.accentTeal,
+              side: const BorderSide(
+                color: VolunteerRegPalette.accentTeal,
+                width: 1.2,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+            icon: const Icon(Icons.phone_outlined, size: 17),
+            label: Text(
+              l10n.callButtonLabel,
+              style: l10n.applyStyle(
+                const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           ),
         ],
       ),

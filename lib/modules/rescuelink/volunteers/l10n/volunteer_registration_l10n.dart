@@ -460,6 +460,36 @@ class VolunteerRegistrationL10n {
     'தயவுசெய்து குறிப்பிடவும் (மற்றவை)',
     'කරුණාකර සඳහන් කරන්න (වෙනත්)',
   );
+
+  String get skillsRequiredValidationError => _pick(
+    'Please select at least one skill.',
+    'தயவுசெய்து குறைந்தது ஒரு திறமையையாவது தேர்ந்தெடுக்கவும்.',
+    'කරුණාකර අවම වශයෙන් එක් කුසලතාවක්වත් තෝරන්න.',
+  );
+
+  String get availabilityRequiredValidationError => _pick(
+    'Please select when you are usually free.',
+    'நீங்கள் எப்போது கிடைப்பீர்கள் என்பதைத் தேர்ந்தெடுக்கவும்.',
+    'ඔබ සාමාන්‍යයෙන් නිදහස් වේලාව තෝරන්න.',
+  );
+
+  String get travelDistanceRequiredValidationError => _pick(
+    'Please select how far you can travel.',
+    'நீங்கள் எவ்வளவு தூரம் பயணிக்க முடியும் என்பதைத் தேர்ந்தெடுக்கவும்.',
+    'ඔබට ගමන් කළ හැකි දුර තෝරන්න.',
+  );
+
+  String get vehicleDetailsRequiredValidationError => _pick(
+    'Please enter the vehicle available for driving.',
+    'ஓட்டுவதற்கு உள்ள வாகன விவரத்தை உள்ளிடவும்.',
+    'රිය පැදවීම සඳහා ඇති වාහනය සඳහන් කරන්න.',
+  );
+
+  String get otherSkillDetailsRequiredValidationError => _pick(
+    'Please specify your other skill.',
+    'உங்கள் மற்ற திறமையைக் குறிப்பிடவும்.',
+    'කරුණාකර ඔබේ වෙනත් කුසලතාව සඳහන් කරන්න.',
+  );
   String get pleaseSpecifyOtherPlaceholder => _pick(
     'e.g. cooking, counselling',
     'எ.கா. சமையல், ஆலோசனை',
@@ -2358,6 +2388,18 @@ class VolunteerRegistrationL10n {
         'ලබාගන්නා ස්ථානයට මීටර් 100 ක් ඇතුළත විවෘත වේ.',
       );
 
+  String withinPickupDistanceBadge(int meters) => _pick(
+        'Within pickup range · $meters m away',
+        'சேகரிப்பு வரம்பிற்குள் · $meters மீ தொலைவில்',
+        'ලබාගැනීමේ සීමාව තුළ · මීටර් $meters ක් දුරින්',
+      );
+
+  String get within100mPickupBadge => _pick(
+        'Within 100 m of pickup point',
+        'சேகரிப்பு இடத்திற்கு 100 மீட்டருக்குள்',
+        'ලබාගන්නා ස්ථානයට මීටර් 100 ක් ඇතුළත',
+      );
+
   String get arrivalPermissionDeniedHelper => _pick(
         'Location permission denied. Enable location access to verify pickup range.',
         'இட அனுமதி மறுக்கப்பட்டது. வரம்பை உறுதிப்படுத்த இட அணுகலை இயக்கவும்.',
@@ -2494,6 +2536,96 @@ class VolunteerRegistrationL10n {
         'Next: Enter donor code',
         'அடுத்து: நன்கொடையாளர் குறியீட்டை உள்ளிடுக',
         'ඊළඟට: දායක කේතය ඇතුළත් කරන්න',
+      );
+
+  String get enterDonorCodeButton => _pick(
+        'Enter donor code',
+        'நன்கொடையாளர் குறியீட்டை உள்ளிடுக',
+        'දායක කේතය ඇතුළත් කරන්න',
+      );
+
+  String get orDividerLabel => _pick(
+        'OR',
+        'அல்லது',
+        'හෝ',
+      );
+
+  String get scanQrCodeButton => _pick(
+        'Scan QR code',
+        'QR குறியீட்டை ஸ்கேன் செய்',
+        'QR කේතය ස්කෑන් කරන්න',
+      );
+
+  String get scanDonorQrTitle => _pick(
+        'Scan donor QR code',
+        'நன்கொடையாளர் QR குறியீட்டை ஸ்கேன் செய்',
+        'දායක QR කේතය ස්කෑන් කරන්න',
+      );
+
+  String get scanDonorQrInstruction => _pick(
+        "Align the donor's QR code within the frame",
+        'சட்டகத்திற்குள் நன்கொடையாளரின் QR குறியீட்டை சீரமைக்கவும்',
+        'රාමුව තුළ දායකයාගේ QR කේතය පෙළගස්වන්න',
+      );
+
+  String get enterDonorCodeManuallyButton => _pick(
+        'Enter donor code manually',
+        'நன்கொடையாளர் குறியீட்டை கைமுறையாக உள்ளிடுக',
+        'දායක කේතය අතින් ඇතුළත් කරන්න',
+      );
+
+  String get qrScannerPermissionDeniedError => _pick(
+        'Camera permission denied. Allow camera access or enter the 6-digit donor code instead.',
+        'கேமரா அனுமதி மறுக்கப்பட்டது. கேமரா அணுகலை அனுமதிக்கவும் அல்லது 6 இலக்க குறியீட்டை உள்ளிடவும்.',
+        'කැමරා අවසරය ප්‍රතික්ෂේප විය. කැමරා ප්‍රවේශය ලබා දෙන්න හෝ අංක 6ක කේතය ඇතුළත් කරන්න.',
+      );
+
+  String get qrScannerUnavailableError => _pick(
+        'QR scanner is unavailable on this device. Please enter the 6-digit donor code instead.',
+        'இந்த சாதனத்தில் QR ஸ்கேனர் கிடைக்கவில்லை. 6 இலக்க குறியீட்டை உள்ளிடவும்.',
+        'මෙම උපාංගයේ QR ස්කෑනරය ලබාගත නොහැක. අංක 6ක කේතය ඇතුළත් කරන්න.',
+      );
+
+  String get qrVerificationServiceUnavailableError => _pick(
+        'Donor QR verification service is currently unavailable. Please enter the 6-digit donor code instead.',
+        'நன்கொடையாளர் QR சரிபார்ப்பு சேவை இப்போது கிடைக்கவில்லை. 6 இலக்க குறியீட்டை உள்ளிடவும்.',
+        'දායක QR තහවුරු කිරීමේ සේවාව දැනට ලබාගත නොහැක. අංක 6ක කේතය ඇතුළත් කරන්න.',
+      );
+
+  String get donorQrInvalidError => _pick(
+        'Invalid donor QR code. Please scan again or enter the 6-digit code.',
+        'தவறான நன்கொடையாளர் QR குறியீடு. மீண்டும் ஸ்கேன் செய்யவும் அல்லது 6 இலக்க குறியீட்டை உள்ளிடவும்.',
+        'වලංගු නොවන දායක QR කේතයකි. නැවත ස්කෑන් කරන්න හෝ අංක 6ක කේතය ඇතුළත් කරන්න.',
+      );
+
+  String get donorQrExpiredError => _pick(
+        'This donor QR code has expired. Ask the donor to refresh it or use the 6-digit code.',
+        'இந்த நன்கொடையாளர் QR குறியீடு காலாவதியாகிவிட்டது. புதுப்பிக்கச் சொல்லவும் அல்லது 6 இலக்க குறியீட்டைப் பயன்படுத்தவும்.',
+        'මෙම දායක QR කේතය කල් ඉකුත් වී ඇත. අලුත් කරන ලෙස ඉල්ලන්න හෝ අංක 6ක කේතය භාවිතා කරන්න.',
+      );
+
+  String get donorQrUnrelatedTaskError => _pick(
+        'This QR code belongs to a different pickup task.',
+        'இந்த QR குறியீடு வேறொரு சேகரிப்புப் பணிக்கு உரியது.',
+        'මෙම QR කේතය වෙනත් ලබාගැනීමේ කාර්යයකට අයත් වේ.',
+      );
+
+  String get donorQrAlreadyUsedError => _pick(
+        'This donor QR code has already been used.',
+        'இந்த நன்கொடையாளர் QR குறியீடு ஏற்கனவே பயன்படுத்தப்பட்டது.',
+        'මෙම දායක QR කේතය දැනටමත් භාවිතා කර ඇත.',
+      );
+
+  String get donorQrVerifiedBannerTitle => _pick(
+        'Donor QR verified',
+        'நன்கொடையாளர் QR சரிபார்க்கப்பட்டது',
+        'දායක QR තහවුරු විය',
+      );
+
+  String get donorQrVerifiedBannerSubtitle => _pick(
+        'Confirm collected item quantities below before completing pickup.',
+        'சேகரிப்பை முடிப்பதற்கு முன் கீழே உள்ள பொருட்களின் அளவுகளை உறுதிப்படுத்தவும்.',
+        'ලබාගැනීම සම්පූර්ණ කිරීමට පෙර පහත අයිතම ප්‍රමාණ තහවුරු කරන්න.',
       );
 
   String get donorNotHereLink => _pick(
@@ -2661,6 +2793,36 @@ class VolunteerRegistrationL10n {
         'Report a problem',
         'சிக்கலைப் புகாரளி',
         'ගැටලුවක් වාර්තා කරන්න',
+      );
+
+  String get cantReachReportProblemLink => _pick(
+        "Can't reach them? Report a problem",
+        'தொடர்பு கொள்ள முடியவில்லையா? சிக்கலைப் புகாரளி',
+        'සම්බන්ධ වීමට නොහැකිද? ගැටලුවක් වාර්තා කරන්න',
+      );
+
+  String get recipientSectionEyebrow => _pick(
+        'RECIPIENT',
+        'பெறுநர்',
+        'ලබන්නා',
+      );
+
+  String get hubCoordinatorSectionEyebrow => _pick(
+        'HUB COORDINATOR',
+        'மைய ஒருங்கிணைப்பாளர்',
+        'මධ්‍යස්ථාන සම්බන්ධීකාරක',
+      );
+
+  String get contactUnavailableLabel => _pick(
+        'Contact details unavailable',
+        'தொடர்பு விவரங்கள் கிடைக்கவில்லை',
+        'සම්බන්ධතා විස්තර ලබාගත නොහැක',
+      );
+
+  String get contactPhoneUnavailableLabel => _pick(
+        'Phone number unavailable',
+        'தொலைபேசி எண் கிடைக்கவில்லை',
+        'දුරකථන අංකය ලබාගත නොහැක',
       );
 
   String get donorRecoveryDialogTitle => _pick(
@@ -3084,5 +3246,201 @@ class VolunteerRegistrationL10n {
         'Back to home',
         'முகப்புக்குத் திரும்பு',
         'මුල් පිටුවට යන්න',
+      );
+
+  // --- VOL-30..VOL-35 Hub Handover ---
+
+  String get hubHandoverTitle => _pick(
+        'Hub handover',
+        'மைய ஒப்படைப்பு',
+        'මධ්‍යස්ථාන භාරදීම',
+      );
+
+  String get handoverCompletedTitle => _pick(
+        'Handover',
+        'ஒப்படைப்பு',
+        'භාරදීම',
+      );
+
+  String get hubTransferTaskLabel => _pick(
+        'Hub transfer',
+        'மைய மாற்றம்',
+        'මධ්‍යස්ථාන මාරුව',
+      );
+
+  String get handoverToEyebrow => _pick(
+        'HANDOVER TO',
+        'ஒப்படைக்க வேண்டிய இடம்',
+        'භාරදෙන ස්ථානය',
+      );
+
+  String get coordinatorFieldLabel => _pick(
+        'Coordinator',
+        'ஒருங்கிணைப்பாளர்',
+        'සම්බන්ධීකාරක',
+      );
+
+  String get arrivedAtHubStatus => _pick(
+        'Arrived at hub',
+        'மையத்திற்கு வந்தடைந்தது',
+        'මධ්‍යස්ථානයට පැමිණියා',
+      );
+
+  String get enterCoordinatorCodeHeading => _pick(
+        "Enter the hub coordinator's 6-digit code",
+        'மைய ஒருங்கிணைப்பாளரின் 6 இலக்க குறியீட்டை உள்ளிடவும்',
+        'මධ්‍යස්ථාන සම්බන්ධීකාරකගේ අංක 6ක කේතය ඇතුළත් කරන්න',
+      );
+
+  String coordinatorCodeInstruction(String coordinatorName) => _pick(
+        '$coordinatorName confirms the handover and gives you this code.',
+        '$coordinatorName ஒப்படைப்பை உறுதிப்படுத்தி இந்தக் குறியீட்டைத் தருவார்.',
+        '$coordinatorName භාරදීම තහවුරු කර මෙම කේතය ඔබට ලබා දෙනු ඇත.',
+      );
+
+  String get coordinatorCodeInstructionGeneric => _pick(
+        'The hub coordinator confirms the handover and gives you this code.',
+        'மைய ஒருங்கிணைப்பாளர் ஒப்படைப்பை உறுதிப்படுத்தி இந்தக் குறியீட்டைத் தருவார்.',
+        'මධ්‍යස්ථාන සම්බන්ධීකාරක භාරදීම තහවුරු කර මෙම කේතය ඔබට ලබා දෙනු ඇත.',
+      );
+
+  String get takeHandoverPhotoLabel => _pick(
+        'Take handover photo',
+        'ஒப்படைப்புப் புகைப்படம் எடுக்கவும்',
+        'භාරදීමේ ඡායාරූපයක් ගන්න',
+      );
+
+  String get requiredLabel => _pick(
+        'Required',
+        'தேவை',
+        'අවශ්‍යයි',
+      );
+
+  String get handoverPhotoRequiredHelper => _pick(
+        'Take a photo of the handed-over items at the hub.',
+        'மையத்தில் ஒப்படைக்கப்பட்ட பொருட்களின் புகைப்படத்தை எடுக்கவும்.',
+        'මධ්‍යස්ථානයේ භාරදුන් අයිතමවල ඡායාරූපයක් ගන්න.',
+      );
+
+  String get handoverPhotoAddedTitle => _pick(
+        'Handover photo added',
+        'ஒப்படைப்புப் புகைப்படம் சேர்க்கப்பட்டது',
+        'භාරදීමේ ඡායාරූපය එක් කරන ලදී',
+      );
+
+  String get handoverPhotoAddedSubtitle => _pick(
+        'Photo of the items at the hub',
+        'மையத்தில் உள்ள பொருட்களின் புகைப்படம்',
+        'මධ්‍යස්ථානයේ ඇති අයිතමවල ඡායාරූපය',
+      );
+
+  String get confirmHandoverButton => _pick(
+        'Confirm handover',
+        'ஒப்படைப்பை உறுதிப்படுத்து',
+        'භාරදීම තහවුරු කරන්න',
+      );
+
+  String get stillNeededCodeAndPhoto => _pick(
+        'Still needed: code and photo',
+        'இன்னும் தேவை: குறியீடு மற்றும் புகைப்படம்',
+        'තවමත් අවශ්‍යයි: කේතය සහ ඡායාරූපය',
+      );
+
+  String get stillNeededCode => _pick(
+        'Still needed: 6-digit code',
+        'இன்னும் தேவை: 6 இலக்க குறியீடு',
+        'තවමත් අවශ්‍යයි: අංක 6ක කේතය',
+      );
+
+  String get stillNeededPhoto => _pick(
+        'Still needed: handover photo',
+        'இன்னும் தேவை: ஒப்படைப்புப் புகைப்படம்',
+        'තවමත් අවශ්‍යයි: භාරදීමේ ඡායාරූපය',
+      );
+
+  String get coordinatorNotAtHubLink => _pick(
+        'Coordinator not at the hub?',
+        'ஒருங்கிணைப்பாளர் மையத்தில் இல்லையா?',
+        'සම්බන්ධීකාරක මධ්‍යස්ථානයේ නැද්ද?',
+      );
+
+  String get coordinatorRecoveryDialogTitle => _pick(
+        'Coordinator not at the hub?',
+        'ஒருங்கிணைப்பாளர் மையத்தில் இல்லையா?',
+        'සම්බන්ධීකාරක මධ්‍යස්ථානයේ නැද්ද?',
+      );
+
+  String get coordinatorRecoveryDialogBody => _pick(
+        'Request coordinator assistance or report a problem if the hub coordinator is unavailable.',
+        'மைய ஒருங்கிணைப்பாளர் இல்லை என்றால் உதவி கோரவும் அல்லது சிக்கலைப் புகாரளிக்கவும்.',
+        'මධ්‍යස්ථාන සම්බන්ධීකාරක නොමැති නම් සහාය ඉල්ලන්න හෝ ගැටලුවක් වාර්තා කරන්න.',
+      );
+
+  String get requestCoordinatorRecoveryButton => _pick(
+        'Request coordinator code',
+        'ஒருங்கிணைப்பாளர் குறியீட்டைக் கோரு',
+        'සම්බන්ධීකාරක කේතය ඉල්ලන්න',
+      );
+
+  String get handoverCompletedHeading => _pick(
+        'Handover completed',
+        'ஒப்படைப்பு முடிந்தது',
+        'භාරදීම සම්පූර්ණයි',
+      );
+
+  String get handoverServerVerifiedBody => _pick(
+        'The server verified the handover. This task is now complete.',
+        'சேவையகம் ஒப்படைப்பை உறுதிப்படுத்தியது. இந்தப் பணி இப்போது முடிந்தது.',
+        'සේවාදායකය භාරදීම තහවුරු කළේය. මෙම කාර්යය දැන් සම්පූර්ණයි.',
+      );
+
+  String get handoverSimulatedVerifiedBody => _pick(
+        'DEV PREVIEW · Simulated handover verified. This preview task is complete.',
+        'முன்னோட்டம் · மாதிரி ஒப்படைப்பு உறுதிப்படுத்தப்பட்டது. இந்தப் பணி முடிந்தது.',
+        'පෙරදසුන · ආදර්ශ භාරදීම තහවුරු විය. මෙම පෙරදසුන් කාර්යය සම්පූර්ණයි.',
+      );
+
+  String get hubFieldLabel => _pick('Hub', 'மையம்', 'මධ්‍යස්ථානය');
+
+  String get completedFieldLabel => _pick(
+        'Completed',
+        'முடிந்தது',
+        'සම්පූර්ණ කළේ',
+      );
+
+  String get backToMyTasksButton => _pick(
+        'Back to My Tasks',
+        'எனது பணிகளுக்குத் திரும்பு',
+        'මගේ කාර්යයන් වෙත යන්න',
+      );
+
+  String get handoverExpiredCodeError => _pick(
+        'This coordinator code has expired. Please request a new code.',
+        'இந்த ஒருங்கிணைப்பாளர் குறியீடு காலாவதியாகிவிட்டது. புதிய குறியீட்டைக் கோரவும்.',
+        'මෙම සම්බන්ධීකාරක කේතය කල් ඉකුත් වී ඇත. කරුණාකර නව කේතයක් ඉල්ලන්න.',
+      );
+
+  String get handoverServiceUnavailableError => _pick(
+        'Hub handover verification service is currently unavailable.',
+        'மைய ஒப்படைப்பு சரிபார்ப்பு சேவை இப்போது கிடைக்கவில்லை.',
+        'මධ්‍යස්ථාන භාරදීම තහවුරු කිරීමේ සේවාව දැනට ලබාගත නොහැක.',
+      );
+
+  String get handoverCameraPermissionDeniedError => _pick(
+        'Camera permission denied. Allow camera access to take the handover photo.',
+        'கேமரா அனுமதி மறுக்கப்பட்டது. ஒப்படைப்புப் புகைப்படம் எடுக்க கேமரா அணுகலை அனுமதிக்கவும்.',
+        'කැමරා අවසරය ප්‍රතික්ෂේප විය. භාරදීමේ ඡායාරූපය ගැනීමට කැමරා ප්‍රවේශය ලබා දෙන්න.',
+      );
+
+  String get handoverPhotoRequiredError => _pick(
+        'Please take a handover photo before confirming.',
+        'உறுதிப்படுத்துவதற்கு முன் ஒப்படைப்புப் புகைப்படம் எடுக்கவும்.',
+        'තහවුරු කිරීමට පෙර භාරදීමේ ඡායාරූපයක් ගන්න.',
+      );
+
+  String get alreadyHandedOverNotice => _pick(
+        'This hub handover has already been completed.',
+        'இந்த மைய ஒப்படைப்பு ஏற்கனவே முடிக்கப்பட்டுவிட்டது.',
+        'මෙම මධ්‍යස්ථාන භාරදීම දැනටමත් සම්පූර්ණ කර ඇත.',
       );
 }

@@ -300,6 +300,16 @@ void main() {
         await tester.tap(distPill);
         await tester.pumpAndSettle();
         final step2Continue = find.byKey(const Key('volunteer_continue_button'));
+        expect(tester.widget<InkWell>(step2Continue).onTap, isNull);
+
+        final vehicleField = find.byKey(
+          const Key('volunteer_skills_vehicle_field'),
+        );
+        await tester.ensureVisible(vehicleField);
+        await tester.enterText(vehicleField, 'Car (CAB-1234)');
+        await tester.pumpAndSettle();
+
+        expect(tester.widget<InkWell>(step2Continue).onTap, isNotNull);
         await tester.ensureVisible(step2Continue);
         await tester.tap(step2Continue);
         await tester.pumpAndSettle();

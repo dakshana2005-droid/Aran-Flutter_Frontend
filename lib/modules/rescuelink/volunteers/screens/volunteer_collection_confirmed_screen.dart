@@ -10,6 +10,10 @@ import 'volunteer_confirm_delivery_screen.dart';
 import 'volunteer_delivery_completed_screen.dart';
 import 'volunteer_donor_pickup_screen.dart'
     show VolunteerHeaderNotificationBell, VolunteerPickupProgressBar;
+import 'volunteer_hub_handover_screen.dart'
+    show
+        VolunteerRequestCoordinatorRecoveryCallback,
+        VolunteerVerifyHubHandoverCallback;
 import 'volunteer_task_details_screen.dart'
     show VolunteerTaskProblemReportCallback, showVolunteerTaskProblemDialog;
 
@@ -41,6 +45,9 @@ class VolunteerCollectionConfirmedScreen extends StatefulWidget {
   final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
   final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
   final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
   final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
   final ValueChanged<VolunteerTaskItem>? onBackToHome;
   final DateTime Function()? nowProvider;
@@ -66,6 +73,8 @@ class VolunteerCollectionConfirmedScreen extends StatefulWidget {
     this.onVerifyDeliveryCode,
     this.onRequestRecipientRecovery,
     this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
     this.onDeliveryCompleted,
     this.onBackToHome,
     this.nowProvider,
@@ -235,6 +244,8 @@ class _VolunteerCollectionConfirmedScreenState
           onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
           onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
           onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
           onReportProblem: widget.onReportProblem,
           onTaskUpdated: (updated) {
             if (mounted) {

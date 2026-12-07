@@ -480,34 +480,36 @@ void main() {
         expect(find.byType(VolunteerPickupIdentityScreen), findsNothing);
 
         // Within 100 m with valid accurate recent GPS -> switches to Screen 19
-        // and automatically triggers arrival confirmation strictly once
+        // without auto-navigating to Screen 20
         simLocationNotifier.value = VolunteerPickupLocationSample(
           latitude: 9.6616,
           longitude: 80.0255,
           accuracyMeters: 12,
           recordedAt: now,
         );
-        await tester.pump();
-        await tester.pump();
+        await tester.pumpAndSettle();
 
-        expect(
-          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
-          findsNothing,
-        );
         expect(
           find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
           findsNothing,
         );
-        expect(find.text('Navigate again'), findsOneWidget);
-        expect(arrivalCalls, 1);
-
-        // Additional within-range GPS updates while submitting do not duplicate arrival calls
-        simLocationNotifier.value = VolunteerPickupLocationSample(
-          latitude: 9.66155,
-          longitude: 80.0255,
-          accuracyMeters: 10,
-          recordedAt: now,
+        expect(
+          find.byKey(const Key('volunteer_donor_pickup_arrival_badge')),
+          findsOneWidget,
         );
+        expect(find.text('Navigate again'), findsOneWidget);
+        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(find.byType(VolunteerPickupIdentityScreen), findsNothing);
+        expect(arrivalCalls, 0);
+
+        // Rapid double-tap on I've arrived submits strictly once
+        final arrivedFinder = find.byKey(
+          const Key('volunteer_donor_pickup_arrived_button'),
+        );
+        await tester.ensureVisible(arrivedFinder);
+        await tester.tap(arrivedFinder);
+        await tester.pump();
+        await tester.tap(arrivedFinder);
         await tester.pump();
         expect(arrivalCalls, 1);
 
@@ -573,14 +575,17 @@ void main() {
         expect(find.byKey(const Key('volunteer_pickup_qr_dialog')), findsNothing);
         expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
 
-        // Back from Screen 20 to Screen 19 preserves Arrived state & does not re-trigger auto-navigation
+        // Back from Screen 20 to Screen 19 preserves Arrived state & avoids duplicate arrival calls
         await tester.tap(
           find.byKey(const Key('volunteer_pickup_identity_back_button')),
         );
         await tester.pumpAndSettle();
         expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
+        await tester.ensureVisible(arrivedFinder);
+        await tester.tap(arrivedFinder);
+        await tester.pumpAndSettle();
         expect(arrivalCalls, 1);
-        expect(find.text('Navigate again'), findsOneWidget);
+        expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -806,7 +811,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text(l10n.navigateAgainButton), findsOneWidget);
-          expect(find.text(l10n.iveArrivedButton), findsNothing);
+          expect(find.text(l10n.iveArrivedButton), findsOneWidget);
           expect(tester.takeException(), isNull);
 
           if (lang == VolunteerLanguage.ta) {
@@ -847,7 +852,20 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text(l10n.yourVolunteerIdTitle), findsOneWidget);
           expect(find.text(l10n.verifiedVolunteerBadge), findsOneWidget);
-          expect(find.text(l10n.nextEnterDonorCodeButton), findsOneWidget);
+          expect(find.text(l10n.enterDonorCodeButton), findsOneWidget);
+          expect(find.text(l10n.nextEnterDonorCodeButton), findsNothing);
+          expect(find.text(l10n.orDividerLabel), findsOneWidget);
+          expect(find.text(l10n.scanQrCodeButton), findsOneWidget);
+          expect(find.byIcon(Icons.arrow_forward_rounded), findsNothing);
+          expect(find.byIcon(Icons.dialpad_rounded), findsOneWidget);
+          expect(find.byIcon(Icons.qr_code_scanner_rounded), findsOneWidget);
+          final enterCodeRect = tester.getRect(
+            find.byKey(const Key('volunteer_pickup_next_enter_code_button')),
+          );
+          final scanQrRect = tester.getRect(
+            find.byKey(const Key('volunteer_pickup_scan_qr_button')),
+          );
+          expect(enterCodeRect.width, closeTo(scanQrRect.width, 0.5));
           expect(
             find.byKey(const Key('volunteer_pickup_open_qr_button')),
             findsOneWidget,
@@ -913,6 +931,181 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('volunteer_pickup_qr_dialog')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Screen 20 Scan QR code handles unavailable service, invalid/expired/unrelated/used QR tokens, and continues to manual quantity confirmation on valid QR without auto-confirming collection',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final now = DateTime(2026, 12, 7, 12, 0);
+
+        // 1. Missing backend QR verification service -> shows unavailable message, never fabricates
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerPickupIdentityScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDonorPickupTask(
+                pickupStage: VolunteerPickupStage.arrived,
+              ),
+              nowProvider: () => now,
+              initialQrToken: VolunteerPickupQrToken(
+                qrPayload: 'VOL-TOKEN-1',
+                taskId: 'task-dn-4082',
+                volunteerId: 'VOL-1024',
+                issuedAt: now,
+                expiresAt: now.add(const Duration(seconds: 42)),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scanBtn = find.byKey(
+          const Key('volunteer_pickup_scan_qr_button'),
+        );
+        await tester.ensureVisible(scanBtn);
+        await tester.tap(scanBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.text(
+            VolunteerRegistrationL10n(VolunteerLanguage.en)
+                .qrVerificationServiceUnavailableError,
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(VolunteerVerifyPickupScreen), findsNothing);
+        await tester.pump(const Duration(seconds: 4));
+        await tester.pumpAndSettle();
+
+        // 2. Invalid, expired, unrelated, already-used QR tokens, then valid QR -> quantity confirmation
+        final qrPayloads = <String>[
+          'INVALID',
+          'EXPIRED',
+          'UNRELATED',
+          'USED',
+          'RESCUELINK:PICKUP:DN-4082:123456',
+        ];
+        var scanIndex = 0;
+        var verifyPickupCalled = false;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('qr_scan_flow_app'),
+            home: VolunteerPickupIdentityScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDonorPickupTask(
+                pickupStage: VolunteerPickupStage.arrived,
+              ),
+              nowProvider: () => now,
+              initialQrToken: VolunteerPickupQrToken(
+                qrPayload: 'VOL-TOKEN-2',
+                taskId: 'task-dn-4082',
+                volunteerId: 'VOL-1024',
+                issuedAt: now,
+                expiresAt: now.add(const Duration(seconds: 42)),
+              ),
+              onScanDonorQr: (_, _) async => qrPayloads[scanIndex++],
+              onVerifyDonorQr: (_, task, payload) async {
+                switch (payload) {
+                  case 'INVALID':
+                    return const VolunteerDonorQrVerificationResult(
+                      status: VolunteerDonorQrVerificationStatus.invalid,
+                    );
+                  case 'EXPIRED':
+                    return const VolunteerDonorQrVerificationResult(
+                      status: VolunteerDonorQrVerificationStatus.expired,
+                    );
+                  case 'UNRELATED':
+                    return const VolunteerDonorQrVerificationResult(
+                      status: VolunteerDonorQrVerificationStatus.unrelatedTask,
+                    );
+                  case 'USED':
+                    return const VolunteerDonorQrVerificationResult(
+                      status: VolunteerDonorQrVerificationStatus.alreadyUsed,
+                    );
+                  default:
+                    return const VolunteerDonorQrVerificationResult(
+                      status: VolunteerDonorQrVerificationStatus.verified,
+                      verifiedCode: '123456',
+                    );
+                }
+              },
+              onVerifyPickupCode: (request) async {
+                verifyPickupCalled = true;
+                expect(request.isQrVerified, isTrue);
+                return VolunteerPickupVerificationResult(
+                  status: VolunteerPickupVerificationStatus.verified,
+                  confirmation: VolunteerPickupCollectionConfirmation(
+                    taskId: request.task.id,
+                    volunteerId: request.volunteer.volunteerId!,
+                    donorName: 'R. Thivakaran',
+                    items: request.items,
+                    confirmedAt: now,
+                    idempotencyKey: request.idempotencyKey,
+                  ),
+                  updatedTask: request.task.copyWith(
+                    pickupStage: VolunteerPickupStage.collected,
+                    collectedAt: now,
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final l10n = VolunteerRegistrationL10n(VolunteerLanguage.en);
+        for (final expectedMsg in [
+          l10n.donorQrInvalidError,
+          l10n.donorQrExpiredError,
+          l10n.donorQrUnrelatedTaskError,
+          l10n.donorQrAlreadyUsedError,
+        ]) {
+          await tester.ensureVisible(scanBtn);
+          await tester.tap(scanBtn);
+          await tester.pumpAndSettle();
+          expect(find.text(expectedMsg), findsOneWidget);
+          expect(find.byType(VolunteerVerifyPickupScreen), findsNothing);
+          await tester.pump(const Duration(seconds: 4));
+          await tester.pumpAndSettle();
+        }
+
+        // Valid QR -> navigates to quantity confirmation WITHOUT auto-confirming collection
+        await tester.ensureVisible(scanBtn);
+        await tester.tap(scanBtn);
+        await tester.pumpAndSettle();
+        expect(find.byType(VolunteerVerifyPickupScreen), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_verify_qr_verified_banner')),
+          findsOneWidget,
+        );
+        expect(verifyPickupCalled, isFalse);
+
+        final confirmBtn = find.byKey(
+          const Key('volunteer_verify_confirm_collection_button'),
+        );
+        expect(tester.widget<ElevatedButton>(confirmBtn).onPressed, isNull);
+
+        final qtyCheckbox = find.byKey(
+          const Key('volunteer_verify_quantity_checkbox'),
+        );
+        await tester.ensureVisible(qtyCheckbox);
+        await tester.tap(qtyCheckbox);
+        await tester.pump();
+        await tester.ensureVisible(confirmBtn);
+        await tester.tap(confirmBtn);
+        await tester.pumpAndSettle();
+
+        expect(verifyPickupCalled, isTrue);
+        expect(find.byType(VolunteerCollectionConfirmedScreen), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
 
@@ -1253,7 +1446,7 @@ void main() {
           findsNothing,
         );
 
-        // Click DEV ONLY: Simulate Within 100m Arrival -> automatically confirms arrival & navigates to Screen 20!
+        // Click DEV ONLY: Simulate Within 100m Arrival -> updates to Screen 19 without auto-navigating
         final simToggleBtn = find.byKey(
           const Key('volunteer_preview_simulate_arrival_button'),
         );
@@ -1268,6 +1461,31 @@ void main() {
           find.text('DEV ONLY: Clear Simulated <100m GPS'),
           findsOneWidget,
         );
+        expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
+        expect(find.byType(VolunteerPickupIdentityScreen), findsNothing);
+        expect(find.text('Navigate again'), findsOneWidget);
+        final arrivedFinder = find.byKey(
+          const Key('volunteer_donor_pickup_arrived_button'),
+        );
+        expect(tester.widget<ElevatedButton>(arrivedFinder).onPressed, isNotNull);
+
+        // Clear Simulated <100m GPS -> reverts to Screen 18
+        await tester.tap(simToggleBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('DEV ONLY: Simulate Within 100m Arrival'),
+          findsOneWidget,
+        );
+        expect(find.text('Navigate to pickup'), findsOneWidget);
+        expect(arrivedFinder, findsNothing);
+
+        // Activate simulation again & manually tap I've arrived -> Screen 20 preserving Task PREVIEW-4091
+        await tester.tap(simToggleBtn);
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(arrivedFinder);
+        await tester.tap(arrivedFinder);
+        await tester.pumpAndSettle();
+
         expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
         expect(find.text('PREVIEW-4091'), findsOneWidget);
         expect(
@@ -1276,34 +1494,6 @@ void main() {
           ),
           findsOneWidget,
         );
-
-        // Verify simulated GPS clear & back navigation stay safe without duplicate auto-navigation
-        await tester.tap(
-          find.byKey(const Key('volunteer_pickup_identity_back_button')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
-        expect(find.text('Navigate again'), findsOneWidget);
-
-        await tester.tap(simToggleBtn);
-        await tester.pumpAndSettle();
-        expect(
-          find.text('DEV ONLY: Simulate Within 100m Arrival'),
-          findsOneWidget,
-        );
-        expect(find.text('Navigate again'), findsOneWidget);
-
-        // Return to Screen 20 via simulated arrival or re-open -> verify handover code still works
-        await tester.tap(
-          find.byKey(const Key('volunteer_donor_pickup_back_button')),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(
-          find.byKey(const Key('volunteer_dashboard_active_task_tap_target')),
-        );
-        await tester.pumpAndSettle();
-        expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
-        expect(find.text('PREVIEW-4091'), findsOneWidget);
 
         // Verify simulated preview handover code rejects 724816 and accepts 123456
         final nextCodeBtn = find.byKey(
@@ -1391,11 +1581,105 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(
+        final arrivedBtn = tester.widget<ElevatedButton>(
           find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+        );
+        expect(arrivedBtn.onPressed, isNotNull);
+        expect(find.text('Navigate again'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Simple Donor QR Scanner renders clean UI without forbidden controls and Enter donor code manually navigates to Verify Pickup',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final l10n = VolunteerRegistrationL10n(VolunteerLanguage.en);
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerDonorQrScannerScreen(
+              l10n: l10n,
+              scannerFeedOverride: (_) => const ColoredBox(color: Colors.black),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('volunteer_donor_qr_scanner_back_button')),
+          findsOneWidget,
+        );
+        expect(find.text('Scan donor QR code'), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_donor_qr_scanner_frame')),
+          findsOneWidget,
+        );
+        expect(
+          find.text("Align the donor's QR code within the frame"),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const Key('volunteer_donor_qr_scanner_manual_button')),
+          findsOneWidget,
+        );
+        expect(find.text('Enter donor code manually'), findsOneWidget);
+
+        // Forbidden controls must never appear
+        expect(find.byIcon(Icons.flash_on_rounded), findsNothing);
+        expect(find.byIcon(Icons.flashlight_on_rounded), findsNothing);
+        expect(find.byIcon(Icons.cameraswitch_rounded), findsNothing);
+        expect(find.byIcon(Icons.flip_camera_ios_rounded), findsNothing);
+        expect(find.byIcon(Icons.close_rounded), findsNothing);
+        expect(find.textContaining('DEV PREVIEW'), findsNothing);
+        expect(find.textContaining('Camera preview'), findsNothing);
+
+        // Pressing Scan QR code -> Enter donor code manually navigates to Verify Pickup
+        final now = DateTime(2026, 12, 7, 14, 0);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('scanner_manual_fallback_app'),
+            home: VolunteerPickupIdentityScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDonorPickupTask(
+                pickupStage: VolunteerPickupStage.arrived,
+              ),
+              nowProvider: () => now,
+              initialQrToken: VolunteerPickupQrToken(
+                qrPayload: 'VOL-TOKEN-3',
+                taskId: 'task-dn-4082',
+                volunteerId: 'VOL-1024',
+                issuedAt: now,
+                expiresAt: now.add(const Duration(seconds: 42)),
+              ),
+              onScanDonorQr: (_, _) async =>
+                  VolunteerDonorQrScannerScreen.manualEntryResult,
+              onVerifyDonorQr: (_, _, _) async =>
+                  const VolunteerDonorQrVerificationResult(
+                status: VolunteerDonorQrVerificationStatus.invalid,
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final scanBtn = find.byKey(
+          const Key('volunteer_pickup_scan_qr_button'),
+        );
+        await tester.ensureVisible(scanBtn);
+        await tester.tap(scanBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VolunteerVerifyPickupScreen), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_verify_qr_verified_banner')),
           findsNothing,
         );
-        expect(find.text('Navigate again'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

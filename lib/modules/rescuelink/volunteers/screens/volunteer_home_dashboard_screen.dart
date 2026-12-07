@@ -20,6 +20,10 @@ import 'volunteer_collection_confirmed_screen.dart'
     show VolunteerStartDeliveryCallback;
 import 'volunteer_confirm_delivery_screen.dart';
 import 'volunteer_donor_pickup_screen.dart';
+import 'volunteer_hub_handover_screen.dart'
+    show
+        VolunteerRequestCoordinatorRecoveryCallback,
+        VolunteerVerifyHubHandoverCallback;
 import 'volunteer_emergency_sos_screen.dart' show VolunteerSosGpsDetector;
 import 'volunteer_offline_sos_screen.dart' show VolunteerSmsComposerCallback;
 import 'volunteer_sos_sent_screen.dart';
@@ -89,6 +93,9 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
   final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
   final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
   final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
   final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
   final ValueChanged<VolunteerTaskItem>? onBackToHome;
   final bool hasDurableOfflineSync;
@@ -139,6 +146,8 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
     this.onVerifyDeliveryCode,
     this.onRequestRecipientRecovery,
     this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
     this.onDeliveryCompleted,
     this.onBackToHome,
     this.hasDurableOfflineSync = false,
@@ -1229,6 +1238,8 @@ class _VolunteerHomeDashboardScreenState
           onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
           onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
           onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
           onDeliveryCompleted: _applyDeliveryCompleted,
           onBackToHome: widget.onBackToHome,
           hasInternetConnection: _dashboardState.hasInternetConnection,
@@ -1286,6 +1297,8 @@ class _VolunteerHomeDashboardScreenState
           onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
           onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
           onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
           onDeliveryCompleted: _applyDeliveryCompleted,
           onBackToHome: widget.onBackToHome,
           hasInternetConnection: _dashboardState.hasInternetConnection,
@@ -1326,6 +1339,8 @@ class _VolunteerHomeDashboardScreenState
           onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
           onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
           onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
           onReportProblem: widget.onReportTaskProblem,
           onTaskUpdated: (nextTask) {
             if (!mounted) return;

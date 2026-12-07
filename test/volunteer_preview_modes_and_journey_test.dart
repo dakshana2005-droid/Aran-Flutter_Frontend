@@ -101,6 +101,12 @@ void main() {
       find.byKey(const Key('volunteer_skill_chip_Driving')),
     );
     await tester.pumpAndSettle();
+    final vehicleField = find.byKey(
+      const Key('volunteer_skills_vehicle_field'),
+    );
+    await tester.ensureVisible(vehicleField);
+    await tester.enterText(vehicleField, 'Three-wheeler');
+    await tester.pumpAndSettle();
     final availPill = find.byKey(
       const Key('volunteer_availability_pill_Anytime'),
     );
@@ -308,13 +314,29 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
 
-      // Tap Navigate to pickup -> simulated task-specific GPS arrives within 100m -> auto-continues to Volunteer Identity
+      // Tap Navigate to pickup -> simulated ~40m GPS updates Screen 18 to Screen 19 (does NOT auto-navigate to Screen 20)
       await tester.ensureVisible(
         find.byKey(const Key('volunteer_donor_pickup_navigate_button')),
       );
       await tester.tap(
         find.byKey(const Key('volunteer_donor_pickup_navigate_button')),
       );
+      await tester.pumpAndSettle();
+      expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
+      expect(find.byType(VolunteerPickupIdentityScreen), findsNothing);
+      expect(
+        find.byKey(const Key('volunteer_donor_pickup_arrival_badge')),
+        findsOneWidget,
+      );
+      expect(find.textContaining('40 m'), findsOneWidget);
+      expect(find.text('Navigate again'), findsOneWidget);
+
+      final iveArrivedBtn = find.byKey(
+        const Key('volunteer_donor_pickup_arrived_button'),
+      );
+      expect(iveArrivedBtn, findsOneWidget);
+      await tester.ensureVisible(iveArrivedBtn);
+      await tester.tap(iveArrivedBtn);
       await tester.pumpAndSettle();
       expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
 
@@ -377,7 +399,12 @@ void main() {
         '123456',
       );
       await tester.pump();
-      // Quantity confirmation checkbox starts checked on Confirm Delivery screen
+      final deliveryQtyCheckbox = find.byKey(
+        const Key('volunteer_confirm_delivery_quantity_checkbox'),
+      );
+      await tester.ensureVisible(deliveryQtyCheckbox);
+      await tester.tap(deliveryQtyCheckbox);
+      await tester.pump();
       final submitDeliveryBtn = find.byKey(
         const Key('volunteer_confirm_delivery_submit_button'),
       );
@@ -456,6 +483,13 @@ void main() {
       expect(pickupRetryBtn, findsOneWidget);
       await tester.ensureVisible(pickupRetryBtn);
       await tester.tap(pickupRetryBtn);
+      await tester.pumpAndSettle();
+      final pickupArrivedBtn = find.byKey(
+        const Key('volunteer_donor_pickup_arrived_button'),
+      );
+      expect(pickupArrivedBtn, findsOneWidget);
+      await tester.ensureVisible(pickupArrivedBtn);
+      await tester.tap(pickupArrivedBtn);
       await tester.pumpAndSettle();
       expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
 

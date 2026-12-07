@@ -763,6 +763,9 @@ class VolunteerTaskItem {
   final double? deliveryDestinationLatitude;
   final double? deliveryDestinationLongitude;
   final String? protectedRecipientName;
+  final String? protectedRecipientPhone;
+  final String? protectedHubCoordinatorName;
+  final String? protectedHubCoordinatorPhone;
   final String? deliveryDistanceLabel;
   final String? deliveryEtaLabel;
   final bool isDeliveryRoutingSimulated;
@@ -771,6 +774,7 @@ class VolunteerTaskItem {
   final DateTime? deliveryArrivedAt;
   final DateTime? deliveredAt;
   final VolunteerDeliveryConfirmation? deliveryConfirmation;
+  final VolunteerHubHandoverConfirmation? hubHandoverConfirmation;
   final bool isAssigned;
   final bool isCompletedToday;
   final bool isFreeService;
@@ -811,6 +815,9 @@ class VolunteerTaskItem {
     this.deliveryDestinationLatitude,
     this.deliveryDestinationLongitude,
     this.protectedRecipientName,
+    this.protectedRecipientPhone,
+    this.protectedHubCoordinatorName,
+    this.protectedHubCoordinatorPhone,
     this.deliveryDistanceLabel,
     this.deliveryEtaLabel,
     this.isDeliveryRoutingSimulated = false,
@@ -819,6 +826,7 @@ class VolunteerTaskItem {
     this.deliveryArrivedAt,
     this.deliveredAt,
     this.deliveryConfirmation,
+    this.hubHandoverConfirmation,
     this.isAssigned = false,
     this.isCompletedToday = false,
     this.isFreeService = true,
@@ -840,6 +848,7 @@ class VolunteerTaskItem {
   bool get isDeliveryCompleted =>
       deliveryStage == VolunteerDeliveryStage.delivered ||
       deliveryConfirmation != null ||
+      hubHandoverConfirmation != null ||
       status == VolunteerTaskStatus.completed;
 
   /// Evaluates skill compatibility against [volunteer]'s approved skills.
@@ -884,6 +893,7 @@ class VolunteerTaskItem {
   }
 
   VolunteerTaskItem copyWith({
+    VolunteerDeliveryMethod? deliveryMethod,
     VolunteerTaskStatus? status,
     VolunteerPickupStage? pickupStage,
     DateTime? arrivedAt,
@@ -895,6 +905,9 @@ class VolunteerTaskItem {
     double? deliveryDestinationLatitude,
     double? deliveryDestinationLongitude,
     String? protectedRecipientName,
+    String? protectedRecipientPhone,
+    String? protectedHubCoordinatorName,
+    String? protectedHubCoordinatorPhone,
     String? deliveryDistanceLabel,
     String? deliveryEtaLabel,
     bool? isDeliveryRoutingSimulated,
@@ -903,6 +916,7 @@ class VolunteerTaskItem {
     DateTime? deliveryArrivedAt,
     DateTime? deliveredAt,
     VolunteerDeliveryConfirmation? deliveryConfirmation,
+    VolunteerHubHandoverConfirmation? hubHandoverConfirmation,
     bool? isAssigned,
     bool? isCompletedToday,
   }) {
@@ -922,7 +936,7 @@ class VolunteerTaskItem {
       createdAt: createdAt,
       quantityAndWeightLabel: quantityAndWeightLabel,
       priority: priority,
-      deliveryMethod: deliveryMethod,
+      deliveryMethod: deliveryMethod ?? this.deliveryMethod,
       status: nextStatus,
       requiredSkills: requiredSkills,
       requiredVehicleLabel: requiredVehicleLabel,
@@ -951,6 +965,12 @@ class VolunteerTaskItem {
           deliveryDestinationLongitude ?? this.deliveryDestinationLongitude,
       protectedRecipientName:
           protectedRecipientName ?? this.protectedRecipientName,
+      protectedRecipientPhone:
+          protectedRecipientPhone ?? this.protectedRecipientPhone,
+      protectedHubCoordinatorName:
+          protectedHubCoordinatorName ?? this.protectedHubCoordinatorName,
+      protectedHubCoordinatorPhone:
+          protectedHubCoordinatorPhone ?? this.protectedHubCoordinatorPhone,
       deliveryDistanceLabel:
           deliveryDistanceLabel ?? this.deliveryDistanceLabel,
       deliveryEtaLabel: deliveryEtaLabel ?? this.deliveryEtaLabel,
@@ -962,6 +982,8 @@ class VolunteerTaskItem {
       deliveryArrivedAt: deliveryArrivedAt ?? this.deliveryArrivedAt,
       deliveredAt: deliveredAt ?? this.deliveredAt,
       deliveryConfirmation: deliveryConfirmation ?? this.deliveryConfirmation,
+      hubHandoverConfirmation:
+          hubHandoverConfirmation ?? this.hubHandoverConfirmation,
       isAssigned: nextAssigned,
       isCompletedToday: isCompletedToday ?? this.isCompletedToday,
       isFreeService: isFreeService,
@@ -1432,6 +1454,7 @@ class VolunteerPickupVerificationRequest {
   final List<VolunteerCollectionQuantityEntry> items;
   final String idempotencyKey;
   final VolunteerPickupQrToken? activeQrToken;
+  final bool isQrVerified;
 
   const VolunteerPickupVerificationRequest({
     required this.volunteer,
@@ -1440,7 +1463,37 @@ class VolunteerPickupVerificationRequest {
     required this.items,
     required this.idempotencyKey,
     this.activeQrToken,
+    this.isQrVerified = false,
   });
+}
+
+/// Outcome returned when validating a donor's pickup verification QR code.
+enum VolunteerDonorQrVerificationStatus {
+  verified,
+  invalid,
+  expired,
+  unrelatedTask,
+  alreadyUsed,
+  unauthorized,
+  networkError,
+  serviceUnavailable,
+}
+
+class VolunteerDonorQrVerificationResult {
+  final VolunteerDonorQrVerificationStatus status;
+  final String? verifiedCode;
+  final String? errorMessage;
+  final bool isSimulated;
+
+  const VolunteerDonorQrVerificationResult({
+    required this.status,
+    this.verifiedCode,
+    this.errorMessage,
+    this.isSimulated = false,
+  });
+
+  bool get isVerified =>
+      status == VolunteerDonorQrVerificationStatus.verified;
 }
 
 /// Outcome returned by donor verification & collection confirmation service.
@@ -1759,6 +1812,182 @@ class VolunteerDeliveryVerificationSessionStore {
     required String taskId,
     required String volunteerId,
     required VolunteerRecipientRecoveryResult recovery,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (recovery.didResetAttempts) {
+      _lockedByTask[k] = false;
+      if (recovery.remainingAttempts != null) {
+        _remainingAttemptsByTask[k] = recovery.remainingAttempts;
+      } else {
+        _remainingAttemptsByTask.remove(k);
+      }
+    }
+  }
+
+  void clear() {
+    _remainingAttemptsByTask.clear();
+    _lockedByTask.clear();
+    _confirmedByTask.clear();
+  }
+}
+
+/// Confirmed hub handover completion record returned by the authorized hub
+/// handover verification service (or isolated preview simulator).
+class VolunteerHubHandoverConfirmation {
+  final String taskId;
+  final String volunteerId;
+  final String hubName;
+  final String coordinatorName;
+  final List<VolunteerDeliveryQuantityEntry> items;
+  final DateTime confirmedAt;
+  final String idempotencyKey;
+  final bool isSynced;
+  final bool isSimulated;
+  final String photoFileName;
+
+  const VolunteerHubHandoverConfirmation({
+    required this.taskId,
+    required this.volunteerId,
+    required this.hubName,
+    required this.coordinatorName,
+    required this.items,
+    required this.confirmedAt,
+    required this.idempotencyKey,
+    this.isSynced = true,
+    this.isSimulated = false,
+    required this.photoFileName,
+  });
+
+  String get formattedDeliveredSummary =>
+      items.map((entry) => entry.formattedDelivered).join(', ');
+}
+
+/// Request submitted to verify a hub coordinator's 6-digit handover code and
+/// mandatory handover photo evidence.
+class VolunteerHubHandoverVerificationRequest {
+  final VolunteerApplicationRecord volunteer;
+  final VolunteerTaskItem task;
+  final String enteredCode;
+  final List<VolunteerDeliveryQuantityEntry> items;
+  final String idempotencyKey;
+  final VolunteerPickedImage photoEvidence;
+
+  const VolunteerHubHandoverVerificationRequest({
+    required this.volunteer,
+    required this.task,
+    required this.enteredCode,
+    required this.items,
+    required this.idempotencyKey,
+    required this.photoEvidence,
+  });
+}
+
+enum VolunteerHubHandoverVerificationStatus {
+  verified,
+  incorrectCode,
+  expiredCode,
+  attemptsExhausted,
+  unauthorized,
+  notArrived,
+  alreadyHandedOver,
+  missingPhoto,
+  networkError,
+  serviceUnavailable,
+  invalidQuantity,
+}
+
+class VolunteerHubHandoverVerificationResult {
+  final VolunteerHubHandoverVerificationStatus status;
+  final int? remainingAttempts;
+  final String? errorMessage;
+  final VolunteerTaskItem? updatedTask;
+  final VolunteerHubHandoverConfirmation? confirmation;
+  final int? updatedCompletedToday;
+
+  const VolunteerHubHandoverVerificationResult({
+    required this.status,
+    this.remainingAttempts,
+    this.errorMessage,
+    this.updatedTask,
+    this.confirmation,
+    this.updatedCompletedToday,
+  });
+
+  bool get isVerified =>
+      status == VolunteerHubHandoverVerificationStatus.verified;
+
+  bool get consumesAttempt =>
+      status == VolunteerHubHandoverVerificationStatus.incorrectCode ||
+      status == VolunteerHubHandoverVerificationStatus.attemptsExhausted;
+}
+
+/// Result returned when invoking hub coordinator recovery assistance.
+class VolunteerHubHandoverRecoveryResult {
+  final bool supported;
+  final bool didResetAttempts;
+  final int? remainingAttempts;
+  final String message;
+  final bool isSimulated;
+
+  const VolunteerHubHandoverRecoveryResult({
+    required this.supported,
+    this.didResetAttempts = false,
+    this.remainingAttempts,
+    required this.message,
+    this.isSimulated = false,
+  });
+}
+
+/// Separate in-memory session guard preserving non-sensitive remaining attempt
+/// counts and handover completion across reopens without storing coordinator codes.
+class VolunteerHubHandoverSessionStore {
+  VolunteerHubHandoverSessionStore._();
+
+  static final VolunteerHubHandoverSessionStore instance =
+      VolunteerHubHandoverSessionStore._();
+
+  final Map<String, int?> _remainingAttemptsByTask = {};
+  final Map<String, bool> _lockedByTask = {};
+  final Map<String, VolunteerHubHandoverConfirmation> _confirmedByTask = {};
+
+  String _key(String taskId, String volunteerId) => '$volunteerId::$taskId';
+
+  int? remainingAttemptsFor(String taskId, String volunteerId) =>
+      _remainingAttemptsByTask[_key(taskId, volunteerId)];
+
+  bool isLockedFor(String taskId, String volunteerId) =>
+      _lockedByTask[_key(taskId, volunteerId)] ?? false;
+
+  VolunteerHubHandoverConfirmation? confirmationFor(
+    String taskId,
+    String volunteerId,
+  ) =>
+      _confirmedByTask[_key(taskId, volunteerId)];
+
+  void recordOutcome({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerHubHandoverVerificationResult result,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (result.remainingAttempts != null) {
+      _remainingAttemptsByTask[k] = result.remainingAttempts;
+    }
+    if (result.status ==
+            VolunteerHubHandoverVerificationStatus.attemptsExhausted ||
+        (result.remainingAttempts != null && result.remainingAttempts! <= 0)) {
+      _lockedByTask[k] = true;
+    }
+    if (result.isVerified && result.confirmation != null) {
+      _confirmedByTask[k] = result.confirmation!;
+      _lockedByTask[k] = false;
+    }
+  }
+
+  void applyRecovery({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerHubHandoverRecoveryResult recovery,
   }) {
     final k = _key(taskId, volunteerId);
     if (recovery.didResetAttempts) {
