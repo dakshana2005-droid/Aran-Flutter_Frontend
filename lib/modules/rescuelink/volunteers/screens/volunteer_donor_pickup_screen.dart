@@ -9,10 +9,18 @@ import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_bottom_nav_bar.dart';
 import '../widgets/volunteer_registration_chrome.dart';
+import 'volunteer_active_delivery_screen.dart';
+import 'volunteer_collection_confirmed_screen.dart'
+    show VolunteerStartDeliveryCallback;
+import 'volunteer_confirm_delivery_screen.dart';
 import 'volunteer_pickup_identity_screen.dart';
 import 'volunteer_sos_sent_screen.dart' show VolunteerPhoneDialCallback;
 import 'volunteer_task_details_screen.dart'
     show VolunteerTaskProblemReportCallback, showVolunteerTaskProblemDialog;
+import 'volunteer_verify_pickup_screen.dart'
+    show
+        VolunteerRequestDonorCodeRecoveryCallback,
+        VolunteerVerifyPickupCodeCallback;
 
 /// Optional location provider returning current volunteer GPS coordinates
 /// relative to the authorized donor pickup point.
@@ -67,6 +75,21 @@ class VolunteerDonorPickupScreen extends StatefulWidget {
   final VolunteerTaskProblemReportCallback? onReportProblem;
   final VolunteerIssuePickupQrTokenCallback? onIssueQrToken;
   final VolunteerNextEnterDonorCodeCallback? onNextEnterDonorCode;
+  final VolunteerVerifyPickupCodeCallback? onVerifyPickupCode;
+  final VolunteerRequestDonorCodeRecoveryCallback? onRequestDonorCodeRecovery;
+  final VolunteerStartDeliveryCallback? onStartDelivery;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedDeliveryLocationListenable;
+  final VolunteerDetectDeliveryLocationCallback? onDetectDeliveryLocation;
+  final VolunteerStartDeliveryNavigationCallback? onStartDeliveryNavigation;
+  final VolunteerMarkDeliveryArrivedCallback? onMarkDeliveryArrived;
+  final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
+  final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
+  final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
+  final ValueChanged<VolunteerTaskItem>? onBackToHome;
+  final bool hasInternetConnection;
+  final bool hasDurableOfflineSync;
   final Uint8List? volunteerPhotoBytes;
   final VoidCallback? onNotificationsPressed;
   final ValueChanged<VolunteerNavTab>? onTabSelected;
@@ -89,6 +112,20 @@ class VolunteerDonorPickupScreen extends StatefulWidget {
     this.onReportProblem,
     this.onIssueQrToken,
     this.onNextEnterDonorCode,
+    this.onVerifyPickupCode,
+    this.onRequestDonorCodeRecovery,
+    this.onStartDelivery,
+    this.simulatedDeliveryLocationListenable,
+    this.onDetectDeliveryLocation,
+    this.onStartDeliveryNavigation,
+    this.onMarkDeliveryArrived,
+    this.onVerifyDeliveryCode,
+    this.onRequestRecipientRecovery,
+    this.onPickDeliveryPhoto,
+    this.onDeliveryCompleted,
+    this.onBackToHome,
+    this.hasInternetConnection = true,
+    this.hasDurableOfflineSync = false,
     this.volunteerPhotoBytes,
     this.onNotificationsPressed,
     this.onTabSelected,
@@ -174,6 +211,9 @@ class _VolunteerDonorPickupScreenState
     setState(() {
       _locationSample = sim;
     });
+    if (sim == null && _isAuthorized && widget.initialLocationSample == null) {
+      unawaited(_refreshPickupLocation());
+    }
   }
 
   Future<T?> _awaitWithCancelableTimeout<T>(
@@ -218,9 +258,10 @@ class _VolunteerDonorPickupScreenState
     }
 
     if (!mounted) return;
+    final activeSimulated = widget.simulatedLocationListenable?.value;
     setState(() {
-      _locationSample = detected ??
-          widget.simulatedLocationListenable?.value ??
+      _locationSample = activeSimulated ??
+          detected ??
           const VolunteerPickupLocationSample(isUnavailable: true);
     });
   }
@@ -418,6 +459,28 @@ class _VolunteerDonorPickupScreenState
           volunteerPhotoBytes: widget.volunteerPhotoBytes,
           onIssueQrToken: widget.onIssueQrToken,
           onNextEnterDonorCode: widget.onNextEnterDonorCode,
+          onVerifyPickupCode: widget.onVerifyPickupCode,
+          onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+          onStartDelivery: widget.onStartDelivery,
+          simulatedDeliveryLocationListenable:
+              widget.simulatedDeliveryLocationListenable,
+          onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+          onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+          onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onDeliveryCompleted: widget.onDeliveryCompleted,
+          onBackToHome: widget.onBackToHome,
+          hasInternetConnection: widget.hasInternetConnection,
+          hasDurableOfflineSync: widget.hasDurableOfflineSync,
+          onTaskUpdated: (updatedTask) {
+            if (!mounted) return;
+            setState(() {
+              _task = updatedTask;
+            });
+            widget.onTaskUpdated?.call(updatedTask);
+          },
           onReportProblem: widget.onReportProblem,
           onNotificationsPressed: widget.onNotificationsPressed,
           onTabSelected: widget.onTabSelected,
@@ -1145,11 +1208,13 @@ class _VolunteerDonorPickupScreenState
 class VolunteerPickupProgressBar extends StatelessWidget {
   final VolunteerRegistrationL10n l10n;
   final VolunteerPickupStage activeStage;
+  final bool allCompleted;
 
   const VolunteerPickupProgressBar({
     super.key,
     required this.l10n,
     required this.activeStage,
+    this.allCompleted = false,
   });
 
   @override
@@ -1164,8 +1229,8 @@ class VolunteerPickupProgressBar extends StatelessWidget {
             child: _ProgressStageSegment(
               label: l10n.pickupStageLabel(stages[i]),
               l10n: l10n,
-              isActive: stages[i] == activeStage,
-              isCompleted: stages[i].index < activeStage.index,
+              isActive: !allCompleted && stages[i] == activeStage,
+              isCompleted: allCompleted || stages[i].index < activeStage.index,
             ),
           ),
         ],

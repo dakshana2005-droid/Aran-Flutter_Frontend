@@ -5,6 +5,7 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:aran/app/theme/app_theme.dart';
 import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'package:aran/modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 import 'package:aran/modules/rescuelink/volunteers/data/sri_lanka_ds_divisions.dart';
@@ -3954,6 +3955,133 @@ void main() {
         );
         expect(find.text(taL10n.sosTypeLabel(VolunteerSosType.medical)), findsOneWidget);
         expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Email OTP popup renders 6 equal-sized single-border boxes without inner background/border under AppTheme, supports focus/error/paste/backspace, and fits 320px-430px cleanly',
+      (WidgetTester tester) async {
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        for (final width in const [320.0, 360.0, 390.0, 430.0]) {
+          tester.view.physicalSize = Size(width, 844);
+          tester.view.devicePixelRatio = 1.0;
+
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey('otp_style_$width'),
+              theme: AppTheme.lightTheme,
+              home: Scaffold(
+                body: VolunteerEmailOtpDialog(
+                  l10n: const VolunteerRegistrationL10n(VolunteerLanguage.en),
+                  maskedEmail: 'ku•••@gmail.com',
+                  onVerifyOtp: (otp) async => otp == '123456'
+                      ? const VolunteerOtpVerificationResult.verified()
+                      : const VolunteerOtpVerificationResult.invalid(),
+                  onResendOtp: () async => true,
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+
+          final dialogRect = tester.getRect(
+            find.byType(VolunteerEmailOtpDialog),
+          );
+          final boxRects = <Rect>[];
+          for (var i = 0; i < 6; i++) {
+            final fieldFinder = find.byKey(Key('volunteer_otp_box_$i'));
+            final field = tester.widget<TextField>(fieldFinder);
+            expect(field.textAlign, TextAlign.center);
+            expect(field.textAlignVertical, TextAlignVertical.center);
+            expect(field.decoration?.border, InputBorder.none);
+            expect(field.decoration?.enabledBorder, InputBorder.none);
+            expect(field.decoration?.focusedBorder, InputBorder.none);
+            expect(field.decoration?.disabledBorder, InputBorder.none);
+            expect(field.decoration?.errorBorder, InputBorder.none);
+            expect(field.decoration?.focusedErrorBorder, InputBorder.none);
+            expect(field.decoration?.filled, isFalse);
+
+            final containerFinder = find
+                .ancestor(
+                  of: fieldFinder,
+                  matching: find.byType(AnimatedContainer),
+                )
+                .first;
+            boxRects.add(tester.getRect(containerFinder));
+          }
+
+          for (var i = 0; i < 6; i++) {
+            expect(boxRects[i].left, greaterThanOrEqualTo(dialogRect.left));
+            expect(boxRects[i].right, lessThanOrEqualTo(dialogRect.right));
+            if (i > 0) {
+              expect(boxRects[i].width, closeTo(boxRects[0].width, 0.5));
+              expect(boxRects[i].height, closeTo(boxRects[0].height, 0.5));
+              expect(boxRects[i].top, closeTo(boxRects[0].top, 0.5));
+            }
+          }
+          final expectedGap = boxRects[1].left - boxRects[0].right;
+          expect(expectedGap, greaterThan(0));
+          for (var i = 2; i < 6; i++) {
+            expect(
+              boxRects[i].left - boxRects[i - 1].right,
+              closeTo(expectedGap, 0.5),
+            );
+          }
+
+          // Focus box 0 -> teal outer border; invalid submit -> red error state on all boxes
+          await tester.tap(find.byKey(const Key('volunteer_otp_box_0')));
+          await tester.pump();
+          final focusedContainer = tester.widget<AnimatedContainer>(
+            find
+                .ancestor(
+                  of: find.byKey(const Key('volunteer_otp_box_0')),
+                  matching: find.byType(AnimatedContainer),
+                )
+                .first,
+          );
+          final focusedDec = focusedContainer.decoration! as BoxDecoration;
+          expect(
+            (focusedDec.border! as Border).top.color,
+            const Color(0xFF00ACA5),
+          );
+
+          await tester.enterText(
+            find.byKey(const Key('volunteer_otp_box_0')),
+            '000000',
+          );
+          await tester.pump();
+          await tester.tap(
+            find.byKey(const Key('volunteer_otp_verify_button')),
+          );
+          await tester.pumpAndSettle();
+
+          final errorContainer = tester.widget<AnimatedContainer>(
+            find
+                .ancestor(
+                  of: find.byKey(const Key('volunteer_otp_box_0')),
+                  matching: find.byType(AnimatedContainer),
+                )
+                .first,
+          );
+          final errorDec = errorContainer.decoration! as BoxDecoration;
+          expect(errorDec.color, const Color(0xFFFEEEEE));
+          expect(
+            (errorDec.border! as Border).top.color,
+            const Color(0xFFDC2626),
+          );
+          expect(
+            tester
+                .widget<TextField>(find.byKey(const Key('volunteer_otp_box_0')))
+                .style
+                ?.color,
+            const Color(0xFF991B1B),
+          );
+          expect(tester.takeException(), isNull);
+        }
       },
     );
   });

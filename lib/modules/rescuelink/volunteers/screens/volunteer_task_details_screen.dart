@@ -5,6 +5,10 @@ import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_bottom_nav_bar.dart';
 import '../widgets/volunteer_registration_chrome.dart';
+import 'volunteer_active_delivery_screen.dart';
+import 'volunteer_collection_confirmed_screen.dart'
+    show VolunteerStartDeliveryCallback;
+import 'volunteer_confirm_delivery_screen.dart';
 import 'volunteer_donor_pickup_screen.dart'
     show
         VolunteerDonorPickupScreen,
@@ -14,6 +18,10 @@ import 'volunteer_donor_pickup_screen.dart'
         VolunteerPickupLocationDetector,
         VolunteerPickupNavigateCallback;
 import 'volunteer_sos_sent_screen.dart' show VolunteerPhoneDialCallback;
+import 'volunteer_verify_pickup_screen.dart'
+    show
+        VolunteerRequestDonorCodeRecoveryCallback,
+        VolunteerVerifyPickupCodeCallback;
 
 /// Async callback to report an issue with [task] back to coordinators.
 /// Returns `true` only when the server acknowledges receipt of the report.
@@ -51,6 +59,21 @@ class VolunteerTaskDetailsScreen extends StatefulWidget {
   final VolunteerPhoneDialCallback? onCallDonor;
   final VolunteerIssuePickupQrTokenCallback? onIssueQrToken;
   final VolunteerNextEnterDonorCodeCallback? onNextEnterDonorCode;
+  final VolunteerVerifyPickupCodeCallback? onVerifyPickupCode;
+  final VolunteerRequestDonorCodeRecoveryCallback? onRequestDonorCodeRecovery;
+  final VolunteerStartDeliveryCallback? onStartDelivery;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedDeliveryLocationListenable;
+  final VolunteerDetectDeliveryLocationCallback? onDetectDeliveryLocation;
+  final VolunteerStartDeliveryNavigationCallback? onStartDeliveryNavigation;
+  final VolunteerMarkDeliveryArrivedCallback? onMarkDeliveryArrived;
+  final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
+  final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
+  final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
+  final ValueChanged<VolunteerTaskItem>? onBackToHome;
+  final bool hasInternetConnection;
+  final bool hasDurableOfflineSync;
   final Uint8List? volunteerPhotoBytes;
   final VolunteerTaskProblemReportCallback? onReportProblem;
   final VoidCallback? onNotificationsPressed;
@@ -75,6 +98,20 @@ class VolunteerTaskDetailsScreen extends StatefulWidget {
     this.onCallDonor,
     this.onIssueQrToken,
     this.onNextEnterDonorCode,
+    this.onVerifyPickupCode,
+    this.onRequestDonorCodeRecovery,
+    this.onStartDelivery,
+    this.simulatedDeliveryLocationListenable,
+    this.onDetectDeliveryLocation,
+    this.onStartDeliveryNavigation,
+    this.onMarkDeliveryArrived,
+    this.onVerifyDeliveryCode,
+    this.onRequestRecipientRecovery,
+    this.onPickDeliveryPhoto,
+    this.onDeliveryCompleted,
+    this.onBackToHome,
+    this.hasInternetConnection = true,
+    this.hasDurableOfflineSync = false,
     this.volunteerPhotoBytes,
     this.onReportProblem,
     this.onNotificationsPressed,
@@ -189,6 +226,21 @@ class _VolunteerTaskDetailsScreenState
             onReportProblem: widget.onReportProblem,
             onIssueQrToken: widget.onIssueQrToken,
             onNextEnterDonorCode: widget.onNextEnterDonorCode,
+            onVerifyPickupCode: widget.onVerifyPickupCode,
+            onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+            onStartDelivery: widget.onStartDelivery,
+            simulatedDeliveryLocationListenable:
+                widget.simulatedDeliveryLocationListenable,
+            onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+            onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+            onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+            onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+            onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+            onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+            onDeliveryCompleted: widget.onDeliveryCompleted,
+            onBackToHome: widget.onBackToHome,
+            hasInternetConnection: widget.hasInternetConnection,
+            hasDurableOfflineSync: widget.hasDurableOfflineSync,
             volunteerPhotoBytes: widget.volunteerPhotoBytes,
             onNotificationsPressed: widget.onNotificationsPressed,
             onTabSelected: widget.onTabSelected,

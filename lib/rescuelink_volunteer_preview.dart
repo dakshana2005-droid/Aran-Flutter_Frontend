@@ -6,9 +6,12 @@ import 'modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 import 'modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 import 'modules/rescuelink/volunteers/l10n/volunteer_registration_l10n.dart';
 import 'modules/rescuelink/volunteers/models/volunteer_registration_models.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_active_delivery_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_application_approved_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_application_correction_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_application_submitted_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_confirm_delivery_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_delivery_completed_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_home_dashboard_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_identity_verification_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_registration_screen.dart';
@@ -78,6 +81,267 @@ class _PreviewSimulatedOtpController {
   }
 }
 
+/// Preview-only simulated 6-digit donor handover verification & attempt limiter
+/// strictly isolated from production Volunteer code.
+class _PreviewSimulatedPickupVerifier {
+  static const int maxPreviewAttempts = 3;
+  static const String previewSimulatedHandoverCode = '123456';
+
+  final DateTime Function() nowProvider;
+  final Map<String, int> _remainingByTask = {};
+  final Map<String, VolunteerPickupCollectionConfirmation>
+      _confirmationsByTask = {};
+
+  _PreviewSimulatedPickupVerifier({DateTime Function()? nowProvider})
+      : nowProvider = nowProvider ?? DateTime.now;
+
+  void reset() {
+    _remainingByTask.clear();
+    _confirmationsByTask.clear();
+  }
+
+  VolunteerDonorCodeRecoveryResult recoverTask(String taskId) {
+    _remainingByTask[taskId] = maxPreviewAttempts;
+    return const VolunteerDonorCodeRecoveryResult(
+      supported: true,
+      didResetAttempts: true,
+      remainingAttempts: maxPreviewAttempts,
+      isSimulated: true,
+      message:
+          'DEV PREVIEW · Simulated code recovery completed (3 attempts restored). Simulated donor code: $previewSimulatedHandoverCode.',
+    );
+  }
+
+  Future<VolunteerPickupVerificationResult> verifyAndConfirm(
+    VolunteerPickupVerificationRequest request,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    final task = request.task;
+    final volunteerId = request.volunteer.volunteerId?.trim() ?? '';
+    if (!request.volunteer.canAccessVolunteerDashboard ||
+        !task.isAssigned ||
+        volunteerId.isEmpty) {
+      return const VolunteerPickupVerificationResult(
+        status: VolunteerPickupVerificationStatus.unauthorized,
+      );
+    }
+
+    final existing = _confirmationsByTask[task.id];
+    if (existing != null) {
+      if (existing.idempotencyKey == request.idempotencyKey) {
+        return VolunteerPickupVerificationResult(
+          status: VolunteerPickupVerificationStatus.verified,
+          confirmation: existing,
+          updatedTask: task.copyWith(
+            pickupStage: VolunteerPickupStage.collected,
+            verifiedAt: existing.confirmedAt,
+            collectedAt: existing.confirmedAt,
+            collectionConfirmation: existing,
+          ),
+        );
+      }
+      return const VolunteerPickupVerificationResult(
+        status: VolunteerPickupVerificationStatus.alreadyCollected,
+      );
+    }
+
+    if (request.items.isEmpty ||
+        request.items.any((entry) => entry.collectedQuantity <= 0)) {
+      return const VolunteerPickupVerificationResult(
+        status: VolunteerPickupVerificationStatus.invalidQuantity,
+      );
+    }
+
+    final currentRemaining =
+        _remainingByTask.putIfAbsent(task.id, () => maxPreviewAttempts);
+    if (currentRemaining <= 0) {
+      return const VolunteerPickupVerificationResult(
+        status: VolunteerPickupVerificationStatus.attemptsExhausted,
+        remainingAttempts: 0,
+      );
+    }
+
+    if (request.enteredCode.trim() != previewSimulatedHandoverCode) {
+      final nextRemaining = currentRemaining - 1;
+      _remainingByTask[task.id] = nextRemaining;
+      if (nextRemaining <= 0) {
+        return const VolunteerPickupVerificationResult(
+          status: VolunteerPickupVerificationStatus.attemptsExhausted,
+          remainingAttempts: 0,
+        );
+      }
+      return VolunteerPickupVerificationResult(
+        status: VolunteerPickupVerificationStatus.incorrectCode,
+        remainingAttempts: nextRemaining,
+      );
+    }
+
+    final confirmedAt = nowProvider();
+    final confirmation = VolunteerPickupCollectionConfirmation(
+      taskId: task.id,
+      volunteerId: volunteerId,
+      donorName: (task.protectedDonorName ?? 'Donor')
+          .replaceFirst(RegExp(r'^DEV PREVIEW\s*·\s*', caseSensitive: false), ''),
+      items: request.items,
+      confirmedAt: confirmedAt,
+      idempotencyKey: request.idempotencyKey,
+      isSimulated: true,
+    );
+    _confirmationsByTask[task.id] = confirmation;
+
+    return VolunteerPickupVerificationResult(
+      status: VolunteerPickupVerificationStatus.verified,
+      confirmation: confirmation,
+      updatedTask: task.copyWith(
+        pickupStage: VolunteerPickupStage.collected,
+        verifiedAt: confirmedAt,
+        collectedAt: confirmedAt,
+        collectionConfirmation: confirmation,
+      ),
+    );
+  }
+}
+
+/// Preview-only simulated 6-digit recipient delivery verification & attempt limiter
+/// strictly isolated from production Volunteer code and from donor pickup verification.
+class _PreviewSimulatedDeliveryVerifier {
+  static const int maxPreviewAttempts = 3;
+  static const String previewSimulatedRecipientCode = '123456';
+
+  final DateTime Function() nowProvider;
+  final Map<String, int> _remainingByTask = {};
+  final Map<String, VolunteerDeliveryConfirmation> _confirmationsByTask = {};
+  int _completedCountToday = 0;
+
+  _PreviewSimulatedDeliveryVerifier({DateTime Function()? nowProvider})
+      : nowProvider = nowProvider ?? DateTime.now;
+
+  void reset() {
+    _remainingByTask.clear();
+    _confirmationsByTask.clear();
+    _completedCountToday = 0;
+  }
+
+  VolunteerRecipientRecoveryResult recoverTask(String taskId) {
+    _remainingByTask[taskId] = maxPreviewAttempts;
+    return const VolunteerRecipientRecoveryResult(
+      supported: true,
+      didResetAttempts: true,
+      remainingAttempts: maxPreviewAttempts,
+      isSimulated: true,
+      message:
+          'DEV PREVIEW · Simulated recipient code recovery completed (3 attempts restored). Simulated recipient code: $previewSimulatedRecipientCode.',
+    );
+  }
+
+  Future<VolunteerDeliveryVerificationResult> verifyAndComplete(
+    VolunteerDeliveryVerificationRequest request,
+  ) async {
+    await Future<void>.delayed(const Duration(milliseconds: 180));
+    final task = request.task;
+    final volunteerId = request.volunteer.volunteerId?.trim() ?? '';
+    if (!request.volunteer.canAccessVolunteerDashboard ||
+        !task.isAssigned ||
+        volunteerId.isEmpty) {
+      return const VolunteerDeliveryVerificationResult(
+        status: VolunteerDeliveryVerificationStatus.unauthorized,
+      );
+    }
+
+    if (task.deliveryStage.index < VolunteerDeliveryStage.arrived.index) {
+      return const VolunteerDeliveryVerificationResult(
+        status: VolunteerDeliveryVerificationStatus.notArrived,
+      );
+    }
+
+    final existing = _confirmationsByTask[task.id];
+    if (existing != null) {
+      if (existing.idempotencyKey == request.idempotencyKey) {
+        return VolunteerDeliveryVerificationResult(
+          status: VolunteerDeliveryVerificationStatus.verified,
+          confirmation: existing,
+          updatedCompletedToday: _completedCountToday,
+          updatedTask: task.copyWith(
+            status: VolunteerTaskStatus.completed,
+            deliveryStage: VolunteerDeliveryStage.delivered,
+            deliveredAt: existing.confirmedAt,
+            deliveryConfirmation: existing,
+            isCompletedToday: true,
+          ),
+        );
+      }
+      return const VolunteerDeliveryVerificationResult(
+        status: VolunteerDeliveryVerificationStatus.alreadyDelivered,
+      );
+    }
+
+    if (request.items.isEmpty ||
+        request.items.any((entry) => entry.deliveredQuantity <= 0)) {
+      return const VolunteerDeliveryVerificationResult(
+        status: VolunteerDeliveryVerificationStatus.invalidQuantity,
+      );
+    }
+
+    final currentRemaining =
+        _remainingByTask.putIfAbsent(task.id, () => maxPreviewAttempts);
+    if (currentRemaining <= 0) {
+      return const VolunteerDeliveryVerificationResult(
+        status: VolunteerDeliveryVerificationStatus.attemptsExhausted,
+        remainingAttempts: 0,
+      );
+    }
+
+    if (request.enteredCode.trim() != previewSimulatedRecipientCode) {
+      final nextRemaining = currentRemaining - 1;
+      _remainingByTask[task.id] = nextRemaining;
+      if (nextRemaining <= 0) {
+        return const VolunteerDeliveryVerificationResult(
+          status: VolunteerDeliveryVerificationStatus.attemptsExhausted,
+          remainingAttempts: 0,
+        );
+      }
+      return VolunteerDeliveryVerificationResult(
+        status: VolunteerDeliveryVerificationStatus.incorrectCode,
+        remainingAttempts: nextRemaining,
+      );
+    }
+
+    final deliveredAt = nowProvider();
+    final confirmation = VolunteerDeliveryConfirmation(
+      taskId: task.id,
+      volunteerId: volunteerId,
+      destinationName: (task.deliveryDestinationName ??
+              task.protectedDropoffAddress ??
+              'Relief Centre')
+          .replaceFirst(RegExp(r'^DEV PREVIEW\s*·\s*', caseSensitive: false), ''),
+      recipientName: (task.protectedRecipientName ?? 'Recipient')
+          .replaceFirst(RegExp(r'^DEV PREVIEW\s*·\s*', caseSensitive: false), ''),
+      items: request.items,
+      confirmedAt: deliveredAt,
+      idempotencyKey: request.idempotencyKey,
+      isSynced: true,
+      isSimulated: true,
+      hasPhotoEvidence: request.photoEvidence != null,
+      photoFileName: request.photoEvidence?.fileName,
+    );
+    _confirmationsByTask[task.id] = confirmation;
+    _completedCountToday += 1;
+
+    return VolunteerDeliveryVerificationResult(
+      status: VolunteerDeliveryVerificationStatus.verified,
+      confirmation: confirmation,
+      updatedCompletedToday: _completedCountToday,
+      updatedTask: task.copyWith(
+        status: VolunteerTaskStatus.completed,
+        deliveryStage: VolunteerDeliveryStage.delivered,
+        deliveredAt: deliveredAt,
+        deliveryConfirmation: confirmation,
+        isCompletedToday: true,
+      ),
+    );
+  }
+}
+
 class RescueLinkVolunteerPreviewApp extends StatefulWidget {
   final int resendCooldownSeconds;
   final Duration otpValidityDuration;
@@ -107,8 +371,14 @@ class _RescueLinkVolunteerPreviewAppState
   final ValueNotifier<VolunteerPickupLocationSample?>
       _simulatedPickupLocationNotifier =
       ValueNotifier<VolunteerPickupLocationSample?>(null);
+  final ValueNotifier<VolunteerPickupLocationSample?>
+      _simulatedDeliveryLocationNotifier =
+      ValueNotifier<VolunteerPickupLocationSample?>(null);
   late final _PreviewSimulatedOtpController _previewOtpController;
+  late final _PreviewSimulatedPickupVerifier _previewPickupVerifier;
+  late final _PreviewSimulatedDeliveryVerifier _previewDeliveryVerifier;
   VolunteerApplicationRecord? _submittedRecord;
+  VolunteerTaskItem? _activePreviewTask;
 
   @override
   void initState() {
@@ -117,13 +387,139 @@ class _RescueLinkVolunteerPreviewAppState
       otpValidity: widget.otpValidityDuration,
       nowProvider: widget.nowProvider,
     );
+    _previewPickupVerifier = _PreviewSimulatedPickupVerifier(
+      nowProvider: widget.nowProvider,
+    );
+    _previewDeliveryVerifier = _PreviewSimulatedDeliveryVerifier(
+      nowProvider: widget.nowProvider,
+    );
   }
 
   @override
   void dispose() {
     _submittedRecordNotifier.dispose();
     _simulatedPickupLocationNotifier.dispose();
+    _simulatedDeliveryLocationNotifier.dispose();
     super.dispose();
+  }
+
+  VolunteerApplicationRecord _buildDefaultPreviewApprovedRecord() {
+    final existing = _submittedRecord;
+    if (existing != null && existing.canAccessVolunteerDashboard) {
+      return existing;
+    }
+    final now = widget.nowProvider?.call() ?? DateTime.now();
+    return VolunteerApplicationRecord(
+      applicationId: 'RL-PREVIEW-APP-01',
+      applicantName: _previewSampleAccount.fullName,
+      maskedPhoneNumber: _previewSampleAccount.phoneNumber,
+      district: 'Jaffna',
+      dsDivision: 'Nallur',
+      selectedSkills: const ['First aid / Medical', 'Driving'],
+      availability: 'Anytime',
+      travelDistance: 'Up to 25 km',
+      idType: VolunteerIdType.nic,
+      maskedDocumentNumber: '••••••••1234',
+      submittedAt: now.subtract(const Duration(days: 2)),
+      status: VolunteerApplicationStatus.approved,
+      volunteerId: 'RL-VOL-0482',
+      approvedAt: now.subtract(const Duration(days: 1)),
+      hasApprovedVolunteerRole: true,
+      isSimulatedPreview: true,
+    );
+  }
+
+  VolunteerTaskItem _buildPreviewCollectedDeliveryTask({
+    VolunteerDeliveryStage stage = VolunteerDeliveryStage.onTheWay,
+  }) {
+    final now = widget.nowProvider?.call() ?? DateTime.now();
+    final collectedAt = DateTime(now.year, now.month, now.day, 9, 58);
+    final deliveredAt = DateTime(now.year, now.month, now.day, 10, 21);
+    final collectionConfirmation = VolunteerPickupCollectionConfirmation(
+      taskId: 'preview_task_1',
+      volunteerId: 'RL-VOL-0482',
+      donorName: 'R. Thivakaran',
+      items: const [
+        VolunteerCollectionQuantityEntry(
+          itemId: 'item_1',
+          itemName: 'food packs',
+          unit: 'food packs',
+          expectedQuantity: 20,
+          collectedQuantity: 20,
+        ),
+      ],
+      confirmedAt: collectedAt,
+      idempotencyKey: 'preview-pickup-dn-4082',
+      isSimulated: true,
+    );
+
+    final deliveryConfirmation = stage == VolunteerDeliveryStage.delivered
+        ? VolunteerDeliveryConfirmation(
+            taskId: 'preview_task_1',
+            volunteerId: 'RL-VOL-0482',
+            destinationName: 'Jaffna Relief Centre',
+            recipientName: 'R. Anushan',
+            items: const [
+              VolunteerDeliveryQuantityEntry(
+                itemId: 'item_1',
+                itemName: 'food packs',
+                unit: 'food packs',
+                collectedQuantity: 20,
+                deliveredQuantity: 20,
+              ),
+            ],
+            confirmedAt: deliveredAt,
+            idempotencyKey: 'preview-delivery-dn-4082',
+            isSynced: true,
+            isSimulated: true,
+          )
+        : null;
+
+    return VolunteerTaskItem(
+      id: 'preview_task_1',
+      title: 'Local delivery',
+      generalArea: 'Jaffna',
+      category: VolunteerTaskCategory.donationPickup,
+      distanceLabel: '2.4 km',
+      timeAgoLabel: '5 min ago',
+      referenceCode: 'Task DN-4082',
+      quantityAndWeightLabel: '20 food packs · about 10 kg',
+      priority: VolunteerTaskPriority.urgent,
+      deliveryMethod: VolunteerDeliveryMethod.localDelivery,
+      status: stage == VolunteerDeliveryStage.delivered
+          ? VolunteerTaskStatus.completed
+          : VolunteerTaskStatus.assigned,
+      requiredSkills: const ['First Aid'],
+      requiredVehicleLabel: 'van or three-wheeler',
+      completionWindow: const Duration(hours: 2),
+      pickupWindowLabel: 'Today, 10 AM – 12 PM',
+      protectedDonorName: 'DEV PREVIEW · R. Thivakaran',
+      protectedPickupAddress: 'DEV PREVIEW · Collection Point A, Jaffna',
+      protectedDropoffAddress: 'Jaffna Relief Centre',
+      deliveryDestinationName: 'Jaffna Relief Centre',
+      deliveryDestinationAddress: 'Hospital Road, Jaffna',
+      deliveryDestinationLatitude: 9.6685,
+      deliveryDestinationLongitude: 80.0205,
+      protectedRecipientName: 'R. Anushan',
+      deliveryDistanceLabel: '3.2 km',
+      deliveryEtaLabel: 'about 15 min',
+      isDeliveryRoutingSimulated: true,
+      protectedContactPhone: 'DEV PREVIEW · 077 456 7890',
+      pickupLatitude: 9.6615,
+      pickupLongitude: 80.0255,
+      pickupStage: VolunteerPickupStage.collected,
+      collectedAt: collectedAt,
+      collectionConfirmation: collectionConfirmation,
+      deliveryStage: stage,
+      deliveryArrivedAt: stage.index >= VolunteerDeliveryStage.arrived.index
+          ? now
+          : null,
+      deliveredAt: stage == VolunteerDeliveryStage.delivered ? deliveredAt : null,
+      deliveryConfirmation: deliveryConfirmation,
+      isAssigned: true,
+      isFreeService: true,
+      isSimulatedPreviewData: true,
+    );
   }
 
   void _setSubmittedRecord(VolunteerApplicationRecord? record) {
@@ -378,7 +774,15 @@ class _RescueLinkVolunteerPreviewAppState
                 protectedDonorName: 'DEV PREVIEW · R. Thivakaran',
                 protectedPickupAddress:
                     'DEV PREVIEW · Collection Point A, $areaLabel',
-                protectedDropoffAddress: '$areaLabel area',
+                protectedDropoffAddress: 'Jaffna Relief Centre',
+                deliveryDestinationName: 'Jaffna Relief Centre',
+                deliveryDestinationAddress: 'Hospital Road, Jaffna',
+                deliveryDestinationLatitude: 9.6685,
+                deliveryDestinationLongitude: 80.0205,
+                protectedRecipientName: 'R. Anushan',
+                deliveryDistanceLabel: '3.2 km',
+                deliveryEtaLabel: 'about 15 min',
+                isDeliveryRoutingSimulated: true,
                 protectedContactPhone: 'DEV PREVIEW · 077 456 7890',
                 pickupLatitude: 9.6615,
                 pickupLongitude: 80.0255,
@@ -403,6 +807,16 @@ class _RescueLinkVolunteerPreviewAppState
                     'DEV PREVIEW · Donor House, ${approvedRecord.district}',
                 protectedDropoffAddress:
                     'DEV PREVIEW · District Hub, ${approvedRecord.district}',
+                deliveryDestinationName:
+                    'DEV PREVIEW · District Hub, ${approvedRecord.district}',
+                deliveryDestinationAddress:
+                    'Main Relief Hub, ${approvedRecord.district}',
+                deliveryDestinationLatitude: 9.6742,
+                deliveryDestinationLongitude: 80.0292,
+                protectedRecipientName: 'DEV PREVIEW · S. Fernando',
+                deliveryDistanceLabel: '5.4 km',
+                deliveryEtaLabel: 'about 22 min',
+                isDeliveryRoutingSimulated: true,
                 protectedContactPhone: 'DEV PREVIEW · +94 77 000 0001',
                 pickupLatitude: 9.6650,
                 pickupLongitude: 80.0300,
@@ -466,6 +880,55 @@ class _RescueLinkVolunteerPreviewAppState
               isSimulated: true,
             );
           },
+          onVerifyPickupCode: _previewPickupVerifier.verifyAndConfirm,
+          onRequestDonorCodeRecovery: (_, task) async =>
+              _previewPickupVerifier.recoverTask(task.id),
+          simulatedDeliveryLocationListenable:
+              _simulatedDeliveryLocationNotifier,
+          onDetectDeliveryLocation: () async =>
+              _simulatedDeliveryLocationNotifier.value ??
+              VolunteerPickupLocationSample(
+                latitude: 9.6850,
+                longitude: 80.0450,
+                accuracyMeters: 15,
+                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                isSimulated: true,
+              ),
+          onStartDeliveryNavigation: (task) async {
+            final navContext = _navKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'DEV PREVIEW · Simulated delivery navigation for ${task.referenceCode ?? task.id}',
+                  ),
+                ),
+              );
+            }
+            return true;
+          },
+          onMarkDeliveryArrived: (task, _) async {
+            await Future<void>.delayed(const Duration(milliseconds: 180));
+            final updated = task.copyWith(
+              deliveryStage: VolunteerDeliveryStage.arrived,
+              deliveryArrivedAt: widget.nowProvider?.call() ?? DateTime.now(),
+            );
+            _activePreviewTask = updated;
+            return updated;
+          },
+          onVerifyDeliveryCode: _previewDeliveryVerifier.verifyAndComplete,
+          onRequestRecipientRecovery: (_, task) async =>
+              _previewDeliveryVerifier.recoverTask(task.id),
+          onDeliveryCompleted: (completedTask, _) {
+            _activePreviewTask = completedTask;
+          },
+          onBackToHome: (_) {
+            _navKey.currentState?.popUntil(
+              (route) =>
+                  route.settings.name == '/volunteer-home-dashboard' ||
+                  route.isFirst,
+            );
+          },
           onAvailabilityChangeRequested: (_) async {
             await Future<void>.delayed(const Duration(milliseconds: 120));
             return true;
@@ -473,10 +936,23 @@ class _RescueLinkVolunteerPreviewAppState
           onRequestLiveLocationSharing: () async => true,
           onAcceptTask: (task) async {
             await Future<void>.delayed(const Duration(milliseconds: 180));
-            return task.copyWith(
+            final accepted = task.copyWith(
               isAssigned: true,
               status: VolunteerTaskStatus.assigned,
             );
+            _activePreviewTask = accepted;
+            if (_simulatedPickupLocationNotifier.value != null &&
+                accepted.hasPickupCoordinates) {
+              _simulatedPickupLocationNotifier.value =
+                  VolunteerPickupLocationSample(
+                latitude: accepted.pickupLatitude,
+                longitude: accepted.pickupLongitude,
+                accuracyMeters: 10,
+                recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                isSimulated: true,
+              );
+            }
+            return accepted;
           },
           onReportTaskProblem: (task, reason) async {
             await Future<void>.delayed(const Duration(milliseconds: 150));
@@ -571,6 +1047,79 @@ class _RescueLinkVolunteerPreviewAppState
       theme: AppTheme.lightTheme,
       routes: {
         '/rescuelink-home': (_) => const RescueLinkHomeScreen(),
+        '/volunteer-active-delivery': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          final task = (_activePreviewTask != null &&
+                  (_activePreviewTask!.pickupStage ==
+                          VolunteerPickupStage.collected ||
+                      _activePreviewTask!.collectionConfirmation != null))
+              ? _activePreviewTask!
+              : _buildPreviewCollectedDeliveryTask();
+          _activePreviewTask ??= task;
+          return VolunteerActiveDeliveryScreen(
+            applicationRecord: record,
+            task: task,
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+            simulatedDeliveryLocationListenable:
+                _simulatedDeliveryLocationNotifier,
+            onDetectDeliveryLocation: () async =>
+                _simulatedDeliveryLocationNotifier.value ??
+                VolunteerPickupLocationSample(
+                  latitude: 9.6850,
+                  longitude: 80.0450,
+                  accuracyMeters: 15,
+                  recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+                  isSimulated: true,
+                ),
+            onStartDeliveryNavigation: (_) async => true,
+            onMarkDeliveryArrived: (t, _) async => t.copyWith(
+              deliveryStage: VolunteerDeliveryStage.arrived,
+              deliveryArrivedAt: widget.nowProvider?.call() ?? DateTime.now(),
+            ),
+            onVerifyDeliveryCode: _previewDeliveryVerifier.verifyAndComplete,
+            onRequestRecipientRecovery: (_, t) async =>
+                _previewDeliveryVerifier.recoverTask(t.id),
+            onReportProblem: (_, _) async => true,
+            nowProvider: widget.nowProvider,
+          );
+        },
+        '/volunteer-confirm-delivery': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          final task = _buildPreviewCollectedDeliveryTask(
+            stage: VolunteerDeliveryStage.arrived,
+          );
+          return VolunteerConfirmDeliveryScreen(
+            applicationRecord: record,
+            task: task,
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+            onVerifyDeliveryCode: _previewDeliveryVerifier.verifyAndComplete,
+            onRequestRecipientRecovery: (_, t) async =>
+                _previewDeliveryVerifier.recoverTask(t.id),
+            onReportProblem: (_, _) async => true,
+            nowProvider: widget.nowProvider,
+          );
+        },
+        '/volunteer-delivery-completed': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          final task = _buildPreviewCollectedDeliveryTask(
+            stage: VolunteerDeliveryStage.delivered,
+          );
+          return VolunteerDeliveryCompletedScreen(
+            applicationRecord: record,
+            task: task,
+            confirmation: task.deliveryConfirmation!,
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+          );
+        },
       },
       home: ValueListenableBuilder<VolunteerApplicationRecord?>(
         valueListenable: _submittedRecordNotifier,
@@ -666,22 +1215,75 @@ class _RescueLinkVolunteerPreviewAppState
                                     final isSimulating =
                                         _simulatedPickupLocationNotifier.value !=
                                             null;
+                                    if (isSimulating) {
+                                      _simulatedPickupLocationNotifier.value =
+                                          null;
+                                      return;
+                                    }
+                                    final targetTask = _activePreviewTask;
+                                    final simLat =
+                                        targetTask?.pickupLatitude ?? 9.6615;
+                                    final simLon =
+                                        targetTask?.pickupLongitude ?? 80.0255;
                                     _simulatedPickupLocationNotifier.value =
-                                        isSimulating
-                                            ? null
-                                            : VolunteerPickupLocationSample(
-                                                latitude: 9.6615,
-                                                longitude: 80.0255,
-                                                accuracyMeters: 10,
-                                                recordedAt: widget.nowProvider
-                                                        ?.call() ??
-                                                    DateTime.now(),
-                                                isSimulated: true,
-                                              );
+                                        VolunteerPickupLocationSample(
+                                      latitude: simLat,
+                                      longitude: simLon,
+                                      accuracyMeters: 10,
+                                      recordedAt: widget.nowProvider?.call() ??
+                                          DateTime.now(),
+                                      isSimulated: true,
+                                    );
+                                  }
+                                : null,
+                            simulatedDeliveryLocationListenable:
+                                _simulatedDeliveryLocationNotifier,
+                            onToggleSimulateWithinDeliveryRange: currentRecord
+                                    .canAccessVolunteerDashboard
+                                ? () {
+                                    final isSimulating =
+                                        _simulatedDeliveryLocationNotifier
+                                                .value !=
+                                            null;
+                                    if (isSimulating) {
+                                      _simulatedDeliveryLocationNotifier.value =
+                                          null;
+                                      return;
+                                    }
+                                    final targetTask = _activePreviewTask;
+                                    final simLat = targetTask
+                                            ?.deliveryDestinationLatitude ??
+                                        9.6685;
+                                    final simLon = targetTask
+                                            ?.deliveryDestinationLongitude ??
+                                        80.0205;
+                                    _simulatedDeliveryLocationNotifier.value =
+                                        VolunteerPickupLocationSample(
+                                      latitude: simLat,
+                                      longitude: simLon,
+                                      accuracyMeters: 10,
+                                      recordedAt: widget.nowProvider?.call() ??
+                                          DateTime.now(),
+                                      isSimulated: true,
+                                    );
+                                  }
+                                : null,
+                            onOpenScreen24Preview: currentRecord
+                                    .canAccessVolunteerDashboard
+                                ? (routeName) {
+                                    _navKey.currentState?.pushNamed(routeName);
                                   }
                                 : null,
                             onResetPreview: () {
                               _simulatedPickupLocationNotifier.value = null;
+                              _simulatedDeliveryLocationNotifier.value = null;
+                              _activePreviewTask = null;
+                              _previewPickupVerifier.reset();
+                              _previewDeliveryVerifier.reset();
+                              VolunteerPickupVerificationSessionStore.instance
+                                  .clear();
+                              VolunteerDeliveryVerificationSessionStore.instance
+                                  .clear();
                               _setSubmittedRecord(null);
                               _navKey.currentState
                                   ?.popUntil((route) => route.isFirst);
@@ -710,6 +1312,10 @@ class _PreviewDevStatusSidebar extends StatelessWidget {
   final ValueListenable<VolunteerPickupLocationSample?>?
       simulatedPickupLocationListenable;
   final VoidCallback? onToggleSimulateWithinPickupRange;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedDeliveryLocationListenable;
+  final VoidCallback? onToggleSimulateWithinDeliveryRange;
+  final ValueChanged<String>? onOpenScreen24Preview;
   final VoidCallback onResetPreview;
 
   const _PreviewDevStatusSidebar({
@@ -719,6 +1325,9 @@ class _PreviewDevStatusSidebar extends StatelessWidget {
     this.onSimulateAdminApproval,
     this.simulatedPickupLocationListenable,
     this.onToggleSimulateWithinPickupRange,
+    this.simulatedDeliveryLocationListenable,
+    this.onToggleSimulateWithinDeliveryRange,
+    this.onOpenScreen24Preview,
     required this.onResetPreview,
   });
 
@@ -738,8 +1347,14 @@ class _PreviewDevStatusSidebar extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: VolunteerRegPalette.cardBorder),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: (MediaQuery.sizeOf(context).height - 48)
+                  .clamp(240.0, 900.0),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Icon(
@@ -860,12 +1475,71 @@ class _PreviewDevStatusSidebar extends StatelessWidget {
                   },
                 ),
               ],
+              if (onToggleSimulateWithinDeliveryRange != null &&
+                  simulatedDeliveryLocationListenable != null) ...[
+                const SizedBox(height: 8),
+                ValueListenableBuilder<VolunteerPickupLocationSample?>(
+                  valueListenable: simulatedDeliveryLocationListenable!,
+                  builder: (_, sample, _) {
+                    final active = sample != null;
+                    return ElevatedButton(
+                      key: const Key(
+                        'volunteer_preview_simulate_delivery_arrival_button',
+                      ),
+                      onPressed: onToggleSimulateWithinDeliveryRange,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: active
+                            ? const Color(0xFF0A4D48)
+                            : const Color(0xFF0F766E),
+                        foregroundColor: Colors.white,
+                      ),
+                      child: Text(
+                        active
+                            ? 'DEV ONLY: Clear Simulated <100m Delivery GPS'
+                            : 'DEV ONLY: Simulate Within 100m Delivery Arrival',
+                        textAlign: TextAlign.center,
+                      ),
+                    );
+                  },
+                ),
+              ],
+              if (onOpenScreen24Preview != null) ...[
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  key: const Key(
+                    'volunteer_preview_open_active_delivery_button',
+                  ),
+                  onPressed: () =>
+                      onOpenScreen24Preview!('/volunteer-active-delivery'),
+                  child: const Text('DEV: Screen 24A/B Active Delivery'),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton(
+                  key: const Key(
+                    'volunteer_preview_open_confirm_delivery_button',
+                  ),
+                  onPressed: () =>
+                      onOpenScreen24Preview!('/volunteer-confirm-delivery'),
+                  child: const Text('DEV: Screen 24C Confirm Delivery'),
+                ),
+                const SizedBox(height: 6),
+                OutlinedButton(
+                  key: const Key(
+                    'volunteer_preview_open_delivery_completed_button',
+                  ),
+                  onPressed: () =>
+                      onOpenScreen24Preview!('/volunteer-delivery-completed'),
+                  child: const Text('DEV: Screen 24D Delivered'),
+                ),
+              ],
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: onResetPreview,
                 child: const Text('Reset Preview Flow'),
               ),
             ],
+              ),
+            ),
           ),
         ),
       ),

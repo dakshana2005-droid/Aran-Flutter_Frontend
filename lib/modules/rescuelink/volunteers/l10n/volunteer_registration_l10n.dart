@@ -2430,6 +2430,12 @@ class VolunteerRegistrationL10n {
         'පැවරුණු කාර්යය',
       );
 
+  String get volunteerQrCodeTitle => _pick(
+        'Volunteer QR Code',
+        'தன்னார்வலர் QR குறியீடு',
+        'ස්වේච්ඡා QR කේතය',
+      );
+
   String get qrValidForThisTaskOnly => _pick(
         'Valid for this task only',
         'இந்தப் பணிக்கு மட்டுமே செல்லுபடியாகும்',
@@ -2473,9 +2479,9 @@ class VolunteerRegistrationL10n {
       );
 
   String get showVolunteerIdToDonorInfo => _pick(
-        'Show this to the donor. They check your name and photo or scan the QR, then give you a 4-digit code.',
-        'இதை நன்கொடையாளரிடம் காட்டுங்கள். அவர்கள் உங்கள் பெயர் மற்றும் புகைப்படத்தைச் சரிபார்த்து அல்லது QR ஐ ஸ்கேன் செய்து 4 இலக்க குறியீட்டைத் தருவார்கள்.',
-        'මෙය දායකයාට පෙන්වන්න. ඔවුන් ඔබේ නම සහ ඡායාරූපය පරීක්ෂා කර හෝ QR කේතය ස්කෑන් කර අංක 4ක කේතයක් ලබා දෙනු ඇත.',
+        'Show this to the donor. They check your name and photo or scan the QR, then give you a 6-digit code.',
+        'இதை நன்கொடையாளரிடம் காட்டுங்கள். அவர்கள் உங்கள் பெயர் மற்றும் புகைப்படத்தைச் சரிபார்த்து அல்லது QR ஐ ஸ்கேன் செய்து 6 இலக்க குறியீட்டைத் தருவார்கள்.',
+        'මෙය දායකයාට පෙන්වන්න. ඔවුන් ඔබේ නම සහ ඡායාරූපය පරීක්ෂා කර හෝ QR කේතය ස්කෑන් කර අංක 6ක කේතයක් ලබා දෙනු ඇත.',
       );
 
   String get nextEnterDonorCodeButton => _pick(
@@ -2494,5 +2500,583 @@ class VolunteerRegistrationL10n {
         'Donor code entry screen (Screen 21) is not connected yet.',
         'நன்கொடையாளர் குறியீடு உள்ளீட்டுத் திரை இன்னும் இணைக்கப்படவில்லை.',
         'දායක කේත ඇතුළත් කිරීමේ තිරය තවම සම්බන්ධ කර නැත.',
+      );
+
+  // --- VOL-21, VOL-22 & VOL-23 Verify Pickup & Collection Confirmation ---
+
+  String get verifyPickupTitle => _pick(
+        'Verify pickup',
+        'சேகரிப்பைச் சரிபார்',
+        'ලබාගැනීම තහවුරු කරන්න',
+      );
+
+  String get enterDonorCodeHeading => _pick(
+        "Enter the donor's 6-digit code",
+        'நன்கொடையாளரின் 6 இலக்கக் குறியீட்டை உள்ளிடவும்',
+        'දායකයාගේ අංක 6 කේතය ඇතුළත් කරන්න',
+      );
+
+  String get enterDonorCodeSubtitle => _pick(
+        'The donor gives you this code after checking your ID.',
+        'உங்கள் அடையாளத்தைச் சரிபார்த்த பிறகு நன்கொடையாளர் இந்தக் குறியீட்டைத் தருவார்.',
+        'ඔබේ හැඳුනුම්පත පරීක්ෂා කිරීමෙන් පසු දායකයා මෙම කේතය ලබා දෙනු ඇත.',
+      );
+
+  String get donorCantFindCodeLink => _pick(
+        "Donor can't find the code?",
+        'நன்கொடையாளரால் குறியீட்டைக் கண்டுபிடிக்க முடியவில்லையா?',
+        'දායකයාට කේතය සොයාගත නොහැකිද?',
+      );
+
+  String incorrectCodeTriesLeft(int remainingTries) {
+    final unit = remainingTries == 1 ? 'try' : 'tries';
+    return _pick(
+      'Incorrect code · $remainingTries $unit left',
+      'தவறான குறியீடு · $remainingTries முயற்சி மீதம்',
+      'වැරදි කේතයකි · වාර $remainingTries ක් ඉතිරිය',
+    );
+  }
+
+  String get incorrectCodeGeneric => _pick(
+        'Incorrect code. Please check with the donor and try again.',
+        'தவறான குறியீடு. நன்கொடையாளரிடம் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
+        'වැරදි කේතයකි. දායකයා සමඟ පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+      );
+
+  String get verificationAttemptsExhaustedError => _pick(
+        'Too many incorrect attempts. Verification is locked until recovery is completed.',
+        'அதிக தவறான முயற்சிகள். மீட்பு முடியும் வரை சரிபார்ப்பு பூட்டப்பட்டுள்ளது.',
+        'වැරදි උත්සාහයන් වැඩිය. ප්‍රතිසාධනය සම්පූර්ණ වන තෙක් තහවුරු කිරීම අවහිර කර ඇත.',
+      );
+
+  String get enterFull6DigitCodeError => _pick(
+        'Enter the complete 6-digit numeric code.',
+        'முழுமையான 6 இலக்க எண் குறியீட்டை உள்ளிடவும்.',
+        'සම්පූර්ණ අංක 6 කේතය ඇතුළත් කරන්න.',
+      );
+
+  String get verificationServiceUnavailableError => _pick(
+        'Donor verification service unavailable right now. Pending verification (Not synced).',
+        'நன்கொடையாளர் சரிபார்ப்புச் சேவை இப்போது இல்லை. சரிபார்ப்பு நிலுவையில் (ஒத்திசைக்கப்படவில்லை).',
+        'දායක තහවුරු කිරීමේ සේවාව දැන් ලබාගත නොහැක. තහවුරු කිරීම පොරොත්තුවෙන් (සමමුහුර්ත නොවීය).',
+      );
+
+  String get verificationNetworkError => _pick(
+        'Network error during verification. Pending verification (Not synced). Attempts were not used.',
+        'சரிபார்ப்பின் போது இணையப் பிழை. நிலுவையில் உள்ளது (ஒத்திசைக்கப்படவில்லை). முயற்சிகள் குறையவில்லை.',
+        'තහවුරු කිරීමේදී ජාල දෝෂයක්. පොරොත්තුවෙන් පවතී (සමමුහුර්ත නොවීය). උත්සාහ වාර අඩු නොවීය.',
+      );
+
+  String get verificationOfflineBlockedNotice => _pick(
+        'No internet · Pending verification (Not synced). Connect online to verify donor code.',
+        'இணையம் இல்லை · சரிபார்ப்பு நிலுவையில் (ஒத்திசைக்கப்படவில்லை). சரிபார்க்க இணையத்தில் இணையவும்.',
+        'අන්තර්ජාලය නැත · තහවුරු කිරීම පොරොත්තුවෙන් (සමමුහුර්ත නොවීය). තහවුරු කිරීමට සබැඳි වන්න.',
+      );
+
+  String get verificationOnlinePendingNote => _pick(
+        'Pending verification · Online validation required before collection is synced.',
+        'சரிபார்ப்பு நிலுவையில் · சேகரிப்பு ஒத்திசைக்கப்படுவதற்கு முன்பு ஆன்லைன் சரிபார்ப்பு தேவை.',
+        'තහවුරු කිරීම පොරොත්තුවෙන් · සමමුහුර්ත කිරීමට පෙර මාර්ගගත තහවුරු කිරීම අවශ්‍ය වේ.',
+      );
+
+  String get verificationDurableOfflineSyncNote => _pick(
+        'Pending verification · Saved locally (Not synced). Will retry verification when online.',
+        'சரிபார்ப்பு நிலுவையில் · உள்ளூரில் சேமிக்கப்பட்டது (ஒத்திசைக்கப்படவில்லை).',
+        'තහවුරු කිරීම පොරොත්තුවෙන් · ප්‍රාදේශීයව සුරැකිණි (සමමුහුර්ත නොවීය).',
+      );
+
+  String collectedQuantityStatement(String formattedSummary) => _pick(
+        'I collected $formattedSummary',
+        'நான் $formattedSummary சேகரித்தேன்',
+        'මම $formattedSummary එකතු කළෙමි',
+      );
+
+  String get differentAmountPrompt => _pick(
+        'Different amount?',
+        'வேறு அளவா?',
+        'වෙනස් ප්‍රමාණයක්ද?',
+      );
+
+  String get editQuantityLink => _pick(
+        'Edit quantity',
+        'அளவைத் திருத்து',
+        'ප්‍රමාණය සංස්කරණය',
+      );
+
+  String get editQuantityDialogTitle => _pick(
+        'Edit collected quantity',
+        'சேகரித்த அளவைத் திருத்து',
+        'එකතු කළ ප්‍රමාණය සංස්කරණය කරන්න',
+      );
+
+  String originalExpectedQuantityLabel(String formattedExpected) => _pick(
+        'Original expected: $formattedExpected',
+        'அசல் எதிர்பார்க்கப்பட்டது: $formattedExpected',
+        'මුල් අපේක්ෂිත ප්‍රමාණය: $formattedExpected',
+      );
+
+  String get actualCollectedQuantityLabel => _pick(
+        'Actual collected quantity',
+        'உண்மையில் சேகரிக்கப்பட்ட அளவு',
+        'සැබවින්ම එකතු කළ ප්‍රමාණය',
+      );
+
+  String get invalidQuantityError => _pick(
+        'Enter a valid quantity greater than zero.',
+        'பூஜ்ஜியத்திற்கு மேற்பட்ட சரியான அளவை உள்ளிடவும்.',
+        'බිංදුවට වඩා වැඩි වලංගු ප්‍රමාණයක් ඇතුළත් කරන්න.',
+      );
+
+  String quantityExceedsLimitError(int maxAllowed) => _pick(
+        'Collected quantity cannot exceed $maxAllowed.',
+        'சேகரிக்கப்பட்ட அளவு $maxAllowed ஐ தாண்ட முடியாது.',
+        'එකතු කළ ප්‍රමාණය $maxAllowed ඉක්මවිය නොහැක.',
+      );
+
+  String discrepancyRecordedNote(String formattedExpected) => _pick(
+        'Quantity differs from original expected ($formattedExpected). Discrepancy will be recorded.',
+        'அசல் எதிர்பார்த்த அளவிலிருந்து ($formattedExpected) வேறுபடுகிறது. வேறுபாடு பதிவு செய்யப்படும்.',
+        'මුල් අපේක්ෂිත ප්‍රමාණයට ($formattedExpected) වඩා වෙනස්ය. වෙනස සටහන් කරනු ලැබේ.',
+      );
+
+  String get saveQuantityButton => _pick(
+        'Save quantity',
+        'அளவைச் சேமி',
+        'ප්‍රමාණය සුරකින්න',
+      );
+
+  String get confirmCollectionButton => _pick(
+        'Confirm collection',
+        'சேகரிப்பை உறுதிப்படுத்து',
+        'එකතු කිරීම තහවුරු කරන්න',
+      );
+
+  String get reportProblemSimpleLink => _pick(
+        'Report a problem',
+        'சிக்கலைப் புகாரளி',
+        'ගැටලුවක් වාර්තා කරන්න',
+      );
+
+  String get donorRecoveryDialogTitle => _pick(
+        'Donor code assistance',
+        'நன்கொடையாளர் குறியீட்டு உதவி',
+        'දායක කේත සහාය',
+      );
+
+  String get donorRecoveryDialogDefaultBody => _pick(
+        'Ask the donor to open their RescueLink Pickup Verification screen to view or refresh their 6-digit handover code. Direct verification cannot be bypassed here. If the donor still cannot find it, use Report a problem.',
+        'நன்கொடையாளரின் RescueLink திரையில் 6 இலக்க குறியீட்டைப் பார்க்கச் சொல்லவும். நேரடி சரிபார்ப்பைத் தவிர்க்க முடியாது. குறியீடு கிடைக்காவிட்டால் சிக்கலைப் புகாரளிக்கவும்.',
+        'දායකයාගේ RescueLink තිරයෙන් අංක 6 කේතය පරීක්ෂා කරන ලෙස ඉල්ලන්න. මෙහිදී තහවුරු කිරීම මඟහැරිය නොහැක. කේතය නොමැති නම් ගැටලුවක් වාර්තා කරන්න.',
+      );
+
+  String get requestRecoveryAssistanceButton => _pick(
+        'Request code recovery',
+        'குறியீடு மீட்பைக் கோரு',
+        'කේත ප්‍රතිසාධනය ඉල්ලන්න',
+      );
+
+  String get simulatedVerificationBadge => _pick(
+        'DEV PREVIEW · Simulated verification',
+        'முன்னோட்டம் · மாதிரி சரிபார்ப்பு',
+        'පෙරදසුන · ආදර්ශ තහවුරු කිරීම',
+      );
+
+  String get collectedTitle => _pick(
+        'Collected',
+        'சேகரிக்கப்பட்டது',
+        'එකතු කළා',
+      );
+
+  String get pickupConfirmedHeading => _pick(
+        'Pickup confirmed',
+        'சேகரிப்பு உறுதிப்படுத்தப்பட்டது',
+        'ලබාගැනීම තහවුරු විය',
+      );
+
+  String pickupConfirmedSummary({
+    required String quantitySummary,
+    required String donorName,
+    required String formattedTime,
+  }) =>
+      _pick(
+        '$quantitySummary collected from $donorName at $formattedTime.',
+        '$formattedTime மணிக்கு $donorName இடமிருந்து $quantitySummary சேகரிக்கப்பட்டது.',
+        '$formattedTime ට $donorName වෙතින් $quantitySummary එකතු කරන ලදී.',
+      );
+
+  String get nextDeliverEyebrow => _pick(
+        'NEXT: DELIVER',
+        'அடுத்து: வழங்கல்',
+        'ඊළඟට: භාරදීම',
+      );
+
+  String get distanceFieldLabel => _pick(
+        'Distance',
+        'தூரம்',
+        'දුර',
+      );
+
+  String get deliveryDestinationUnavailableLabel => _pick(
+        'Assigned delivery destination unavailable',
+        'வழங்கும் இடம் விவரம் இல்லை',
+        'භාරදෙන ස්ථානය ලබාගත නොහැක',
+      );
+
+  String get routingDistanceUnavailableLabel => _pick(
+        'Route distance & ETA unavailable',
+        'வழி தூரம் மற்றும் நேரம் கிடைக்கவில்லை',
+        'මාර්ග දුර සහ කාලය ලබාගත නොහැක',
+      );
+
+  String get simulatedRoutingBadge => _pick(
+        'DEV PREVIEW · Simulated route',
+        'முன்னோட்டம் · மாதிரி வழி',
+        'පෙරදසුන · ආදර්ශ මාර්ගය',
+      );
+
+  String get simulatedCollectionConfirmedBadge => _pick(
+        'DEV PREVIEW · Simulated collection confirmation',
+        'முன்னோட்டம் · மாதிரி சேகரிப்பு உறுதிப்படுத்தல்',
+        'පෙරදසුන · ආදර්ශ එකතු තහවුරු කිරීම',
+      );
+
+  String get startDeliveryButton => _pick(
+        'Start delivery',
+        'வழங்கலைத் தொடங்கு',
+        'භාරදීම ආරම්භ කරන්න',
+      );
+
+  String get deliveryWorkflowMissingNotice => _pick(
+        'Delivery workflow screen (Screen 24) is pending implementation. Collection state has been saved.',
+        'வழங்கல் திரை இன்னும் செயல்படுத்தப்படவில்லை. சேகரிப்பு நிலை சேமிக்கப்பட்டது.',
+        'භාරදීමේ තිරය තවම ක්‍රියාත්මක කර නැත. එකතු කළ තත්ත්වය සුරැකිණි.',
+      );
+
+  String get alreadyCollectedNotice => _pick(
+        'Collection has already been verified and confirmed for this task.',
+        'இந்தப் பணிக்கான சேகரிப்பு ஏற்கனவே சரிபார்க்கப்பட்டு உறுதிப்படுத்தப்பட்டது.',
+        'මෙම කාර්යය සඳහා එකතු කිරීම දැනටමත් තහවුරු කර ඇත.',
+      );
+
+  // --- VOL-24A..D Local Delivery Workflow ---
+
+  String get activeDeliveryTitle => _pick(
+        'Active delivery',
+        'செயலில் உள்ள வழங்கல்',
+        'ක්‍රියාත්මක භාරදීම',
+      );
+
+  String deliveryStageLabel(VolunteerDeliveryStage stage) {
+    switch (stage) {
+      case VolunteerDeliveryStage.collected:
+        return _pick('Collected', 'சேகரிக்கப்பட்டது', 'එකතු කළා');
+      case VolunteerDeliveryStage.onTheWay:
+        return _pick('On the way', 'வழியில்', 'යමින් සිටී');
+      case VolunteerDeliveryStage.arrived:
+        return _pick('Arrived', 'வந்தடைந்தார்', 'පැමිණියා');
+      case VolunteerDeliveryStage.delivered:
+        return _pick('Delivered', 'வழங்கப்பட்டது', 'භාර දුන්නා');
+    }
+  }
+
+  String get onlinePillLabel => _pick('Online', 'ஆன்லைன்', 'සබැඳි');
+
+  String get offlinePillLabel => _pick('Offline', 'ஆஃப்லைன்', 'නොබැඳි');
+
+  String get deliverToEyebrow => _pick(
+        'DELIVER TO',
+        'வழங்கும் இடம்',
+        'භාරදෙන ස්ථානය',
+      );
+
+  String get itemsFieldLabel => _pick(
+        'Items',
+        'பொருட்கள்',
+        'අයිතම',
+      );
+
+  String get statusFieldLabel => _pick(
+        'Status',
+        'நிலை',
+        'තත්ත්වය',
+      );
+
+  String collectedAtTimeStatus(String formattedTime) => _pick(
+        'Collected $formattedTime',
+        '$formattedTime மணிக்கு சேகரிக்கப்பட்டது',
+        '$formattedTime ට එකතු කළා',
+      );
+
+  String get startNavigationButton => _pick(
+        'Start navigation',
+        'வழிசெலுத்தலைத் தொடங்கு',
+        'මඟපෙන්වීම අරඹන්න',
+      );
+
+  String get arrivedAtDestinationButton => _pick(
+        'Arrived at destination',
+        'இலக்கை அடைந்தேன்',
+        'ගමනාන්තයට පැමිණියා',
+      );
+
+  String get unlocksWithin100mDestinationHelper => _pick(
+        "Unlocks when you're within 100 m of the destination.",
+        'இலக்கிலிருந்து 100 மீட்டருக்குள் வந்ததும் திறக்கும்.',
+        'ගමනාන්තයට මීටර් 100 ක් ඇතුළත විවෘත වේ.',
+      );
+
+  String get destinationPermissionDeniedHelper => _pick(
+        'Location permission denied. Enable location access to verify destination range.',
+        'இட அனுமதி மறுக்கப்பட்டது. இலக்கு வரம்பை உறுதிப்படுத்த இட அணுகலை இயக்கவும்.',
+        'ස්ථාන අවසරය ප්‍රතික්ෂේප විය. දුර තහවුරු කිරීමට ස්ථාන ප්‍රවේශය සබල කරන්න.',
+      );
+
+  String get destinationLocationUnavailableHelper => _pick(
+        'GPS signal or destination coordinates unavailable. Arrival cannot be verified.',
+        'GPS அல்லது இலக்கு ஆயத்தொலைவுகள் இல்லை. வருகையை உறுதிப்படுத்த முடியவில்லை.',
+        'GPS හෝ ගමනාන්ත දත්ත නොමැත. පැමිණීම තහවුරු කළ නොහැක.',
+      );
+
+  String get destinationNavigationUnavailableError => _pick(
+        'Destination coordinates unavailable for external navigation.',
+        'வழிசெலுத்தலுக்கு இலக்கு ஆயத்தொலைவுகள் இல்லை.',
+        'මඟපෙන්වීම සඳහා ගමනාන්ත දත්ත නොමැත.',
+      );
+
+  String get deliveryArrivalUpdateFailedError => _pick(
+        'Could not record destination arrival right now. Please try again.',
+        'இலக்கு வருகையை இப்போது பதிவு செய்ய முடியவில்லை. மீண்டும் முயற்சிக்கவும்.',
+        'ගමනාන්ත පැමිණීම දැන් සටහන් කළ නොහැක. නැවත උත්සාහ කරන්න.',
+      );
+
+  String get simulatedDeliveryArrivalNotice => _pick(
+        'DEV PREVIEW · Simulated within-100m destination arrival',
+        'முன்னோட்டம் · 100மீ இலக்கு வருகை உருவகப்படுத்துதல்',
+        'පෙරදසුන · මීටර් 100 ගමනාන්ත ආදර්ශ ස්ථානය',
+      );
+
+  String get deliveryUnauthorizedTitle => _pick(
+        'Delivery details unavailable',
+        'வழங்கல் விவரங்கள் கிடைக்கவில்லை',
+        'භාරදීමේ විස්තර ලබාගත නොහැක',
+      );
+
+  String get deliveryUnauthorizedBody => _pick(
+        'Delivery details are only visible for your authorized collected task.',
+        'அங்கீகரிக்கப்பட்ட சேகரிக்கப்பட்ட பணிக்கு மட்டுமே வழங்கல் விவரங்கள் காட்டப்படும்.',
+        'භාරදීමේ විස්තර පෙන්වනුයේ ඔබේ වලංගු එකතු කළ කාර්යය සඳහා පමණි.',
+      );
+
+  String get deliveryRequiresCollectedError => _pick(
+        'Complete pickup verification and collection confirmation before starting delivery.',
+        'வழங்கலைத் தொடங்கும் முன்பு சேகரிப்பு சரிபார்ப்பை முடிக்கவும்.',
+        'භාරදීම ආරම්භ කිරීමට පෙර ලබාගැනීම තහවුරු කරන්න.',
+      );
+
+  String get confirmDeliveryTitle => _pick(
+        'Confirm delivery',
+        'வழங்கலை உறுதிப்படுத்து',
+        'භාරදීම තහවුරු කරන්න',
+      );
+
+  String get enterRecipient6DigitCodeHeading => _pick(
+        "Enter the recipient's 6-digit code",
+        'பெறுநரின் 6 இலக்கக் குறியீட்டை உள்ளிடவும்',
+        'ලබන්නාගේ අංක 6 කේතය ඇතුළත් කරන්න',
+      );
+
+  String enterRecipientCodeSubtitleWithName(String recipientName) => _pick(
+        '$recipientName gets this code in the app when you arrive.',
+        'நீங்கள் வந்ததும் $recipientName இந்தக் குறியீட்டை செயலியில் பெறுவார்.',
+        'ඔබ පැමිණි පසු $recipientName හට මෙම කේතය යෙදුමෙන් ලැබේ.',
+      );
+
+  String get enterRecipientCodeSubtitleGeneric => _pick(
+        'The recipient gives you this code after checking the delivered items.',
+        'வழங்கப்பட்ட பொருட்களைச் சரிபார்த்த பிறகு பெறுநர் இந்தக் குறியீட்டைத் தருவார்.',
+        'භාරදුන් අයිතම පරීක්ෂා කිරීමෙන් පසු ලබන්නා මෙම කේතය ලබා දෙනු ඇත.',
+      );
+
+  String get recipientNotAvailableLink => _pick(
+        'Recipient not available?',
+        'பெறுநர் இங்கே இல்லையா?',
+        'ලබන්නා මෙහි නැද්ද?',
+      );
+
+  String get recipientRecoveryDialogTitle => _pick(
+        'Recipient assistance',
+        'பெறுநர் உதவி',
+        'ලබන්නාගේ සහාය',
+      );
+
+  String get recipientRecoveryDefaultBody => _pick(
+        'Recipient code recovery service is not connected yet. Direct delivery verification cannot be bypassed. Use Report a problem to notify coordinators.',
+        'பெறுநர் குறியீட்டு மீட்புச் சேவை இன்னும் இணைக்கப்படவில்லை. நேரடி சரிபார்ப்பைத் தவிர்க்க முடியாது. ஒருங்கிணைப்பாளர்களுக்கு புகாரளிக்கவும்.',
+        'ලබන්නාගේ කේත ප්‍රතිසාධන සේවාව තවම සම්බන්ධ කර නැත. තහවුරු කිරීම මඟහැරිය නොහැක. ගැටලුවක් වාර්තා කරන්න.',
+      );
+
+  String get requestRecipientRecoveryButton => _pick(
+        'Request recipient recovery',
+        'மீட்பு உதவியைக் கோரு',
+        'ප්‍රතිසාධනය ඉල්ලන්න',
+      );
+
+  String get deliveryAttemptsExhaustedError => _pick(
+        'Too many incorrect recipient codes. Delivery verification is locked until assistance is completed.',
+        'அதிக தவறான பெறுநர் குறியீடுகள். உதவி முடியும் வரை வழங்கல் சரிபார்ப்பு பூட்டப்பட்டுள்ளது.',
+        'වැරදි ලබන්නාගේ කේත වැඩිය. සහාය සම්පූර්ණ වන තෙක් තහවුරු කිරීම අවහිර කර ඇත.',
+      );
+
+  String iDeliveredQuantityStatement(String formattedSummary) => _pick(
+        'I delivered $formattedSummary',
+        'நான் $formattedSummary வழங்கினேன்',
+        'මම $formattedSummary භාර දුන්නෙමි',
+      );
+
+  String originalCollectedQuantityLabel(String formattedCollected) => _pick(
+        'Confirmed collected: $formattedCollected',
+        'சேகரிக்கப்பட்டது: $formattedCollected',
+        'තහවුරු කළ එකතු කිරීම: $formattedCollected',
+      );
+
+  String deliveryDiscrepancyRecordedNote(String formattedCollected) => _pick(
+        'Quantity differs from collected ($formattedCollected). Discrepancy will be recorded.',
+        'சேகரிக்கப்பட்ட அளவிலிருந்து ($formattedCollected) வேறுபடுகிறது. வேறுபாடு பதிவு செய்யப்படும்.',
+        'එකතු කළ ප්‍රමාණයට ($formattedCollected) වඩා වෙනස්ය. වෙනස සටහන් කරනු ලැබේ.',
+      );
+
+  String get addPhotoOfItemsTitle => _pick(
+        'Add a photo of the items',
+        'பொருட்களின் புகைப்படத்தைச் சேர்',
+        'අයිතමවල ඡායාරූපයක් එක් කරන්න',
+      );
+
+  String get optionalPhotoSubtitle => _pick(
+        'Optional',
+        'விருப்பத்தேர்வு',
+        'විකල්පයි',
+      );
+
+  String get photoAttachedSubtitle => _pick(
+        'Optional · Photo attached (items only)',
+        'விருப்பத்தேர்வு · புகைப்படம் இணைக்கப்பட்டது',
+        'විකල්පයි · ඡායාරූපය අමුණා ඇත',
+      );
+
+  String get replacePhotoButton => _pick(
+        'Replace',
+        'மாற்று',
+        'මාරු කරන්න',
+      );
+
+  String get removePhotoButton => _pick(
+        'Remove',
+        'நீக்கு',
+        'ඉවත් කරන්න',
+      );
+
+  String get deliveryPhotoCameraTitle => _pick(
+        'Delivered items photo',
+        'வழங்கப்பட்ட பொருட்களின் புகைப்படம்',
+        'භාරදුන් අයිතම ඡායාරූපය',
+      );
+
+  String get confirmDeliveryButton => _pick(
+        'Confirm delivery',
+        'வழங்கலை உறுதிப்படுத்து',
+        'භාරදීම තහවුරු කරන්න',
+      );
+
+  String get deliveryOfflineBlockedNotice => _pick(
+        'No internet · Pending delivery verification (Not synced). Connect online to verify recipient code.',
+        'இணையம் இல்லை · வழங்கல் சரிபார்ப்பு நிலுவையில் (ஒத்திசைக்கப்படவில்லை). சரிபார்க்க இணையத்தில் இணையவும்.',
+        'අන්තර්ජාලය නැත · භාරදීම තහවුරු කිරීම පොරොත්තුවෙන් (සමමුහුර්ත නොවීය).',
+      );
+
+  String get deliveryServiceUnavailableError => _pick(
+        'Recipient verification service unavailable right now. Pending verification (Not synced).',
+        'பெறுநர் சரிபார்ப்புச் சேவை இப்போது இல்லை. சரிபார்ப்பு நிலுவையில் (ஒத்திசைக்கப்படவில்லை).',
+        'ලබන්නා තහවුරු කිරීමේ සේවාව දැන් ලබාගත නොහැක. සමමුහුර්ත නොවීය.',
+      );
+
+  String get deliveryNetworkError => _pick(
+        'Network error during delivery verification. Pending verification (Not synced). Attempts were not used.',
+        'வழங்கல் சரிபார்ப்பின் போது இணையப் பிழை. நிலுவையில் உள்ளது. முயற்சிகள் குறையவில்லை.',
+        'භාරදීම තහවුරු කිරීමේදී ජාල දෝෂයක්. උත්සාහ වාර අඩු නොවීය.',
+      );
+
+  String get alreadyDeliveredNotice => _pick(
+        'This delivery has already been verified and completed.',
+        'இந்த வழங்கல் ஏற்கனவே சரிபார்க்கப்பட்டு முடிந்துவிட்டது.',
+        'මෙම භාරදීම දැනටමත් තහවුරු කර සම්පූර්ණ කර ඇත.',
+      );
+
+  String get deliveredTitle => _pick(
+        'Delivered',
+        'வழங்கப்பட்டது',
+        'භාර දුන්නා',
+      );
+
+  String get deliveryCompleteHeading => _pick(
+        'Delivery complete',
+        'வழங்கல் முடிந்தது',
+        'භාරදීම සම්පූර්ණයි',
+      );
+
+  String deliveryCompleteSummary({
+    required String quantitySummary,
+    required String destinationName,
+    required String formattedTime,
+  }) =>
+      _pick(
+        '$quantitySummary delivered to $destinationName at $formattedTime.',
+        '$formattedTime மணிக்கு $destinationName இல் $quantitySummary வழங்கப்பட்டது.',
+        '$formattedTime ට $destinationName වෙත $quantitySummary භාර දෙන ලදී.',
+      );
+
+  String get taskFieldLabel => _pick('Task', 'பணி', 'කාර්යය');
+
+  String get receivedByFieldLabel => _pick(
+        'Received by',
+        'பெற்றவர்',
+        'ලැබූ අය',
+      );
+
+  String get syncFieldLabel => _pick('Sync', 'ஒத்திசைவு', 'සමමුහුර්තය');
+
+  String get syncedStatusLabel => _pick(
+        'Synced',
+        'ஒத்திசைக்கப்பட்டது',
+        'සමමුහුර්ත විය',
+      );
+
+  String get notSyncedStatusLabel => _pick(
+        'Not synced',
+        'ஒத்திசைக்கப்படவில்லை',
+        'සමමුහුර්ත නොවීය',
+      );
+
+  String thankYouVolunteerSynced(String volunteerName) => _pick(
+        'Thank you, $volunteerName. Delivery completion is synced with your task record.',
+        'நன்றி, $volunteerName. வழங்கல் முடிவு உங்கள் பணிப் பதிவில் ஒத்திசைக்கப்பட்டது.',
+        'ස්තුතියි, $volunteerName. භාරදීම ඔබේ කාර්ය වාර්තාවට සමමුහුර්ත කර ඇත.',
+      );
+
+  String thankYouVolunteerNotSynced(String volunteerName) => _pick(
+        'Thank you, $volunteerName. Synchronization is pending before task stats update.',
+        'நன்றி, $volunteerName. பணிப் புள்ளிவிவரங்கள் புதுப்பிக்கப்படும் முன் ஒத்திசைவு நிலுவையில் உள்ளது.',
+        'ස්තුතියි, $volunteerName. කාර්ය දත්ත යාවත්කාලීන වීමට පෙර සමමුහුර්ත කිරීම පොරොත්තුවෙන් ඇත.',
+      );
+
+  String get simulatedDeliveryCompleteBadge => _pick(
+        'DEV PREVIEW · Simulated delivery confirmation',
+        'முன்னோட்டம் · மாதிரி வழங்கல் உறுதிப்படுத்தல்',
+        'පෙරදසුන · ආදර්ශ භාරදීම් තහවුරු කිරීම',
+      );
+
+  String get backToHomeButton => _pick(
+        'Back to home',
+        'முகப்புக்குத் திரும்பு',
+        'මුල් පිටුවට යන්න',
       );
 }

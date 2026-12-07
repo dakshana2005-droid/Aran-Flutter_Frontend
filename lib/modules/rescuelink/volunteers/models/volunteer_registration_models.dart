@@ -548,6 +548,14 @@ enum VolunteerPickupStage {
   collected,
 }
 
+/// Delivery progress stages for Screen 24 local delivery workflow.
+enum VolunteerDeliveryStage {
+  collected,
+  onTheWay,
+  arrived,
+  delivered,
+}
+
 /// Maximum distance (in metres) from an authorized pickup point that unlocks
 /// arrival confirmation.
 const double kVolunteerPickupArrivalRadiusMeters = 100.0;
@@ -640,19 +648,15 @@ double calculateDistanceMeters(
 
 double _degToRad(double degrees) => degrees * (math.pi / 180.0);
 
-/// Returns `true` only when [sample] provides sufficiently recent and reliable
-/// location coordinates within [radiusMeters] of [task]'s authorized pickup
-/// coordinates. Never fabricates arrival when GPS is missing/denied/stale.
-bool isWithinPickupArrivalRange({
-  required VolunteerTaskItem task,
+bool _isSampleWithinTargetRange({
+  required double? targetLat,
+  required double? targetLon,
   required VolunteerPickupLocationSample? sample,
   required DateTime now,
-  double radiusMeters = kVolunteerPickupArrivalRadiusMeters,
-  Duration maxAge = kVolunteerPickupMaxGpsAge,
-  double maxAccuracyMeters = kVolunteerPickupMaxGpsAccuracyMeters,
+  required double radiusMeters,
+  required Duration maxAge,
+  required double maxAccuracyMeters,
 }) {
-  final targetLat = task.pickupLatitude;
-  final targetLon = task.pickupLongitude;
   if (targetLat == null || targetLon == null) return false;
   if (sample == null || !sample.hasCoordinates) return false;
 
@@ -675,6 +679,50 @@ bool isWithinPickupArrivalRange({
     targetLon,
   );
   return distance <= radiusMeters;
+}
+
+/// Returns `true` only when [sample] provides sufficiently recent and reliable
+/// location coordinates within [radiusMeters] of [task]'s authorized pickup
+/// coordinates. Never fabricates arrival when GPS is missing/denied/stale.
+bool isWithinPickupArrivalRange({
+  required VolunteerTaskItem task,
+  required VolunteerPickupLocationSample? sample,
+  required DateTime now,
+  double radiusMeters = kVolunteerPickupArrivalRadiusMeters,
+  Duration maxAge = kVolunteerPickupMaxGpsAge,
+  double maxAccuracyMeters = kVolunteerPickupMaxGpsAccuracyMeters,
+}) {
+  return _isSampleWithinTargetRange(
+    targetLat: task.pickupLatitude,
+    targetLon: task.pickupLongitude,
+    sample: sample,
+    now: now,
+    radiusMeters: radiusMeters,
+    maxAge: maxAge,
+    maxAccuracyMeters: maxAccuracyMeters,
+  );
+}
+
+/// Returns `true` only when [sample] provides sufficiently recent and reliable
+/// location coordinates within [radiusMeters] of [task]'s authorized delivery
+/// destination coordinates.
+bool isWithinDeliveryArrivalRange({
+  required VolunteerTaskItem task,
+  required VolunteerPickupLocationSample? sample,
+  required DateTime now,
+  double radiusMeters = kVolunteerPickupArrivalRadiusMeters,
+  Duration maxAge = kVolunteerPickupMaxGpsAge,
+  double maxAccuracyMeters = kVolunteerPickupMaxGpsAccuracyMeters,
+}) {
+  return _isSampleWithinTargetRange(
+    targetLat: task.deliveryDestinationLatitude,
+    targetLon: task.deliveryDestinationLongitude,
+    sample: sample,
+    now: now,
+    radiusMeters: radiusMeters,
+    maxAge: maxAge,
+    maxAccuracyMeters: maxAccuracyMeters,
+  );
 }
 
 /// Task summary shown in Nearby Tasks, Task Details (Screen 17), or Active Task.
@@ -707,6 +755,22 @@ class VolunteerTaskItem {
   final String? pickupWindowLabel;
   final VolunteerPickupStage pickupStage;
   final DateTime? arrivedAt;
+  final DateTime? verifiedAt;
+  final DateTime? collectedAt;
+  final List<VolunteerDonationItem> donationItems;
+  final String? deliveryDestinationName;
+  final String? deliveryDestinationAddress;
+  final double? deliveryDestinationLatitude;
+  final double? deliveryDestinationLongitude;
+  final String? protectedRecipientName;
+  final String? deliveryDistanceLabel;
+  final String? deliveryEtaLabel;
+  final bool isDeliveryRoutingSimulated;
+  final VolunteerPickupCollectionConfirmation? collectionConfirmation;
+  final VolunteerDeliveryStage deliveryStage;
+  final DateTime? deliveryArrivedAt;
+  final DateTime? deliveredAt;
+  final VolunteerDeliveryConfirmation? deliveryConfirmation;
   final bool isAssigned;
   final bool isCompletedToday;
   final bool isFreeService;
@@ -739,6 +803,22 @@ class VolunteerTaskItem {
     this.pickupWindowLabel,
     this.pickupStage = VolunteerPickupStage.accepted,
     this.arrivedAt,
+    this.verifiedAt,
+    this.collectedAt,
+    this.donationItems = const [],
+    this.deliveryDestinationName,
+    this.deliveryDestinationAddress,
+    this.deliveryDestinationLatitude,
+    this.deliveryDestinationLongitude,
+    this.protectedRecipientName,
+    this.deliveryDistanceLabel,
+    this.deliveryEtaLabel,
+    this.isDeliveryRoutingSimulated = false,
+    this.collectionConfirmation,
+    this.deliveryStage = VolunteerDeliveryStage.collected,
+    this.deliveryArrivedAt,
+    this.deliveredAt,
+    this.deliveryConfirmation,
     this.isAssigned = false,
     this.isCompletedToday = false,
     this.isFreeService = true,
@@ -753,6 +833,14 @@ class VolunteerTaskItem {
 
   bool get hasPickupCoordinates =>
       pickupLatitude != null && pickupLongitude != null;
+
+  bool get hasDeliveryCoordinates =>
+      deliveryDestinationLatitude != null && deliveryDestinationLongitude != null;
+
+  bool get isDeliveryCompleted =>
+      deliveryStage == VolunteerDeliveryStage.delivered ||
+      deliveryConfirmation != null ||
+      status == VolunteerTaskStatus.completed;
 
   /// Evaluates skill compatibility against [volunteer]'s approved skills.
   bool matchesVolunteerSkills(VolunteerApplicationRecord volunteer) {
@@ -772,10 +860,48 @@ class VolunteerTaskItem {
   bool meetsAllRequirements(VolunteerApplicationRecord volunteer) =>
       matchesVolunteerSkills(volunteer) && meetsVehicleRequirement(volunteer);
 
+  /// Returns structured donation items for quantity verification/confirmation.
+  /// If [donationItems] is empty, parses a single structured item from
+  /// [quantityAndWeightLabel] / [title] while preserving the task description.
+  List<VolunteerDonationItem> get resolvedDonationItems {
+    if (donationItems.isNotEmpty) {
+      return donationItems;
+    }
+    return [parsePrimaryVolunteerDonationItem(this)];
+  }
+
+  /// Returns formatted delivery distance/ETA summary if actual routing data exists.
+  String? get formattedDeliveryRouteSummary {
+    final dist = deliveryDistanceLabel?.trim() ?? '';
+    final eta = deliveryEtaLabel?.trim() ?? '';
+    if (dist.isNotEmpty && eta.isNotEmpty) {
+      return '$dist · $eta';
+    }
+    if (dist.isNotEmpty) return dist;
+    if (eta.isNotEmpty) return eta;
+    return null;
+  }
+
   VolunteerTaskItem copyWith({
     VolunteerTaskStatus? status,
     VolunteerPickupStage? pickupStage,
     DateTime? arrivedAt,
+    DateTime? verifiedAt,
+    DateTime? collectedAt,
+    List<VolunteerDonationItem>? donationItems,
+    String? deliveryDestinationName,
+    String? deliveryDestinationAddress,
+    double? deliveryDestinationLatitude,
+    double? deliveryDestinationLongitude,
+    String? protectedRecipientName,
+    String? deliveryDistanceLabel,
+    String? deliveryEtaLabel,
+    bool? isDeliveryRoutingSimulated,
+    VolunteerPickupCollectionConfirmation? collectionConfirmation,
+    VolunteerDeliveryStage? deliveryStage,
+    DateTime? deliveryArrivedAt,
+    DateTime? deliveredAt,
+    VolunteerDeliveryConfirmation? deliveryConfirmation,
     bool? isAssigned,
     bool? isCompletedToday,
   }) {
@@ -811,6 +937,30 @@ class VolunteerTaskItem {
       pickupWindowLabel: pickupWindowLabel,
       pickupStage: pickupStage ?? this.pickupStage,
       arrivedAt: arrivedAt ?? this.arrivedAt,
+      verifiedAt: verifiedAt ?? this.verifiedAt,
+      collectedAt: collectedAt ?? this.collectedAt,
+      donationItems: donationItems ?? this.donationItems,
+      deliveryDestinationName:
+          deliveryDestinationName ?? this.deliveryDestinationName,
+      deliveryDestinationAddress:
+          deliveryDestinationAddress ?? this.deliveryDestinationAddress,
+      deliveryDestinationLatitude:
+          deliveryDestinationLatitude ?? this.deliveryDestinationLatitude,
+      deliveryDestinationLongitude:
+          deliveryDestinationLongitude ?? this.deliveryDestinationLongitude,
+      protectedRecipientName:
+          protectedRecipientName ?? this.protectedRecipientName,
+      deliveryDistanceLabel:
+          deliveryDistanceLabel ?? this.deliveryDistanceLabel,
+      deliveryEtaLabel: deliveryEtaLabel ?? this.deliveryEtaLabel,
+      isDeliveryRoutingSimulated:
+          isDeliveryRoutingSimulated ?? this.isDeliveryRoutingSimulated,
+      collectionConfirmation:
+          collectionConfirmation ?? this.collectionConfirmation,
+      deliveryStage: deliveryStage ?? this.deliveryStage,
+      deliveryArrivedAt: deliveryArrivedAt ?? this.deliveryArrivedAt,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      deliveryConfirmation: deliveryConfirmation ?? this.deliveryConfirmation,
       isAssigned: nextAssigned,
       isCompletedToday: isCompletedToday ?? this.isCompletedToday,
       isFreeService: isFreeService,
@@ -1143,5 +1293,486 @@ VolunteerSosType volunteerSosTypeFromWire(String wireValue) {
       return VolunteerSosType.trapped;
     default:
       return VolunteerSosType.other;
+  }
+}
+
+/// Structured donation item expected in an authorized donor pickup task.
+class VolunteerDonationItem {
+  final String id;
+  final String name;
+  final int expectedQuantity;
+  final String unit;
+  final int? maxAllowedQuantity;
+
+  const VolunteerDonationItem({
+    required this.id,
+    required this.name,
+    required this.expectedQuantity,
+    this.unit = '',
+    this.maxAllowedQuantity,
+  });
+
+  String formatQuantity(int quantity) {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) {
+      return '$quantity $cleanUnit';
+    }
+    final cleanName = name.trim();
+    if (cleanName.isNotEmpty) {
+      return '$quantity $cleanName';
+    }
+    return '$quantity';
+  }
+}
+
+/// Parses a fallback [VolunteerDonationItem] from a task when structured
+/// [VolunteerTaskItem.donationItems] were not separately provided.
+VolunteerDonationItem parsePrimaryVolunteerDonationItem(VolunteerTaskItem task) {
+  final raw = (task.quantityAndWeightLabel ?? '').trim();
+  final primarySegment = raw.split('·').first.trim();
+  final match = RegExp(r'^(\d+)\s*(.*)$').firstMatch(primarySegment);
+  if (match != null) {
+    final qty = int.tryParse(match.group(1) ?? '') ?? 1;
+    final unit = (match.group(2) ?? '').trim();
+    return VolunteerDonationItem(
+      id: '${task.id}_primary',
+      name: unit.isNotEmpty ? unit : task.title,
+      expectedQuantity: qty > 0 ? qty : 1,
+      unit: unit,
+    );
+  }
+  final cleanTitle = task.title
+      .replaceFirst(RegExp(r'^DEV PREVIEW\s*·\s*', caseSensitive: false), '')
+      .trim()
+      .toLowerCase();
+  return VolunteerDonationItem(
+    id: '${task.id}_primary',
+    name: cleanTitle.isNotEmpty ? cleanTitle : 'item',
+    expectedQuantity: 1,
+    unit: cleanTitle.isNotEmpty ? cleanTitle : 'item',
+  );
+}
+
+/// Immutable per-item collected quantity record preserving the original
+/// [expectedQuantity] separately from [collectedQuantity].
+class VolunteerCollectionQuantityEntry {
+  final String itemId;
+  final String itemName;
+  final String unit;
+  final int expectedQuantity;
+  final int collectedQuantity;
+
+  const VolunteerCollectionQuantityEntry({
+    required this.itemId,
+    required this.itemName,
+    required this.unit,
+    required this.expectedQuantity,
+    required this.collectedQuantity,
+  });
+
+  bool get hasDiscrepancy => collectedQuantity != expectedQuantity;
+
+  String get formattedCollected {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) return '$collectedQuantity $cleanUnit';
+    final cleanName = itemName.trim();
+    if (cleanName.isNotEmpty) return '$collectedQuantity $cleanName';
+    return '$collectedQuantity';
+  }
+
+  String get formattedExpected {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) return '$expectedQuantity $cleanUnit';
+    final cleanName = itemName.trim();
+    if (cleanName.isNotEmpty) return '$expectedQuantity $cleanName';
+    return '$expectedQuantity';
+  }
+}
+
+/// Confirmed pickup collection payload returned by the backend (or isolated
+/// development preview simulator) after donor handover verification succeeds.
+class VolunteerPickupCollectionConfirmation {
+  final String taskId;
+  final String volunteerId;
+  final String donorName;
+  final List<VolunteerCollectionQuantityEntry> items;
+  final DateTime confirmedAt;
+  final String idempotencyKey;
+  final bool isSimulated;
+
+  const VolunteerPickupCollectionConfirmation({
+    required this.taskId,
+    required this.volunteerId,
+    required this.donorName,
+    required this.items,
+    required this.confirmedAt,
+    required this.idempotencyKey,
+    this.isSimulated = false,
+  });
+
+  bool get hasAnyDiscrepancy => items.any((entry) => entry.hasDiscrepancy);
+
+  String get formattedCollectedSummary =>
+      items.map((entry) => entry.formattedCollected).join(', ');
+
+  String get formattedExpectedSummary =>
+      items.map((entry) => entry.formattedExpected).join(', ');
+}
+
+/// Required numeric digit length for the donor pickup verification code.
+const int kVolunteerPickupVerificationCodeLength = 6;
+
+/// Request sent to an authorized verification handler to validate the donor's
+/// 6-digit code and confirm collected item quantities.
+class VolunteerPickupVerificationRequest {
+  final VolunteerApplicationRecord volunteer;
+  final VolunteerTaskItem task;
+  final String enteredCode;
+  final List<VolunteerCollectionQuantityEntry> items;
+  final String idempotencyKey;
+  final VolunteerPickupQrToken? activeQrToken;
+
+  const VolunteerPickupVerificationRequest({
+    required this.volunteer,
+    required this.task,
+    required this.enteredCode,
+    required this.items,
+    required this.idempotencyKey,
+    this.activeQrToken,
+  });
+}
+
+/// Outcome returned by donor verification & collection confirmation service.
+enum VolunteerPickupVerificationStatus {
+  verified,
+  incorrectCode,
+  attemptsExhausted,
+  unauthorized,
+  networkError,
+  serviceUnavailable,
+  invalidQuantity,
+  alreadyCollected,
+}
+
+class VolunteerPickupVerificationResult {
+  final VolunteerPickupVerificationStatus status;
+  final int? remainingAttempts;
+  final String? errorMessage;
+  final VolunteerTaskItem? updatedTask;
+  final VolunteerPickupCollectionConfirmation? confirmation;
+
+  const VolunteerPickupVerificationResult({
+    required this.status,
+    this.remainingAttempts,
+    this.errorMessage,
+    this.updatedTask,
+    this.confirmation,
+  });
+
+  bool get isVerified => status == VolunteerPickupVerificationStatus.verified;
+
+  bool get consumesAttempt =>
+      status == VolunteerPickupVerificationStatus.incorrectCode ||
+      status == VolunteerPickupVerificationStatus.attemptsExhausted;
+}
+
+/// Result returned when triggering supported donor-code recovery assistance.
+class VolunteerDonorCodeRecoveryResult {
+  final bool supported;
+  final bool didResetAttempts;
+  final int? remainingAttempts;
+  final String message;
+  final bool isSimulated;
+
+  const VolunteerDonorCodeRecoveryResult({
+    required this.supported,
+    this.didResetAttempts = false,
+    this.remainingAttempts,
+    required this.message,
+    this.isSimulated = false,
+  });
+}
+
+/// In-memory session guard preserving non-sensitive remaining attempt counts
+/// and lockout status across screen reopens without storing any donor code.
+class VolunteerPickupVerificationSessionStore {
+  VolunteerPickupVerificationSessionStore._();
+
+  static final VolunteerPickupVerificationSessionStore instance =
+      VolunteerPickupVerificationSessionStore._();
+
+  final Map<String, int?> _remainingAttemptsByTask = {};
+  final Map<String, bool> _lockedByTask = {};
+  final Map<String, VolunteerPickupCollectionConfirmation>
+      _confirmedByTask = {};
+
+  String _key(String taskId, String volunteerId) => '$volunteerId::$taskId';
+
+  int? remainingAttemptsFor(String taskId, String volunteerId) =>
+      _remainingAttemptsByTask[_key(taskId, volunteerId)];
+
+  bool isLockedFor(String taskId, String volunteerId) =>
+      _lockedByTask[_key(taskId, volunteerId)] ?? false;
+
+  VolunteerPickupCollectionConfirmation? confirmationFor(
+    String taskId,
+    String volunteerId,
+  ) =>
+      _confirmedByTask[_key(taskId, volunteerId)];
+
+  void recordOutcome({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerPickupVerificationResult result,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (result.remainingAttempts != null) {
+      _remainingAttemptsByTask[k] = result.remainingAttempts;
+    }
+    if (result.status == VolunteerPickupVerificationStatus.attemptsExhausted ||
+        (result.remainingAttempts != null && result.remainingAttempts! <= 0)) {
+      _lockedByTask[k] = true;
+    }
+    if (result.isVerified && result.confirmation != null) {
+      _confirmedByTask[k] = result.confirmation!;
+      _lockedByTask[k] = false;
+    }
+  }
+
+  void applyRecovery({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerDonorCodeRecoveryResult recovery,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (recovery.didResetAttempts) {
+      _lockedByTask[k] = false;
+      if (recovery.remainingAttempts != null) {
+        _remainingAttemptsByTask[k] = recovery.remainingAttempts;
+      } else {
+        _remainingAttemptsByTask.remove(k);
+      }
+    }
+  }
+
+  void clear() {
+    _remainingAttemptsByTask.clear();
+    _lockedByTask.clear();
+    _confirmedByTask.clear();
+  }
+}
+
+/// Immutable per-item delivered quantity record preserving [collectedQuantity]
+/// separately from [deliveredQuantity] without modifying collection history.
+class VolunteerDeliveryQuantityEntry {
+  final String itemId;
+  final String itemName;
+  final String unit;
+  final int collectedQuantity;
+  final int deliveredQuantity;
+
+  const VolunteerDeliveryQuantityEntry({
+    required this.itemId,
+    required this.itemName,
+    required this.unit,
+    required this.collectedQuantity,
+    required this.deliveredQuantity,
+  });
+
+  bool get hasDiscrepancy => deliveredQuantity != collectedQuantity;
+
+  String get formattedDelivered {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) return '$deliveredQuantity $cleanUnit';
+    final cleanName = itemName.trim();
+    if (cleanName.isNotEmpty) return '$deliveredQuantity $cleanName';
+    return '$deliveredQuantity';
+  }
+
+  String get formattedCollected {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) return '$collectedQuantity $cleanUnit';
+    final cleanName = itemName.trim();
+    if (cleanName.isNotEmpty) return '$collectedQuantity $cleanName';
+    return '$collectedQuantity';
+  }
+}
+
+/// Confirmed delivery completion record returned by the authorized delivery
+/// confirmation service (or isolated preview simulator).
+class VolunteerDeliveryConfirmation {
+  final String taskId;
+  final String volunteerId;
+  final String destinationName;
+  final String recipientName;
+  final List<VolunteerDeliveryQuantityEntry> items;
+  final DateTime confirmedAt;
+  final String idempotencyKey;
+  final bool isSynced;
+  final bool isSimulated;
+  final bool hasPhotoEvidence;
+  final String? photoFileName;
+
+  const VolunteerDeliveryConfirmation({
+    required this.taskId,
+    required this.volunteerId,
+    required this.destinationName,
+    required this.recipientName,
+    required this.items,
+    required this.confirmedAt,
+    required this.idempotencyKey,
+    this.isSynced = true,
+    this.isSimulated = false,
+    this.hasPhotoEvidence = false,
+    this.photoFileName,
+  });
+
+  bool get hasAnyDiscrepancy => items.any((entry) => entry.hasDiscrepancy);
+
+  String get formattedDeliveredSummary =>
+      items.map((entry) => entry.formattedDelivered).join(', ');
+
+  String get formattedCollectedSummary =>
+      items.map((entry) => entry.formattedCollected).join(', ');
+}
+
+/// Request submitted to verify a recipient's 6-digit handover code and
+/// complete a local delivery task.
+class VolunteerDeliveryVerificationRequest {
+  final VolunteerApplicationRecord volunteer;
+  final VolunteerTaskItem task;
+  final String enteredCode;
+  final List<VolunteerDeliveryQuantityEntry> items;
+  final String idempotencyKey;
+  final VolunteerPickedImage? photoEvidence;
+
+  const VolunteerDeliveryVerificationRequest({
+    required this.volunteer,
+    required this.task,
+    required this.enteredCode,
+    required this.items,
+    required this.idempotencyKey,
+    this.photoEvidence,
+  });
+}
+
+enum VolunteerDeliveryVerificationStatus {
+  verified,
+  incorrectCode,
+  attemptsExhausted,
+  unauthorized,
+  notArrived,
+  alreadyDelivered,
+  networkError,
+  serviceUnavailable,
+  invalidQuantity,
+}
+
+class VolunteerDeliveryVerificationResult {
+  final VolunteerDeliveryVerificationStatus status;
+  final int? remainingAttempts;
+  final String? errorMessage;
+  final VolunteerTaskItem? updatedTask;
+  final VolunteerDeliveryConfirmation? confirmation;
+  final int? updatedCompletedToday;
+
+  const VolunteerDeliveryVerificationResult({
+    required this.status,
+    this.remainingAttempts,
+    this.errorMessage,
+    this.updatedTask,
+    this.confirmation,
+    this.updatedCompletedToday,
+  });
+
+  bool get isVerified => status == VolunteerDeliveryVerificationStatus.verified;
+
+  bool get consumesAttempt =>
+      status == VolunteerDeliveryVerificationStatus.incorrectCode ||
+      status == VolunteerDeliveryVerificationStatus.attemptsExhausted;
+}
+
+/// Result returned when invoking recipient recovery assistance.
+class VolunteerRecipientRecoveryResult {
+  final bool supported;
+  final bool didResetAttempts;
+  final int? remainingAttempts;
+  final String message;
+  final bool isSimulated;
+
+  const VolunteerRecipientRecoveryResult({
+    required this.supported,
+    this.didResetAttempts = false,
+    this.remainingAttempts,
+    required this.message,
+    this.isSimulated = false,
+  });
+}
+
+/// Separate in-memory session guard preserving non-sensitive remaining attempt
+/// counts and delivery completion across reopens without storing recipient codes.
+class VolunteerDeliveryVerificationSessionStore {
+  VolunteerDeliveryVerificationSessionStore._();
+
+  static final VolunteerDeliveryVerificationSessionStore instance =
+      VolunteerDeliveryVerificationSessionStore._();
+
+  final Map<String, int?> _remainingAttemptsByTask = {};
+  final Map<String, bool> _lockedByTask = {};
+  final Map<String, VolunteerDeliveryConfirmation> _confirmedByTask = {};
+
+  String _key(String taskId, String volunteerId) => '$volunteerId::$taskId';
+
+  int? remainingAttemptsFor(String taskId, String volunteerId) =>
+      _remainingAttemptsByTask[_key(taskId, volunteerId)];
+
+  bool isLockedFor(String taskId, String volunteerId) =>
+      _lockedByTask[_key(taskId, volunteerId)] ?? false;
+
+  VolunteerDeliveryConfirmation? confirmationFor(
+    String taskId,
+    String volunteerId,
+  ) =>
+      _confirmedByTask[_key(taskId, volunteerId)];
+
+  void recordOutcome({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerDeliveryVerificationResult result,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (result.remainingAttempts != null) {
+      _remainingAttemptsByTask[k] = result.remainingAttempts;
+    }
+    if (result.status == VolunteerDeliveryVerificationStatus.attemptsExhausted ||
+        (result.remainingAttempts != null && result.remainingAttempts! <= 0)) {
+      _lockedByTask[k] = true;
+    }
+    if (result.isVerified && result.confirmation != null) {
+      _confirmedByTask[k] = result.confirmation!;
+      _lockedByTask[k] = false;
+    }
+  }
+
+  void applyRecovery({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerRecipientRecoveryResult recovery,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (recovery.didResetAttempts) {
+      _lockedByTask[k] = false;
+      if (recovery.remainingAttempts != null) {
+        _remainingAttemptsByTask[k] = recovery.remainingAttempts;
+      } else {
+        _remainingAttemptsByTask.remove(k);
+      }
+    }
+  }
+
+  void clear() {
+    _remainingAttemptsByTask.clear();
+    _lockedByTask.clear();
+    _confirmedByTask.clear();
   }
 }
