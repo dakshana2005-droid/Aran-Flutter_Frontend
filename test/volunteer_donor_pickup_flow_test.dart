@@ -417,16 +417,16 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Screen 18: Out of range -> Navigate enabled, I've arrived disabled, helper shown
+        // Screen 18: Out of range -> Navigate enabled, I've arrived & distance helper removed
         expect(find.text('Navigate to pickup'), findsOneWidget);
         expect(
-          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
-          findsOneWidget,
-        );
-        ElevatedButton arrivedBtn = tester.widget<ElevatedButton>(
           find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+          findsNothing,
         );
-        expect(arrivedBtn.onPressed, isNull);
+        expect(
+          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
+          findsNothing,
+        );
 
         // Press Navigate -> does NOT unlock arrival when still out of range
         await tester.ensureVisible(
@@ -438,10 +438,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(navigateCount, 1);
         expect(callCount, 0);
-        arrivedBtn = tester.widget<ElevatedButton>(
-          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
-        );
-        expect(arrivedBtn.onPressed, isNull);
+        expect(arrivalCalls, 0);
+        expect(find.byType(VolunteerPickupIdentityScreen), findsNothing);
 
         // Call button dials cleanly when explicitly tapped
         await tester.tap(
@@ -470,43 +468,46 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         await tester.pumpAndSettle();
 
-        // Permission denied keeps arrival disabled
+        // Permission denied keeps arrival blocked
         simLocationNotifier.value =
             const VolunteerPickupLocationSample(isPermissionDenied: true);
         await tester.pumpAndSettle();
         expect(
-          find.textContaining('Location permission denied'),
-          findsOneWidget,
+          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
+          findsNothing,
         );
-        arrivedBtn = tester.widget<ElevatedButton>(
-          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
-        );
-        expect(arrivedBtn.onPressed, isNull);
+        expect(arrivalCalls, 0);
+        expect(find.byType(VolunteerPickupIdentityScreen), findsNothing);
 
         // Within 100 m with valid accurate recent GPS -> switches to Screen 19
+        // and automatically triggers arrival confirmation strictly once
         simLocationNotifier.value = VolunteerPickupLocationSample(
           latitude: 9.6616,
           longitude: 80.0255,
           accuracyMeters: 12,
           recordedAt: now,
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump();
 
+        expect(
+          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+          findsNothing,
+        );
         expect(
           find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
           findsNothing,
         );
         expect(find.text('Navigate again'), findsOneWidget);
-        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+        expect(arrivalCalls, 1);
 
-        // Rapid double-tap on I've arrived submits strictly once
-        final arrivedFinder = find.byKey(
-          const Key('volunteer_donor_pickup_arrived_button'),
+        // Additional within-range GPS updates while submitting do not duplicate arrival calls
+        simLocationNotifier.value = VolunteerPickupLocationSample(
+          latitude: 9.66155,
+          longitude: 80.0255,
+          accuracyMeters: 10,
+          recordedAt: now,
         );
-        await tester.ensureVisible(arrivedFinder);
-        await tester.tap(arrivedFinder);
-        await tester.pump();
-        await tester.tap(arrivedFinder);
         await tester.pump();
         expect(arrivalCalls, 1);
 
@@ -572,18 +573,14 @@ void main() {
         expect(find.byKey(const Key('volunteer_pickup_qr_dialog')), findsNothing);
         expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
 
-        // Back from Screen 20 to Screen 19 preserves Arrived state & avoids duplicate arrival calls
+        // Back from Screen 20 to Screen 19 preserves Arrived state & does not re-trigger auto-navigation
         await tester.tap(
           find.byKey(const Key('volunteer_pickup_identity_back_button')),
         );
         await tester.pumpAndSettle();
         expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
-
-        await tester.ensureVisible(arrivedFinder);
-        await tester.tap(arrivedFinder);
-        await tester.pumpAndSettle();
         expect(arrivalCalls, 1);
-        expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
+        expect(find.text('Navigate again'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );
@@ -773,7 +770,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text(l10n.donorPickupTitle), findsOneWidget);
           expect(find.text(l10n.navigateToPickupButton), findsOneWidget);
-          expect(find.text(l10n.iveArrivedButton), findsOneWidget);
+          expect(find.text(l10n.iveArrivedButton), findsNothing);
+          expect(find.text(l10n.unlocksWithin100mHelper), findsNothing);
           expect(tester.takeException(), isNull);
 
           // Screen 19 (Within 100m) + verify 3s SOS hold popup on Dashboard-wired callback
@@ -808,7 +806,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text(l10n.navigateAgainButton), findsOneWidget);
-          expect(find.text(l10n.iveArrivedButton), findsOneWidget);
+          expect(find.text(l10n.iveArrivedButton), findsNothing);
           expect(tester.takeException(), isNull);
 
           if (lang == VolunteerLanguage.ta) {
@@ -1074,6 +1072,7 @@ void main() {
         final fixedNow = DateTime(2026, 12, 4, 14, 0);
         await tester.pumpWidget(
           RescueLinkVolunteerPreviewApp(
+            showDevControls: true,
             nowProvider: () => fixedNow,
             onPickDocumentImage: (side) async => VolunteerPickedImage(
               bytes: previewPng,
@@ -1246,15 +1245,15 @@ void main() {
         expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
         expect(find.text('Navigate to pickup'), findsOneWidget);
         expect(
-          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
-          findsOneWidget,
-        );
-        ElevatedButton arrivedBtn = tester.widget<ElevatedButton>(
           find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+          findsNothing,
         );
-        expect(arrivedBtn.onPressed, isNull);
+        expect(
+          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
+          findsNothing,
+        );
 
-        // Click DEV ONLY: Simulate Within 100m Arrival -> button updates & Screen 19 enables immediately!
+        // Click DEV ONLY: Simulate Within 100m Arrival -> automatically confirms arrival & navigates to Screen 20!
         final simToggleBtn = find.byKey(
           const Key('volunteer_preview_simulate_arrival_button'),
         );
@@ -1269,44 +1268,6 @@ void main() {
           find.text('DEV ONLY: Clear Simulated <100m GPS'),
           findsOneWidget,
         );
-        expect(find.text('Navigate again'), findsOneWidget);
-        expect(find.byIcon(Icons.check_rounded), findsOneWidget);
-        expect(
-          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
-          findsNothing,
-        );
-        arrivedBtn = tester.widget<ElevatedButton>(
-          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
-        );
-        expect(arrivedBtn.onPressed, isNotNull);
-
-        // Click DEV ONLY: Clear Simulated <100m GPS -> reverts immediately to disabled Screen 18!
-        await tester.tap(simToggleBtn);
-        await tester.pumpAndSettle();
-        expect(
-          find.text('DEV ONLY: Simulate Within 100m Arrival'),
-          findsOneWidget,
-        );
-        expect(find.text('Navigate to pickup'), findsOneWidget);
-        expect(
-          find.byKey(const Key('volunteer_donor_pickup_distance_helper')),
-          findsOneWidget,
-        );
-        arrivedBtn = tester.widget<ElevatedButton>(
-          find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
-        );
-        expect(arrivedBtn.onPressed, isNull);
-
-        // Activate simulation again & tap I've arrived -> Screen 20 preserving Task PREVIEW-4091
-        await tester.tap(simToggleBtn);
-        await tester.pumpAndSettle();
-        final arrivedFinder = find.byKey(
-          const Key('volunteer_donor_pickup_arrived_button'),
-        );
-        await tester.ensureVisible(arrivedFinder);
-        await tester.tap(arrivedFinder);
-        await tester.pumpAndSettle();
-
         expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
         expect(find.text('PREVIEW-4091'), findsOneWidget);
         expect(
@@ -1315,6 +1276,34 @@ void main() {
           ),
           findsOneWidget,
         );
+
+        // Verify simulated GPS clear & back navigation stay safe without duplicate auto-navigation
+        await tester.tap(
+          find.byKey(const Key('volunteer_pickup_identity_back_button')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(VolunteerDonorPickupScreen), findsOneWidget);
+        expect(find.text('Navigate again'), findsOneWidget);
+
+        await tester.tap(simToggleBtn);
+        await tester.pumpAndSettle();
+        expect(
+          find.text('DEV ONLY: Simulate Within 100m Arrival'),
+          findsOneWidget,
+        );
+        expect(find.text('Navigate again'), findsOneWidget);
+
+        // Return to Screen 20 via simulated arrival or re-open -> verify handover code still works
+        await tester.tap(
+          find.byKey(const Key('volunteer_donor_pickup_back_button')),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.byKey(const Key('volunteer_dashboard_active_task_tap_target')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
+        expect(find.text('PREVIEW-4091'), findsOneWidget);
 
         // Verify simulated preview handover code rejects 724816 and accepts 123456
         final nextCodeBtn = find.byKey(
@@ -1333,6 +1322,13 @@ void main() {
         final confirmBtn = find.byKey(
           const Key('volunteer_verify_confirm_collection_button'),
         );
+        expect(tester.widget<ElevatedButton>(confirmBtn).onPressed, isNull);
+        final qtyCheckbox = find.byKey(
+          const Key('volunteer_verify_quantity_checkbox'),
+        );
+        await tester.ensureVisible(qtyCheckbox);
+        await tester.tap(qtyCheckbox);
+        await tester.pump();
         await tester.ensureVisible(confirmBtn);
         await tester.tap(confirmBtn);
         await tester.pumpAndSettle();
@@ -1395,10 +1391,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        final arrivedBtn = tester.widget<ElevatedButton>(
+        expect(
           find.byKey(const Key('volunteer_donor_pickup_arrived_button')),
+          findsNothing,
         );
-        expect(arrivedBtn.onPressed, isNotNull);
         expect(find.text('Navigate again'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

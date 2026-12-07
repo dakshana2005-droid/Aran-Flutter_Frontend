@@ -353,6 +353,22 @@ class _VolunteerActiveDeliveryScreenState
 
   String? _formattedRouteBadge() => _task.formattedDeliveryRouteSummary;
 
+  bool get _isLocationStale {
+    final sample = _locationSample;
+    if (sample == null || !sample.hasCoordinates) return false;
+    final recordedAt = sample.recordedAt;
+    if (recordedAt == null) return true;
+    final age = _now().difference(recordedAt);
+    return age < const Duration(seconds: -5) ||
+        age > kVolunteerPickupMaxGpsAge;
+  }
+
+  bool get _hasGpsIssue =>
+      (_locationSample?.isPermissionDenied ?? false) ||
+      !_task.hasDeliveryCoordinates ||
+      (_locationSample?.isUnavailable ?? false) ||
+      _isLocationStale;
+
   String _arrivalHelperText(VolunteerRegistrationL10n l10n) {
     if (_locationSample?.isPermissionDenied ?? false) {
       return l10n.destinationPermissionDeniedHelper;
@@ -361,6 +377,9 @@ class _VolunteerActiveDeliveryScreenState
         _locationSample == null ||
         (_locationSample?.isUnavailable ?? true)) {
       return l10n.destinationLocationUnavailableHelper;
+    }
+    if (_isLocationStale) {
+      return l10n.arrivalLocationStaleHelper;
     }
     return l10n.unlocksWithin100mDestinationHelper;
   }
@@ -717,7 +736,9 @@ class _VolunteerActiveDeliveryScreenState
                                   ),
                                   const SizedBox(height: 14),
                                   _buildRoutePreviewCard(),
-                                  if (isSimulatedLocation && !isDelivered) ...[
+                                  if (isSimulatedLocation &&
+                                      isWithinRange &&
+                                      !isDelivered) ...[
                                     const SizedBox(height: 10),
                                     Container(
                                       key: const Key(
@@ -881,6 +902,22 @@ class _VolunteerActiveDeliveryScreenState
                                         ),
                                       ),
                                     ),
+                                    if (!isWithinRange && _hasGpsIssue)
+                                      Center(
+                                        child: TextButton.icon(
+                                          key: const Key(
+                                            'volunteer_active_delivery_retry_gps_button',
+                                          ),
+                                          onPressed: _isRefreshingLocation
+                                              ? null
+                                              : _refreshDeliveryLocation,
+                                          icon: const Icon(
+                                            Icons.refresh_rounded,
+                                            size: 17,
+                                          ),
+                                          label: Text(l10n.retryNowButton),
+                                        ),
+                                      ),
                                   ],
                                   const SizedBox(height: 10),
                                   Center(

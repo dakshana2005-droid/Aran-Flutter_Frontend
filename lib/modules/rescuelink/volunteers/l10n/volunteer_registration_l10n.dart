@@ -2370,6 +2370,12 @@ class VolunteerRegistrationL10n {
         'GPS හෝ ස්ථාන දත්ත නොමැත. පැමිණීම තහවුරු කළ නොහැක.',
       );
 
+  String get arrivalLocationStaleHelper => _pick(
+        'GPS reading is outdated. Retry to verify your current location.',
+        'GPS தகவல் பழையதாக உள்ளது. தற்போதைய இடத்தை சரிபார்க்க மீண்டும் முயற்சிக்கவும்.',
+        'GPS දත්ත පැරණි වී ඇත. වත්මන් ස්ථානය තහවුරු කිරීමට නැවත උත්සාහ කරන්න.',
+      );
+
   String get mapNavigationUnavailableError => _pick(
         'Pickup map coordinates unavailable for external navigation.',
         'வழிசெலுத்தலுக்கு சேகரிப்பு ஆயத்தொலைவுகள் இல்லை.',

@@ -853,7 +853,8 @@ class VolunteerTaskItem {
   /// Evaluates vehicle eligibility when the task specifies a vehicle need.
   bool meetsVehicleRequirement(VolunteerApplicationRecord volunteer) {
     if (!requiresVehicle) return true;
-    return volunteer.selectedSkills.contains('driving');
+    return volunteer.selectedSkills
+        .any((skill) => skill.trim().toLowerCase() == 'driving');
   }
 
   /// Returns true only when both required skills and vehicle needs are satisfied.

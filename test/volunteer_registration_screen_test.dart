@@ -2558,6 +2558,7 @@ void main() {
 
         await tester.pumpWidget(
           RescueLinkVolunteerPreviewApp(
+            showDevControls: true,
             nowProvider: () => DateTime(2026, 12, 2, 15, 30),
             onPickDocumentImage: (side) async => VolunteerPickedImage(
               bytes: previewPng,
