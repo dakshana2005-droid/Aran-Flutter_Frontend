@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+
+import '../../../../app/routes/app_router.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/repositories/booking_repository.dart';
+import '../../bookings/repositories/live_provider_job_repository.dart';
 import '../../bookings/screens/job_details_screen.dart';
 import '../../bookings/screens/new_requests_screen.dart';
 import '../widgets/nearfix_palette.dart';
@@ -10,13 +14,7 @@ import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
 
 /// Enum defining the 5 interactive filter tabs on the My Jobs screen.
-enum JobFilter {
-  all,
-  confirmed,
-  inProgress,
-  completed,
-  cancelled,
-}
+enum JobFilter { all, confirmed, inProgress, completed, cancelled }
 
 /// Provider Jobs Screen displaying jobs with 5 dynamic filter tabs:
 /// - All
@@ -48,12 +46,33 @@ class ProviderJobsScreen extends StatefulWidget {
 class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
   late JobFilter? _selectedFilter;
   late bool _followActiveStatus;
+  List<BookingModel> _liveBookings = const [];
 
   @override
   void initState() {
     super.initState();
     _followActiveStatus = widget.initialShowActive;
     _selectedFilter = widget.initialShowActive ? null : JobFilter.all;
+    _loadLiveJobs();
+  }
+
+  Future<void> _loadLiveJobs() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return;
+    }
+    try {
+      final api = container.read(nearFixBookingApiRepositoryProvider);
+      final live = await loadLiveProviderJobs(api);
+      if (!mounted) return;
+      setState(() => _liveBookings = live);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _liveBookings = const []);
+    }
   }
 
   void _handleBack(BuildContext context) {
@@ -81,8 +100,8 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
   }
 
   int _compareNewestFirst(BookingModel a, BookingModel b) {
-    final primaryCmp =
-        _effectiveSortTimestamp(b).compareTo(_effectiveSortTimestamp(a));
+    final primaryCmp = _effectiveSortTimestamp(b)
+        .compareTo(_effectiveSortTimestamp(a));
     if (primaryCmp != 0) return primaryCmp;
     final schedCmp = b.scheduledDate.compareTo(a.scheduledDate);
     if (schedCmp != 0) return schedCmp;
@@ -92,7 +111,9 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
   }
 
   List<BookingModel> _distinctProviderBookings() {
-    final all = BookingRepository.getAllBookings();
+    final all = BookingRepository.isDemoMode
+        ? BookingRepository.getAllBookings()
+        : _liveBookings;
 
     // Deduplicate bookings by ID and scope to the assigned provider
     final seen = <String>{};
@@ -109,13 +130,16 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
   }
 
   BookingModel? _currentActiveBooking(List<BookingModel> distinct) {
-    final active = distinct
-        .where((b) =>
-            b.status == BookingStatus.confirmed ||
-            b.status == BookingStatus.pendingConfirmation ||
-            b.status == BookingStatus.inProgress)
-        .toList()
-      ..sort(_compareNewestFirst);
+    final active =
+        distinct
+            .where(
+              (b) =>
+                  b.status == BookingStatus.confirmed ||
+                  b.status == BookingStatus.pendingConfirmation ||
+                  b.status == BookingStatus.inProgress,
+            )
+            .toList()
+          ..sort(_compareNewestFirst);
     if (active.isEmpty) return null;
     for (final b in active) {
       if (b.status == BookingStatus.inProgress) return b;
@@ -151,30 +175,30 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
           ..sort(_compareNewestFirst);
         return allSorted;
       case JobFilter.confirmed:
-        final confirmed = distinct
-            .where((b) =>
-                b.status == BookingStatus.confirmed ||
-                b.status == BookingStatus.pendingConfirmation)
-            .toList()
-          ..sort(_compareNewestFirst);
+        final confirmed =
+            distinct
+                .where(
+                  (b) =>
+                      b.status == BookingStatus.confirmed ||
+                      b.status == BookingStatus.pendingConfirmation,
+                )
+                .toList()
+              ..sort(_compareNewestFirst);
         return confirmed;
       case JobFilter.inProgress:
-        final inProgress = distinct
-            .where((b) => b.status == BookingStatus.inProgress)
-            .toList()
-          ..sort(_compareNewestFirst);
+        final inProgress =
+            distinct.where((b) => b.status == BookingStatus.inProgress).toList()
+              ..sort(_compareNewestFirst);
         return inProgress;
       case JobFilter.completed:
-        final completed = distinct
-            .where((b) => b.status == BookingStatus.completed)
-            .toList()
-          ..sort(_compareNewestFirst);
+        final completed =
+            distinct.where((b) => b.status == BookingStatus.completed).toList()
+              ..sort(_compareNewestFirst);
         return completed;
       case JobFilter.cancelled:
-        final cancelled = distinct
-            .where((b) => b.status == BookingStatus.cancelled)
-            .toList()
-          ..sort(_compareNewestFirst);
+        final cancelled =
+            distinct.where((b) => b.status == BookingStatus.cancelled).toList()
+              ..sort(_compareNewestFirst);
         return cancelled;
     }
   }
@@ -199,15 +223,16 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
         badge: booking.status == BookingStatus.confirmed
             ? 'Confirmed'
             : (booking.status == BookingStatus.inProgress
-                ? 'In Progress'
-                : (booking.status == BookingStatus.completed
-                    ? 'Completed'
-                    : 'Cancelled')),
+                  ? 'In Progress'
+                  : (booking.status == BookingStatus.completed
+                        ? 'Completed'
+                        : 'Cancelled')),
         badgeBg: const Color(0xFFFFF3E6),
         badgeColor: NearFixPalette.vividOrange,
         location: booking.location,
         time: booking.timeSlot,
-        description: booking.otherServiceDescription ??
+        description:
+            booking.otherServiceDescription ??
             '${booking.category} service appointment.',
         isAccepted: true,
       );
@@ -215,10 +240,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
 
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => JobDetailsScreen(
-          request: request,
-          booking: booking,
-        ),
+        builder: (_) => JobDetailsScreen(request: request, booking: booking),
       ),
     );
   }
@@ -256,8 +278,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color:
-                          NearFixPalette.vividOrange.withValues(alpha: 0.25),
+                      color: NearFixPalette.vividOrange.withValues(alpha: 0.25),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -377,11 +398,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
                   color: NearFixPalette.peachCream,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  icon,
-                  size: 24,
-                  color: NearFixPalette.vividOrange,
-                ),
+                child: Icon(icon, size: 24, color: NearFixPalette.vividOrange),
               ),
               const SizedBox(width: 12),
 
@@ -487,10 +504,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
                 height: 44,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [
-                      NearFixPalette.vividOrange,
-                      NearFixPalette.gold,
-                    ],
+                    colors: [NearFixPalette.vividOrange, NearFixPalette.gold],
                   ),
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
@@ -602,10 +616,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
           children: [
             // Top Bar: Circular Back Button & Centered "My Jobs" Title
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 20,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Row(
                 children: [
                   Semantics(
@@ -621,8 +632,9 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: NearFixPalette.vividOrange
-                                .withValues(alpha: 0.6),
+                            color: NearFixPalette.vividOrange.withValues(
+                              alpha: 0.6,
+                            ),
                             width: 1.5,
                           ),
                         ),
@@ -661,11 +673,21 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
                 builder: (context, _) {
                   final distinct = _distinctProviderBookings();
                   final resolvedFilter = _resolveSelectedFilter(distinct);
-                  final activeCount =
-                      BookingRepository.activeBookingCountForProvider(
-                          widget.providerId);
-                  final bookings =
-                      _getFilteredBookings(distinct, resolvedFilter);
+                  final activeCount = BookingRepository.isDemoMode
+                      ? BookingRepository.activeBookingCountForProvider(
+                          widget.providerId,
+                        )
+                      : distinct
+                            .where(
+                              (booking) =>
+                                  booking.status == BookingStatus.confirmed ||
+                                  booking.status == BookingStatus.inProgress,
+                            )
+                            .length;
+                  final bookings = _getFilteredBookings(
+                    distinct,
+                    resolvedFilter,
+                  );
 
                   return Column(
                     children: [
@@ -763,20 +785,29 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
                         child: bookings.isEmpty
                             ? SingleChildScrollView(
                                 physics: const AlwaysScrollableScrollPhysics(),
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  10,
+                                  20,
+                                  20,
+                                ),
                                 child: _buildEmptyState(l10n, resolvedFilter),
                               )
                             : SingleChildScrollView(
                                 physics: const BouncingScrollPhysics(
                                   parent: AlwaysScrollableScrollPhysics(),
                                 ),
-                                padding:
-                                    const EdgeInsets.fromLTRB(20, 4, 20, 20),
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  4,
+                                  20,
+                                  20,
+                                ),
                                 child: Column(
                                   children: bookings
-                                      .map((b) =>
-                                          _buildJobCard(context, b, l10n))
+                                      .map(
+                                        (b) => _buildJobCard(context, b, l10n),
+                                      )
                                       .toList(),
                                 ),
                               ),

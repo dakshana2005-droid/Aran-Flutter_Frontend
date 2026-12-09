@@ -154,15 +154,17 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                                 if (isSpeaking) {
                                   await _ttsService.stop();
                                 } else {
-                                  final textToRead = '$displayTitle. $displayDetail';
+                                  final textToRead =
+                                      '$displayTitle. $displayDetail';
                                   final success = await _ttsService.speak(
                                     text: textToRead,
                                     preferredLanguage: currentLang,
                                     instructionId: instruction.id,
                                   );
                                   if (!success && sheetBuilderContext.mounted) {
-                                    ScaffoldMessenger.of(sheetBuilderContext)
-                                        .showSnackBar(
+                                    ScaffoldMessenger.of(
+                                      sheetBuilderContext,
+                                    ).showSnackBar(
                                       SnackBar(
                                         content: Text(
                                           l10n.voiceUnavailableMessage,
@@ -649,9 +651,12 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                     style: l10n.applyLocalizedStyle(
                       TextStyle(
                         fontSize: 11.5,
-                        fontWeight:
-                            isSelected ? FontWeight.w800 : FontWeight.w600,
-                        color: isSelected ? Colors.white : RescueLinkColors.navy,
+                        fontWeight: isSelected
+                            ? FontWeight.w800
+                            : FontWeight.w600,
+                        color: isSelected
+                            ? Colors.white
+                            : RescueLinkColors.navy,
                       ),
                     ),
                   ),
@@ -871,7 +876,9 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
               color: isSelected ? null : Colors.white,
               borderRadius: BorderRadius.circular(13),
               border: Border.all(
-                color: isSelected ? Colors.transparent : const Color(0xFFDCE4EC),
+                color: isSelected
+                    ? Colors.transparent
+                    : const Color(0xFFDCE4EC),
                 width: 1.0,
               ),
               boxShadow: [
@@ -902,7 +909,9 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.1,
-                        color: isSelected ? Colors.white : RescueLinkColors.navy,
+                        color: isSelected
+                            ? Colors.white
+                            : RescueLinkColors.navy,
                       ),
                       englishLetterSpacing: 0.1,
                     ),

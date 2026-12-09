@@ -131,7 +131,8 @@ class _VolunteerHomeDashboardScreenState
   void initState() {
     super.initState();
     _dashboardState = widget.initialState;
-    _isRoleVerified = widget.applicationRecord.canAccessVolunteerDashboard &&
+    _isRoleVerified =
+        widget.applicationRecord.canAccessVolunteerDashboard &&
         widget.onVerifyVolunteerRole == null;
     if (widget.applicationRecord.canAccessVolunteerDashboard &&
         widget.onVerifyVolunteerRole != null) {
@@ -167,14 +168,11 @@ class _VolunteerHomeDashboardScreenState
 
   void _syncDurationTicker() {
     if (_dashboardState.isAvailableForTasks) {
-      _durationTicker ??= Timer.periodic(
-        const Duration(seconds: 30),
-        (_) {
-          if (mounted && _dashboardState.isAvailableForTasks) {
-            setState(() {});
-          }
-        },
-      );
+      _durationTicker ??= Timer.periodic(const Duration(seconds: 30), (_) {
+        if (mounted && _dashboardState.isAvailableForTasks) {
+          setState(() {});
+        }
+      });
     } else {
       _durationTicker?.cancel();
       _durationTicker = null;
@@ -251,8 +249,7 @@ class _VolunteerHomeDashboardScreenState
       return;
     }
 
-    final targetOnline =
-        current == VolunteerAvailabilityStatus.confirmGoOnline;
+    final targetOnline = current == VolunteerAvailabilityStatus.confirmGoOnline;
     final fallbackState = targetOnline
         ? VolunteerAvailabilityStatus.offline
         : VolunteerAvailabilityStatus.online;
@@ -291,7 +288,8 @@ class _VolunteerHomeDashboardScreenState
           liveLocationActive = false;
         }
       } else {
-        liveLocationActive = _dashboardState.hasLocationPermission &&
+        liveLocationActive =
+            _dashboardState.hasLocationPermission &&
             _dashboardState.isLiveLocationSharingActive;
       }
     }
@@ -308,8 +306,8 @@ class _VolunteerHomeDashboardScreenState
               _dashboardState.onlineSessionStartedAt ?? _now(),
           isCoordinatorServiceConnected:
               widget.onAvailabilityChangeRequested != null
-                  ? true
-                  : _dashboardState.isCoordinatorServiceConnected,
+              ? true
+              : _dashboardState.isCoordinatorServiceConnected,
           hasLocationPermission: locationPermissionGranted,
           isLiveLocationSharingActive: liveLocationActive,
         );
@@ -334,11 +332,9 @@ class _VolunteerHomeDashboardScreenState
       widget.onReportGroundIncident!();
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const RequestHelpScreen(),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute<void>(builder: (_) => const RequestHelpScreen()));
   }
 
   void _handleAlertTap(VolunteerAlertSummary alert) {
@@ -347,9 +343,7 @@ class _VolunteerHomeDashboardScreenState
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => const DisasterUpdatesScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => const DisasterUpdatesScreen()),
     );
   }
 
@@ -543,108 +537,117 @@ class _VolunteerHomeDashboardScreenState
                   child: _isVerifyingRole
                       ? const Center(child: CircularProgressIndicator())
                       : (!_hasAccess
-                          ? _buildUnauthorizedGateView(l10n)
-                          : SingleChildScrollView(
-                              controller: _scrollController,
-                              physics: const BouncingScrollPhysics(),
-                              padding:
-                                  const EdgeInsets.fromLTRB(20, 22, 20, 28),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Text(
-                                    l10n.helloVolunteerGreeting(
-                                      record.firstName,
-                                    ),
-                                    key: const Key(
-                                      'volunteer_dashboard_greeting_text',
-                                    ),
-                                    style: l10n.applyStyle(
-                                      const TextStyle(
-                                        fontSize: 24,
-                                        fontWeight: FontWeight.w800,
-                                        color: VolunteerRegPalette.navy,
-                                        letterSpacing: -0.4,
+                            ? _buildUnauthorizedGateView(l10n)
+                            : SingleChildScrollView(
+                                controller: _scrollController,
+                                physics: const BouncingScrollPhysics(),
+                                padding: const EdgeInsets.fromLTRB(
+                                  20,
+                                  22,
+                                  20,
+                                  28,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    Text(
+                                      l10n.helloVolunteerGreeting(
+                                        record.firstName,
+                                      ),
+                                      key: const Key(
+                                        'volunteer_dashboard_greeting_text',
+                                      ),
+                                      style: l10n.applyStyle(
+                                        const TextStyle(
+                                          fontSize: 24,
+                                          fontWeight: FontWeight.w800,
+                                          color: VolunteerRegPalette.navy,
+                                          letterSpacing: -0.4,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  if (locationText.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.location_on_outlined,
-                                          size: 15,
-                                          color: VolunteerRegPalette.mutedSlate,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: Text(
-                                            locationText,
-                                            key: const Key(
-                                              'volunteer_dashboard_location_text',
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: l10n.applyStyle(
-                                              const TextStyle(
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w500,
-                                                color: VolunteerRegPalette
-                                                    .mutedSlate,
+                                    if (locationText.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        children: [
+                                          const Icon(
+                                            Icons.location_on_outlined,
+                                            size: 15,
+                                            color:
+                                                VolunteerRegPalette.mutedSlate,
+                                          ),
+                                          const SizedBox(width: 4),
+                                          Expanded(
+                                            child: Text(
+                                              locationText,
+                                              key: const Key(
+                                                'volunteer_dashboard_location_text',
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: l10n.applyStyle(
+                                                const TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w500,
+                                                  color: VolunteerRegPalette
+                                                      .mutedSlate,
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                  if (_dashboardState.verifiedAlert != null &&
-                                      _dashboardState
-                                          .verifiedAlert!.isVerified) ...[
+                                        ],
+                                      ),
+                                    ],
+                                    if (_dashboardState.verifiedAlert != null &&
+                                        _dashboardState
+                                            .verifiedAlert!
+                                            .isVerified) ...[
+                                      const SizedBox(height: 16),
+                                      _buildVerifiedAlertBanner(
+                                        l10n,
+                                        _dashboardState.verifiedAlert!,
+                                      ),
+                                    ],
                                     const SizedBox(height: 16),
-                                    _buildVerifiedAlertBanner(
-                                      l10n,
-                                      _dashboardState.verifiedAlert!,
+                                    VolunteerAvailabilityCard(
+                                      availability:
+                                          _dashboardState.availability,
+                                      hasInternetConnection:
+                                          _dashboardState.hasInternetConnection,
+                                      isCoordinatorVisible: _dashboardState
+                                          .isVisibleToCoordinators,
+                                      isSharingLiveLocation:
+                                          _dashboardState.isSharingLiveLocation,
+                                      onlineDuration: _currentOnlineDuration,
+                                      isUpdating: _isUpdatingAvailability,
+                                      l10n: l10n,
+                                      onPrimaryCircleTap:
+                                          _handlePrimaryCircleTap,
+                                      onSwipeConfirmed: _handleSwipeConfirmed,
+                                      onCancelConfirmation:
+                                          _handleCancelConfirmation,
                                     ),
-                                  ],
-                                  const SizedBox(height: 16),
-                                  VolunteerAvailabilityCard(
-                                    availability: _dashboardState.availability,
-                                    hasInternetConnection:
-                                        _dashboardState.hasInternetConnection,
-                                    isCoordinatorVisible:
-                                        _dashboardState.isVisibleToCoordinators,
-                                    isSharingLiveLocation:
-                                        _dashboardState.isSharingLiveLocation,
-                                    onlineDuration: _currentOnlineDuration,
-                                    isUpdating: _isUpdatingAvailability,
-                                    l10n: l10n,
-                                    onPrimaryCircleTap: _handlePrimaryCircleTap,
-                                    onSwipeConfirmed: _handleSwipeConfirmed,
-                                    onCancelConfirmation:
-                                        _handleCancelConfirmation,
-                                  ),
-                                  const SizedBox(height: 14),
-                                  _buildStatsRow(l10n),
-                                  const SizedBox(height: 14),
-                                  _buildReportGroundIncidentCard(l10n),
-                                  const SizedBox(height: 20),
-                                  Text(
-                                    l10n.nearbyTasksHeading,
-                                    style: l10n.applyStyle(
-                                      const TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w800,
-                                        color: VolunteerRegPalette.navy,
+                                    const SizedBox(height: 14),
+                                    _buildStatsRow(l10n),
+                                    const SizedBox(height: 14),
+                                    _buildReportGroundIncidentCard(l10n),
+                                    const SizedBox(height: 20),
+                                    Text(
+                                      l10n.nearbyTasksHeading,
+                                      style: l10n.applyStyle(
+                                        const TextStyle(
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.w800,
+                                          color: VolunteerRegPalette.navy,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  _buildNearbyTasksSection(l10n),
-                                ],
-                              ),
-                            )),
+                                    const SizedBox(height: 10),
+                                    _buildNearbyTasksSection(l10n),
+                                  ],
+                                ),
+                              )),
                 ),
               ),
             ),
@@ -836,8 +839,9 @@ class _VolunteerHomeDashboardScreenState
   Widget _buildStatsRow(VolunteerRegistrationL10n l10n) {
     final activeTask = _dashboardState.activeTask;
     final hasAssignedActiveTask = activeTask != null && activeTask.isAssigned;
-    final activeTitle =
-        hasAssignedActiveTask ? activeTask.title : l10n.noneRightNowLabel;
+    final activeTitle = hasAssignedActiveTask
+        ? activeTask.title
+        : l10n.noneRightNowLabel;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1121,7 +1125,8 @@ class _VolunteerHomeDashboardScreenState
       VolunteerTaskCategory.shelterSupport => Icons.night_shelter_outlined,
       VolunteerTaskCategory.fieldAssistance => Icons.support_outlined,
     };
-    final relativeTime = task.timeAgoLabel ??
+    final relativeTime =
+        task.timeAgoLabel ??
         (task.createdAt != null
             ? l10n.formatRelativeTimeAgo(task.createdAt!, _now())
             : null);
@@ -1217,10 +1222,7 @@ class _VolunteerHomeDashboardScreenState
             child: Text(
               l10n.viewTaskButton,
               style: l10n.applyStyle(
-                const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
             ),
           ),

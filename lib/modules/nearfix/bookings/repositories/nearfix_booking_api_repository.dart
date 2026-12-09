@@ -169,6 +169,35 @@ class NearFixBookingApiRepository {
     return response.data ?? const <String, dynamic>{};
   }
 
+  Future<Map<String, dynamic>> reportArrival(
+    String jobId, {
+    required double latitude,
+    required double longitude,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.post<Map<String, dynamic>>(
+      '$jobsPath/$jobId/arrival',
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      data: {'latitude': latitude, 'longitude': longitude},
+      decoder: _decodeMap,
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> getArrival(
+    String jobId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '$jobsPath/$jobId/arrival',
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      decoder: _decodeMap,
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
   Future<void> confirmArrival(
     String jobId, {
     required String reportId,
@@ -178,6 +207,20 @@ class NearFixBookingApiRepository {
       '$jobsPath/$jobId/arrival/confirm',
       requiresAuth: true,
       data: {'reportId': reportId},
+      cancelToken: cancelToken,
+    );
+  }
+
+  Future<void> disputeArrival(
+    String jobId, {
+    required String reportId,
+    required String reason,
+    CancelToken? cancelToken,
+  }) async {
+    await _apiClient.patch<void>(
+      '$jobsPath/$jobId/arrival/dispute',
+      requiresAuth: true,
+      data: {'reportId': reportId, 'reason': reason},
       cancelToken: cancelToken,
     );
   }

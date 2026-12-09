@@ -97,9 +97,8 @@ class _VolunteerOfflineSosScreenState extends State<VolunteerOfflineSosScreen> {
   }
 
   String _formatClockOnly(BuildContext context, DateTime dateTime) {
-    return MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay.fromDateTime(dateTime.toLocal()),
-    );
+    return MaterialLocalizations.of(context)
+        .formatTimeOfDay(TimeOfDay.fromDateTime(dateTime.toLocal()));
   }
 
   Future<void> _handleSendBySms() async {
@@ -110,8 +109,9 @@ class _VolunteerOfflineSosScreenState extends State<VolunteerOfflineSosScreen> {
       return;
     }
 
-    final typeLabel =
-        l10n.sosTypeLabel(volunteerSosTypeFromWire(_request.emergencyCategory));
+    final typeLabel = l10n.sosTypeLabel(
+      volunteerSosTypeFromWire(_request.emergencyCategory),
+    );
     final body = [
       'RescueLink LK SOS ($typeLabel)',
       if (_request.location.trim().isNotEmpty)
@@ -254,7 +254,7 @@ class _VolunteerOfflineSosScreenState extends State<VolunteerOfflineSosScreen> {
     final hotline = resolveVerifiedSosHotline(sosType);
     final hasVerifiedSms =
         (widget.verifiedSmsRecipient?.trim().isNotEmpty ?? false) ||
-            widget.onSendSms != null;
+        widget.onSendSms != null;
 
     return Scaffold(
       backgroundColor: VolunteerRegPalette.headerTeal,
@@ -389,8 +389,7 @@ class _VolunteerOfflineSosScreenState extends State<VolunteerOfflineSosScreen> {
                             Expanded(
                               child: OutlinedButton(
                                 key: const Key('volunteer_sos_retry_button'),
-                                onPressed:
-                                    _isRetrying ? null : _handleRetryNow,
+                                onPressed: _isRetrying ? null : _handleRetryNow,
                                 style: OutlinedButton.styleFrom(
                                   foregroundColor:
                                       VolunteerRegPalette.accentTeal,
@@ -537,12 +536,11 @@ class _VolunteerOfflineSosScreenState extends State<VolunteerOfflineSosScreen> {
   }
 
   Widget _buildConnectivityPill(VolunteerRegistrationL10n l10n, bool online) {
-    final bgColor =
-        online ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7);
-    final dotColor =
-        online ? const Color(0xFF16A34A) : const Color(0xFFD97706);
-    final textColor =
-        online ? const Color(0xFF15803D) : const Color(0xFF92400E);
+    final bgColor = online ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7);
+    final dotColor = online ? const Color(0xFF16A34A) : const Color(0xFFD97706);
+    final textColor = online
+        ? const Color(0xFF15803D)
+        : const Color(0xFF92400E);
 
     return Container(
       key: const Key('volunteer_offline_sos_connectivity_pill'),

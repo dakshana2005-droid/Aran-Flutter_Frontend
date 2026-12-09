@@ -16,8 +16,8 @@ import 'volunteer_offline_sos_screen.dart';
 import 'volunteer_sos_sent_screen.dart';
 
 /// Callback to detect GPS coordinates / accuracy without blocking UI tests.
-typedef VolunteerSosGpsDetector = Future<VolunteerSosLocationSnapshot?>
-    Function();
+typedef VolunteerSosGpsDetector =
+    Future<VolunteerSosLocationSnapshot?> Function();
 
 /// Screen 13: Volunteer Emergency SOS form.
 ///
@@ -142,11 +142,13 @@ class _VolunteerEmergencySosScreenState
         return const VolunteerSosLocationSnapshot(isGpsUnavailable: true);
       }
 
-      var permission = await Geolocator.checkPermission()
-          .timeout(const Duration(seconds: 2));
+      var permission = await Geolocator.checkPermission().timeout(
+        const Duration(seconds: 2),
+      );
       if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission()
-            .timeout(const Duration(seconds: 3));
+        permission = await Geolocator.requestPermission().timeout(
+          const Duration(seconds: 3),
+        );
       }
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
@@ -178,19 +180,19 @@ class _VolunteerEmergencySosScreenState
     final initialDistrict = _location.district.isNotEmpty
         ? _location.district
         : (kSriLankaDistricts.contains(widget.applicationRecord.district)
-            ? widget.applicationRecord.district
-            : '');
+              ? widget.applicationRecord.district
+              : '');
     final initialDivisions =
         kSriLankaDsDivisionsByDistrict[initialDistrict] ?? const <String>[];
     final initialArea = initialDivisions.contains(_location.area)
         ? _location.area
         : (initialDivisions.contains(widget.applicationRecord.dsDivision)
-            ? widget.applicationRecord.dsDivision
-            : '');
+              ? widget.applicationRecord.dsDivision
+              : '');
     final initialLandmark =
         _location.isManual && !initialDivisions.contains(_location.area)
-            ? _location.area
-            : '';
+        ? _location.area
+        : '';
 
     final updated = await showModalBottomSheet<VolunteerSosLocationSnapshot>(
       context: context,
@@ -258,16 +260,15 @@ class _VolunteerEmergencySosScreenState
       longitude: _location.longitude,
       affectedPersonCount:
           _selectedDetails.contains(VolunteerSosDetailFlag.twoOrMorePeople)
-              ? 2
-              : 1,
+          ? 2
+          : 1,
       urgency: _selectedDetails.contains(VolunteerSosDetailFlag.someoneInjured)
           ? 'High'
           : 'Standard',
       description: detailText,
       contactNumber: widget.applicationRecord.maskedPhoneNumber ?? '',
       createdAt: now,
-      transmissionStatus:
-          widget.hasInternetConnection ? 'Sending' : 'Not sent',
+      transmissionStatus: widget.hasInternetConnection ? 'Sending' : 'Not sent',
     );
 
     final result = await showVolunteerSosCountdownSheet(
@@ -516,8 +517,9 @@ class _VolunteerEmergencySosScreenState
                           Center(
                             child: TextButton(
                               key: const Key('volunteer_sos_cancel_button'),
-                              onPressed:
-                                  _isCountdownOpen ? null : _handleCancelOrBack,
+                              onPressed: _isCountdownOpen
+                                  ? null
+                                  : _handleCancelOrBack,
                               style: TextButton.styleFrom(
                                 foregroundColor: VolunteerRegPalette.navy,
                               ),
@@ -620,12 +622,15 @@ class _VolunteerEmergencySosScreenState
     RescueRequestModel request,
   ) {
     final received = request.isReceived;
-    final bgColor =
-        received ? const Color(0xFFECF9F2) : const Color(0xFFFEF2F2);
-    final borderColor =
-        received ? const Color(0xFF22A06B) : const Color(0xFFFCA5A5);
-    final inkColor =
-        received ? const Color(0xFF15803D) : const Color(0xFF991B1B);
+    final bgColor = received
+        ? const Color(0xFFECF9F2)
+        : const Color(0xFFFEF2F2);
+    final borderColor = received
+        ? const Color(0xFF22A06B)
+        : const Color(0xFFFCA5A5);
+    final inkColor = received
+        ? const Color(0xFF15803D)
+        : const Color(0xFF991B1B);
 
     return Container(
       key: const Key('volunteer_sos_submission_status_banner'),
@@ -638,7 +643,9 @@ class _VolunteerEmergencySosScreenState
       child: Row(
         children: [
           Icon(
-            received ? Icons.check_circle_outline_rounded : Icons.schedule_rounded,
+            received
+                ? Icons.check_circle_outline_rounded
+                : Icons.schedule_rounded,
             color: inkColor,
             size: 20,
           ),
@@ -663,12 +670,13 @@ class _VolunteerEmergencySosScreenState
   }
 
   Widget _buildConnectivityPill(VolunteerRegistrationL10n l10n, bool online) {
-    final bgColor =
-        online ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
-    final dotColor =
-        online ? const Color(0xFF16A34A) : VolunteerRegPalette.requiredRed;
-    final textColor =
-        online ? const Color(0xFF15803D) : const Color(0xFF991B1B);
+    final bgColor = online ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2);
+    final dotColor = online
+        ? const Color(0xFF16A34A)
+        : VolunteerRegPalette.requiredRed;
+    final textColor = online
+        ? const Color(0xFF15803D)
+        : const Color(0xFF991B1B);
 
     return Container(
       key: const Key('volunteer_sos_connectivity_pill'),
@@ -878,7 +886,8 @@ class _VolunteerEmergencySosScreenState
     final String subtitle;
     if (_isDetectingGps) {
       subtitle = l10n.detectingLocationLabel;
-    } else if (_location.accuracyMeters != null && _location.updatedAt != null) {
+    } else if (_location.accuracyMeters != null &&
+        _location.updatedAt != null) {
       subtitle =
           '${l10n.gpsAccuracyMetersText(_location.accuracyMeters!)} · ${l10n.updatedTimeLabel(_location.updatedAt!, _now())}';
     } else if (_location.isManual && _location.updatedAt != null) {
@@ -927,8 +936,9 @@ class _VolunteerEmergencySosScreenState
                       height: 34,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color:
-                            VolunteerRegPalette.accentTeal.withValues(alpha: 0.25),
+                        color: VolunteerRegPalette.accentTeal.withValues(
+                          alpha: 0.25,
+                        ),
                       ),
                       child: Center(
                         child: Container(
@@ -1113,10 +1123,7 @@ class _VolunteerEmergencySosScreenState
         label: Text(
           l10n.sendSosButton,
           style: l10n.applyStyle(
-            const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-            ),
+            const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
         ),
       ),
@@ -1310,8 +1317,9 @@ class _SosChangeLocationSheetState extends State<_SosChangeLocationSheet> {
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               key: const Key('volunteer_sos_ds_dropdown'),
-              initialValue:
-                  divisions.contains(_chosenArea) ? _chosenArea : null,
+              initialValue: divisions.contains(_chosenArea)
+                  ? _chosenArea
+                  : null,
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: l10n.dsDivisionLabel,
@@ -1352,8 +1360,9 @@ class _SosChangeLocationSheetState extends State<_SosChangeLocationSheet> {
               key: const Key('volunteer_sos_confirm_location_button'),
               onPressed: () {
                 final typedArea = _landmarkController.text.trim();
-                final finalArea =
-                    typedArea.isNotEmpty ? typedArea : _chosenArea;
+                final finalArea = typedArea.isNotEmpty
+                    ? typedArea
+                    : _chosenArea;
                 if (finalArea.isEmpty && _chosenDistrict.isEmpty) {
                   return;
                 }

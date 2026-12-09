@@ -2,11 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../donations/donation_needs_screen.dart';
 
-enum RescueLinkDonorTab {
-  home,
-  donations,
-  profile,
-}
+enum RescueLinkDonorTab { home, donations, profile }
 
 /// Shared theme for the RescueLink LK donor module that disables unwanted
 /// blue splash/highlight/hover/pressed overlays while preserving accessible
@@ -50,10 +46,7 @@ class DonorModuleTheme extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: donorModuleThemeData(context),
-      child: child,
-    );
+    return Theme(data: donorModuleThemeData(context), child: child);
   }
 }
 
@@ -61,9 +54,8 @@ class DonorModuleTheme extends StatelessWidget {
 /// navigation happen immediately without a transition overlay or color flash.
 PageRoute<T> instantDonorRoute<T>(WidgetBuilder builder) {
   return PageRouteBuilder<T>(
-    pageBuilder: (context, animation, secondaryAnimation) => DonorModuleTheme(
-      child: builder(context),
-    ),
+    pageBuilder: (context, animation, secondaryAnimation) =>
+        DonorModuleTheme(child: builder(context)),
     transitionDuration: Duration.zero,
     reverseTransitionDuration: Duration.zero,
   );
@@ -106,9 +98,7 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
         } else if (activeTab != RescueLinkDonorTab.donations) {
           Navigator.of(context).push(
             instantDonorRoute(
-              (context) => MyDonationsScreen(
-                area: area ?? 'Mannar',
-              ),
+              (context) => MyDonationsScreen(area: area ?? 'Mannar'),
             ),
           );
         }
@@ -120,9 +110,7 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
         } else if (activeTab != RescueLinkDonorTab.profile) {
           Navigator.of(context).push(
             instantDonorRoute(
-              (context) => DonorProfileScreen(
-                area: area ?? 'Mannar',
-              ),
+              (context) => DonorProfileScreen(area: area ?? 'Mannar'),
             ),
           );
         }
@@ -213,11 +201,7 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(
-                        effectiveIcon,
-                        size: 23,
-                        color: itemColor,
-                      ),
+                      Icon(effectiveIcon, size: 23, color: itemColor),
                       const SizedBox(height: 3),
                       Text(
                         label,
@@ -226,8 +210,9 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
                         style: TextStyle(
                           color: itemColor,
                           fontSize: 12,
-                          fontWeight:
-                              active ? FontWeight.w700 : FontWeight.w600,
+                          fontWeight: active
+                              ? FontWeight.w700
+                              : FontWeight.w600,
                           letterSpacing: -0.2,
                         ),
                       ),

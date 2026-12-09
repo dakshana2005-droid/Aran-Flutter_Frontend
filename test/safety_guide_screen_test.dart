@@ -97,6 +97,66 @@ void main() {
       }
     });
 
+    test(
+      'All written guidance, translations and source references are bundled',
+      () {
+        final instructions = [
+          for (final disaster in DisasterType.values)
+            for (final stage in SafetyStage.values)
+              ...SafetyInstruction.getInstructions(disaster, stage),
+        ];
+
+        expect(instructions, hasLength(50));
+        expect(
+          SafetyInstruction.sourceReferences.keys.toSet(),
+          equals(DisasterType.values.toSet()),
+        );
+
+        for (final disaster in DisasterType.values) {
+          final sources = SafetyInstruction.sourceReferences[disaster]!;
+          expect(sources, isNotEmpty);
+          for (final source in sources) {
+            expect(Uri.parse(source).scheme, 'https');
+          }
+        }
+
+        for (final instruction in instructions) {
+          for (final language in ['Tamil', 'Sinhala']) {
+            expect(
+              RescueSafetyTranslations.getTitle(
+                instruction.id,
+                language,
+                instruction.title,
+              ),
+              isNot(instruction.title),
+            );
+            expect(
+              RescueSafetyTranslations.getDetail(
+                instruction.id,
+                language,
+                instruction.detail,
+              ),
+              isNot(instruction.detail),
+            );
+          }
+        }
+      },
+    );
+
+    test(
+      'Coming-soon copy does not claim official approval or authority review',
+      () {
+        for (final language in ['English', 'Tamil', 'Sinhala']) {
+          final description = RescueLinkLocalizations.fromLanguage(language)
+              .disasterComingSoonDesc('Flood');
+
+          expect(description.toLowerCase(), isNot(contains('official')));
+          expect(description, isNot(contains('அதிகாரப்பூர்வ')));
+          expect(description, isNot(contains('නිල')));
+        }
+      },
+    );
+
     test('Cyclone Before instructions: exactly 4', () {
       final before = SafetyInstruction.getInstructions(
         DisasterType.cyclone,
@@ -711,7 +771,7 @@ void main() {
       RescueTtsService.stopOverride = null;
     });
 
-    test('RescueTtsService defaultSpeechRate is calibrated to 1.0 for natural reading speed', () {
+    test('RescueTtsService retains the configured 1.0 platform rate', () {
       expect(RescueTtsService.defaultSpeechRate, 1.0);
     });
 
@@ -1093,7 +1153,10 @@ void main() {
         expect(find.text(taL10n.safetyGuideSubtitle), findsOneWidget);
         expect(find.text(taL10n.disasterTypeName('flood')), findsOneWidget);
         expect(find.text(taL10n.disasterTypeName('cyclone')), findsOneWidget);
-        expect(find.text(taL10n.disasterTypeName('earthquake')), findsOneWidget);
+        expect(
+          find.text(taL10n.disasterTypeName('earthquake')),
+          findsOneWidget,
+        );
         expect(find.text(taL10n.disasterTypeName('fire')), findsOneWidget);
         expect(find.text(taL10n.disasterTypeName('landslide')), findsOneWidget);
         expect(find.text(taL10n.disasterGuideTitle('flood')), findsOneWidget);
@@ -1120,7 +1183,11 @@ void main() {
             for (final item in items) {
               expect(
                 find.text(
-                  RescueSafetyTranslations.getTitle(item.id, 'Tamil', item.title),
+                  RescueSafetyTranslations.getTitle(
+                    item.id,
+                    'Tamil',
+                    item.title,
+                  ),
                 ),
                 findsOneWidget,
               );

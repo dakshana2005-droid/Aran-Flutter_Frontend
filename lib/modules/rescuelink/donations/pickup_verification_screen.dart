@@ -4,8 +4,10 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr/qr.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../widgets/rescuelink_background.dart';
 import '../widgets/rescuelink_donor_bottom_nav.dart';
 import 'donation_needs_screen.dart';
@@ -52,10 +54,6 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
   void initState() {
     super.initState();
     _workflow = PickupWorkflowStore.instance.stateFor(widget.pledge);
-    // Ensure QR & OTP exist if navigated directly in accepted/demo state.
-    if (_workflow.stage == PickupStage.pendingConfirmation) {
-      _workflow.acceptRequestDemo();
-    }
     if (_workflow.collectionPhotoConsent &&
         _workflow.collectionPhotoBytes != null) {
       _photoConsent = true;
@@ -99,9 +97,11 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
     final digits = value.replaceAll(RegExp(r'\D'), '');
     if (digits.length > 1) {
       final start = digits.length >= 6 ? 0 : index;
-      for (int offset = 0;
-          offset < digits.length && start + offset < 6;
-          offset++) {
+      for (
+        int offset = 0;
+        offset < digits.length && start + offset < 6;
+        offset++
+      ) {
         final target = start + offset;
         _otpControllers[target].text = digits[offset];
         _otpControllers[target].selection = const TextSelection.collapsed(
@@ -136,48 +136,76 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
     });
   }
 
-  void _verifyInlineOtp() {
-    if (!_workflow.volunteer.isDemoAssignment) return;
+  Future<void> _verifyInlineOtp() async {
     final entered = _enteredOtp;
     if (entered.length != 6) return;
 
-    if (_workflow.referenceId != widget.pledge.referenceId) {
+    final deliveryId = widget.pledge.deliveryId?.trim();
+    if (deliveryId == null || deliveryId.isEmpty) {
       setState(() {
-        _otpErrorText = 'Donation reference mismatch.';
+        _otpErrorText = 'No server delivery exists for this pledge. Verification is unavailable.';
         _otpSuccessText = null;
       });
       return;
     }
 
-    final result = _workflow.verifyHandover(
-      actingVolunteerId: _workflow.volunteer.id,
-      enteredOtp: entered,
-      photoConsent: _photoConsent,
-      photoEvidence: _collectionPhotoBytes != null
-          ? 'Captured (${_collectionPhotoBytes!.length} bytes)'
-          : null,
-      photoBytes: _collectionPhotoBytes,
-    );
+    final items = <Map<String, dynamic>>[];
+    for (final item in widget.pledge.items) {
+      final deliveryItemId = widget.pledge.deliveryItemIds[item.title]?.trim();
+      if (deliveryItemId == null || deliveryItemId.isEmpty) {
+        setState(() {
+          _otpErrorText = 'Pickup item binding is unavailable. Verification cannot proceed.';
+          _otpSuccessText = null;
+        });
+        return;
+      }
+      items.add({
+        'deliveryItemId': deliveryItemId,
+        'pickedUpQuantity': item.quantity,
+      });
+    }
+    if (items.isEmpty) {
+      setState(() {
+        _otpErrorText = 'No pickup items are bound to this delivery.';
+        _otpSuccessText = null;
+      });
+      return;
+    }
 
-    if (!result.success) {
-      final isWrongOtp = _workflow.stage == PickupStage.volunteerAccepted &&
-          !_workflow.otpUsed &&
-          _workflow.otpCode != null &&
-          _workflow.otpExpiresAt != null &&
-          !DateTime.now().isAfter(_workflow.otpExpiresAt!) &&
-          entered != _workflow.otpCode;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final result = await container
+          .read(pickupCredentialApiRepositoryProvider)
+          .verify(
+            deliveryId: deliveryId,
+            credentialType: 'otp',
+            credential: entered,
+            confirmationOperationReference:
+                'PICKUP-${DateTime.now().toUtc().microsecondsSinceEpoch}',
+            items: items,
+          );
+      if (!mounted) return;
+      final status = result['status'];
+      if (status == 3 || status?.toString() == 'PickedUp') {
+        setState(() {
+          _workflow.markCollected();
+          _otpErrorText = null;
+          _otpSuccessText = 'Verification Successful';
+        });
+      } else {
+        setState(() {
+          _otpErrorText = 'Pickup verification was not accepted.';
+          _otpSuccessText = null;
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
       setState(() {
         _otpErrorText =
-            isWrongOtp ? 'Invalid verification code.' : result.message;
+            'Pickup verification failed. No collection was confirmed.';
         _otpSuccessText = null;
       });
-      return;
     }
-
-    setState(() {
-      _otpErrorText = null;
-      _otpSuccessText = 'Verification Successful';
-    });
   }
 
   String _expiryText() {
@@ -350,9 +378,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                             Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 2.5,
-                                              ),
+                                                    horizontal: 7,
+                                                    vertical: 2.5,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: const Color(0xFFFEF3C7),
                                                 borderRadius:
@@ -401,9 +429,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                             child: Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 2.5,
-                                              ),
+                                                    horizontal: 8,
+                                                    vertical: 2.5,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: _mintPill,
                                                 borderRadius:
@@ -530,10 +558,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                 ],
                               ),
                             ],
-                            const Divider(
-                              height: 20,
-                              color: Color(0xFFE6F3F2),
-                            ),
+                            const Divider(height: 20, color: Color(0xFFE6F3F2)),
                             _summaryPair('Pickup method:', 'Request Pick-up'),
                             _summaryPair('Pickup address:', cleanAddress),
                             _summaryPair('Reference ID:', pledge.referenceId),
@@ -629,10 +654,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                 ),
                               ),
                             ),
-                            const Divider(
-                              height: 28,
-                              color: Color(0xFFE2E8F0),
-                            ),
+                            const Divider(height: 28, color: Color(0xFFE2E8F0)),
                             const Text(
                               'Backup Verification Code',
                               textAlign: TextAlign.center,
@@ -702,15 +724,17 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                 width: double.infinity,
                                 height: 46,
                                 child: ElevatedButton(
-                                  onPressed: _enteredOtp.length == 6 &&
+                                  onPressed:
+                                      _enteredOtp.length == 6 &&
                                           !_workflow.otpUsed
                                       ? _verifyInlineOtp
                                       : null,
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: _teal,
                                     foregroundColor: Colors.white,
-                                    disabledBackgroundColor:
-                                        const Color(0xFF94A3B8),
+                                    disabledBackgroundColor: const Color(
+                                      0xFF94A3B8,
+                                    ),
                                     disabledForegroundColor: Colors.white,
                                     elevation: 0,
                                     shape: RoundedRectangleBorder(
@@ -772,8 +796,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                         onPressed: () {
                           Navigator.of(context).push(
                             instantDonorRoute(
-                              (context) =>
-                                  MyDonationsScreen(area: pledge.area),
+                              (context) => MyDonationsScreen(area: pledge.area),
                             ),
                           );
                         },
@@ -1029,10 +1052,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                 label: const Text(
                   'Take Photo',
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: _teal,
@@ -1082,7 +1102,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                   child: SizedBox(
                     height: 44,
                     child: OutlinedButton.icon(
-                      onPressed: _isPickingPhoto ? null : _removeCollectionPhoto,
+                      onPressed: _isPickingPhoto
+                          ? null
+                          : _removeCollectionPhoto,
                       icon: const Icon(Icons.delete_outline_rounded, size: 16),
                       label: const Text(
                         'Remove',
@@ -1126,8 +1148,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
             onPressed: isVerified
                 ? () {
                     _workflow.collectionPhotoConsent = _photoConsent;
-                    _workflow.collectionPhotoBytes =
-                        _photoConsent ? _collectionPhotoBytes : null;
+                    _workflow.collectionPhotoBytes = _photoConsent
+                        ? _collectionPhotoBytes
+                        : null;
                     if (_photoConsent && _collectionPhotoBytes != null) {
                       _workflow.collectionPhotoEvidence =
                           'Captured (${_collectionPhotoBytes!.length} bytes)';
@@ -1313,11 +1336,10 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                 enabled: !isLocked,
                 textAlign: TextAlign.center,
                 keyboardType: TextInputType.number,
-                textInputAction:
-                    i < 5 ? TextInputAction.next : TextInputAction.done,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                ],
+                textInputAction: i < 5
+                    ? TextInputAction.next
+                    : TextInputAction.done,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 style: const TextStyle(
                   color: _navy,
                   fontSize: 18,
@@ -1373,7 +1395,8 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
 
   void _openDonorQrPopup({required String qrData}) {
     final qrBoundaryKey = GlobalKey();
-    final isExpired = _workflow.otpExpiresAt != null &&
+    final isExpired =
+        _workflow.otpExpiresAt != null &&
         DateTime.now().isAfter(_workflow.otpExpiresAt!);
     final canDownload = !_workflow.otpUsed && !isExpired && qrData.isNotEmpty;
 
@@ -1495,8 +1518,8 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                 _workflow.otpUsed
                                     ? 'QR Code verified & used'
                                     : (isExpired
-                                        ? 'QR Code expired'
-                                        : 'QR Code is ready!'),
+                                          ? 'QR Code expired'
+                                          : 'QR Code is ready!'),
                                 style: const TextStyle(
                                   color: _teal,
                                   fontSize: 12,
@@ -1577,8 +1600,9 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
 
   Future<void> _downloadQrPng(GlobalKey boundaryKey, String referenceId) async {
     try {
-      final boundary = boundaryKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
+      final boundary =
+          boundaryKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
       if (boundary == null) return;
       final image = await boundary.toImage(pixelRatio: 3.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
@@ -1662,7 +1686,11 @@ class _QrCornerBracketsPainter extends CustomPainter {
         ..moveTo(size.width - len, size.height)
         ..lineTo(size.width - r, size.height)
         ..quadraticBezierTo(
-            size.width, size.height, size.width, size.height - r)
+          size.width,
+          size.height,
+          size.width,
+          size.height - r,
+        )
         ..lineTo(size.width, size.height - len),
       paint,
     );
@@ -1690,9 +1718,7 @@ class _QrCodeBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
-      child: CustomPaint(
-        painter: _QrPainter(data: data),
-      ),
+      child: CustomPaint(painter: _QrPainter(data: data)),
     );
   }
 }
@@ -1799,7 +1825,8 @@ class _CollectionCameraDialogState extends State<_CollectionCameraDialog> {
       if (!mounted) return;
       setState(() {
         _isInitializing = false;
-        _errorMessage = e.description ??
+        _errorMessage =
+            e.description ??
             'Camera permission denied or camera is unavailable.';
       });
     } catch (_) {
@@ -1865,7 +1892,9 @@ class _CollectionCameraDialogState extends State<_CollectionCameraDialog> {
   Widget build(BuildContext context) {
     final controller = _controller;
     final ready =
-        controller != null && controller.value.isInitialized && !_isInitializing;
+        controller != null &&
+        controller.value.isInitialized &&
+        !_isInitializing;
 
     return Dialog(
       backgroundColor: Colors.white,
@@ -1991,9 +2020,7 @@ class _CollectionCameraDialogState extends State<_CollectionCameraDialog> {
                         : null,
                     icon: Icon(
                       Icons.flip_camera_ios_rounded,
-                      color: _canSwitchCamera
-                          ? _navy
-                          : const Color(0xFFCBD5E1),
+                      color: _canSwitchCamera ? _navy : const Color(0xFFCBD5E1),
                       size: 26,
                     ),
                   ),
@@ -2011,10 +2038,7 @@ class _CollectionCameraDialogState extends State<_CollectionCameraDialog> {
 /// Validates donation reference, assigned volunteer, OTP expiry, and
 /// single-use restrictions before unlocking donor handover confirmation.
 class VolunteerHandoverVerificationScreen extends StatefulWidget {
-  const VolunteerHandoverVerificationScreen({
-    super.key,
-    required this.pledge,
-  });
+  const VolunteerHandoverVerificationScreen({super.key, required this.pledge});
 
   final DonationPledge pledge;
 
@@ -2045,19 +2069,62 @@ class _VolunteerHandoverVerificationScreenState
     super.dispose();
   }
 
-  void _verify({String? scannedQr, String? enteredOtp}) {
-    final result = _workflow.verifyHandover(
-      actingVolunteerId: _workflow.volunteer.id,
-      scannedQr: scannedQr,
-      enteredOtp: enteredOtp,
-      photoConsent: _workflow.collectionPhotoConsent,
-      photoEvidence: _workflow.collectionPhotoEvidence,
-    );
-    if (!result.success) {
-      setState(() => _errorText = result.message);
+  Future<void> _verify({String? scannedQr, String? enteredOtp}) async {
+    final deliveryId = widget.pledge.deliveryId?.trim();
+    if (deliveryId == null || deliveryId.isEmpty) {
+      setState(() {
+        _errorText =
+            'No server delivery exists. Pickup verification is unavailable.';
+      });
       return;
     }
-    Navigator.of(context).pop(true);
+
+    final credential = scannedQr?.trim();
+    final otp = enteredOtp?.trim();
+    if ((credential == null || credential.isEmpty) &&
+        (otp == null || otp.isEmpty)) {
+      setState(
+        () => _errorText = 'Enter a pickup OTP or verified QR credential.',
+      );
+      return;
+    }
+
+    final items = <Map<String, dynamic>>[];
+    for (final item in widget.pledge.items) {
+      final deliveryItemId = widget.pledge.deliveryItemIds[item.title]?.trim();
+      if (deliveryItemId == null || deliveryItemId.isEmpty) {
+        setState(() {
+          _errorText = 'Pickup item binding is unavailable. Verification cannot proceed.';
+        });
+        return;
+      }
+      items.add({
+        'deliveryItemId': deliveryItemId,
+        'pickedUpQuantity': item.quantity,
+      });
+    }
+
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      await container
+          .read(pickupCredentialApiRepositoryProvider)
+          .verify(
+            deliveryId: deliveryId,
+            credentialType: credential != null ? 'qr' : 'otp',
+            credential: credential ?? otp!,
+            confirmationOperationReference:
+                'PICKUP-${DateTime.now().toUtc().microsecondsSinceEpoch}',
+            items: items,
+          );
+      if (!mounted) return;
+      _workflow.markCollected();
+      Navigator.of(context).pop(true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _errorText = 'Pickup verification failed. No collection was confirmed.';
+      });
+    }
   }
 
   @override
@@ -2083,7 +2150,7 @@ class _VolunteerHandoverVerificationScreenState
                         onBack: () => Navigator.of(context).pop(false),
                       ),
                       const Text(
-                        'Authorized volunteer handover verification (Offline Demo).',
+                        'Authorized volunteer handover verification.',
                         style: TextStyle(color: _secondary, fontSize: 13),
                       ),
                       const SizedBox(height: 14),
@@ -2166,7 +2233,7 @@ class _VolunteerHandoverVerificationScreenState
                                       ),
                                     ),
                                     child: const Text(
-                                      'Scan QR (Demo)',
+                                      'Verify QR',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w700,
                                       ),

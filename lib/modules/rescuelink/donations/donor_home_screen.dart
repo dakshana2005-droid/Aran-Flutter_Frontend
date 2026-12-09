@@ -42,8 +42,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   // Exact asset paths
   static const _reliefHubIconAsset =
       'assets/images/rescuelink/relief_hub_photo.png';
-  static const _logoAsset =
-      'assets/images/rescuelink/rescuelink_logo.png';
+  static const _logoAsset = 'assets/images/rescuelink/rescuelink_logo.png';
   static const _foodAsset =
       'assets/images/rescuelink/need_food_packs_final.png';
   static const _waterAsset =
@@ -249,125 +248,125 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
     );
   }
 
-
   @override
   Widget build(BuildContext context) {
     return DonorModuleTheme(
       child: Scaffold(
         backgroundColor: const Color(0xFFECF7FD),
-      body: SafeArea(
-        bottom: false,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 620),
-                child: Stack(
-                  children: [
-                    // Scrollable main content (independent vertical scroll)
-                    Positioned.fill(
-                      child: SingleChildScrollView(
-                        controller: _scrollController,
-                        physics: const BouncingScrollPhysics(),
-                        padding: EdgeInsets.only(
-                          bottom: 120 + MediaQuery.paddingOf(context).bottom,
-                        ),
-                        child: RescueLinkBackground(
-                          removeBottomWave: true,
-                          removeTopIllustration: true,
-                          hideBackgroundAsset: true,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _buildAppHeader(),
-                              const SizedBox(height: 4),
-                              _buildHeroBanner(),
-                              const SizedBox(height: 12),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    _buildReliefHubHeader(),
-                                    const SizedBox(height: 10),
-                                    _buildAreaSelector(),
-                                    const SizedBox(height: 12),
-                                    ..._buildNearbyNeedsCards(),
-                                    const SizedBox(height: 10),
-                                    Center(
-                                      child: TextButton(
-                                        onPressed: _showAllNeeds,
-                                        style: TextButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 6,
+        body: SafeArea(
+          bottom: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 620),
+                  child: Stack(
+                    children: [
+                      // Scrollable main content (independent vertical scroll)
+                      Positioned.fill(
+                        child: SingleChildScrollView(
+                          controller: _scrollController,
+                          physics: const BouncingScrollPhysics(),
+                          padding: EdgeInsets.only(
+                            bottom: 120 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          child: RescueLinkBackground(
+                            removeBottomWave: true,
+                            removeTopIllustration: true,
+                            hideBackgroundAsset: true,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _buildAppHeader(),
+                                const SizedBox(height: 4),
+                                _buildHeroBanner(),
+                                const SizedBox(height: 12),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      _buildReliefHubHeader(),
+                                      const SizedBox(height: 10),
+                                      _buildAreaSelector(),
+                                      const SizedBox(height: 12),
+                                      ..._buildNearbyNeedsCards(),
+                                      const SizedBox(height: 10),
+                                      Center(
+                                        child: TextButton(
+                                          onPressed: _showAllNeeds,
+                                          style: TextButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 14,
+                                              vertical: 6,
+                                            ),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                'See more needs ',
+                                                style: TextStyle(
+                                                  color: _teal,
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              Icon(
+                                                Icons
+                                                    .keyboard_arrow_down_rounded,
+                                                color: _teal,
+                                                size: 20,
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        child: const Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              'See more needs ',
-                                              style: TextStyle(
-                                                color: _teal,
-                                                fontSize: 13.5,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                            Icon(
-                                              Icons.keyboard_arrow_down_rounded,
-                                              color: _teal,
-                                              size: 20,
-                                            ),
-                                          ],
-                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    _buildSuppliesCard(),
-                                    const SizedBox(height: 14),
-                                    _buildContinueButton(),
-                                    const SizedBox(height: 16),
-                                  ],
+                                      const SizedBox(height: 4),
+                                      _buildSuppliesCard(),
+                                      const SizedBox(height: 14),
+                                      _buildContinueButton(),
+                                      const SizedBox(height: 16),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
 
-                    // Fixed floating bottom navigation bar (appears ONLY ONCE)
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: RescueLinkDonorBottomNav(
-                        activeTab: RescueLinkDonorTab.home,
-                        area: _currentArea,
-                        onHomeTap: () {
-                          if (_scrollController.hasClients) {
-                            _scrollController.animateTo(
-                              0,
-                              duration: const Duration(milliseconds: 300),
-                              curve: Curves.easeOut,
-                            );
-                          }
-                        },
-                        onDonationsTap: _openDonations,
-                        onProfileTap: _openProfile,
+                      // Fixed floating bottom navigation bar (appears ONLY ONCE)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: RescueLinkDonorBottomNav(
+                          activeTab: RescueLinkDonorTab.home,
+                          area: _currentArea,
+                          onHomeTap: () {
+                            if (_scrollController.hasClients) {
+                              _scrollController.animateTo(
+                                0,
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeOut,
+                              );
+                            }
+                          },
+                          onDonationsTap: _openDonations,
+                          onProfileTap: _openProfile,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
       ),
     );
   }
@@ -659,9 +658,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                   vertical: 11,
                 ),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [_teal, _emeraldTeal],
-                  ),
+                  gradient: const LinearGradient(colors: [_teal, _emeraldTeal]),
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: const [
                     BoxShadow(
@@ -889,9 +886,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           color: selected ? const Color(0xFFE6F7F8) : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected
-                ? const Color(0xFF007C80)
-                : const Color(0xFFB2E8E8),
+            color: selected ? const Color(0xFF007C80) : const Color(0xFFB2E8E8),
             width: selected ? 1.5 : 1.0,
           ),
           boxShadow: const [
@@ -941,14 +936,10 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(
-                      color: selected
-                          ? _teal
-                          : Colors.white,
+                      color: selected ? _teal : Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: selected
-                            ? _teal
-                            : const Color(0xFF99D6DC),
+                        color: selected ? _teal : const Color(0xFF99D6DC),
                         width: 1.8,
                       ),
                       boxShadow: selected
@@ -962,15 +953,16 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                           : null,
                     ),
                     child: selected
-                        ? const Icon(Icons.check,
-                            color: Colors.white, size: 16)
+                        ? const Icon(Icons.check, color: Colors.white, size: 16)
                         : null,
                   );
 
                   // ── Quantity badge ───────────────────────────────────────
                   final badgeWidget = Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 5),
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: badgeBg,
                       borderRadius: BorderRadius.circular(20),
@@ -1010,8 +1002,11 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                               const SizedBox(height: 3),
                               Row(
                                 children: [
-                                  const Icon(Icons.home_rounded,
-                                      size: 13, color: _teal),
+                                  const Icon(
+                                    Icons.home_rounded,
+                                    size: 13,
+                                    color: _teal,
+                                  ),
                                   const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
@@ -1077,8 +1072,11 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                             const SizedBox(height: 4),
                             Row(
                               children: [
-                                const Icon(Icons.home_rounded,
-                                    size: 13, color: _teal),
+                                const Icon(
+                                  Icons.home_rounded,
+                                  size: 13,
+                                  color: _teal,
+                                ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
@@ -1301,4 +1299,3 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
     );
   }
 }
-

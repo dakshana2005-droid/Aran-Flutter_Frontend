@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'dart:math';
 
 import 'package:aran/core/constants/app_constants.dart';
+import 'package:aran/core/errors/app_exception.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../../home/models/rescue_user_profile_model.dart';
 import '../../home/repositories/rescue_profile_repository.dart';
 import '../../home/screens/rescuelink_home_screen.dart'
     show RescueLinkHomeScreen;
+
 import '../models/rescue_request_model.dart';
 import '../repositories/rescue_request_repository.dart';
 import '../widgets/voice_record_card.dart';
@@ -30,8 +37,15 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   final _descriptionController = TextEditingController();
   final _phoneController = TextEditingController();
   final _otherEmergencyController = TextEditingController();
+  final _affectedPeopleController = TextEditingController();
+  final _reliefUnitController = TextEditingController();
+  final _reliefQuantityController = TextEditingController();
 
   String _selectedEmergency = 'Disaster';
+  String? _selectedRequestType;
+  String? _selectedReliefCategory;
+  String? _selectedReliefUrgency;
+  String? _reliefIdempotencyKey;
 
   Uint8List? _photoBytes;
   bool _cameraOpening = false;
@@ -45,6 +59,8 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   }
 
   String? _emergencyError;
+  String? _requestTypeError;
+  String? _reliefError;
   String? _locationError;
   String? _phoneError;
 
@@ -90,6 +106,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     _descriptionController.dispose();
     _phoneController.dispose();
     _otherEmergencyController.dispose();
+    _affectedPeopleController.dispose();
+    _reliefUnitController.dispose();
+    _reliefQuantityController.dispose();
     super.dispose();
   }
 
@@ -107,6 +126,10 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         behavior: SnackBarBehavior.floating,
       ),
     );
+  }
+
+  void _invalidateReliefIdempotencyKey() {
+    _reliefIdempotencyKey = null;
   }
 
   // ========================================
@@ -133,6 +156,17 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // SUBMIT REQUEST (NAVIGATES TO REQUEST DETAILS)
   // ========================================
 
+  String _generateClientRequestId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
   Future<void> _submitRequest() async {
     // Debounce repeated taps while processing
     if (_isSubmitting) return;
@@ -142,6 +176,8 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
 
     setState(() {
       _isSubmitting = true;
+      _requestTypeError = null;
+      _reliefError = null;
       _emergencyError = null;
       _locationError = null;
       _phoneError = null;
@@ -151,37 +187,77 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     final locationText = _locationController.text.trim();
     final phoneText = _phoneController.text.trim();
     final otherText = _otherEmergencyController.text.trim();
+    final reliefItemName = _descriptionController.text.trim();
+    final affectedPeople = int.tryParse(_affectedPeopleController.text.trim());
+    final reliefQuantity = double.tryParse(_reliefQuantityController.text.trim());
 
     bool hasError = false;
 
-    // 0. Required field validation: Custom Emergency Type when Other is selected
-    if (_selectedEmergency == 'Other') {
+    if (_selectedRequestType == null) {
+      _requestTypeError = l10n.chooseRequestTypeError;
+      hasError = true;
+    }
+
+    final isEmergency = _selectedRequestType == 'emergency';
+    final isRelief = _selectedRequestType == 'relief';
+
+    if (isEmergency && _selectedEmergency == 'Other') {
       if (otherText.isEmpty) {
         _emergencyError = l10n.pleaseSpecifyEmergencyType;
         hasError = true;
       }
     }
 
-    // 1. Required field validation: Location
     if (locationText.isEmpty) {
       _locationError = l10n.pleaseEnterLocation;
       hasError = true;
     }
 
-    // 2. Required field validation: Contact Number (+94 9 digits)
-    final phoneValidationError = _validateContactNumber(phoneText, l10n);
-    if (phoneValidationError != null) {
-      _phoneError = phoneValidationError;
-      hasError = true;
-    } else if (phoneText.isEmpty) {
-      _phoneError = l10n.pleaseEnterValidPhone;
-      hasError = true;
+    if (isEmergency) {
+      final phoneValidationError = _validateContactNumber(phoneText, l10n);
+      if (phoneValidationError != null) {
+        _phoneError = phoneValidationError;
+        hasError = true;
+      } else if (phoneText.isEmpty) {
+        _phoneError = l10n.pleaseEnterValidPhone;
+        hasError = true;
+      }
+    }
+
+    if (isRelief) {
+      if (_selectedReliefCategory == null ||
+          _selectedReliefUrgency == null ||
+          reliefItemName.isEmpty ||
+          reliefItemName.length > 200 ||
+          affectedPeople == null ||
+          affectedPeople < 1 ||
+          affectedPeople > 100000 ||
+          _reliefUnitController.text.trim().isEmpty ||
+          _reliefUnitController.text.trim().length > 30 ||
+          reliefQuantity == null ||
+          !reliefQuantity.isFinite ||
+          reliefQuantity < 1 ||
+          reliefQuantity > 1000000) {
+        _reliefError = l10n.reliefFieldRequired;
+        hasError = true;
+      }
     }
 
     if (hasError) {
       setState(() {
         _isSubmitting = false;
       });
+      return;
+    }
+
+    if (isRelief) {
+      await _submitReliefRequest(
+        l10n: l10n,
+        locationText: locationText,
+        affectedPeople: affectedPeople!,
+        itemName: reliefItemName,
+        quantity: reliefQuantity!,
+      );
       return;
     }
 
@@ -204,15 +280,90 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       createdAt: now,
       transmissionStatus: 'Not sent',
     );
+    try {
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
+      }
+      if (container == null) {
+        if (kReleaseMode) {
+          throw StateError('Live RescueLink SOS session is unavailable.');
+        }
+        RescueRequestRepository.instance.addRequest(request);
+      } else {
+        final liveContainer = container;
+        final session = liveContainer.read(authSessionServiceProvider).state;
+        final repository = liveContainer.read(rescueSosApiRepositoryProvider);
+        String? guestToken;
+        List<Map<String, dynamic>> guestContacts =
+            const <Map<String, dynamic>>[];
+        if (!session.isAuthenticated) {
+          final guest = liveContainer.read(guestSessionCoordinatorProvider);
+          final guestSession = await guest.ensureSession();
+          guestToken = guestSession?.sessionToken;
+          if (guestToken == null || guestToken.isEmpty) {
+            throw StateError('Guest SOS session unavailable.');
+          }
+          guestContacts = <Map<String, dynamic>>[
+            <String, dynamic>{'name': 'Reporter', 'phoneNumber': phoneText},
+          ];
+        }
+        final response = await repository.submit(
+          clientRequestId: _generateClientRequestId(),
+          emergencyCategory: effectiveEmergencyCategory,
+          locationDescription: locationText,
+          reporterPhone: phoneText,
+          description: _descriptionController.text.trim().isEmpty
+              ? null
+              : _descriptionController.text.trim(),
+          guestContacts: guestContacts,
+          guestToken: guestToken,
+        );
+        final serverId = response['id']?.toString();
+        if (serverId == null || serverId.isEmpty) {
+          throw StateError(
+            'SOS response did not contain an authoritative request ID.',
+          );
+        }
+        final transmitted =
+            response['personalSmsStatus']?.toString() == 'PreparedForDevice'
+            ? 'Prepared for SMS'
+            : response['serverReceiptStatus']?.toString() ?? 'Received';
+        final savedRequest = request.copyWith(
+          serverRequestId: serverId,
+          transmissionStatus: transmitted,
+          qrPayload: response['compactSmsPayload']?.toString(),
+        );
+        RescueRequestRepository.instance.addRequest(savedRequest);
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: Text(
+            'The help request could not be submitted. Please try again.',
+          ),
+          backgroundColor: Color(0xFFDC2626),
+        ),
+      );
+      return;
+    }
 
-    // Save into repository for tracking in My Requests
-    RescueRequestRepository.instance.addRequest(request);
+    if (!mounted) return;
+    final savedRequest = RescueRequestRepository.instance.latestRequest;
+    if (savedRequest == null) return;
 
     // 4. Navigate to Request Details Screen (full-page screen, NOT Thank You sheet)
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         settings: const RouteSettings(name: '/request-details'),
-        builder: (context) => RequestDetailsScreen(request: request),
+        builder: (context) => RequestDetailsScreen(request: savedRequest),
       ),
     );
 
@@ -223,8 +374,17 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _descriptionController.clear();
       _phoneController.clear();
       _otherEmergencyController.clear();
+      _affectedPeopleController.clear();
+      _reliefUnitController.clear();
+      _reliefQuantityController.clear();
+      _selectedRequestType = null;
+      _selectedReliefCategory = null;
+      _selectedReliefUrgency = null;
+      _reliefIdempotencyKey = null;
       _photoBytes = null;
       _emergencyError = null;
+      _requestTypeError = null;
+      _reliefError = null;
       _locationError = null;
       _phoneError = null;
 
@@ -239,6 +399,87 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     }
   }
 
+  Future<void> _submitReliefRequest({
+    required RescueLinkLocalizations l10n,
+    required String locationText,
+    required int affectedPeople,
+    required String itemName,
+    required double quantity,
+  }) async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final session = container.read(authSessionServiceProvider).state;
+      String? guestToken;
+      if (!session.isAuthenticated) {
+        final guest = container.read(guestSessionCoordinatorProvider);
+        guestToken = (await guest.ensureSession())?.sessionToken;
+        if (guestToken == null || guestToken.isEmpty) {
+          throw StateError('Guest session unavailable.');
+        }
+      }
+
+      _reliefIdempotencyKey ??= _generateClientRequestId();
+      final reliefRequest = await container
+          .read(reliefRequestApiRepositoryProvider)
+          .submit(
+            idempotencyKey: _reliefIdempotencyKey!,
+            affectedPersonCount: affectedPeople,
+            urgency: _reliefUrgencyValue(_selectedReliefUrgency!),
+            locationDescription: locationText,
+            itemCategory: _selectedReliefCategory!,
+            itemName: itemName,
+            itemUnit: _reliefUnitController.text.trim(),
+            itemQuantity: quantity,
+            guestToken: guestToken,
+          );
+      if (!mounted) return;
+
+      final completed = await Navigator.of(context).push<bool>(
+        MaterialPageRoute<bool>(
+          settings: const RouteSettings(name: '/request-details'),
+          builder: (context) =>
+              RequestDetailsScreen.relief(request: reliefRequest),
+        ),
+      );
+      if (!mounted) return;
+
+      if (completed == true) {
+        _locationController.clear();
+        _descriptionController.clear();
+        _affectedPeopleController.clear();
+        _reliefUnitController.clear();
+        _reliefQuantityController.clear();
+        _selectedRequestType = null;
+        _selectedReliefCategory = null;
+        _selectedReliefUrgency = null;
+        _reliefIdempotencyKey = null;
+        _photoBytes = null;
+        _navigateToHome();
+        return;
+      }
+
+      setState(() {
+        _isSubmitting = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+      });
+      final message = error is AppException
+          ? error.message
+          : l10n.requestSubmissionFailed;
+      _message(message);
+    }
+  }
+
+  int _reliefUrgencyValue(String urgency) => switch (urgency) {
+    'Low' => 0,
+    'High' => 2,
+    'Critical' => 3,
+    _ => 1,
+  };
+
   // ========================================
   // MAIN SCREEN
   // ========================================
@@ -248,8 +489,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n =
-            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         final isRootRoute =
             ModalRoute.of(context)?.isFirst ?? !Navigator.of(context).canPop();
@@ -291,64 +533,99 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                               const SizedBox(height: 16),
 
                               _sectionTitle(
-                                l10n.emergencyTypeLabel,
-                                Icons.emergency_rounded,
-                                subtitle: l10n.selectEmergencyTypeHelper,
+                                l10n.requestClassificationLabel,
+                                Icons.rule_folder_rounded,
                               ),
 
                               const SizedBox(height: 8),
 
-                              _emergencyGrid(l10n),
+                              _requestTypeSelector(l10n),
 
-                              if (_selectedEmergency == 'Other') ...[
-                                const SizedBox(height: 12),
-                                _otherEmergencyField(l10n),
+                              if (_requestTypeError != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  _requestTypeError!,
+                                  style: const TextStyle(
+                                    color: Color(0xFFD32F2F),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ],
 
-                              const SizedBox(height: 16),
+                              if (_selectedRequestType == 'emergency') ...[
+                                const SizedBox(height: 16),
+                                _sectionTitle(
+                                  l10n.emergencyTypeLabel,
+                                  Icons.emergency_rounded,
+                                  subtitle: l10n.selectEmergencyTypeHelper,
+                                ),
+                                const SizedBox(height: 8),
+                                _emergencyGrid(l10n),
+                                if (_selectedEmergency == 'Other') ...[
+                                  const SizedBox(height: 12),
+                                  _otherEmergencyField(l10n),
+                                ],
+                              ],
 
-                              _sectionTitle(
-                                l10n.yourLocationLabel,
-                                Icons.location_on_rounded,
-                              ),
+                              if (_selectedRequestType == 'relief') ...[
+                                const SizedBox(height: 16),
+                                _reliefFields(l10n),
+                              ],
 
-                              const SizedBox(height: 8),
+                              if (_selectedRequestType != null) ...[
+                                const SizedBox(height: 16),
+                                _sectionTitle(
+                                  l10n.yourLocationLabel,
+                                  Icons.location_on_rounded,
+                                ),
+                                const SizedBox(height: 8),
+                                _locationField(l10n),
+                              ],
 
-                              _locationField(l10n),
+                              if (_selectedRequestType == 'emergency') ...[
+                                const SizedBox(height: 16),
+                                _sectionTitle(
+                                  l10n.describeNeedLabel,
+                                  Icons.description_outlined,
+                                ),
+                                const SizedBox(height: 8),
+                                _descriptionWithVoice(l10n),
+                                const SizedBox(height: 16),
+                                _sectionTitle(
+                                  l10n.contactNumberLabel,
+                                  Icons.call_rounded,
+                                ),
+                                const SizedBox(height: 8),
+                                _contactField(l10n),
+                                const SizedBox(height: 16),
+                                _sectionTitle(
+                                  l10n.addPhotoOptional,
+                                  Icons.image_outlined,
+                                ),
+                                const SizedBox(height: 8),
+                                _photoButton(l10n),
+                                const SizedBox(height: 10),
+                                Text(
+                                  l10n.emergencySubmissionDisclaimer,
+                                  style: const TextStyle(
+                                    color: Color(0xFF526579),
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ],
 
-                              const SizedBox(height: 16),
-
-                              _sectionTitle(
-                                l10n.describeNeedLabel,
-                                Icons.description_outlined,
-                              ),
-
-                              const SizedBox(height: 8),
-
-                              _descriptionWithVoice(l10n),
-
-                              const SizedBox(height: 16),
-
-                              _sectionTitle(
-                                l10n.contactNumberLabel,
-                                Icons.call_rounded,
-                              ),
-
-                              const SizedBox(height: 8),
-
-                              _contactField(l10n),
-
-                              const SizedBox(height: 16),
-
-                              _sectionTitle(
-                                l10n.addPhotoOptional,
-                                Icons.image_outlined,
-                              ),
-
-                              const SizedBox(height: 8),
-
-                              _photoButton(l10n),
-
+                              if (_reliefError != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  _reliefError!,
+                                  style: const TextStyle(
+                                    color: Color(0xFFD32F2F),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 18),
 
                               _submitButton(l10n),
@@ -555,6 +832,235 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     );
   }
 
+  Widget _requestTypeSelector(RescueLinkLocalizations l10n) {
+    return Row(
+      children: [
+        Expanded(
+          child: _requestTypeCard(
+            key: const Key('request-kind-emergency'),
+            value: 'emergency',
+            label: l10n.emergencyNowOption,
+            icon: Icons.warning_rounded,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _requestTypeCard(
+            key: const Key('request-kind-relief'),
+            value: 'relief',
+            label: l10n.reliefOption,
+            icon: Icons.volunteer_activism_rounded,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _requestTypeCard({
+    required Key key,
+    required String value,
+    required String label,
+    required IconData icon,
+  }) {
+    final selected = _selectedRequestType == value;
+    return Material(
+      color: selected ? RescueLinkColors.lightMint : RescueLinkColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          setState(() {
+            _selectedRequestType = value;
+            _requestTypeError = null;
+            _reliefError = null;
+            _invalidateReliefIdempotencyKey();
+          });
+        },
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 64),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? RescueLinkColors.teal : RescueLinkColors.border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 20, color: RescueLinkColors.teal),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: RescueLinkColors.navy,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (selected) ...[
+                const SizedBox(width: 4),
+                const Icon(
+                  Icons.check_circle_rounded,
+                  size: 16,
+                  color: RescueLinkColors.teal,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _reliefFields(RescueLinkLocalizations l10n) {
+    const categories = <String>[
+      'Food',
+      'Drinking Water',
+      'Water',
+      'Medical Supplies',
+      'Temporary Shelter Supplies',
+      'Clothing',
+      'Baby Supplies',
+      'Hygiene Supplies',
+      'Other',
+    ];
+    const urgencies = <String>['Low', 'Normal', 'High', 'Critical'];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _sectionTitle(l10n.reliefCategoryLabel, Icons.category_outlined),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          key: const Key('relief-category'),
+          initialValue: _selectedReliefCategory,
+          isExpanded: true,
+          decoration: _fieldStyle(l10n.reliefCategoryLabel),
+          items: categories
+              .map(
+                (category) => DropdownMenuItem(
+                  value: category,
+                  child: Text(
+                    l10n.reliefCategory(category),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              )
+              .toList(),
+          onChanged: (value) {
+            setState(() {
+              _selectedReliefCategory = value;
+              _reliefError = null;
+              _invalidateReliefIdempotencyKey();
+            });
+          },
+        ),
+        const SizedBox(height: 14),
+        _sectionTitle(l10n.reliefItemNameLabel, Icons.inventory_2_outlined),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('relief-item-name'),
+          controller: _descriptionController,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          onChanged: (_) {
+            _invalidateReliefIdempotencyKey();
+            if (_reliefError != null) setState(() => _reliefError = null);
+          },
+          decoration: _fieldStyle(l10n.reliefItemNameHint).copyWith(
+            counterText: '',
+            prefixIcon: const Icon(Icons.inventory_2_outlined),
+          ),
+        ),
+        const SizedBox(height: 12),
+        _sectionTitle(
+          l10n.affectedPeopleCountLabel,
+          Icons.people_alt_outlined,
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('relief-affected-people'),
+          controller: _affectedPeopleController,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+          onChanged: (_) {
+            _invalidateReliefIdempotencyKey();
+            if (_reliefError != null) setState(() => _reliefError = null);
+          },
+          decoration: _fieldStyle(l10n.affectedPeopleCountLabel),
+        ),
+        const SizedBox(height: 12),
+        _sectionTitle(l10n.reliefUrgencyLabel, Icons.priority_high_rounded),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          key: const Key('relief-urgency'),
+          initialValue: _selectedReliefUrgency,
+          isExpanded: true,
+          decoration: _fieldStyle(l10n.reliefUrgencyLabel),
+          items: urgencies
+              .map(
+                (urgency) => DropdownMenuItem(
+                  value: urgency,
+                  child: Text(l10n.reliefUrgency(urgency)),
+                ),
+              )
+              .toList(),
+          onChanged: (value) {
+            setState(() {
+              _selectedReliefUrgency = value;
+              _reliefError = null;
+              _invalidateReliefIdempotencyKey();
+            });
+          },
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                key: const Key('relief-item-unit'),
+                controller: _reliefUnitController,
+                maxLength: 30,
+                onChanged: (_) {
+                  _invalidateReliefIdempotencyKey();
+                  if (_reliefError != null) setState(() => _reliefError = null);
+                },
+                decoration: _fieldStyle(l10n.reliefUnitLabel).copyWith(
+                  counterText: '',
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: TextField(
+                key: const Key('relief-item-quantity'),
+                controller: _reliefQuantityController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                inputFormatters: [
+                  FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+                ],
+                onChanged: (_) {
+                  _invalidateReliefIdempotencyKey();
+                  if (_reliefError != null) setState(() => _reliefError = null);
+                },
+                decoration: _fieldStyle(l10n.reliefQuantityLabel),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   // ========================================
   // EMERGENCY CARD
   // ========================================
@@ -576,6 +1082,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           setState(() {
             _selectedEmergency = categoryKey;
             _emergencyError = null;
+            _invalidateReliefIdempotencyKey();
           });
         },
         child: Container(
@@ -755,14 +1262,18 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
-                color: hasError ? const Color(0xFFD32F2F) : RescueLinkColors.border,
+                color: hasError
+                    ? const Color(0xFFD32F2F)
+                    : RescueLinkColors.border,
                 width: hasError ? 1.5 : 1,
               ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
-                color: hasError ? const Color(0xFFD32F2F) : RescueLinkColors.teal,
+                color: hasError
+                    ? const Color(0xFFD32F2F)
+                    : RescueLinkColors.teal,
                 width: 1.5,
               ),
             ),
@@ -824,6 +1335,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           controller: _locationController,
           textInputAction: TextInputAction.next,
           onChanged: (_) {
+            _invalidateReliefIdempotencyKey();
             if (_locationError != null) {
               setState(() {
                 _locationError = null;
@@ -835,14 +1347,18 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
-                color: hasError ? const Color(0xFFD32F2F) : RescueLinkColors.border,
+                color: hasError
+                    ? const Color(0xFFD32F2F)
+                    : RescueLinkColors.border,
                 width: hasError ? 1.5 : 1,
               ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
               borderSide: BorderSide(
-                color: hasError ? const Color(0xFFD32F2F) : RescueLinkColors.teal,
+                color: hasError
+                    ? const Color(0xFFD32F2F)
+                    : RescueLinkColors.teal,
                 width: 1.5,
               ),
             ),
@@ -920,12 +1436,16 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             maxLength: 300,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) {
+              _invalidateReliefIdempotencyKey();
               setState(() {});
             },
             style: const TextStyle(fontSize: 13, color: RescueLinkColors.navy),
             decoration: InputDecoration(
               hintText: l10n.describeNeedHint,
-              hintStyle: const TextStyle(color: Color(0xFF66758D), fontSize: 12.5),
+              hintStyle: const TextStyle(
+                color: Color(0xFF66758D),
+                fontSize: 12.5,
+              ),
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
@@ -947,10 +1467,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   // CONTACT NUMBER
   // ========================================
 
-  String? _validateContactNumber(
-    String text,
-    RescueLinkLocalizations l10n,
-  ) {
+  String? _validateContactNumber(String text, RescueLinkLocalizations l10n) {
     final cleaned = text.trim();
     if (cleaned.isEmpty) {
       return null;

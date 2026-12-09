@@ -35,12 +35,13 @@ class VolunteerRegistrationScreen extends StatefulWidget {
   final Future<bool> Function(
     BuildContext context,
     VolunteerAccountSummary account,
-  )? onSendOtp;
+  )?
+  onSendOtp;
 
   /// Optional backend/preview OTP verification handler used inside the
   /// Volunteer_02 Email OTP modal popup.
   final Future<VolunteerOtpVerificationResult> Function(String otp)?
-      onVerifyEmailOtp;
+  onVerifyEmailOtp;
 
   /// Optional backend/preview OTP resend handler used inside the
   /// Volunteer_02 Email OTP modal popup.
@@ -67,7 +68,8 @@ class VolunteerRegistrationScreen extends StatefulWidget {
   final void Function(
     VolunteerPersonalDetailsData personalDetails,
     VolunteerSkillsAvailabilityData skillsDetails,
-  )? onSkillsContinue;
+  )?
+  onSkillsContinue;
 
   /// Optional hooks passed through to Step 3 (`VolunteerIdentityVerificationScreen`)
   /// and VOL-06 (`VolunteerApplicationSubmittedScreen`).
@@ -185,8 +187,9 @@ class _VolunteerRegistrationScreenState
     final profile = RescueProfileRepository.instance.currentProfile;
     return VolunteerAccountSummary(
       fullName: profile.hasName ? profile.name.trim() : 'Account Holder',
-      phoneNumber:
-          profile.hasContactNumber ? profile.contactNumber.trim() : 'Not added',
+      phoneNumber: profile.hasContactNumber
+          ? profile.contactNumber.trim()
+          : 'Not added',
       email: '',
       isEmailVerified: false,
     );
@@ -384,10 +387,7 @@ class _VolunteerRegistrationScreenState
                     ),
                   ),
                 ),
-                const Divider(
-                  height: 1,
-                  color: VolunteerRegPalette.cardBorder,
-                ),
+                const Divider(height: 1, color: VolunteerRegPalette.cardBorder),
                 Flexible(
                   child: ListView.builder(
                     shrinkWrap: true,
@@ -395,8 +395,9 @@ class _VolunteerRegistrationScreenState
                     itemBuilder: (context, index) {
                       final item = options[index];
                       final isSelected = item == selectedValue;
-                      final displayLabel =
-                          displayMapper != null ? displayMapper(item) : item;
+                      final displayLabel = displayMapper != null
+                          ? displayMapper(item)
+                          : item;
                       return ListTile(
                         title: Text(
                           displayLabel,
@@ -460,28 +461,30 @@ class _VolunteerRegistrationScreenState
       return;
     }
 
-    final returnedSkills =
-        await Navigator.of(context).push<VolunteerSkillsAvailabilityData>(
-      MaterialPageRoute<VolunteerSkillsAvailabilityData>(
-        settings: const RouteSettings(name: '/volunteer-registration-skills'),
-        builder: (context) => VolunteerSkillsAvailabilityScreen(
-          personalDetails: personalData,
-          initialData: _savedSkillsData,
-          initialIdentityData: _savedIdentityData,
-          onIdentityDraftChanged: (identity) {
-            _savedIdentityData = identity;
-          },
-          onPickDocumentImage: widget.onPickDocumentImage,
-          onCaptureFacePhoto: widget.onCaptureFacePhoto,
-          onSubmitApplication: widget.onSubmitApplication,
-          onApplicationCompletedGoHome: widget.onApplicationCompletedGoHome,
-          onWithdrawApplication: widget.onWithdrawApplication,
-          onContinue: widget.onSkillsContinue != null
-              ? (skills) => widget.onSkillsContinue!(personalData, skills)
-              : null,
-        ),
-      ),
-    );
+    final returnedSkills = await Navigator.of(context)
+        .push<VolunteerSkillsAvailabilityData>(
+          MaterialPageRoute<VolunteerSkillsAvailabilityData>(
+            settings: const RouteSettings(
+              name: '/volunteer-registration-skills',
+            ),
+            builder: (context) => VolunteerSkillsAvailabilityScreen(
+              personalDetails: personalData,
+              initialData: _savedSkillsData,
+              initialIdentityData: _savedIdentityData,
+              onIdentityDraftChanged: (identity) {
+                _savedIdentityData = identity;
+              },
+              onPickDocumentImage: widget.onPickDocumentImage,
+              onCaptureFacePhoto: widget.onCaptureFacePhoto,
+              onSubmitApplication: widget.onSubmitApplication,
+              onApplicationCompletedGoHome: widget.onApplicationCompletedGoHome,
+              onWithdrawApplication: widget.onWithdrawApplication,
+              onContinue: widget.onSkillsContinue != null
+                  ? (skills) => widget.onSkillsContinue!(personalData, skills)
+                  : null,
+            ),
+          ),
+        );
 
     if (mounted) {
       setState(() {
@@ -786,8 +789,9 @@ class _VolunteerRegistrationScreenState
                               fontWeight: FontWeight.w500,
                               color: Colors.white.withValues(alpha: 0.94),
                               decoration: TextDecoration.underline,
-                              decorationColor:
-                                  Colors.white.withValues(alpha: 0.85),
+                              decorationColor: Colors.white.withValues(
+                                alpha: 0.85,
+                              ),
                             ),
                           ),
                         ),
@@ -836,7 +840,8 @@ class _VolunteerRegistrationScreenState
     final dsPlaceholder = _selectedDistrict == null
         ? l10n.selectDistrictFirstPlaceholder
         : l10n.selectDsDivisionPlaceholder;
-    final addressError = _isFormUnlocked &&
+    final addressError =
+        _isFormUnlocked &&
             _addressTouched &&
             !_isValidAddress(_addressController.text)
         ? l10n.addressRequiredError
@@ -1018,18 +1023,21 @@ class _VolunteerRegistrationScreenState
     required int index,
     required _EmergencyContactDraft contact,
   }) {
-    final nameError = _isFormUnlocked &&
+    final nameError =
+        _isFormUnlocked &&
             contact.nameTouched &&
             !_isValidContactName(contact.nameController.text)
         ? l10n.contactNameRequiredError
         : null;
-    final customRelError = _isFormUnlocked &&
+    final customRelError =
+        _isFormUnlocked &&
             contact.relationship == 'Other' &&
             contact.customRelationshipTouched &&
             contact.customRelationshipController.text.trim().isEmpty
         ? l10n.customRelationshipRequiredError
         : null;
-    final phoneError = _isFormUnlocked &&
+    final phoneError =
+        _isFormUnlocked &&
             contact.phoneTouched &&
             AppValidators.phone(contact.phoneController.text) != null
         ? l10n.contactPhoneRequiredError
@@ -1090,7 +1098,9 @@ class _VolunteerRegistrationScreenState
           const SizedBox(height: 6),
           _buildTextInputBox(
             l10n: l10n,
-            fieldKey: Key('volunteer_emergency_other_relationship_field_$index'),
+            fieldKey: Key(
+              'volunteer_emergency_other_relationship_field_$index',
+            ),
             controller: contact.customRelationshipController,
             placeholder: l10n.specifyRelationshipPlaceholder,
             enabled: _isFormUnlocked,
@@ -1174,10 +1184,10 @@ class _VolunteerRegistrationScreenState
     final showBorder = enabled && !useFilledBorderlessStyle;
     final textColor = enabled
         ? (useFilledBorderlessStyle
-            ? VolunteerRegPalette.navy
-            : (hasValue
-                ? VolunteerRegPalette.navy
-                : VolunteerRegPalette.fieldLabel))
+              ? VolunteerRegPalette.navy
+              : (hasValue
+                    ? VolunteerRegPalette.navy
+                    : VolunteerRegPalette.fieldLabel))
         : VolunteerRegPalette.placeholder;
     final textWeight = useFilledBorderlessStyle
         ? (enabled ? FontWeight.w600 : FontWeight.w400)

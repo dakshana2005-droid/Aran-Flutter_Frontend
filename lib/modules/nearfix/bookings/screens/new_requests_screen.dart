@@ -450,23 +450,27 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
       }
 
       final booking = BookingRepository.getBookingById(request.effectiveId);
-      if (booking != null) {
-        ProviderContainer? container;
-        try {
-          container = ProviderScope.containerOf(context, listen: false);
-        } catch (_) {
-          container = null;
-        }
-        if (container != null) {
-          final providerApi = container.read(
-            nearFixProviderApiRepositoryProvider,
-          );
-          await providerApi.rejectBooking(booking.id, reason: reason);
-        } else if (kReleaseMode) {
-          throw StateError('Live provider session is unavailable.');
-        }
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
       }
-      if (booking != null &&
+      if (container != null && !BookingRepository.isDemoMode) {
+        final providerApi = container.read(
+          nearFixProviderApiRepositoryProvider,
+        );
+        await providerApi.rejectBooking(request.effectiveId, reason: reason);
+      } else if (booking != null && container != null) {
+        final providerApi = container.read(
+          nearFixProviderApiRepositoryProvider,
+        );
+        await providerApi.rejectBooking(booking.id, reason: reason);
+      } else if (kReleaseMode) {
+        throw StateError('Live provider session is unavailable.');
+      }
+      if (BookingRepository.isDemoMode &&
+          booking != null &&
           !BookingRepository.simulateProviderDecline(
             booking.id,
             reason: reason,

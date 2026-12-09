@@ -116,7 +116,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            l10n.formatNotificationRelativeTime(item.receivedAt),
+                            l10n.formatNotificationRelativeTime(
+                              item.receivedAt,
+                            ),
                             style: l10n.applyLocalizedStyle(
                               const TextStyle(
                                 fontSize: 12,
@@ -185,8 +187,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n =
-            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         return ValueListenableBuilder<List<RescueNotificationModel>>(
           valueListenable:
@@ -195,10 +198,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             final filtered = _selectedFilter == RescueNotificationFilter.all
                 ? allNotifications
                 : allNotifications
-                    .where((n) => n.matchesFilter(_selectedFilter))
-                    .toList();
-            final unreadCount =
-                allNotifications.where((n) => !n.isRead).length;
+                      .where((n) => n.matchesFilter(_selectedFilter))
+                      .toList();
+            final unreadCount = allNotifications.where((n) => !n.isRead).length;
 
             return Scaffold(
               backgroundColor: RescueLinkColors.background,
@@ -233,8 +235,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   ...List.generate(filtered.length, (index) {
                                     return Padding(
                                       padding: EdgeInsets.only(
-                                        bottom:
-                                            index < filtered.length - 1 ? 12 : 0,
+                                        bottom: index < filtered.length - 1
+                                            ? 12
+                                            : 0,
                                       ),
                                       child: _buildNotificationCard(
                                         context,
@@ -293,8 +296,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           border: Border.all(color: const Color(0xFFE2E9F0)),
                           boxShadow: [
                             BoxShadow(
-                              color: RescueLinkColors.navy
-                                  .withValues(alpha: 0.04),
+                              color: RescueLinkColors.navy.withValues(
+                                alpha: 0.04,
+                              ),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -404,17 +408,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               },
               style: TextButton.styleFrom(
                 foregroundColor: RescueLinkColors.darkTeal,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
               child: Text(
                 l10n.markAllReadLabel,
                 style: l10n.applyLocalizedStyle(
-                  const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
                 ),
               ),
             ),
@@ -462,10 +466,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
                 return Padding(
                   padding: EdgeInsets.only(
-                    right:
-                        index < RescueNotificationFilter.values.length - 1
-                            ? 8
-                            : 0,
+                    right: index < RescueNotificationFilter.values.length - 1
+                        ? 8
+                        : 0,
                   ),
                   child: Semantics(
                     button: true,
@@ -498,8 +501,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: RescueLinkColors.navy
-                                    .withValues(alpha: 0.04),
+                                color: RescueLinkColors.navy.withValues(
+                                  alpha: 0.04,
+                                ),
                                 blurRadius: 4,
                                 offset: const Offset(0, 1),
                               ),
@@ -614,11 +618,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
-                    child: Icon(
-                      style.icon,
-                      color: style.iconColor,
-                      size: 24,
-                    ),
+                    child: Icon(style.icon, color: style.iconColor, size: 24),
                   ),
                 ),
                 const SizedBox(width: 12),

@@ -1,18 +1,15 @@
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../widgets/rescuelink_background.dart';
 import '../widgets/rescuelink_donor_bottom_nav.dart';
 import 'donation_needs_screen.dart';
 import 'pickup_verification_screen.dart';
 
-enum PickupStage {
-  pendingConfirmation,
-  volunteerAccepted,
-  collected,
-}
+enum PickupStage { pendingConfirmation, volunteerAccepted, collected }
 
 class PickupVolunteerProfile {
   const PickupVolunteerProfile({
@@ -48,10 +45,12 @@ class PickupWorkflowState {
   PickupWorkflowState({
     required this.referenceId,
     required this.volunteer,
+    this.deliveryId,
   });
 
   final String referenceId;
   final PickupVolunteerProfile volunteer;
+  final String? deliveryId;
 
   PickupStage stage = PickupStage.pendingConfirmation;
   String? qrPayload;
@@ -69,90 +68,34 @@ class PickupWorkflowState {
       : 'Not Delivered';
 
   String get collectionStatusLabel => switch (stage) {
-        PickupStage.pendingConfirmation => 'Pending Volunteer Confirmation',
-        PickupStage.volunteerAccepted => 'Volunteer Accepted — Awaiting Pickup',
-        PickupStage.collected => 'Collected (Handover Verified)',
-      };
+    PickupStage.pendingConfirmation => 'Pending Volunteer Confirmation',
+    PickupStage.volunteerAccepted => 'Volunteer Accepted — Awaiting Pickup',
+    PickupStage.collected => 'Collected (Handover Verified)',
+  };
 
   String get activityStatusLabel => switch (stage) {
-        PickupStage.pendingConfirmation => 'Pending Volunteer Confirmation',
-        PickupStage.volunteerAccepted => 'Pickup Confirmed (Awaiting Handover)',
-        PickupStage.collected => 'Collected (Not Delivered)',
-      };
+    PickupStage.pendingConfirmation => 'Pending Volunteer Confirmation',
+    PickupStage.volunteerAccepted => 'Pickup Confirmed (Awaiting Handover)',
+    PickupStage.collected => 'Collected (Not Delivered)',
+  };
 
-  /// Simulates volunteer acceptance in offline demo mode and generates a
-  /// single-use expiring 6-digit OTP + QR payload only after acceptance.
-  void acceptRequestDemo({Duration otpTtl = const Duration(hours: 4)}) {
+  void acceptServerCredential({
+    required String qrPayload,
+    required String otp,
+    required DateTime expiresAt,
+  }) {
     if (stage != PickupStage.pendingConfirmation) return;
-    final rng = Random.secure();
-    final code = (100000 + rng.nextInt(900000)).toString();
-    otpCode = code;
-    otpExpiresAt = DateTime.now().add(otpTtl);
+    this.qrPayload = qrPayload;
+    otpCode = otp;
+    otpExpiresAt = expiresAt;
     otpUsed = false;
-    qrPayload = 'RESCUELINK:PICKUP:$referenceId:$code';
     stage = PickupStage.volunteerAccepted;
   }
 
-  /// Validates single-use QR/OTP handover restricted to the assigned volunteer.
-  PickupVerificationResult verifyHandover({
-    required String actingVolunteerId,
-    String? scannedQr,
-    String? enteredOtp,
-    bool photoConsent = false,
-    String? photoEvidence,
-    Uint8List? photoBytes,
-  }) {
-    if (stage == PickupStage.collected || otpUsed) {
-      return const PickupVerificationResult(
-        success: false,
-        message: 'Pickup already confirmed. Duplicate verification is blocked.',
-      );
-    }
-    if (stage != PickupStage.volunteerAccepted ||
-        otpCode == null ||
-        qrPayload == null) {
-      return const PickupVerificationResult(
-        success: false,
-        message: 'Volunteer acceptance is required before verification.',
-      );
-    }
-    if (actingVolunteerId != volunteer.id) {
-      return const PickupVerificationResult(
-        success: false,
-        message: 'Only the assigned volunteer can verify this pickup.',
-      );
-    }
-    if (otpExpiresAt == null || DateTime.now().isAfter(otpExpiresAt!)) {
-      return const PickupVerificationResult(
-        success: false,
-        message: 'Verification OTP has expired. Request a new volunteer code.',
-      );
-    }
-
-    final cleanQr = scannedQr?.trim() ?? '';
-    final cleanOtp = (enteredOtp ?? '').replaceAll(RegExp(r'\s+'), '');
-    final qrMatches = cleanQr.isNotEmpty && cleanQr == qrPayload;
-    final otpMatches = cleanOtp.isNotEmpty && cleanOtp == otpCode;
-
-    if (!qrMatches && !otpMatches) {
-      return const PickupVerificationResult(
-        success: false,
-        message: 'Invalid QR code or 6-digit OTP. Please check and try again.',
-      );
-    }
-
+  void markCollected() {
     otpUsed = true;
     stage = PickupStage.collected;
     collectedAt = DateTime.now();
-    collectionPhotoConsent = photoConsent;
-    collectionPhotoEvidence =
-        photoConsent ? (photoEvidence?.trim() ?? 'Consent recorded (demo)') : null;
-    collectionPhotoBytes = photoConsent ? photoBytes : null;
-
-    return const PickupVerificationResult(
-      success: true,
-      message: 'Items marked as Collected. Delivery status remains separate.',
-    );
   }
 }
 
@@ -167,6 +110,7 @@ class PickupWorkflowStore {
       pledge.referenceId,
       () => PickupWorkflowState(
         referenceId: pledge.referenceId,
+        deliveryId: pledge.deliveryId,
         volunteer: PickupVolunteerProfile(
           id: 'demo-vol-${pledge.area.toLowerCase()}',
           name: 'Charles',
@@ -187,10 +131,7 @@ class PickupWorkflowStore {
 
 /// Screen 1: Pickup Request Status (Pending Volunteer Confirmation).
 class PickupRequestStatusScreen extends StatefulWidget {
-  const PickupRequestStatusScreen({
-    super.key,
-    required this.pledge,
-  });
+  const PickupRequestStatusScreen({super.key, required this.pledge});
 
   final DonationPledge pledge;
 
@@ -213,15 +154,47 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
     _workflow = PickupWorkflowStore.instance.stateFor(widget.pledge);
   }
 
-  void _simulateVolunteerAcceptance() {
-    setState(() {
-      _workflow.acceptRequestDemo();
-    });
-    Navigator.of(context).pushReplacement(
-      instantDonorRoute(
-        (context) => PickupVerificationScreen(pledge: widget.pledge),
-      ),
-    );
+  Future<void> _simulateVolunteerAcceptance() async {
+    final deliveryId = widget.pledge.deliveryId?.trim();
+    if (deliveryId == null || deliveryId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Server-issued pickup credentials are unavailable until an accepted backend delivery exists.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final credential = await container
+          .read(pickupCredentialApiRepositoryProvider)
+          .issue(deliveryId: deliveryId);
+      if (!mounted) return;
+      setState(() {
+        _workflow.acceptServerCredential(
+          qrPayload: credential.qrPayload,
+          otp: credential.otp,
+          expiresAt: credential.expiresAtUtc,
+        );
+      });
+      Navigator.of(context).pushReplacement(
+        instantDonorRoute(
+          (context) => PickupVerificationScreen(pledge: widget.pledge),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Pickup credentials could not be issued. No credential was fabricated.',
+          ),
+        ),
+      );
+    }
   }
 
   @override

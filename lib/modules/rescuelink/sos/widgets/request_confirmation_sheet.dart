@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:aran/core/constants/app_constants.dart';
+
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../../home/models/rescue_user_profile_model.dart';
 import '../../home/repositories/rescue_profile_repository.dart';
@@ -84,9 +85,7 @@ class _CheckmarkPainter extends CustomPainter {
 class _RescueConfirmationSheet extends StatefulWidget {
   final String transmissionStatus;
 
-  const _RescueConfirmationSheet({
-    this.transmissionStatus = 'Not sent',
-  });
+  const _RescueConfirmationSheet({this.transmissionStatus = 'Not sent'});
 
   @override
   State<_RescueConfirmationSheet> createState() =>
@@ -400,8 +399,9 @@ class _RescueConfirmationSheetState extends State<_RescueConfirmationSheet>
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n =
-            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         return Container(
           width: double.infinity,

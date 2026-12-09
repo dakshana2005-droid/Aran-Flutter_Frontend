@@ -1,26 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:qr/qr.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:aran/core/errors/app_exception.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../../home/models/rescue_user_profile_model.dart';
 import '../repositories/rescue_profile_repository.dart';
 import '../../sos/models/rescue_request_model.dart';
 import '../../sos/repositories/rescue_request_repository.dart';
 import '../../sos/screens/request_help_screen.dart';
+import '../../sos/screens/request_details_screen.dart';
+import '../../relief/models/relief_request_model.dart';
 import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 
-/// Corrected My Requests screen for affected users in RescueLink LK.
-///
-/// Features:
-/// - Top-centered RescueLink LK logo and branding.
-/// - Top-positioned header whether requests exist or not (no vertical centering of screen).
-/// - No back button and no notification icon.
-/// - Horizontally scrollable Request ID chips with teal highlight and checkmark.
-/// - White rounded Request Information Card (Request ID, Help Type, Location, Submitted At, Current Status).
-/// - White rounded Request QR Code Card (centered QR code with quiet zone, reactive to selected request).
-/// - No tracking timeline and no action buttons (Download, Share, OTP, Continue) on this screen.
-/// - Clean empty state when no requests exist.
-/// - Full trilingual localization support (English, Tamil, Sinhala).
+class _RequestListEntry {
+  final RescueRequestModel? sos;
+  final ReliefRequestModel? relief;
+
+  const _RequestListEntry.sos(this.sos) : relief = null;
+  const _RequestListEntry.relief(this.relief) : sos = null;
+
+  bool get isRelief => relief != null;
+
+  String get displayRequestId => sos?.displayRequestId ?? relief!.id;
+
+  String get selectionKey => '${isRelief ? 'relief' : 'sos'}:$displayRequestId';
+
+  DateTime get createdAt => sos?.createdAt ?? relief!.createdAt;
+}
+
+/// Lists owner-scoped SOS and relief requests in the existing RescueLink view.
 class MyRequestsScreen extends StatefulWidget {
   final VoidCallback? onBack;
   final RescueRequestRepository? requestsRepository;
@@ -42,21 +53,36 @@ class MyRequestsScreen extends StatefulWidget {
 class _MyRequestsScreenState extends State<MyRequestsScreen> {
   late final RescueRequestRepository _requestsRepo;
   late final RescueProfileRepository _profileRepo;
+  List<ReliefRequestModel> _reliefRequests = const [];
+  String? _loadError;
   String? _selectedRequestId;
 
   @override
   void initState() {
     super.initState();
-    _requestsRepo = widget.requestsRepository ?? RescueRequestRepository.instance;
+    _requestsRepo =
+        widget.requestsRepository ?? RescueRequestRepository.instance;
     _profileRepo = widget.profileRepository ?? RescueProfileRepository.instance;
     _selectedRequestId = widget.initialSelectedRequestId;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadRequests());
   }
 
-  RescueRequestModel? _resolveSelectedRequest(List<RescueRequestModel> requests) {
+  List<_RequestListEntry> _requestEntries(
+    List<RescueRequestModel> sosRequests,
+  ) {
+    final entries = <_RequestListEntry>[
+      for (final request in sosRequests) _RequestListEntry.sos(request),
+      for (final request in _reliefRequests) _RequestListEntry.relief(request),
+    ];
+    entries.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return entries;
+  }
+
+  _RequestListEntry? _resolveSelectedRequest(List<_RequestListEntry> requests) {
     if (requests.isEmpty) return null;
     for (final request in requests) {
-      if (request.displayRequestId == _selectedRequestId ||
-          request.localReferenceId == _selectedRequestId) {
+      if (request.selectionKey == _selectedRequestId ||
+          request.displayRequestId == _selectedRequestId) {
         return request;
       }
     }
@@ -65,22 +91,118 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
 
   Future<void> _loadRequests() async {
     if (!mounted) return;
-    setState(() {
-      _selectedRequestId = _resolveSelectedRequest(_requestsRepo.requests)?.displayRequestId;
-    });
+    ProviderContainer container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } on StateError catch (error) {
+      if (!mounted) return;
+      setState(() => _loadError = _safeLoadError(error));
+      return;
+    } on FlutterError catch (error) {
+      if (!mounted) return;
+      setState(() => _loadError = _safeLoadError(error));
+      return;
+    }
+
+    String? guestToken;
+    try {
+      final session = container.read(authSessionServiceProvider).state;
+      if (!session.isAuthenticated) {
+        final guest = container.read(guestSessionCoordinatorProvider);
+        guestToken = (await guest.ensureSession())?.sessionToken;
+        if (guestToken == null || guestToken.isEmpty) {
+          throw StateError('Guest session unavailable.');
+        }
+      }
+
+      List<RescueRequestModel>? liveSosRequests;
+      List<ReliefRequestModel>? liveReliefRequests;
+      final failures = <String>[];
+      try {
+        final rows = await container
+            .read(rescueSosApiRepositoryProvider)
+            .listMine(guestToken: guestToken);
+        liveSosRequests = rows.map((row) {
+          final id = row['id']?.toString() ?? '';
+          final clientId = row['clientRequestId']?.toString();
+          final created =
+              DateTime.tryParse(row['serverReceivedAtUtc']?.toString() ?? '') ??
+              DateTime.now();
+          return RescueRequestModel(
+            localReferenceId: clientId ?? id,
+            serverRequestId: id,
+            emergencyCategory:
+                row['emergencyCategory']?.toString() ?? 'Disaster',
+            location:
+                row['locationDescription']?.toString() ??
+                row['nearbyLandmark']?.toString() ??
+                'Location unavailable',
+            latitude: (row['latitude'] as num?)?.toDouble(),
+            longitude: (row['longitude'] as num?)?.toDouble(),
+            affectedPersonCount: (row['affectedPeopleCount'] as num?)?.toInt(),
+            urgency: row['urgency']?.toString(),
+            description: row['description']?.toString() ?? '',
+            contactNumber: row['reporterPhone']?.toString() ?? '',
+            createdAt: created,
+            transmissionStatus:
+                row['serverReceiptStatus']?.toString() ?? 'Received',
+          );
+        }).toList();
+      } catch (error) {
+        failures.add(_safeLoadError(error));
+      }
+
+      try {
+        liveReliefRequests = await container
+            .read(reliefRequestApiRepositoryProvider)
+            .listMine(guestToken: guestToken);
+      } catch (error) {
+        failures.add(_safeLoadError(error));
+      }
+      if (!mounted) return;
+      setState(() {
+        if (liveSosRequests != null) {
+          for (final request in liveSosRequests.reversed) {
+            _requestsRepo.addRequest(request);
+          }
+        }
+        if (liveReliefRequests != null) {
+          _reliefRequests = liveReliefRequests;
+        }
+        _loadError = failures.isEmpty ? null : failures.join(' ');
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _loadError = _safeLoadError(error);
+      });
+    }
+
+    final selection = _resolveSelectedRequest(
+      _requestEntries(_requestsRepo.requests),
+    );
+    if (!mounted) return;
+    setState(() => _selectedRequestId = selection?.selectionKey);
   }
+
+  String _safeLoadError(Object error) => error is AppException
+      ? error.message
+      : 'Some requests could not be loaded.';
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: _profileRepo.profileNotifier,
       builder: (context, profile, _) {
-        final l10n = RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         return ValueListenableBuilder<List<RescueRequestModel>>(
           valueListenable: _requestsRepo.requestsNotifier,
           builder: (context, requests, _) {
-            final selectedRequest = _resolveSelectedRequest(requests);
+            final entries = _requestEntries(requests);
+            final selectedRequest = _resolveSelectedRequest(entries);
 
             return Scaffold(
               backgroundColor: RescueLinkColors.background,
@@ -91,30 +213,38 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
                   color: RescueLinkColors.darkTeal,
                   onRefresh: _loadRequests,
                   child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _buildHeader(context),
-                      const SizedBox(height: 10),
-                      _buildTitle(l10n),
-                      const SizedBox(height: 16),
-                      if (requests.isEmpty)
-                        _buildEmptyState(context, l10n)
-                      else ...[
-                        _buildRequestSelector(requests, selectedRequest),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 48),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _buildHeader(context),
+                        const SizedBox(height: 10),
+                        _buildTitle(l10n),
+                        if (_loadError != null) ...[
+                          const SizedBox(height: 12),
+                          _buildLoadError(),
+                        ],
                         const SizedBox(height: 16),
-                        if (selectedRequest != null) ...[
-                          _buildRequestInfoCard(selectedRequest, l10n),
+                        if (entries.isEmpty)
+                          _buildEmptyState(context, l10n)
+                        else ...[
+                          _buildRequestSelector(entries, selectedRequest),
                           const SizedBox(height: 16),
-                          _buildQrCodeCard(selectedRequest, l10n),
-                          const SizedBox(height: 32),
+                          if (selectedRequest != null) ...[
+                            _buildRequestInfoCard(selectedRequest, l10n),
+                            const SizedBox(height: 10),
+                            _buildDetailsButton(context, selectedRequest, l10n),
+                            if (selectedRequest.sos != null) ...[
+                              const SizedBox(height: 16),
+                              _buildQrCodeCard(selectedRequest.sos!, l10n),
+                            ],
+                            const SizedBox(height: 32),
+                          ],
                         ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
                 ),
               ),
             );
@@ -123,6 +253,23 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
       },
     );
   }
+
+  Widget _buildLoadError() => Container(
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      color: const Color(0xFFFFF4E5),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: const Color(0xFFFFCC80)),
+    ),
+    child: Text(
+      _loadError!,
+      style: const TextStyle(
+        color: Color(0xFF8A4B08),
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  );
 
   // ==========================================================================
   // HEADER (Top-centered logo and branding; NO back button, NO notification)
@@ -222,14 +369,17 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   // REQUEST ID CHIPS SELECTOR
   // ==========================================================================
 
-  Widget _buildRequestSelector(List<RescueRequestModel> requests, RescueRequestModel? selectedRequest) {
+  Widget _buildRequestSelector(
+    List<_RequestListEntry> requests,
+    _RequestListEntry? selectedRequest,
+  ) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       child: Row(
         children: List.generate(requests.length, (index) {
           final req = requests[index];
-          final isSelected = req.displayRequestId == selectedRequest?.displayRequestId;
+          final isSelected = req.selectionKey == selectedRequest?.selectionKey;
           return Padding(
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
@@ -240,7 +390,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               onSelected: (selected) {
                 if (selected) {
                   setState(() {
-                    _selectedRequestId = req.displayRequestId;
+                    _selectedRequestId = req.selectionKey;
                   });
                 }
               },
@@ -273,9 +423,13 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   // ==========================================================================
 
   Widget _buildRequestInfoCard(
-    RescueRequestModel request,
+    _RequestListEntry entry,
     RescueLinkLocalizations l10n,
   ) {
+    if (entry.relief != null) {
+      return _buildReliefInfoCard(entry.relief!, l10n);
+    }
+    final request = entry.sos!;
     IconData categoryIcon;
     switch (request.emergencyCategory.toLowerCase()) {
       case 'flood':
@@ -392,6 +546,121 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     );
   }
 
+  Widget _buildReliefInfoCard(
+    ReliefRequestModel request,
+    RescueLinkLocalizations l10n,
+  ) {
+    final firstItem = request.items.isEmpty ? null : request.items.first;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE2E9F0)),
+        boxShadow: [
+          BoxShadow(
+            color: RescueLinkColors.navy.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          _buildInfoRow(
+            icon: Icons.assignment_outlined,
+            label: l10n.requestIdLabel,
+            child: Text(request.id),
+          ),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          _buildInfoRow(
+            icon: Icons.volunteer_activism_rounded,
+            label: l10n.helpTypeLabel,
+            child: Text(
+              '${l10n.reliefOption}${firstItem == null ? '' : ' · ${l10n.reliefCategory(firstItem.category)}'}',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          _buildInfoRow(
+            icon: Icons.location_on_outlined,
+            label: l10n.locationLabel,
+            child: Text(
+              request.locationDescription,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          _buildInfoRow(
+            icon: Icons.calendar_month_outlined,
+            label: l10n.submittedAtLabel,
+            child: Text(
+              DateFormat('dd MMM yyyy, hh:mm a').format(request.createdAt),
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFF1F5F9)),
+          _buildInfoRow(
+            icon: Icons.layers_outlined,
+            label: l10n.currentStatusLabel,
+            isLast: true,
+            child: _buildReliefStatusBadge(request.status, l10n),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReliefStatusBadge(String status, RescueLinkLocalizations l10n) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+        decoration: BoxDecoration(
+          color: const Color(0xFFD5F3EE),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF80CBC4)),
+        ),
+        child: Text(
+          l10n.reliefStatus(status),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF007B82),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDetailsButton(
+    BuildContext context,
+    _RequestListEntry entry,
+    RescueLinkLocalizations l10n,
+  ) {
+    return OutlinedButton.icon(
+      onPressed: () {
+        final sos = entry.sos;
+        final relief = entry.relief;
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/request-details'),
+            builder: (context) => sos != null
+                ? RequestDetailsScreen(request: sos)
+                : RequestDetailsScreen.relief(request: relief!),
+          ),
+        );
+      },
+      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+      label: Text(l10n.viewRequestDetails),
+      style: OutlinedButton.styleFrom(
+        foregroundColor: RescueLinkColors.darkTeal,
+        side: const BorderSide(color: RescueLinkColors.darkTeal),
+      ),
+    );
+  }
+
   Widget _buildInfoRow({
     required IconData icon,
     required String label,
@@ -422,16 +691,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
             ),
           ),
           const SizedBox(width: 6),
-          Container(
-            width: 1.2,
-            height: 22,
-            color: const Color(0xFFE2E9F0),
-          ),
+          Container(width: 1.2, height: 22, color: const Color(0xFFE2E9F0)),
           const SizedBox(width: 10),
-          Expanded(
-            flex: 4,
-            child: child,
-          ),
+          Expanded(flex: 4, child: child),
         ],
       ),
     );
@@ -508,7 +770,8 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
     RescueRequestModel request,
     RescueLinkLocalizations l10n,
   ) {
-    final String qrData = (request.toQrPayload() != null &&
+    final String qrData =
+        (request.toQrPayload() != null &&
             request.toQrPayload()!.trim().isNotEmpty)
         ? request.toQrPayload()!
         : 'RESCUELINK:${request.displayRequestId}:${request.emergencyCategory}';
@@ -632,8 +895,7 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
   ) {
     final code = request.effectiveVerificationCode?.trim();
     if (code != null && code.isNotEmpty) {
-      final isLegacyFourDigit =
-          RegExp(r'^\d{4}$').hasMatch(code);
+      final isLegacyFourDigit = RegExp(r'^\d{4}$').hasMatch(code);
       final boxCount = isLegacyFourDigit
           ? RescueRequestModel.legacyVerificationCodeLength
           : RescueRequestModel.verificationCodeLength;
@@ -642,10 +904,9 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
         builder: (context, constraints) {
           final maxWidth = constraints.maxWidth;
           final gap = maxWidth < 290 ? 4.0 : 6.0;
-          final boxWidth =
-              ((maxWidth - gap * (boxCount - 1)) / boxCount)
-                  .floorToDouble()
-                  .clamp(34.0, 48.0);
+          final boxWidth = ((maxWidth - gap * (boxCount - 1)) / boxCount)
+              .floorToDouble()
+              .clamp(34.0, 48.0);
           final boxHeight = boxWidth < 40 ? 46.0 : 54.0;
           final fontSize = boxWidth < 40 ? 19.0 : 21.0;
 
@@ -772,7 +1033,10 @@ class _MyRequestsScreenState extends State<MyRequestsScreen> {
               icon: const Icon(Icons.add_rounded, size: 20),
               label: Text(
                 l10n.requestHelpHeading,
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15,
+                ),
               ),
               style: ElevatedButton.styleFrom(
                 backgroundColor: RescueLinkColors.darkTeal,

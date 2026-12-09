@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/routes/app_router.dart';
+import '../../../../core/location/device_location_service.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../earnings/screens/earning_screen.dart';
 import '../../home/screens/availability_screen.dart';
@@ -215,7 +216,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         if (jobId == null) {
           throw StateError('Live job record not found for this booking.');
         }
-        await providerApi.requestJobStart(jobId);
+        final location = await DeviceLocationService().getCurrent();
+        final bookingApi = container!.read(nearFixBookingApiRepositoryProvider);
+        await bookingApi.reportArrival(
+          jobId,
+          latitude: location.latitude,
+          longitude: location.longitude,
+        );
       }
       final success = BookingRepository.requestArrivalConfirmation(
         booking.id,

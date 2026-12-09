@@ -1,7 +1,9 @@
 import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:qr/qr.dart';
 
 import '../../../../l10n/rescuelink_localizations.dart';
@@ -9,6 +11,7 @@ import '../../home/models/rescue_user_profile_model.dart';
 import '../../home/repositories/rescue_profile_repository.dart';
 import '../../home/screens/rescuelink_home_screen.dart'
     show RescueLinkColors, RescueLinkAssets, RescueLinkHomeScreen;
+import '../../relief/models/relief_request_model.dart';
 import '../models/rescue_request_model.dart';
 import '../repositories/rescue_request_repository.dart';
 import '../widgets/request_confirmation_sheet.dart';
@@ -23,15 +26,198 @@ import 'qr_save_helper.dart';
 ///
 /// Must NEVER display the bottom navigation bar.
 class RequestDetailsScreen extends StatefulWidget {
-  final RescueRequestModel request;
+  final RescueRequestModel? request;
+  final ReliefRequestModel? reliefRequest;
 
-  const RequestDetailsScreen({
+  const RequestDetailsScreen({super.key, required RescueRequestModel request})
+    : request = request,
+      reliefRequest = null;
+
+  const RequestDetailsScreen.relief({
     super.key,
-    required this.request,
-  });
+    required ReliefRequestModel request,
+  }) : request = null,
+       reliefRequest = request;
 
   @override
   State<RequestDetailsScreen> createState() => _RequestDetailsScreenState();
+}
+
+Widget _buildReliefScaffold(
+  BuildContext context,
+  RescueLinkLocalizations l10n,
+  ReliefRequestModel relief,
+  Widget header,
+) {
+  return Scaffold(
+    backgroundColor: RescueLinkColors.background,
+    bottomNavigationBar: null,
+    body: SafeArea(
+      bottom: false,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Column(
+            children: [
+              header,
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l10n.requestDetailsTitle,
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w900,
+                          color: RescueLinkColors.navy,
+                          letterSpacing: -0.4,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.reliefDetailsSubtitle,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF334A64),
+                          height: 1.3,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      _buildReliefSummary(relief, l10n),
+                      const SizedBox(height: 12),
+                      Text(
+                        l10n.reliefWorkflowDisclaimer,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF526579),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.of(context).pop(true),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: RescueLinkColors.darkTeal,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            elevation: 0,
+                          ),
+                          child: Text(
+                            l10n.continueButton,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _buildReliefSummary(
+  ReliefRequestModel relief,
+  RescueLinkLocalizations l10n,
+) {
+  final firstItem = relief.items.isEmpty ? null : relief.items.first;
+  return Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFE2E9F0)),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildReliefDetailRow(l10n.requestIdLabel, relief.id),
+        const Divider(height: 20),
+        _buildReliefDetailRow(
+          l10n.currentStatusLabel,
+          l10n.reliefStatus(relief.status),
+        ),
+        const Divider(height: 20),
+        _buildReliefDetailRow(l10n.locationLabel, relief.locationDescription),
+        const Divider(height: 20),
+        _buildReliefDetailRow(
+          l10n.affectedPeopleCountLabel,
+          relief.affectedPersonCount.toString(),
+        ),
+        const Divider(height: 20),
+        _buildReliefDetailRow(
+          l10n.reliefUrgencyLabel,
+          l10n.reliefUrgency(relief.urgency),
+        ),
+        if (firstItem != null) ...[
+          const Divider(height: 20),
+          _buildReliefDetailRow(
+            l10n.reliefCategoryLabel,
+            l10n.reliefCategory(firstItem.category),
+          ),
+          const Divider(height: 20),
+          _buildReliefDetailRow(l10n.reliefItemNameLabel, firstItem.itemName),
+          const Divider(height: 20),
+          _buildReliefDetailRow(
+            l10n.reliefQuantityLabel,
+            '${firstItem.quantity} ${firstItem.unit}',
+          ),
+        ],
+        const Divider(height: 20),
+        _buildReliefDetailRow(
+          l10n.submittedAtLabel,
+          DateFormat('dd MMM yyyy, hh:mm a').format(relief.createdAt),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _buildReliefDetailRow(String label, String value) {
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        flex: 2,
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFF66758D),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+      const SizedBox(width: 8),
+      Expanded(
+        flex: 3,
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: const TextStyle(
+            color: RescueLinkColors.navy,
+            fontSize: 13,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    ],
+  );
 }
 
 class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
@@ -40,7 +226,8 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   late final List<TextEditingController> _codeControllers;
   late final List<FocusNode> _codeFocusNodes;
 
-  RescueRequestModel get request => widget.request;
+  RescueRequestModel get request =>
+      widget.request ?? (throw StateError('This is not an SOS request.'));
 
   /// Combined 6-digit code value for verification logic.
   String get combinedVerificationCode =>
@@ -57,10 +244,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       (i) => TextEditingController(text: ''),
     );
 
-    _codeFocusNodes = List.generate(
-      _codeLength,
-      (i) => FocusNode(),
-    );
+    _codeFocusNodes = List.generate(_codeLength, (i) => FocusNode());
 
     for (int i = 0; i < _codeLength; i++) {
       final index = i;
@@ -106,11 +290,11 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     final code = combinedVerificationCode.trim();
     if (RescueRequestModel.isCompleteSixDigitCode(code)) {
       RescueRequestRepository.instance.updateRequest(
-        widget.request.copyWith(verificationCode: code),
+        request.copyWith(verificationCode: code),
       );
     } else {
       RescueRequestRepository.instance.updateRequest(
-        widget.request.copyWith(clearVerificationCode: true),
+        request.copyWith(clearVerificationCode: true),
       );
     }
   }
@@ -120,7 +304,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     // Open animated Thank You bottom sheet passing dynamic transmission status
     final result = await showRescueConfirmationSheet(
       context,
-      transmissionStatus: widget.request.transmissionStatus,
+      transmissionStatus: request.transmissionStatus,
     );
 
     // If user tapped "OK", pop back to RescueLink Home screen
@@ -148,8 +332,18 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n =
-            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
+
+        if (widget.reliefRequest != null) {
+          return _buildReliefScaffold(
+            context,
+            l10n,
+            widget.reliefRequest!,
+            _buildHeader(context, l10n),
+          );
+        }
 
         return Scaffold(
           backgroundColor: RescueLinkColors.background,
@@ -478,11 +672,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            icon,
-            size: 13,
-            color: textColor,
-          ),
+          Icon(icon, size: 13, color: textColor),
           const SizedBox(width: 4),
           Text(
             label,
@@ -568,8 +758,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
           _buildSummaryRow(
             icon: Icons.location_on_rounded,
             label: l10n.locationLabel,
-            value:
-                request.location.isNotEmpty ? request.location : l10n.notProvided,
+            value: request.location.isNotEmpty
+                ? request.location
+                : l10n.notProvided,
           ),
           const SizedBox(height: 10),
 
@@ -802,7 +993,11 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
-                icon: const Icon(Icons.qr_code_2_rounded, size: 22, color: Colors.white),
+                icon: const Icon(
+                  Icons.qr_code_2_rounded,
+                  size: 22,
+                  color: Colors.white,
+                ),
                 label: Text(
                   l10n.qrCodeButtonLabel,
                   style: const TextStyle(
@@ -917,9 +1112,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
             isDense: true,
             contentPadding: EdgeInsets.zero,
           ),
-          inputFormatters: [
-            FilteringTextInputFormatter.digitsOnly,
-          ],
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           onChanged: (value) {
             final digits = value.replaceAll(RegExp(r'\D'), '');
 
@@ -927,8 +1120,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
               // Pasted 6-digit code: distribute across all 6 boxes
               for (int i = 0; i < _codeLength; i++) {
                 _codeControllers[i].text = digits[i];
-                _codeControllers[i].selection =
-                    const TextSelection.collapsed(offset: 1);
+                _codeControllers[i].selection = const TextSelection.collapsed(
+                  offset: 1,
+                );
               }
               _codeFocusNodes[_codeLength - 1].requestFocus();
               setState(() {});
@@ -940,8 +1134,9 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
               // Typed a replacement digit over existing
               final latest = digits[digits.length - 1];
               _codeControllers[index].text = latest;
-              _codeControllers[index].selection =
-                  const TextSelection.collapsed(offset: 1);
+              _codeControllers[index].selection = const TextSelection.collapsed(
+                offset: 1,
+              );
               if (index < _codeLength - 1) {
                 _codeFocusNodes[index + 1].requestFocus();
               }
@@ -978,7 +1173,8 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     RescueLinkLocalizations l10n,
   ) {
     // Generate QR using non-sensitive request reference payload
-    final String qrData = (request.toQrPayload() != null &&
+    final String qrData =
+        (request.toQrPayload() != null &&
             request.toQrPayload()!.trim().isNotEmpty)
         ? request.toQrPayload()!
         : 'RESCUELINK:${request.displayRequestId}:${request.emergencyCategory}';
@@ -1099,8 +1295,9 @@ class _QrBottomSheetContentState extends State<_QrBottomSheetContent> {
     });
 
     try {
-      final boundary = widget.qrRepaintKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
+      final boundary =
+          widget.qrRepaintKey.currentContext?.findRenderObject()
+              as RenderRepaintBoundary?;
 
       if (boundary == null) {
         throw Exception('Unable to capture QR code image boundary.');
@@ -1108,8 +1305,9 @@ class _QrBottomSheetContentState extends State<_QrBottomSheetContent> {
 
       // Render high quality PNG image
       final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
-      final ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
+      final ByteData? byteData = await image.toByteData(
+        format: ui.ImageByteFormat.png,
+      );
 
       if (byteData == null) {
         throw Exception('Failed to encode QR image to PNG.');
@@ -1118,10 +1316,7 @@ class _QrBottomSheetContentState extends State<_QrBottomSheetContent> {
       final Uint8List pngBytes = byteData.buffer.asUint8List();
       final filename = '${widget.request.displayRequestId}_qr.png';
 
-      final saved = await saveQrImageFile(
-        bytes: pngBytes,
-        filename: filename,
-      );
+      final saved = await saveQrImageFile(bytes: pngBytes, filename: filename);
 
       if (mounted) {
         setState(() {
@@ -1455,7 +1650,11 @@ class _CornerDecorationsPainter extends CustomPainter {
     final brPath = Path()
       ..moveTo(w - l, h)
       ..lineTo(w - r, h)
-      ..arcToPoint(Offset(w, h - r), radius: Radius.circular(r), clockwise: false)
+      ..arcToPoint(
+        Offset(w, h - r),
+        radius: Radius.circular(r),
+        clockwise: false,
+      )
       ..lineTo(w, h - l);
     canvas.drawPath(brPath, paint);
   }
@@ -1478,10 +1677,7 @@ class _RescueQrCodePainter extends CustomPainter {
   final QrImage qrImage;
   final Color color;
 
-  const _RescueQrCodePainter({
-    required this.qrImage,
-    required this.color,
-  });
+  const _RescueQrCodePainter({required this.qrImage, required this.color});
 
   @override
   void paint(Canvas canvas, Size size) {

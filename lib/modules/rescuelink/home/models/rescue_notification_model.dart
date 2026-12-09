@@ -8,12 +8,7 @@ enum RescueNotificationCategory {
 }
 
 /// Filter tabs displayed on the Notifications screen.
-enum RescueNotificationFilter {
-  all,
-  alerts,
-  updates,
-  requests,
-}
+enum RescueNotificationFilter { all, alerts, updates, requests }
 
 /// Data model representing a real notification item in RescueLink LK.
 class RescueNotificationModel {

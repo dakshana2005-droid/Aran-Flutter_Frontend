@@ -241,7 +241,9 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n = RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         return Scaffold(
           backgroundColor: RescueLinkColors.background,
@@ -399,7 +401,9 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                           TextSpan(text: 'RescueLink '),
                           TextSpan(
                             text: 'LK',
-                            style: TextStyle(color: RescueLinkColors.brightTeal),
+                            style: TextStyle(
+                              color: RescueLinkColors.brightTeal,
+                            ),
                           ),
                         ],
                       ),
@@ -433,10 +437,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
     );
   }
 
-  Widget _buildBackButton(
-    BuildContext context,
-    RescueLinkLocalizations l10n,
-  ) {
+  Widget _buildBackButton(BuildContext context, RescueLinkLocalizations l10n) {
     return Semantics(
       button: true,
       label: l10n.back,
@@ -455,10 +456,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
               height: 40,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFFE2E9F0),
-                  width: 1,
-                ),
+                border: Border.all(color: const Color(0xFFE2E9F0), width: 1),
                 boxShadow: [
                   BoxShadow(
                     color: RescueLinkColors.navy.withValues(alpha: 0.08),
@@ -533,8 +531,9 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
                     return const SizedBox.shrink();
                   }
 
-                  final displayCount =
-                      unreadCount > 99 ? '99+' : '$unreadCount';
+                  final displayCount = unreadCount > 99
+                      ? '99+'
+                      : '$unreadCount';
                   final isWide = unreadCount > 9;
 
                   return Positioned(
@@ -875,12 +874,7 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
           _openFeature(context, feature.name);
         },
         child: Padding(
-          padding: EdgeInsets.fromLTRB(
-            leftPadding,
-            8,
-            rightPadding,
-            8,
-          ),
+          padding: EdgeInsets.fromLTRB(leftPadding, 8, rightPadding, 8),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [

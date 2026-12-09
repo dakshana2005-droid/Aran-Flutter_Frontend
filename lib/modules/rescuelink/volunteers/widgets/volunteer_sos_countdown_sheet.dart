@@ -101,8 +101,9 @@ class _VolunteerSosCountdownSheetState
   @override
   void initState() {
     super.initState();
-    _totalSeconds =
-        widget.initialCountdownSeconds < 1 ? 1 : widget.initialCountdownSeconds;
+    _totalSeconds = widget.initialCountdownSeconds < 1
+        ? 1
+        : widget.initialCountdownSeconds;
     _remainingSeconds = _totalSeconds;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || _hasStartedSubmission) {

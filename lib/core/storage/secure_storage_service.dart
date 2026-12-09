@@ -57,7 +57,8 @@ class FlutterSecureStorageBackend implements SecureStorageBackend {
   final FlutterSecureStorage _storage;
 
   FlutterSecureStorageBackend({FlutterSecureStorage? storage})
-    : _storage = storage ??
+    : _storage =
+          storage ??
           const FlutterSecureStorage(
             aOptions: AndroidOptions(),
             iOptions: IOSOptions(
@@ -87,15 +88,17 @@ class FlutterSecureStorageBackend implements SecureStorageBackend {
 class SecureStorageService {
   static const String refreshTokenKey = 'aran_auth_refresh_token';
   static const String sessionMetadataKey = 'aran_auth_session_metadata';
+  static const String guestTokenKey = 'aran_guest_session_token';
+  static const String guestAgreementVersionKey = 'aran_guest_agreement_version';
+  static String emergencyContactsKey(String userId) =>
+      'aran_emergency_contacts_${userId.trim()}';
 
   final SecureStorageBackend _backend;
   final bool _allowPersistentStorage;
 
-  SecureStorageService({
-    SecureStorageBackend? backend,
-    bool? isWebOverride,
-  }) : _backend = backend ?? FlutterSecureStorageBackend(),
-       _allowPersistentStorage = !(isWebOverride ?? kIsWeb);
+  SecureStorageService({SecureStorageBackend? backend, bool? isWebOverride})
+    : _backend = backend ?? FlutterSecureStorageBackend(),
+      _allowPersistentStorage = !(isWebOverride ?? kIsWeb);
 
   /// Whether persistent secure credential storage is supported on this platform.
   ///
@@ -192,9 +195,80 @@ class SecureStorageService {
     if (!_allowPersistentStorage) {
       return;
     }
+    final metadata = await readSessionMetadata();
     await Future.wait([
       _backend.delete(key: refreshTokenKey),
       _backend.delete(key: sessionMetadataKey),
+      if (metadata != null)
+        _backend.delete(key: emergencyContactsKey(metadata.userId)),
+    ]);
+  }
+
+  Future<bool> saveEmergencyContacts({
+    required String userId,
+    required List<Map<String, dynamic>> contacts,
+  }) async {
+    if (!_allowPersistentStorage || userId.trim().isEmpty) return false;
+    await _backend.write(
+      key: emergencyContactsKey(userId),
+      value: jsonEncode(contacts),
+    );
+    return true;
+  }
+
+  Future<List<Map<String, dynamic>>?> readEmergencyContacts({
+    required String userId,
+  }) async {
+    if (!_allowPersistentStorage || userId.trim().isEmpty) return null;
+    final raw = await _backend.read(key: emergencyContactsKey(userId));
+    if (raw == null || raw.trim().isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return null;
+      return decoded
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList(growable: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearEmergencyContacts({required String userId}) async {
+    if (!_allowPersistentStorage || userId.trim().isEmpty) return;
+    await _backend.delete(key: emergencyContactsKey(userId));
+  }
+
+  Future<String?> readGuestToken() async {
+    if (!_allowPersistentStorage) return null;
+    final value = await _backend.read(key: guestTokenKey);
+    if (value == null || value.trim().isEmpty) return null;
+    return value.trim();
+  }
+
+  Future<bool> saveGuestSession({
+    required String guestToken,
+    String agreementVersion = 'ARAN-GUEST-v1',
+  }) async {
+    if (!_allowPersistentStorage) return false;
+    await _backend.write(key: guestTokenKey, value: guestToken.trim());
+    await _backend.write(
+      key: guestAgreementVersionKey,
+      value: agreementVersion,
+    );
+    return true;
+  }
+
+  Future<String?> readGuestAgreementVersion() async {
+    if (!_allowPersistentStorage) return null;
+    return _backend.read(key: guestAgreementVersionKey);
+  }
+
+  Future<void> clearGuestSession() async {
+    if (!_allowPersistentStorage) return;
+    await Future.wait([
+      _backend.delete(key: guestTokenKey),
+      _backend.delete(key: guestAgreementVersionKey),
     ]);
   }
 }

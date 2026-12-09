@@ -604,8 +604,9 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  for (final need
-                                      in _getNeedsForDistrict(_currentArea)) ...[
+                                  for (final need in _getNeedsForDistrict(
+                                    _currentArea,
+                                  )) ...[
                                     _buildNeedCard(need),
                                     const SizedBox(height: 10),
                                   ],
@@ -743,8 +744,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
               Navigator.of(context)
                   .push(
                     instantDonorRoute(
-                      (context) =>
-                          DonorNotificationsScreen(area: _currentArea),
+                      (context) => DonorNotificationsScreen(area: _currentArea),
                     ),
                   )
                   .then((_) {
@@ -787,7 +787,8 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                 return;
               }
               Navigator.of(context).push(
-                instantDonorRoute((context) => DonorProfileScreen(
+                instantDonorRoute(
+                  (context) => DonorProfileScreen(
                     area: _currentArea,
                     onNotifications: widget.onNotifications,
                     onDonations: widget.onDonations,
@@ -1144,7 +1145,8 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
       return;
     }
     Navigator.of(context).push(
-      instantDonorRoute((context) => MyDonationsScreen(
+      instantDonorRoute(
+        (context) => MyDonationsScreen(
           area: _currentArea,
           onNotifications: widget.onNotifications,
           onProfile: widget.onProfile,
@@ -1159,7 +1161,8 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
       return;
     }
     Navigator.of(context).push(
-      instantDonorRoute((context) => DonorProfileScreen(
+      instantDonorRoute(
+        (context) => DonorProfileScreen(
           area: _currentArea,
           onNotifications: widget.onNotifications,
           onDonations: widget.onDonations,
@@ -1253,185 +1256,189 @@ class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
         type: MaterialType.transparency,
         child: SafeArea(
           top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            // Drag handle
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFFD0D7DE),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 12),
-
-            // Header Row
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  const Text(
-                    'Select District',
-                    style: TextStyle(
-                      color: Color(0xFF081344),
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: Color(0xFF4A5568),
-                      size: 22,
-                    ),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // Search Box
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Container(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              // Drag handle
+              Container(
+                width: 40,
+                height: 4,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0FAFA),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFBCEBEB), width: 1),
+                  color: const Color(0xFFD0D7DE),
+                  borderRadius: BorderRadius.circular(2),
                 ),
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (val) {
-                    setState(() {
-                      _searchQuery = val;
-                    });
-                  },
-                  style: const TextStyle(
-                    fontSize: 14,
-                    color: Color(0xFF081344),
-                    fontWeight: FontWeight.w600,
+              ),
+              const SizedBox(height: 12),
+
+              // Header Row
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    const Text(
+                      'Select District',
+                      style: TextStyle(
+                        color: Color(0xFF081344),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        color: Color(0xFF4A5568),
+                        size: 22,
+                      ),
+                      onPressed: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Search Box
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0FAFA),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: const Color(0xFFBCEBEB),
+                      width: 1,
+                    ),
                   ),
-                  decoration: InputDecoration(
-                    hintText: 'Search 25 Sri Lankan districts...',
-                    hintStyle: const TextStyle(
-                      fontSize: 13,
-                      color: Color(0xFF718096),
-                      fontWeight: FontWeight.w500,
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (val) {
+                      setState(() {
+                        _searchQuery = val;
+                      });
+                    },
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Color(0xFF081344),
+                      fontWeight: FontWeight.w600,
                     ),
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      color: Color(0xFF007C80),
-                      size: 20,
-                    ),
-                    suffixIcon: _searchQuery.isNotEmpty
-                        ? IconButton(
-                            icon: const Icon(
-                              Icons.cancel,
-                              color: Color(0xFFA0AEC0),
-                              size: 18,
-                            ),
-                            onPressed: () {
-                              _searchController.clear();
-                              setState(() {
-                                _searchQuery = '';
-                              });
-                            },
-                          )
-                        : null,
-                    border: InputBorder.none,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 12,
+                    decoration: InputDecoration(
+                      hintText: 'Search 25 Sri Lankan districts...',
+                      hintStyle: const TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF718096),
+                        fontWeight: FontWeight.w500,
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.search_rounded,
+                        color: Color(0xFF007C80),
+                        size: 20,
+                      ),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(
+                                Icons.cancel,
+                                color: Color(0xFFA0AEC0),
+                                size: 18,
+                              ),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() {
+                                  _searchQuery = '';
+                                });
+                              },
+                            )
+                          : null,
+                      border: InputBorder.none,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
+              const SizedBox(height: 12),
 
-            // Districts List
-            Expanded(
-              child: filtered.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24.0),
-                        child: Text(
-                          'No districts matching "$_searchQuery"',
-                          style: const TextStyle(
-                            color: Color(0xFF4A5568),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
+              // Districts List
+              Expanded(
+                child: filtered.isEmpty
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24.0),
+                          child: Text(
+                            'No districts matching "$_searchQuery"',
+                            style: const TextStyle(
+                              color: Color(0xFF4A5568),
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                            ),
                           ),
                         ),
-                      ),
-                    )
-                  : ListView.builder(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, index) {
-                        final district = filtered[index];
-                        final isSelected = district == widget.selectedDistrict;
+                      )
+                    : ListView.builder(
+                        physics: const BouncingScrollPhysics(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 4,
+                        ),
+                        itemCount: filtered.length,
+                        itemBuilder: (context, index) {
+                          final district = filtered[index];
+                          final isSelected =
+                              district == widget.selectedDistrict;
 
-                        return Container(
-                          margin: const EdgeInsets.symmetric(vertical: 2.5),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? const Color(0xFFD9F5FA)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: ListTile(
-                            dense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 2,
-                            ),
-                            leading: Icon(
-                              Icons.location_on_outlined,
-                              size: 20,
+                          return Container(
+                            margin: const EdgeInsets.symmetric(vertical: 2.5),
+                            decoration: BoxDecoration(
                               color: isSelected
-                                  ? const Color(0xFF007C80)
-                                  : const Color(0xFF718096),
+                                  ? const Color(0xFFD9F5FA)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
                             ),
-                            title: Text(
-                              district,
-                              style: TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.w600,
-                                color: isSelected
-                                    ? const Color(0xFF007C80)
-                                    : const Color(0xFF081344),
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: ListTile(
+                                dense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 2,
+                                ),
+                                leading: Icon(
+                                  Icons.location_on_outlined,
+                                  size: 20,
+                                  color: isSelected
+                                      ? const Color(0xFF007C80)
+                                      : const Color(0xFF718096),
+                                ),
+                                title: Text(
+                                  district,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.w700
+                                        : FontWeight.w600,
+                                    color: isSelected
+                                        ? const Color(0xFF007C80)
+                                        : const Color(0xFF081344),
+                                  ),
+                                ),
+                                trailing: isSelected
+                                    ? const Icon(
+                                        Icons.check_circle_rounded,
+                                        color: Color(0xFF007C80),
+                                        size: 20,
+                                      )
+                                    : null,
+                                onTap: () => widget.onSelect(district),
                               ),
                             ),
-                            trailing: isSelected
-                                ? const Icon(
-                                    Icons.check_circle_rounded,
-                                    color: Color(0xFF007C80),
-                                    size: 20,
-                                  )
-                                : null,
-                            onTap: () => widget.onSelect(district),
-                          ),
-                          ),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1642,6 +1649,8 @@ class DonationPledge {
     required this.specialNotes,
     required this.createdAt,
     required this.referenceId,
+    this.deliveryId,
+    this.deliveryItemIds = const {},
     this.isSubmittedToBackend = false,
     this.submissionStatus = 'Not Submitted (Backend Unavailable)',
     this.supplyReadiness = 'Ready to Donate',
@@ -1662,6 +1671,8 @@ class DonationPledge {
   final String specialNotes;
   final DateTime createdAt;
   final String referenceId;
+  final String? deliveryId;
+  final Map<String, String> deliveryItemIds;
   final bool isSubmittedToBackend;
   final String submissionStatus;
   final String supplyReadiness;
@@ -1907,7 +1918,8 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
 
     final pledge = DonationPledge(
       area: _selectedDistrict,
-      reliefCentre: (widget.reliefCentre != null &&
+      reliefCentre:
+          (widget.reliefCentre != null &&
               widget.reliefCentre!.trim().isNotEmpty)
           ? widget.reliefCentre!.trim()
           : '${_buildReliefCentreTitle(_selectedDistrict)} (Demonstration Centre)',
@@ -1922,8 +1934,8 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
       contactPhone: authorizedProfilePhone.isNotEmpty
           ? authorizedProfilePhone
           : (_fulfillment == DonationFulfillmentType.pickup
-              ? 'Pending verified contact (Offline Demo)'
-              : 'Protected (Drop-off)'),
+                ? 'Pending verified contact (Offline Demo)'
+                : 'Protected (Drop-off)'),
       pickupAddress: _fulfillment == DonationFulfillmentType.pickup
           ? _addressController.text.trim()
           : null,
@@ -1942,8 +1954,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
     );
 
     Navigator.of(context).push(
-      instantDonorRoute((context) => DonationReviewScreen(pledge: pledge),
-      ),
+      instantDonorRoute((context) => DonationReviewScreen(pledge: pledge)),
     );
   }
 
@@ -1969,78 +1980,78 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
         return DonorModuleTheme(
           child: SafeArea(
             child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Add Donation Item',
-                  style: TextStyle(
-                    color: _navy,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Add Donation Item',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    itemCount: available.length,
-                    separatorBuilder: (context, index) =>
-                        const Divider(height: 1),
-                    itemBuilder: (_, index) {
-                      final need = available[index];
-                      return ListTile(
-                        leading: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: Image.asset(
-                            need.asset,
-                            width: 44,
-                            height: 34,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) =>
-                                Icon(need.fallback, color: _teal),
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: available.length,
+                      separatorBuilder: (context, index) =>
+                          const Divider(height: 1),
+                      itemBuilder: (_, index) {
+                        final need = available[index];
+                        return ListTile(
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.asset(
+                              need.asset,
+                              width: 44,
+                              height: 34,
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  Icon(need.fallback, color: _teal),
+                            ),
                           ),
-                        ),
-                        title: Text(
-                          need.title,
-                          style: const TextStyle(
-                            color: _navy,
-                            fontWeight: FontWeight.w700,
+                          title: Text(
+                            need.title,
+                            style: const TextStyle(
+                              color: _navy,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                        subtitle: Text(need.quantity),
-                        trailing: const Icon(
-                          Icons.add_circle,
-                          color: _emeraldTeal,
-                        ),
-                        onTap: () {
-                          Navigator.of(ctx).pop();
-                          setState(() {
-                            _items.add(
-                              DonationItemPledge(
-                                title: need.title,
-                                asset: need.asset,
-                                fallback: need.fallback,
-                                unit: need.unit,
-                                targetQuantity: need.quantity,
-                                quantity: 0,
-                                condition: '',
-                              ),
-                            );
-                            _quantityControllers[need.title] =
-                                TextEditingController(text: '');
-                            _hasInteractedWithField[need.title] = false;
-                          });
-                        },
-                      );
-                    },
+                          subtitle: Text(need.quantity),
+                          trailing: const Icon(
+                            Icons.add_circle,
+                            color: _emeraldTeal,
+                          ),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            setState(() {
+                              _items.add(
+                                DonationItemPledge(
+                                  title: need.title,
+                                  asset: need.asset,
+                                  fallback: need.fallback,
+                                  unit: need.unit,
+                                  targetQuantity: need.quantity,
+                                  quantity: 0,
+                                  condition: '',
+                                ),
+                              );
+                              _quantityControllers[need.title] =
+                                  TextEditingController(text: '');
+                              _hasInteractedWithField[need.title] = false;
+                            });
+                          },
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
           ),
         );
       },
@@ -2187,207 +2198,206 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-        Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                width: 58,
-                height: 38,
-                color: const Color(0xFFE2FAF7),
-                child: Image.asset(
-                  item.asset,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      Icon(item.fallback, color: _teal, size: 24),
+          Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  width: 58,
+                  height: 38,
+                  color: const Color(0xFFE2FAF7),
+                  child: Image.asset(
+                    item.asset,
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        Icon(item.fallback, color: _teal, size: 24),
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  item.title,
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: 76,
+                height: 36,
+                child: TextFormField(
+                  controller: _quantityControllers[item.title],
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(5),
+                  ],
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: _navy,
+                  ),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    hintText: '',
+                    filled: true,
+                    fillColor: _mintInput,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(color: activeBorderColor),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: activeBorderColor,
+                        width: hasError ? 1.5 : 1.0,
+                      ),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: hasError ? Colors.redAccent : _teal,
+                        width: 1.5,
+                      ),
+                    ),
+                    errorBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: Colors.redAccent,
+                        width: 1.5,
+                      ),
+                    ),
+                    focusedErrorBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(
+                        color: Colors.redAccent,
+                        width: 1.5,
+                      ),
+                    ),
+                    errorStyle: const TextStyle(fontSize: 0, height: 0),
+                  ),
+                  onChanged: (val) {
+                    _hasInteractedWithField[item.title] = true;
+                    final parsed = int.tryParse(val.trim());
+                    setState(() {
+                      item.quantity = (parsed != null && parsed >= 1)
+                          ? parsed
+                          : 0;
+                    });
+                  },
+                  validator: (val) {
+                    final text = val?.trim() ?? '';
+                    if (text.isEmpty) {
+                      return 'Please enter quantity';
+                    }
+                    final parsed = int.tryParse(text);
+                    if (parsed == null || parsed < 1) {
+                      return 'Minimum quantity is 1';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: 52,
+                child: Text(
+                  item.unit,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: _navy,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (quantityError != null) ...[
+            const SizedBox(height: 4),
+            Align(
+              alignment: Alignment.centerRight,
               child: Text(
-                item.title,
+                quantityError,
                 style: const TextStyle(
-                  color: _navy,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            SizedBox(
-              width: 76,
-              height: 36,
-              child: TextFormField(
-                controller: _quantityControllers[item.title],
-                keyboardType: TextInputType.number,
-                textAlign: TextAlign.center,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(5),
-                ],
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: _navy,
-                ),
-                decoration: InputDecoration(
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                  hintText: '',
-                  filled: true,
-                  fillColor: _mintInput,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: activeBorderColor),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(
-                      color: activeBorderColor,
-                      width: hasError ? 1.5 : 1.0,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(
-                      color: hasError ? Colors.redAccent : _teal,
-                      width: 1.5,
-                    ),
-                  ),
-                  errorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(
-                      color: Colors.redAccent,
-                      width: 1.5,
-                    ),
-                  ),
-                  focusedErrorBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: const BorderSide(
-                      color: Colors.redAccent,
-                      width: 1.5,
-                    ),
-                  ),
-                  errorStyle: const TextStyle(fontSize: 0, height: 0),
-                ),
-                onChanged: (val) {
-                  _hasInteractedWithField[item.title] = true;
-                  final parsed = int.tryParse(val.trim());
-                  setState(() {
-                    item.quantity = (parsed != null && parsed >= 1)
-                        ? parsed
-                        : 0;
-                  });
-                },
-                validator: (val) {
-                  final text = val?.trim() ?? '';
-                  if (text.isEmpty) {
-                    return 'Please enter quantity';
-                  }
-                  final parsed = int.tryParse(text);
-                  if (parsed == null || parsed < 1) {
-                    return 'Minimum quantity is 1';
-                  }
-                  return null;
-                },
-              ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 52,
-              child: Text(
-                item.unit,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                  color: _navy,
+                  color: Colors.redAccent,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
           ],
-        ),
-        if (quantityError != null) ...[
-          const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              quantityError,
-              style: const TextStyle(
-                color: Colors.redAccent,
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
+          const SizedBox(height: 8),
+          const Text(
+            'Item Condition:',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+              color: _secondary,
             ),
           ),
-        ],
-        const SizedBox(height: 8),
-        const Text(
-          'Item Condition:',
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: _secondary,
-          ),
-        ),
-        const SizedBox(height: 6),
-        Builder(
-          builder: (context) {
-            final options = _conditionsForItem(item.title);
-            final effectiveCondition =
-                item.condition == 'Brand New / Sealed'
-                    ? 'New / Sealed'
-                    : item.condition.trim();
-            final showConditionError =
-                effectiveCondition.isEmpty &&
-                (_isSubmittedAttempted ||
-                    _hasInteractedWithField[item.title] == true);
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: options.map((opt) {
-                    final isSel = effectiveCondition == opt;
-                    return ChoiceChip(
-                      label: Text(opt),
-                      selected: isSel,
-                      checkmarkColor: _teal,
-                      onSelected: (_) => setState(() => item.condition = opt),
-                      selectedColor: const Color(0xFFC7EDE6),
-                      backgroundColor: Colors.white,
-                      side: BorderSide(
-                        color: isSel ? _teal : const Color(0xFFD6EAE7),
-                      ),
-                      labelStyle: TextStyle(
-                        color: isSel ? _navy : _secondary,
-                        fontWeight: isSel ? FontWeight.w800 : FontWeight.w500,
-                        fontSize: 10.5,
-                      ),
-                      visualDensity: VisualDensity.compact,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 0,
-                      ),
-                    );
-                  }).toList(),
-                ),
-                if (showConditionError) ...[
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Please select item condition',
-                    style: TextStyle(
-                      color: Colors.redAccent,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
+          const SizedBox(height: 6),
+          Builder(
+            builder: (context) {
+              final options = _conditionsForItem(item.title);
+              final effectiveCondition = item.condition == 'Brand New / Sealed'
+                  ? 'New / Sealed'
+                  : item.condition.trim();
+              final showConditionError =
+                  effectiveCondition.isEmpty &&
+                  (_isSubmittedAttempted ||
+                      _hasInteractedWithField[item.title] == true);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: options.map((opt) {
+                      final isSel = effectiveCondition == opt;
+                      return ChoiceChip(
+                        label: Text(opt),
+                        selected: isSel,
+                        checkmarkColor: _teal,
+                        onSelected: (_) => setState(() => item.condition = opt),
+                        selectedColor: const Color(0xFFC7EDE6),
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                          color: isSel ? _teal : const Color(0xFFD6EAE7),
+                        ),
+                        labelStyle: TextStyle(
+                          color: isSel ? _navy : _secondary,
+                          fontWeight: isSel ? FontWeight.w800 : FontWeight.w500,
+                          fontSize: 10.5,
+                        ),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 0,
+                        ),
+                      );
+                    }).toList(),
                   ),
+                  if (showConditionError) ...[
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Please select item condition',
+                      style: TextStyle(
+                        color: Colors.redAccent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            );
-          },
-        ),
+              );
+            },
+          ),
         ],
       ),
     );
@@ -2686,8 +2696,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             controller: _notesController,
             maxLines: 2,
             decoration: InputDecoration(
-              hintText:
-                  'e.g. Expiry date: Dec 2027, packed in sealed cartons, requires cool dry storage',
+              hintText: 'e.g. Expiry date: Dec 2027, packed in sealed cartons, requires cool dry storage',
               filled: true,
               fillColor: const Color(0xFFF7FDFC),
               border: OutlineInputBorder(
@@ -2787,7 +2796,8 @@ class DonationReviewScreen extends StatelessWidget {
     }
 
     Navigator.of(context).push(
-      instantDonorRoute((context) => DonationConfirmationScreen(pledge: pledge),
+      instantDonorRoute(
+        (context) => DonationConfirmationScreen(pledge: pledge),
       ),
     );
   }
@@ -2888,12 +2898,12 @@ class DonationReviewScreen extends StatelessWidget {
                   cleanCentre.toLowerCase() == 'pending coordination';
               final displayCentre =
                   (isDemoRecord && isPendingCentre && district.isNotEmpty)
-                      ? '$district Relief Centre'
-                      : (cleanCentre.isNotEmpty
-                            ? cleanCentre
-                            : (district.isNotEmpty && isDemoRecord
-                                  ? '$district Relief Centre'
-                                  : 'Pending coordination'));
+                  ? '$district Relief Centre'
+                  : (cleanCentre.isNotEmpty
+                        ? cleanCentre
+                        : (district.isNotEmpty && isDemoRecord
+                              ? '$district Relief Centre'
+                              : 'Pending coordination'));
 
               return Container(
                 width: double.infinity,
@@ -3746,7 +3756,8 @@ class _DonationConfirmationScreenState
   }
 
   Widget _buildSummaryCard() {
-    final rawReliefCentre = _selectedDistrict.trim().isNotEmpty &&
+    final rawReliefCentre =
+        _selectedDistrict.trim().isNotEmpty &&
             _selectedDistrict != widget.pledge.area
         ? '$_selectedDistrict Relief Centre (Sample Centre)'
         : widget.pledge.reliefCentre;
@@ -3756,8 +3767,8 @@ class _DonationConfirmationScreenState
 
     final handoverLabel =
         widget.pledge.fulfillmentType == DonationFulfillmentType.dropOff
-            ? 'Drop-off at Centre'
-            : 'Volunteer Pick-up';
+        ? 'Drop-off at Centre'
+        : 'Volunteer Pick-up';
 
     final readinessLabel = widget.pledge.supplyReadiness.trim().isNotEmpty
         ? widget.pledge.supplyReadiness.trim()
@@ -3765,8 +3776,8 @@ class _DonationConfirmationScreenState
 
     final submissionLabel = widget.pledge.isSubmittedToBackend
         ? (widget.pledge.submissionStatus.trim().isEmpty
-            ? 'Submitted'
-            : widget.pledge.submissionStatus.trim())
+              ? 'Submitted'
+              : widget.pledge.submissionStatus.trim())
         : 'Not Submitted';
 
     final statusLower = widget.pledge.submissionStatus.toLowerCase();
@@ -3799,20 +3810,11 @@ class _DonationConfirmationScreenState
             ),
           ),
           const SizedBox(height: 16),
-          _overviewRow(
-            label: 'Relief Destination',
-            value: reliefCentreName,
-          ),
+          _overviewRow(label: 'Relief Destination', value: reliefCentreName),
           const SizedBox(height: 12),
-          _overviewRow(
-            label: 'Handover Method',
-            value: handoverLabel,
-          ),
+          _overviewRow(label: 'Handover Method', value: handoverLabel),
           const SizedBox(height: 12),
-          _overviewRow(
-            label: 'Supply Readiness',
-            value: readinessLabel,
-          ),
+          _overviewRow(label: 'Supply Readiness', value: readinessLabel),
           const SizedBox(height: 16),
           const Divider(height: 1, color: Color(0xFFE5E7EB)),
           const SizedBox(height: 16),
@@ -3921,10 +3923,7 @@ class _DonationConfirmationScreenState
     );
   }
 
-  Widget _overviewRow({
-    required String label,
-    required String value,
-  }) {
+  Widget _overviewRow({required String label, required String value}) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -4015,7 +4014,8 @@ class _DonationConfirmationScreenState
         TextButton(
           onPressed: () {
             Navigator.of(context).push(
-              instantDonorRoute((context) => MyDonationsScreen(area: _selectedDistrict),
+              instantDonorRoute(
+                (context) => MyDonationsScreen(area: _selectedDistrict),
               ),
             );
           },
@@ -4481,12 +4481,12 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
 
       final itemTitle = entry.nameController.text.trim();
       final catalogMatch = _DonationItemCatalog.find(itemTitle);
-      final resolvedAsset = catalogMatch.title.toLowerCase() ==
-              itemTitle.toLowerCase()
+      final resolvedAsset =
+          catalogMatch.title.toLowerCase() == itemTitle.toLowerCase()
           ? catalogMatch.asset
           : _selectedCategory.asset;
-      final resolvedFallback = catalogMatch.title.toLowerCase() ==
-              itemTitle.toLowerCase()
+      final resolvedFallback =
+          catalogMatch.title.toLowerCase() == itemTitle.toLowerCase()
           ? catalogMatch.fallback
           : _selectedCategory.fallback;
 
@@ -4513,7 +4513,8 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
       reliefCentre: 'Pending coordination',
       items: itemPledges,
       fulfillmentType: _fulfillment,
-      scheduledSlot: _fulfillment == DonationFulfillmentType.pickup &&
+      scheduledSlot:
+          _fulfillment == DonationFulfillmentType.pickup &&
               verifiedPhone.isEmpty
           ? 'Pending verified contact for pickup'
           : 'Pending coordination',
@@ -4531,8 +4532,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
     );
 
     Navigator.of(context).push(
-      instantDonorRoute((context) => DonationReviewScreen(pledge: pledge),
-      ),
+      instantDonorRoute((context) => DonationReviewScreen(pledge: pledge)),
     );
   }
 
@@ -4546,7 +4546,8 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
       return;
     }
     Navigator.of(context).push(
-      instantDonorRoute((context) => MyDonationsScreen(
+      instantDonorRoute(
+        (context) => MyDonationsScreen(
           area: widget.area,
           onNotifications: widget.onNotifications,
           onProfile: widget.onProfile,
@@ -4561,7 +4562,8 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
       return;
     }
     Navigator.of(context).push(
-      instantDonorRoute((context) => DonorProfileScreen(
+      instantDonorRoute(
+        (context) => DonorProfileScreen(
           area: widget.area,
           onNotifications: widget.onNotifications,
           onDonations: () => Navigator.of(context).pop(),
@@ -4634,9 +4636,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
         backgroundColor: Colors.white,
         side: const BorderSide(color: _teal, width: 1.5),
         minimumSize: const Size.fromHeight(46),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
       child: const Text(
         '+ Add Item',
@@ -4686,7 +4686,10 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                   onPressed: () => _removeItem(index),
                   tooltip: 'Remove item',
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(
+                    minWidth: 32,
+                    minHeight: 32,
+                  ),
                   icon: const Icon(
                     Icons.delete_outline_rounded,
                     color: Color(0xFFC53030),
@@ -4886,8 +4889,8 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
               final options = _conditionsForOfferEntry(entry);
               final effectiveCondition =
                   entry.selectedCondition == 'Brand New / Sealed'
-                      ? 'New / Sealed'
-                      : entry.selectedCondition.trim();
+                  ? 'New / Sealed'
+                  : entry.selectedCondition.trim();
               final showConditionError =
                   _isSubmittedAttempted && effectiveCondition.isEmpty;
               return Column(
@@ -5302,7 +5305,8 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
     }
     Navigator.of(context)
         .push(
-          instantDonorRoute((context) => OfferSuppliesScreen(
+          instantDonorRoute(
+            (context) => OfferSuppliesScreen(
               area: widget.area,
               onNotifications: widget.onNotifications,
               onProfile: widget.onProfile,
@@ -5360,10 +5364,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
           ),
           content: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.memory(
-              bytes,
-              fit: BoxFit.contain,
-            ),
+            child: Image.memory(bytes, fit: BoxFit.contain),
           ),
           actions: [
             TextButton(
@@ -5385,7 +5386,8 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
       return;
     }
     Navigator.of(context).push(
-      instantDonorRoute((context) => DonorProfileScreen(
+      instantDonorRoute(
+        (context) => DonorProfileScreen(
           area: widget.area,
           onNotifications: widget.onNotifications,
           onDonations: () => Navigator.of(context).pop(),
@@ -5577,8 +5579,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
     final emptySubtitle = switch (_selectedTab) {
       1 => 'Pending requests, awaiting pickup, and in-transit donations appear here.',
       2 => 'Completed, delivered, and cancelled donations will appear here.',
-      _ =>
-        'You haven\'t pledged any donations or offered supplies during this session.',
+      _ => 'You haven\'t pledged any donations or offered supplies during this session.',
     };
 
     return Padding(
@@ -5808,11 +5809,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
           const SizedBox(height: 8),
           Row(
             children: [
-              const Icon(
-                Icons.calendar_today_outlined,
-                color: _teal,
-                size: 16,
-              ),
+              const Icon(Icons.calendar_today_outlined, color: _teal, size: 16),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -6019,9 +6016,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
             _buildAlignedMetricRow(
               icon: Icons.event_available_outlined,
               label: 'Completed',
-              value: _formatDate(
-                pickupState?.collectedAt ?? pledge.createdAt,
-              ),
+              value: _formatDate(pickupState?.collectedAt ?? pledge.createdAt),
               valueColor: _secondary,
               valueWeight: FontWeight.w600,
             ),
@@ -6136,9 +6131,8 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
             child: Image.asset(
               item.asset,
               fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => Center(
-                child: Icon(item.fallback, color: _teal, size: 24),
-              ),
+              errorBuilder: (context, error, stackTrace) =>
+                  Center(child: Icon(item.fallback, color: _teal, size: 24)),
             ),
           ),
         ),
@@ -6321,10 +6315,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
 
   void _openEditProfile() {
     Navigator.of(context)
-        .push(
-          instantDonorRoute((context) => const EditDonorProfileScreen(),
-          ),
-        )
+        .push(instantDonorRoute((context) => const EditDonorProfileScreen()))
         .then((_) {
           if (mounted) setState(() {});
         });
@@ -6340,7 +6331,8 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
       return;
     }
     Navigator.of(context).push(
-      instantDonorRoute((context) => MyDonationsScreen(
+      instantDonorRoute(
+        (context) => MyDonationsScreen(
           area: DonorProfileData.current.district,
           onNotifications: widget.onNotifications,
           onProfile: () => Navigator.of(context).pop(),
@@ -6417,65 +6409,65 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
         return DonorModuleTheme(
           child: StatefulBuilder(
             builder: (context, setSheetState) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Notification Preferences',
-                      style: TextStyle(
-                        color: _navy,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: _teal,
-                      title: const Text(
-                        'Donation updates',
+              return SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Notification Preferences',
                         style: TextStyle(
                           color: _navy,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14.5,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
-                      value: profile.donationUpdatesEnabled,
-                      onChanged: (val) {
-                        setSheetState(() {
-                          profile.donationUpdatesEnabled = val;
-                        });
-                        setState(() {});
-                      },
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: _teal,
-                      title: const Text(
-                        'Need alerts',
-                        style: TextStyle(
-                          color: _navy,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14.5,
+                      const SizedBox(height: 8),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeThumbColor: _teal,
+                        title: const Text(
+                          'Donation updates',
+                          style: TextStyle(
+                            color: _navy,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                          ),
                         ),
+                        value: profile.donationUpdatesEnabled,
+                        onChanged: (val) {
+                          setSheetState(() {
+                            profile.donationUpdatesEnabled = val;
+                          });
+                          setState(() {});
+                        },
                       ),
-                      value: profile.needAlertsEnabled,
-                      onChanged: (val) {
-                        setSheetState(() {
-                          profile.needAlertsEnabled = val;
-                        });
-                        setState(() {});
-                      },
-                    ),
-                  ],
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        activeThumbColor: _teal,
+                        title: const Text(
+                          'Need alerts',
+                          style: TextStyle(
+                            color: _navy,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14.5,
+                          ),
+                        ),
+                        value: profile.needAlertsEnabled,
+                        onChanged: (val) {
+                          setSheetState(() {
+                            profile.needAlertsEnabled = val;
+                          });
+                          setState(() {});
+                        },
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
           ),
         );
       },

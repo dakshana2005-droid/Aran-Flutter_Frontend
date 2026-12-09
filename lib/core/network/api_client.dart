@@ -296,8 +296,6 @@ class ApiClient {
       } else {
         options.headers.remove('Authorization');
       }
-    } else {
-      options.headers.remove('Authorization');
     }
 
     _log('-> ${options.method} ${options.path}');

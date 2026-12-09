@@ -1,6 +1,7 @@
 // ignore_for_file: depend_on_referenced_packages
 import 'dart:js_interop';
 import 'dart:typed_data';
+
 import 'package:web/web.dart' as web;
 
 Future<bool> platformSaveQrImage({
@@ -9,7 +10,10 @@ Future<bool> platformSaveQrImage({
 }) async {
   try {
     final jsArray = bytes.toJS;
-    final blob = web.Blob([jsArray].toJS, web.BlobPropertyBag(type: 'image/png'));
+    final blob = web.Blob(
+      [jsArray].toJS,
+      web.BlobPropertyBag(type: 'image/png'),
+    );
     final url = web.URL.createObjectURL(blob);
     final anchor = web.document.createElement('a') as web.HTMLAnchorElement;
     anchor.href = url;

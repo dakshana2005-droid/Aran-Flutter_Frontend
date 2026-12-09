@@ -22,6 +22,8 @@ class RescueRequestModel {
   /// Optional GPS coordinates.
   final double? latitude;
   final double? longitude;
+  final double? locationAccuracyMeters;
+  final DateTime? locationCapturedAt;
 
   /// Number of people affected (optional, preserved for backend schema compatibility).
   final int? affectedPersonCount;
@@ -65,7 +67,8 @@ class RescueRequestModel {
   /// Accepts 6-digit numeric strings and preserves legacy 4-digit numeric strings.
   static bool isValidVerificationCode(String? code) {
     if (code == null || code.isEmpty) return true;
-    return RegExp(r'^\d{6}$').hasMatch(code) || RegExp(r'^\d{4}$').hasMatch(code);
+    return RegExp(r'^\d{6}$').hasMatch(code) ||
+        RegExp(r'^\d{4}$').hasMatch(code);
   }
 
   /// Returns true when [code] is a complete 6-digit numeric string.
@@ -85,6 +88,8 @@ class RescueRequestModel {
     required this.location,
     this.latitude,
     this.longitude,
+    this.locationAccuracyMeters,
+    this.locationCapturedAt,
     this.affectedPersonCount,
     this.urgency,
     required this.description,
@@ -115,17 +120,16 @@ class RescueRequestModel {
   bool get isSending => transmissionStatus.toLowerCase() == 'sending';
 
   /// True if the request has not yet been transmitted or acknowledged.
-  bool get isNotSent =>
-      !isReceived && !isSending;
+  bool get isNotSent => !isReceived && !isSending;
 
   /// Dynamic verification code from backend or fallback fixture code (if any).
   String? get effectiveVerificationCode =>
       (verificationCode != null && verificationCode!.trim().isNotEmpty)
-          ? verificationCode
-          : ((demoBackupReferenceCode != null &&
-                  demoBackupReferenceCode!.trim().isNotEmpty)
-              ? demoBackupReferenceCode
-              : null);
+      ? verificationCode
+      : ((demoBackupReferenceCode != null &&
+                demoBackupReferenceCode!.trim().isNotEmpty)
+            ? demoBackupReferenceCode
+            : null);
 
   /// Returns masked contact number with +94 country code for privacy (e.g. +94 7X XXX XX89).
   String get formattedContactNumber {
@@ -179,6 +183,8 @@ class RescueRequestModel {
     String? location,
     double? latitude,
     double? longitude,
+    double? locationAccuracyMeters,
+    DateTime? locationCapturedAt,
     int? affectedPersonCount,
     String? urgency,
     String? description,
@@ -200,6 +206,9 @@ class RescueRequestModel {
       location: location ?? this.location,
       latitude: latitude ?? this.latitude,
       longitude: longitude ?? this.longitude,
+      locationAccuracyMeters:
+          locationAccuracyMeters ?? this.locationAccuracyMeters,
+      locationCapturedAt: locationCapturedAt ?? this.locationCapturedAt,
       affectedPersonCount: affectedPersonCount ?? this.affectedPersonCount,
       urgency: urgency ?? this.urgency,
       description: description ?? this.description,
@@ -226,6 +235,11 @@ class RescueRequestModel {
       location: json['location'] as String? ?? '',
       latitude: (json['latitude'] as num?)?.toDouble(),
       longitude: (json['longitude'] as num?)?.toDouble(),
+      locationAccuracyMeters: (json['locationAccuracyMeters'] as num?)
+          ?.toDouble(),
+      locationCapturedAt: json['locationCapturedAt'] != null
+          ? DateTime.tryParse(json['locationCapturedAt'] as String)
+          : null,
       affectedPersonCount: json['affectedPersonCount'] as int?,
       urgency: json['urgency'] as String?,
       description: json['description'] as String? ?? '',
@@ -245,20 +259,24 @@ class RescueRequestModel {
   }
 
   Map<String, dynamic> toJson() => {
-        'localReferenceId': localReferenceId,
-        if (serverRequestId != null) 'serverRequestId': serverRequestId,
-        'emergencyCategory': emergencyCategory,
-        'location': location,
-        if (latitude != null) 'latitude': latitude,
-        if (longitude != null) 'longitude': longitude,
-        'description': description,
-        'contactNumber': contactNumber,
-        if (photoReference != null) 'photoReference': photoReference,
-        'createdAt': createdAt.toIso8601String(),
-        'transmissionStatus': transmissionStatus,
-        if (qrPayload != null) 'qrPayload': qrPayload,
-        if (verificationCode != null) 'verificationCode': verificationCode,
-        if (acknowledgedAt != null)
-          'acknowledgedAt': acknowledgedAt?.toIso8601String(),
-      };
+    'localReferenceId': localReferenceId,
+    if (serverRequestId != null) 'serverRequestId': serverRequestId,
+    'emergencyCategory': emergencyCategory,
+    'location': location,
+    if (latitude != null) 'latitude': latitude,
+    if (longitude != null) 'longitude': longitude,
+    if (locationAccuracyMeters != null)
+      'locationAccuracyMeters': locationAccuracyMeters,
+    if (locationCapturedAt != null)
+      'locationCapturedAt': locationCapturedAt?.toIso8601String(),
+    'description': description,
+    'contactNumber': contactNumber,
+    if (photoReference != null) 'photoReference': photoReference,
+    'createdAt': createdAt.toIso8601String(),
+    'transmissionStatus': transmissionStatus,
+    if (qrPayload != null) 'qrPayload': qrPayload,
+    if (verificationCode != null) 'verificationCode': verificationCode,
+    if (acknowledgedAt != null)
+      'acknowledgedAt': acknowledgedAt?.toIso8601String(),
+  };
 }

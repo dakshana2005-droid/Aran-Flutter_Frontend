@@ -331,6 +331,16 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
   }
 
   void _showAddItemOptions() {
+    var isLiveSession = false;
+    try {
+      ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(nearFixQuotationApiRepositoryProvider);
+      isLiveSession = true;
+    } catch (_) {
+      isLiveSession = false;
+    }
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -384,7 +394,7 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
                     );
                   },
                 ),
-              if (!hasTravel)
+              if (!hasTravel && !isLiveSession)
                 () {
                   final travelOpt = _resolveTravelOption();
                   return _buildAddItemOption(
@@ -567,7 +577,19 @@ class _PrepareQuoteScreenState extends State<PrepareQuoteScreen> {
     }).toList();
 
     final existingDraft = DemoQuoteStore.getDraft(_request.effectiveId);
-    if (existingDraft != null &&
+    final usesLiveRepository = (() {
+      try {
+        ProviderScope.containerOf(
+          context,
+          listen: false,
+        ).read(nearFixQuotationApiRepositoryProvider);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    })();
+    if (!usesLiveRepository &&
+        existingDraft != null &&
         (existingDraft.isSent ||
             existingDraft.quoteStatus != DemoQuoteStatus.awaitingApproval)) {
       final errorMessage = existingDraft.quoteStatus == DemoQuoteStatus.approved

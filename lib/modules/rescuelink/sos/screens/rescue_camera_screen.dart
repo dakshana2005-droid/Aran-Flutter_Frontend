@@ -1,4 +1,3 @@
-
 import 'dart:typed_data';
 
 import 'package:camera/camera.dart';
@@ -12,12 +11,10 @@ class RescueCameraScreen extends StatefulWidget {
   const RescueCameraScreen({super.key});
 
   @override
-  State<RescueCameraScreen> createState() =>
-      _RescueCameraScreenState();
+  State<RescueCameraScreen> createState() => _RescueCameraScreenState();
 }
 
-class _RescueCameraScreenState
-    extends State<RescueCameraScreen> {
+class _RescueCameraScreenState extends State<RescueCameraScreen> {
   CameraController? _controller;
 
   bool _takingPhoto = false;
@@ -43,15 +40,11 @@ class _RescueCameraScreenState
       final cameras = await availableCameras();
 
       if (cameras.isEmpty) {
-        throw Exception(
-          'No camera available on this device.',
-        );
+        throw Exception('No camera available on this device.');
       }
 
       final selectedCamera = cameras.firstWhere(
-        (camera) =>
-            camera.lensDirection ==
-            CameraLensDirection.back,
+        (camera) => camera.lensDirection == CameraLensDirection.back,
         orElse: () => cameras.first,
       );
 
@@ -92,9 +85,7 @@ class _RescueCameraScreenState
   Future<void> _capturePhoto() async {
     final controller = _controller;
 
-    if (controller == null ||
-        !controller.value.isInitialized ||
-        _takingPhoto) {
+    if (controller == null || !controller.value.isInitialized || _takingPhoto) {
       return;
     }
 
@@ -103,11 +94,9 @@ class _RescueCameraScreenState
     });
 
     try {
-      final XFile photo =
-          await controller.takePicture();
+      final XFile photo = await controller.takePicture();
 
-      final Uint8List imageBytes =
-          await photo.readAsBytes();
+      final Uint8List imageBytes = await photo.readAsBytes();
 
       if (!mounted) return;
 
@@ -116,13 +105,9 @@ class _RescueCameraScreenState
     } catch (error) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Photo capture failed: $error',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Photo capture failed: $error')));
     } finally {
       if (mounted) {
         setState(() {
@@ -150,8 +135,7 @@ class _RescueCameraScreenState
   Widget build(BuildContext context) {
     final controller = _controller;
 
-    final isReady = controller != null &&
-        controller.value.isInitialized;
+    final isReady = controller != null && controller.value.isInitialized;
 
     return Scaffold(
       backgroundColor: navy,
@@ -160,9 +144,7 @@ class _RescueCameraScreenState
         foregroundColor: Colors.white,
         title: const Text(
           'Take a Photo',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
       body: Column(
@@ -182,16 +164,11 @@ class _RescueCameraScreenState
                       ),
                     )
                   : !isReady
-                      ? const CircularProgressIndicator(
-                          color: teal,
-                        )
-                      : AspectRatio(
-                          aspectRatio:
-                              controller.value.aspectRatio,
-                          child: CameraPreview(
-                            controller,
-                          ),
-                        ),
+                  ? const CircularProgressIndicator(color: teal)
+                  : AspectRatio(
+                      aspectRatio: controller.value.aspectRatio,
+                      child: CameraPreview(controller),
+                    ),
             ),
           ),
 
@@ -203,37 +180,27 @@ class _RescueCameraScreenState
                 width: double.infinity,
                 height: 55,
                 child: FilledButton.icon(
-                  onPressed: isReady && !_takingPhoto
-                      ? _capturePhoto
-                      : null,
+                  onPressed: isReady && !_takingPhoto ? _capturePhoto : null,
                   style: FilledButton.styleFrom(
                     backgroundColor: teal,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(14),
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
                   icon: _takingPhoto
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child:
-                              CircularProgressIndicator(
+                          child: CircularProgressIndicator(
                             color: Colors.white,
                             strokeWidth: 2,
                           ),
                         )
-                      : const Icon(
-                          Icons.camera_alt_rounded,
-                          size: 26,
-                        ),
+                      : const Icon(Icons.camera_alt_rounded, size: 26),
                   label: const Text(
                     'Capture Photo',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
                 ),
               ),

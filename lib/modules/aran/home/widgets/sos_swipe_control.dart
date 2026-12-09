@@ -44,14 +44,15 @@ class SosSwipeControlState extends State<SosSwipeControl>
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 260),
-    )..addListener(() {
-        setState(() {
-          _dragOffset = _dragAnimation.value;
+    _animController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 260),
+        )..addListener(() {
+          setState(() {
+            _dragOffset = _dragAnimation.value;
+          });
         });
-      });
   }
 
   @override
@@ -102,18 +103,16 @@ class SosSwipeControlState extends State<SosSwipeControl>
   }
 
   void _springBack() {
-    _dragAnimation = Tween<double>(
-      begin: _dragOffset,
-      end: 0.0,
-    ).animate(CurvedAnimation(
-      parent: _animController,
-      curve: Curves.easeOutCubic,
-    ));
+    _dragAnimation = Tween<double>(begin: _dragOffset, end: 0.0).animate(
+      CurvedAnimation(parent: _animController, curve: Curves.easeOutCubic),
+    );
     _animController.forward(from: 0.0);
   }
 
   Future<void> _completeSwipe(double maxDrag) async {
-    if (!widget.isEnabled || _isTriggered || _isProcessing || maxDrag <= 0) return;
+    if (!widget.isEnabled || _isTriggered || _isProcessing || maxDrag <= 0) {
+      return;
+    }
     _animController.stop();
     setState(() {
       _dragOffset = maxDrag;
@@ -147,15 +146,20 @@ class SosSwipeControlState extends State<SosSwipeControl>
     final handleSize = widget.height - (trackPadding * 2);
     final scaledText = MediaQuery.textScalerOf(context).scale(15);
     final trackHeight = (scaledText * 2.6 + 8)
-        .clamp(widget.height, double.infinity).toDouble();
+        .clamp(widget.height, double.infinity)
+        .toDouble();
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final totalWidth = constraints.maxWidth;
-        final maxDrag = (totalWidth - 2 * borderWidth - handleSize - 2 * trackPadding)
-            .clamp(0.0, double.infinity).toDouble();
+        final maxDrag =
+            (totalWidth - 2 * borderWidth - handleSize - 2 * trackPadding)
+                .clamp(0.0, double.infinity)
+                .toDouble();
 
-        final progress = maxDrag > 0 ? (_dragOffset / maxDrag).clamp(0.0, 1.0) : 0.0;
+        final progress = maxDrag > 0
+            ? (_dragOffset / maxDrag).clamp(0.0, 1.0)
+            : 0.0;
         final trackTextOpacity = (1.0 - (progress * 1.6)).clamp(0.0, 1.0);
 
         final canActivate = widget.isEnabled && !_isTriggered && !_isProcessing;
@@ -173,10 +177,12 @@ class SosSwipeControlState extends State<SosSwipeControl>
             SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
           },
           actions: <Type, Action<Intent>>{
-            ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) {
-              activate();
-              return null;
-            }),
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                activate();
+                return null;
+              },
+            ),
           },
           child: Semantics(
             key: const Key('sos_swipe_semantics'),
@@ -184,7 +190,8 @@ class SosSwipeControlState extends State<SosSwipeControl>
             excludeSemantics: true,
             button: true,
             enabled: canActivate,
-            label: 'Emergency SOS. Swipe right to activate emergency assistance.',
+            label:
+                'Emergency SOS. Swipe right to activate emergency assistance.',
             onTap: canActivate ? activate : null,
             child: Container(
               width: double.infinity,
@@ -246,17 +253,18 @@ class SosSwipeControlState extends State<SosSwipeControl>
                         opacity: trackTextOpacity,
                         child: Row(
                           children: [
-                            // White vertical separator in resting state
-                            Container(
-                              key: const Key('sos_swipe_separator'),
-                              width: 1.5,
-                              height: trackHeight * 0.48,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.72),
-                                borderRadius: BorderRadius.circular(1),
+                            if (totalWidth >= 220) ...[
+                              Container(
+                                key: const Key('sos_swipe_separator'),
+                                width: 1.5,
+                                height: trackHeight * 0.48,
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(1),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
+                              const SizedBox(width: 10),
+                            ],
                             const Expanded(
                               child: Text(
                                 'Swipe for SOS',
@@ -271,16 +279,17 @@ class SosSwipeControlState extends State<SosSwipeControl>
                               ),
                             ),
                             const SizedBox(width: 6),
-                            for (var i = 0; i < 3; i++)
-                              Icon(
-                                Icons.chevron_right_rounded,
-                                color: i == 0
-                                    ? Colors.white.withValues(alpha: 0.65)
-                                    : i == 1
-                                        ? Colors.white.withValues(alpha: 0.85)
-                                        : Colors.white,
-                                size: totalWidth < 320 ? 15 : 20,
-                              ),
+                            if (totalWidth >= 220)
+                              for (var i = 0; i < 3; i++)
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: i == 0
+                                      ? Colors.white.withValues(alpha: 0.65)
+                                      : i == 1
+                                      ? Colors.white.withValues(alpha: 0.85)
+                                      : Colors.white,
+                                  size: totalWidth < 320 ? 15 : 20,
+                                ),
                           ],
                         ),
                       ),

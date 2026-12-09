@@ -9,8 +9,8 @@ import '../models/volunteer_registration_models.dart';
 import 'volunteer_registration_chrome.dart';
 
 /// Optional async camera discovery hook for testing.
-typedef VolunteerAvailableCamerasLoader = Future<List<CameraDescription>>
-    Function();
+typedef VolunteerAvailableCamerasLoader =
+    Future<List<CameraDescription>> Function();
 
 /// Optional controller factory hook for testing.
 typedef VolunteerCameraControllerFactory = CameraController Function(
@@ -54,10 +54,10 @@ class VolunteerFaceCameraScreen extends StatefulWidget {
     required this.fileNamePrefix,
     this.availableCamerasLoader,
     this.controllerFactory,
-  })  : instruction = null,
-        preferredLensDirection = CameraLensDirection.back,
-        strictFrontCamera = false,
-        isDocumentFrame = true;
+  }) : instruction = null,
+       preferredLensDirection = CameraLensDirection.back,
+       strictFrontCamera = false,
+       isDocumentFrame = true;
 
   @override
   State<VolunteerFaceCameraScreen> createState() =>
@@ -145,8 +145,8 @@ class _VolunteerFaceCameraScreenState extends State<VolunteerFaceCameraScreen> {
         _isInitializing = false;
         _errorMessage = isPermission
             ? (widget.strictFrontCamera
-                ? widget.l10n.cameraPermissionDeniedError
-                : widget.l10n.cameraDocumentPermissionDeniedError)
+                  ? widget.l10n.cameraPermissionDeniedError
+                  : widget.l10n.cameraDocumentPermissionDeniedError)
             : widget.l10n.cameraCaptureFailedError;
       });
     } catch (_) {
@@ -245,8 +245,8 @@ class _VolunteerFaceCameraScreenState extends State<VolunteerFaceCameraScreen> {
         _isCapturing = false;
         _errorMessage = isPermission
             ? (widget.strictFrontCamera
-                ? widget.l10n.cameraPermissionDeniedError
-                : widget.l10n.cameraDocumentPermissionDeniedError)
+                  ? widget.l10n.cameraPermissionDeniedError
+                  : widget.l10n.cameraDocumentPermissionDeniedError)
             : widget.l10n.cameraCaptureFailedError;
       });
     } catch (_) {
@@ -316,7 +316,8 @@ class _VolunteerFaceCameraScreenState extends State<VolunteerFaceCameraScreen> {
   Widget build(BuildContext context) {
     final l10n = widget.l10n;
     final headerTitle = widget.title ?? l10n.liveFacePhotoTitle;
-    final instructionText = widget.instruction ??
+    final instructionText =
+        widget.instruction ??
         (widget.isDocumentFrame
             ? l10n.cameraDocumentCaptureSubtitle
             : l10n.cameraCaptureSubtitle);
@@ -356,11 +357,7 @@ class _VolunteerFaceCameraScreenState extends State<VolunteerFaceCameraScreen> {
                 ],
               ),
             ),
-            Expanded(
-              child: Center(
-                child: _buildBody(context, l10n),
-              ),
-            ),
+            Expanded(child: Center(child: _buildBody(context, l10n))),
             if (_errorMessage == null)
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 192),
@@ -389,10 +386,7 @@ class _VolunteerFaceCameraScreenState extends State<VolunteerFaceCameraScreen> {
             instructionText,
             textAlign: TextAlign.center,
             style: l10n.applyStyle(
-              const TextStyle(
-                color: Color(0xFFD6E0EC),
-                fontSize: 13.5,
-              ),
+              const TextStyle(color: Color(0xFFD6E0EC), fontSize: 13.5),
             ),
           ),
           const SizedBox(height: 18),
@@ -406,10 +400,7 @@ class _VolunteerFaceCameraScreenState extends State<VolunteerFaceCameraScreen> {
                 height: 72,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white,
-                    width: 4,
-                  ),
+                  border: Border.all(color: Colors.white, width: 4),
                   color: _isCapturing || !_isCameraReady
                       ? Colors.white38
                       : VolunteerRegPalette.brandTeal,
@@ -446,10 +437,7 @@ class _VolunteerFaceCameraScreenState extends State<VolunteerFaceCameraScreen> {
             l10n.cameraPreviewInstruction,
             textAlign: TextAlign.center,
             style: l10n.applyStyle(
-              const TextStyle(
-                color: Color(0xFFD6E0EC),
-                fontSize: 13.5,
-              ),
+              const TextStyle(color: Color(0xFFD6E0EC), fontSize: 13.5),
             ),
           ),
           const SizedBox(height: 18),
@@ -667,8 +655,9 @@ class _VolunteerFaceCameraScreenState extends State<VolunteerFaceCameraScreen> {
             child: Container(
               key: const Key('volunteer_camera_guide_frame'),
               width: widget.isDocumentFrame ? _docFrameWidth : _faceOvalWidth,
-              height:
-                  widget.isDocumentFrame ? _docFrameHeight : _faceOvalHeight,
+              height: widget.isDocumentFrame
+                  ? _docFrameHeight
+                  : _faceOvalHeight,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(
                   widget.isDocumentFrame ? 16 : _faceOvalRadius,

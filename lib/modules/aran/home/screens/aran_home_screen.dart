@@ -86,12 +86,16 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
 
     final router = GoRouter.maybeOf(context);
     if (router != null) {
-      router.push(AppRoutes.rescueLinkHome);
+      final sessionState = _resolveSessionState();
+      final isGuest = widget.isGuest || sessionState.isGuest;
+      router.push(
+        isGuest
+            ? '${AppRoutes.rescueLinkHome}?guest=true'
+            : AppRoutes.rescueLinkHome,
+      );
     } else {
       Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const RescueLinkHomeScreen(),
-        ),
+        MaterialPageRoute(builder: (context) => const RescueLinkHomeScreen()),
       );
     }
   }
@@ -143,9 +147,7 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
         router.push(AppRoutes.nearfixHome);
       } else {
         Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) => const NearfixHomeScreen(),
-          ),
+          MaterialPageRoute(builder: (context) => const NearfixHomeScreen()),
         );
       }
       return;
@@ -216,9 +218,7 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
       await router.push(AppRoutes.aranSos);
     } else {
       await Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (context) => const AranSosEmergencyScreen(),
-        ),
+        MaterialPageRoute(builder: (context) => const AranSosEmergencyScreen()),
       );
     }
 
@@ -254,9 +254,10 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final availableHeight = constraints.maxHeight;
-                      final bottomSpace = (12.0 + (availableHeight - 700) * 0.04)
-                          .clamp(12.0, 20.0)
-                          .toDouble();
+                      final bottomSpace =
+                          (12.0 + (availableHeight - 700) * 0.04)
+                              .clamp(12.0, 20.0)
+                              .toDouble();
                       final sosGap = (8.0 + (availableHeight - 720) * 0.03)
                           .clamp(8.0, 14.0)
                           .toDouble();
@@ -269,12 +270,7 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
                           Expanded(
                             child: SingleChildScrollView(
                               key: const Key('aran_home_upper_scroll'),
-                              padding: const EdgeInsets.fromLTRB(
-                                18,
-                                6,
-                                18,
-                                2,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(18, 6, 18, 2),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -309,9 +305,7 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
                 Positioned(
                   top: 8,
                   left: 16,
-                  child: SafeArea(
-                    child: _buildCircularBackButton(),
-                  ),
+                  child: SafeArea(child: _buildCircularBackButton()),
                 ),
               ],
             ),
@@ -394,8 +388,7 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
     return AranServiceCard(
       key: const Key('rescuelink_service_card'),
       heading: 'RescueLink LK',
-      description:
-          'Access disaster information, preparedness guides, safety tips, alerts, shelters and helplines.',
+      description: 'Access disaster information, preparedness guides, safety tips, alerts, shelters and helplines.',
       logoAsset: AppAssets.rescuelinkHomeLogo,
       buttonLabel: 'RescueLink LK',
       buttonKey: const Key('rescuelink_card_button'),
@@ -405,10 +398,7 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
       backgroundGradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFFFFFFF),
-          Color(0xFFF0F7FE),
-        ],
+        colors: [Color(0xFFFFFFFF), Color(0xFFF0F7FE)],
       ),
       shadowColor: const Color(0x1C28669E),
       logoBackgroundColor: const Color(0xFFEEF6FD),
@@ -416,15 +406,9 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
       buttonGradient: const LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
-        colors: [
-          Color(0xFF4289CB),
-          Color(0xFF235D96),
-        ],
+        colors: [Color(0xFF4289CB), Color(0xFF235D96)],
       ),
-      waveColors: const [
-        Color(0xFFC2E5FC),
-        Color(0xFFE6F4FE),
-      ],
+      waveColors: const [Color(0xFFC2E5FC), Color(0xFFE6F4FE)],
     );
   }
 
@@ -432,8 +416,7 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
     return AranServiceCard(
       key: const Key('nearfix_service_card'),
       heading: 'NearFix',
-      description:
-          'Find nearby professionals for electrical work, plumbing, appliance repair, cleaning and other everyday services.',
+      description: 'Find nearby professionals for electrical work, plumbing, appliance repair, cleaning and other everyday services.',
       logoAsset: AppAssets.nearfixHomeLogo,
       buttonLabel: 'NearFix',
       buttonKey: const Key('nearfix_card_button'),
@@ -443,10 +426,7 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
       backgroundGradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [
-          Color(0xFFFFFFFF),
-          Color(0xFFFFF7EB),
-        ],
+        colors: [Color(0xFFFFFFFF), Color(0xFFFFF7EB)],
       ),
       shadowColor: const Color(0x1CE07A00),
       logoBackgroundColor: const Color(0xFFFFFAF2),
@@ -454,15 +434,9 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
       buttonGradient: const LinearGradient(
         begin: Alignment.centerLeft,
         end: Alignment.centerRight,
-        colors: [
-          Color(0xFFFF9702),
-          Color(0xFFFF7800),
-        ],
+        colors: [Color(0xFFFF9702), Color(0xFFFF7800)],
       ),
-      waveColors: const [
-        Color(0xFFFFDFB0),
-        Color(0xFFFFF2DC),
-      ],
+      waveColors: const [Color(0xFFFFDFB0), Color(0xFFFFF2DC)],
     );
   }
 

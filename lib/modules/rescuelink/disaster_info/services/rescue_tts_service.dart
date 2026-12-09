@@ -21,9 +21,7 @@ class RescueTtsService {
   /// ID of the instruction currently being read, if any.
   String? currentlySpokenId;
 
-  /// Default speech rate for reading instructions.
-  /// 0.55 provides a natural, comfortable, and clear reading cadence
-  /// (slightly faster than 0.50 to prevent sounding sluggish while avoiding rushed delivery).
+  /// Speech-rate value passed to the platform synthesizer.
   static const double defaultSpeechRate = 1.0;
 
   /// Whether speech playback is active.

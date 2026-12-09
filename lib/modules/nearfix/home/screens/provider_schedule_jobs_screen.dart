@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
+
+import '../../../../app/routes/app_router.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/repositories/booking_repository.dart';
+import '../../bookings/repositories/live_provider_job_repository.dart';
 import '../../bookings/screens/job_details_screen.dart';
 import '../../bookings/screens/new_requests_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
@@ -12,10 +16,7 @@ import '../widgets/provider_bottom_nav_bar.dart';
 import 'provider_profile_screen.dart';
 
 /// Interactive tabs for the schedule jobs screen.
-enum ScheduleTab {
-  schedule,
-  history,
-}
+enum ScheduleTab { schedule, history }
 
 /// Dedicated Jobs screen accessed via the bottom navigation bar (Tab 1).
 ///
@@ -58,6 +59,7 @@ class _ProviderScheduleJobsScreenState
   late DateTime _selectedDate;
   late ScheduleTab _selectedTab;
   String _searchQuery = '';
+  List<BookingModel> _liveBookings = const [];
 
   @override
   void initState() {
@@ -66,6 +68,26 @@ class _ProviderScheduleJobsScreenState
     _currentWeekAnchor = slNow;
     _selectedDate = DateTime(slNow.year, slNow.month, slNow.day);
     _selectedTab = widget.initialTab;
+    _loadLiveJobs();
+  }
+
+  Future<void> _loadLiveJobs() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return;
+    }
+    try {
+      final api = container.read(nearFixBookingApiRepositoryProvider);
+      final live = await loadLiveProviderJobs(api);
+      if (!mounted) return;
+      setState(() => _liveBookings = live);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _liveBookings = const []);
+    }
   }
 
   @override
@@ -79,9 +101,11 @@ class _ProviderScheduleJobsScreenState
   }
 
   DateTime _getMondayOfWeek(DateTime anchor) {
-    return DateTime(anchor.year, anchor.month, anchor.day).subtract(
-      Duration(days: anchor.weekday - 1),
-    );
+    return DateTime(
+      anchor.year,
+      anchor.month,
+      anchor.day,
+    ).subtract(Duration(days: anchor.weekday - 1));
   }
 
   void _clearSearch() {
@@ -102,8 +126,7 @@ class _ProviderScheduleJobsScreenState
 
   void _goToPreviousWeek() {
     setState(() {
-      _currentWeekAnchor =
-          _currentWeekAnchor.subtract(const Duration(days: 7));
+      _currentWeekAnchor = _currentWeekAnchor.subtract(const Duration(days: 7));
       _selectedDate = _selectedDate.subtract(const Duration(days: 7));
     });
   }
@@ -129,13 +152,14 @@ class _ProviderScheduleJobsScreenState
     } else {
       return;
     }
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => targetScreen),
-    );
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => targetScreen));
   }
 
   List<BookingModel> _getDistinctBookings() {
-    final all = BookingRepository.getAllBookings();
+    final all = BookingRepository.isDemoMode
+        ? BookingRepository.getAllBookings()
+        : _liveBookings;
     final seen = <String>{};
     final distinct = <BookingModel>[];
     for (final b in all) {
@@ -155,18 +179,22 @@ class _ProviderScheduleJobsScreenState
     switch (tab) {
       case ScheduleTab.schedule:
         return distinct
-            .where((b) =>
-                (b.status == BookingStatus.confirmed ||
-                    b.status == BookingStatus.inProgress) &&
-                _isSameDate(b.scheduledDate, _selectedDate))
+            .where(
+              (b) =>
+                  (b.status == BookingStatus.confirmed ||
+                      b.status == BookingStatus.inProgress) &&
+                  _isSameDate(b.scheduledDate, _selectedDate),
+            )
             .toList();
 
       case ScheduleTab.history:
         // Completed and cancelled jobs ordered by completion/cancellation timestamp (newest first)
         final history = distinct
-            .where((b) =>
-                b.status == BookingStatus.completed ||
-                b.status == BookingStatus.cancelled)
+            .where(
+              (b) =>
+                  b.status == BookingStatus.completed ||
+                  b.status == BookingStatus.cancelled,
+            )
             .toList();
         history.sort((a, b) {
           final timeA = a.status == BookingStatus.completed
@@ -209,7 +237,8 @@ class _ProviderScheduleJobsScreenState
           statusStr = 'confirmed ${l10n.statusConfirmed}'.toLowerCase();
           break;
         case BookingStatus.inProgress:
-          statusStr = 'in progress inprogress ${l10n.statusInProgress}'.toLowerCase();
+          statusStr = 'in progress inprogress ${l10n.statusInProgress}'
+              .toLowerCase();
           break;
         case BookingStatus.completed:
           statusStr = 'completed ${l10n.statusCompleted}'.toLowerCase();
@@ -246,26 +275,23 @@ class _ProviderScheduleJobsScreenState
         badge: booking.status == BookingStatus.confirmed
             ? 'Confirmed'
             : (booking.status == BookingStatus.inProgress
-                ? 'In Progress'
-                : (booking.status == BookingStatus.completed
-                    ? 'Completed'
-                    : 'Cancelled')),
+                  ? 'In Progress'
+                  : (booking.status == BookingStatus.completed
+                        ? 'Completed'
+                        : 'Cancelled')),
         badgeBg: const Color(0xFFFFF3E6),
         badgeColor: const Color(0xFFEA580C),
         location: booking.location,
         time: booking.timeSlot,
-        description: booking.otherServiceDescription ??
-            'Service booking #${booking.id}',
+        description:
+            booking.otherServiceDescription ?? 'Service booking #${booking.id}',
         isAccepted: true,
       );
     }
 
     Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => JobDetailsScreen(
-          request: request,
-          booking: booking,
-        ),
+        builder: (_) => JobDetailsScreen(request: request, booking: booking),
       ),
     );
   }
@@ -283,7 +309,7 @@ class _ProviderScheduleJobsScreenState
       'September',
       'October',
       'November',
-      'December'
+      'December',
     ];
     const monthsTa = [
       'ஜனவரி',
@@ -297,7 +323,7 @@ class _ProviderScheduleJobsScreenState
       'செப்டம்பர்',
       'அக்டோபர்',
       'நவம்பர்',
-      'டிசம்பர்'
+      'டிசம்பர்',
     ];
     const monthsSi = [
       'ජනවාරි',
@@ -311,12 +337,14 @@ class _ProviderScheduleJobsScreenState
       'සැප්තැම්බර්',
       'ඔක්තෝබර්',
       'නොවැම්බර්',
-      'දෙසැම්බර්'
+      'දෙසැම්බර්',
     ];
 
     final monthName = l10n.isTamil
         ? monthsTa[date.month - 1]
-        : (l10n.isSinhala ? monthsSi[date.month - 1] : monthsEn[date.month - 1]);
+        : (l10n.isSinhala
+              ? monthsSi[date.month - 1]
+              : monthsEn[date.month - 1]);
     return '$monthName ${date.year}';
   }
 
@@ -346,9 +374,11 @@ class _ProviderScheduleJobsScreenState
             animation: BookingRepository.bookingsNotifier,
             builder: (context, _) {
               final activeBookings = _getDistinctBookings()
-                  .where((b) =>
-                      b.status == BookingStatus.confirmed ||
-                      b.status == BookingStatus.inProgress)
+                  .where(
+                    (b) =>
+                        b.status == BookingStatus.confirmed ||
+                        b.status == BookingStatus.inProgress,
+                  )
                   .toList();
 
               // Counts for tabs
@@ -356,8 +386,11 @@ class _ProviderScheduleJobsScreenState
               final historyList = _getJobsForTab(ScheduleTab.history, slNow);
 
               final currentTabList = _getJobsForTab(_selectedTab, slNow);
-              final displayedJobs =
-                  _filterByQuery(currentTabList, _searchQuery, l10n);
+              final displayedJobs = _filterByQuery(
+                currentTabList,
+                _searchQuery,
+                l10n,
+              );
 
               return Column(
                 children: [
@@ -393,7 +426,11 @@ class _ProviderScheduleJobsScreenState
                           const SizedBox(height: 16),
 
                           // 6. Dynamic Job Count & Section Title
-                          _buildJobCountHeader(displayedJobs.length, slNow, l10n),
+                          _buildJobCountHeader(
+                            displayedJobs.length,
+                            slNow,
+                            l10n,
+                          ),
                           const SizedBox(height: 12),
 
                           // 7. Job Cards List or Empty State
@@ -660,7 +697,9 @@ class _ProviderScheduleJobsScreenState
 
               return Expanded(
                 child: GestureDetector(
-                  key: Key('calendar_day_${date.year}_${date.month}_${date.day}'),
+                  key: Key(
+                    'calendar_day_${date.year}_${date.month}_${date.day}',
+                  ),
                   onTap: () {
                     setState(() {
                       _selectedDate = DateTime(date.year, date.month, date.day);
@@ -674,8 +713,10 @@ class _ProviderScheduleJobsScreenState
                       color: isSelected
                           ? NearFixPalette.vividOrange
                           : (isToday
-                              ? NearFixPalette.peachCream.withValues(alpha: 0.6)
-                              : Colors.transparent),
+                                ? NearFixPalette.peachCream.withValues(
+                                    alpha: 0.6,
+                                  )
+                                : Colors.transparent),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
@@ -698,13 +739,14 @@ class _ProviderScheduleJobsScreenState
                           '${date.day}',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight:
-                                isSelected ? FontWeight.w900 : FontWeight.w700,
+                            fontWeight: isSelected
+                                ? FontWeight.w900
+                                : FontWeight.w700,
                             color: isSelected
                                 ? Colors.white
                                 : (isToday
-                                    ? NearFixPalette.vividOrange
-                                    : NearFixPalette.navy),
+                                      ? NearFixPalette.vividOrange
+                                      : NearFixPalette.navy),
                           ),
                         ),
                         const SizedBox(height: 4),
@@ -716,8 +758,8 @@ class _ProviderScheduleJobsScreenState
                             shape: BoxShape.circle,
                             color: hasBookings
                                 ? (isSelected
-                                    ? Colors.white
-                                    : NearFixPalette.vividOrange)
+                                      ? Colors.white
+                                      : NearFixPalette.vividOrange)
                                 : Colors.transparent,
                           ),
                         ),
@@ -850,7 +892,8 @@ class _ProviderScheduleJobsScreenState
       if (_isSameDate(_selectedDate, slNow)) {
         sectionTitle = l10n.todaysSchedule;
       } else {
-        sectionTitle = '${_selectedDate.day} ${_getMonthYearHeader(_selectedDate, l10n)}';
+        sectionTitle =
+            '${_selectedDate.day} ${_getMonthYearHeader(_selectedDate, l10n)}';
       }
     } else {
       sectionTitle = l10n.tabHistory;
@@ -892,10 +935,7 @@ class _ProviderScheduleJobsScreenState
   }
 
   // 7. Job Cards List or Empty State
-  Widget _buildJobsContent(
-    List<BookingModel> jobs,
-    NearFixLocalizations l10n,
-  ) {
+  Widget _buildJobsContent(List<BookingModel> jobs, NearFixLocalizations l10n) {
     if (jobs.isEmpty) {
       return _buildEmptyState(l10n);
     }
@@ -946,11 +986,7 @@ class _ProviderScheduleJobsScreenState
                   color: NearFixPalette.peachCream,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(
-                  icon,
-                  size: 24,
-                  color: NearFixPalette.vividOrange,
-                ),
+                child: Icon(icon, size: 24, color: NearFixPalette.vividOrange),
               ),
               const SizedBox(width: 12),
 
@@ -1066,10 +1102,7 @@ class _ProviderScheduleJobsScreenState
                 height: 44,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [
-                      NearFixPalette.vividOrange,
-                      NearFixPalette.gold,
-                    ],
+                    colors: [NearFixPalette.vividOrange, NearFixPalette.gold],
                   ),
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [

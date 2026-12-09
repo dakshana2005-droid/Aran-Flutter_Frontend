@@ -4,6 +4,10 @@
     <!-- Network permission for ARAN backend API communication -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Foreground location for service discovery and emergency location capture -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
     <!-- Microphone permission for RescueLink LK voice recording -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
@@ -46,6 +50,10 @@
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />
             <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="sms" />
         </intent>
     </queries>
 

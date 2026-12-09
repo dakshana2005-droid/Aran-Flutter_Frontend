@@ -172,7 +172,9 @@ class _VolunteerTaskDetailsScreenState
     });
 
     _showSnackBar(
-      ok ? l10n.reportProblemSuccessMessage : l10n.reportProblemUnavailableError,
+      ok
+          ? l10n.reportProblemSuccessMessage
+          : l10n.reportProblemUnavailableError,
       isError: !ok,
     );
   }
@@ -216,12 +218,12 @@ class _VolunteerTaskDetailsScreenState
   @override
   Widget build(BuildContext context) {
     final l10n = _l10n;
-    final deadlineText = (_task.completionDeadlineLabel?.trim().isNotEmpty ??
-            false)
+    final deadlineText =
+        (_task.completionDeadlineLabel?.trim().isNotEmpty ?? false)
         ? _task.completionDeadlineLabel!.trim()
         : (_task.completionWindow != null
-            ? l10n.completeWithinDurationText(_task.completionWindow!)
-            : null);
+              ? l10n.completeWithinDurationText(_task.completionWindow!)
+              : null);
 
     return PopScope(
       canPop: !_isAccepting,
@@ -239,7 +241,9 @@ class _VolunteerTaskDetailsScreenState
                 onLeadingPressed: _handleBackOrNotNow,
                 leadingIcon: Icons.arrow_back_rounded,
                 leadingTooltip: l10n.backTooltip,
-                leadingButtonKey: const Key('volunteer_task_details_back_button'),
+                leadingButtonKey: const Key(
+                  'volunteer_task_details_back_button',
+                ),
                 showLeadingButton: true,
                 showLanguageSelector: false,
                 trailingAction: _buildNotificationBell(l10n),
@@ -262,7 +266,9 @@ class _VolunteerTaskDetailsScreenState
                               Expanded(
                                 child: Text(
                                   l10n.taskDetailsTitle,
-                                  key: const Key('volunteer_task_details_title'),
+                                  key: const Key(
+                                    'volunteer_task_details_title',
+                                  ),
                                   style: l10n.applyStyle(
                                     const TextStyle(
                                       fontSize: 23.5,
@@ -290,8 +296,7 @@ class _VolunteerTaskDetailsScreenState
                                 'volunteer_task_report_problem_link',
                               ),
                               borderRadius: BorderRadius.circular(8),
-                              onTap:
-                                  _isReporting ? null : _handleReportProblem,
+                              onTap: _isReporting ? null : _handleReportProblem,
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 10,
@@ -337,7 +342,8 @@ class _VolunteerTaskDetailsScreenState
                               style: l10n.applyStyle(
                                 const TextStyle(
                                   fontSize: 12.5,
-                                  color: VolunteerRegPalette.stillNeededWarningInk,
+                                  color:
+                                      VolunteerRegPalette.stillNeededWarningInk,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -346,8 +352,9 @@ class _VolunteerTaskDetailsScreenState
                           ],
                           ElevatedButton.icon(
                             key: const Key('volunteer_task_accept_button'),
-                            onPressed:
-                                _canAcceptTask ? _handleAcceptTask : null,
+                            onPressed: _canAcceptTask
+                                ? _handleAcceptTask
+                                : null,
                             style: ElevatedButton.styleFrom(
                               elevation: 0,
                               backgroundColor: VolunteerRegPalette.accentTeal,
@@ -385,8 +392,9 @@ class _VolunteerTaskDetailsScreenState
                           Center(
                             child: TextButton(
                               key: const Key('volunteer_task_not_now_button'),
-                              onPressed:
-                                  _isAccepting ? null : _handleBackOrNotNow,
+                              onPressed: _isAccepting
+                                  ? null
+                                  : _handleBackOrNotNow,
                               style: TextButton.styleFrom(
                                 foregroundColor: VolunteerRegPalette.navy,
                               ),
@@ -490,8 +498,9 @@ class _VolunteerTaskDetailsScreenState
   }
 
   Widget _buildStatusBadge(VolunteerRegistrationL10n l10n) {
-    final effectiveStatus =
-        _task.isAssigned ? VolunteerTaskStatus.assigned : _task.status;
+    final effectiveStatus = _task.isAssigned
+        ? VolunteerTaskStatus.assigned
+        : _task.status;
     final isOpen = effectiveStatus == VolunteerTaskStatus.open;
 
     return Container(
@@ -539,7 +548,8 @@ class _VolunteerTaskDetailsScreenState
       VolunteerTaskCategory.shelterSupport => Icons.night_shelter_outlined,
       VolunteerTaskCategory.fieldAssistance => Icons.support_outlined,
     };
-    final relativeTime = _task.timeAgoLabel ??
+    final relativeTime =
+        _task.timeAgoLabel ??
         (_task.createdAt != null
             ? l10n.formatRelativeTimeAgo(_task.createdAt!, _now())
             : null);
@@ -692,7 +702,8 @@ class _VolunteerTaskDetailsScreenState
               Expanded(
                 child: Text(
                   [
-                    if (relativeTime != null) l10n.postedTimeLabel(relativeTime),
+                    if (relativeTime != null)
+                      l10n.postedTimeLabel(relativeTime),
                     if (_task.generalArea.trim().isNotEmpty)
                       _task.generalArea.trim(),
                   ].join(' · '),
@@ -725,7 +736,9 @@ class _VolunteerTaskDetailsScreenState
   }
 
   Widget _buildRequirementsCard(VolunteerRegistrationL10n l10n) {
-    final skillsMatched = _task.matchesVolunteerSkills(widget.applicationRecord);
+    final skillsMatched = _task.matchesVolunteerSkills(
+      widget.applicationRecord,
+    );
     final skillsDisplaySource = _task.requiredSkills.isNotEmpty
         ? _task.requiredSkills
         : widget.applicationRecord.selectedSkills;
@@ -733,7 +746,9 @@ class _VolunteerTaskDetailsScreenState
         ? l10n.volunteerNavProfile
         : skillsDisplaySource.map(l10n.skillDisplayLabel).join(', ');
     final vehicleNeeded = _task.requiresVehicle;
-    final meetsVehicle = _task.meetsVehicleRequirement(widget.applicationRecord);
+    final meetsVehicle = _task.meetsVehicleRequirement(
+      widget.applicationRecord,
+    );
 
     return Container(
       key: const Key('volunteer_task_requirements_card'),
@@ -768,9 +783,7 @@ class _VolunteerTaskDetailsScreenState
                       ? Icons.check_rounded
                       : Icons.warning_amber_rounded,
                   size: 17,
-                  color: skillsMatched
-                      ? Colors.white
-                      : const Color(0xFFB45309),
+                  color: skillsMatched ? Colors.white : const Color(0xFFB45309),
                 ),
               ),
               const SizedBox(width: 12),
@@ -836,7 +849,8 @@ class _VolunteerTaskDetailsScreenState
 
   Widget _buildPrivacyOrUnlockedSection(VolunteerRegistrationL10n l10n) {
     final canRevealProtected =
-        _task.isAssigned && widget.applicationRecord.canAccessVolunteerDashboard;
+        _task.isAssigned &&
+        widget.applicationRecord.canAccessVolunteerDashboard;
 
     if (!canRevealProtected) {
       return Padding(

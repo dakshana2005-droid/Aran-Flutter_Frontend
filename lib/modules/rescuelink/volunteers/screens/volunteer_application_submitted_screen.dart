@@ -63,7 +63,9 @@ class _VolunteerApplicationSubmittedScreenState
   }
 
   @override
-  void didUpdateWidget(covariant VolunteerApplicationSubmittedScreen oldWidget) {
+  void didUpdateWidget(
+    covariant VolunteerApplicationSubmittedScreen oldWidget,
+  ) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.applicationRecord != widget.applicationRecord) {
       _record = widget.applicationRecord;
@@ -87,9 +89,7 @@ class _VolunteerApplicationSubmittedScreenState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           l10n.withdrawConfirmTitle,
           style: l10n.applyStyle(
@@ -164,7 +164,9 @@ class _VolunteerApplicationSubmittedScreenState
       if (!mounted) return;
       if (ok) {
         setState(() {
-          _record = _record.copyWith(status: VolunteerApplicationStatus.withdrawn);
+          _record = _record.copyWith(
+            status: VolunteerApplicationStatus.withdrawn,
+          );
           _isProcessingWithdraw = false;
         });
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -253,8 +255,7 @@ class _VolunteerApplicationSubmittedScreenState
                 onLeadingPressed: _handleExitToHome,
                 leadingIcon: Icons.close_rounded,
                 leadingTooltip: l10n.closeTooltip,
-                leadingButtonKey:
-                    const Key('volunteer_submitted_close_button'),
+                leadingButtonKey: const Key('volunteer_submitted_close_button'),
                 showLanguageSelector: false,
               ),
               Expanded(
@@ -267,10 +268,7 @@ class _VolunteerApplicationSubmittedScreenState
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white,
-                          VolunteerRegPalette.sheetBg,
-                        ],
+                        colors: [Colors.white, VolunteerRegPalette.sheetBg],
                         stops: [0.0, 0.25],
                       ),
                     ),
@@ -451,7 +449,8 @@ class _VolunteerApplicationSubmittedScreenState
 
   Widget _buildReviewTimelineCard(VolunteerRegistrationL10n l10n) {
     final timeframe = widget.reviewTimeframeText?.trim();
-    final reviewStatusText = widget.hasApprovedReviewTimeframe &&
+    final reviewStatusText =
+        widget.hasApprovedReviewTimeframe &&
             timeframe != null &&
             timeframe.isNotEmpty
         ? '${l10n.timelineAdminReviewSubtitle} · $timeframe'
@@ -542,10 +541,7 @@ class _VolunteerApplicationSubmittedScreenState
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.white,
-                border: Border.all(
-                  color: const Color(0xFFCBD5E1),
-                  width: 1.5,
-                ),
+                border: Border.all(color: const Color(0xFFCBD5E1), width: 1.5),
               ),
               child: const Icon(
                 Icons.lock_outline_rounded,

@@ -76,8 +76,9 @@ void showVolunteerLanguageMenu({
                     langOption.selectorDisplayLabel,
                     style: TextStyle(
                       fontSize: 14.5,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                       color: isSelected
                           ? VolunteerRegPalette.accentTeal
                           : VolunteerRegPalette.navy,
@@ -154,7 +155,8 @@ class VolunteerTopHeaderBar extends StatelessWidget {
                 child: Tooltip(
                   message: leadingTooltip,
                   child: InkWell(
-                    key: leadingButtonKey ??
+                    key:
+                        leadingButtonKey ??
                         const Key('volunteer_reg_back_button'),
                     borderRadius: BorderRadius.circular(20),
                     onTap: onLeadingPressed,
@@ -218,10 +220,7 @@ class VolunteerTopHeaderBar extends StatelessWidget {
                 ],
               ),
               if (trailingAction != null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: trailingAction!,
-                )
+                Align(alignment: Alignment.centerRight, child: trailingAction!)
               else if (showLanguageSelector)
                 Align(
                   alignment: Alignment.centerRight,
@@ -351,10 +350,7 @@ class VolunteerRegistrationShell extends StatelessWidget {
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _buildTitleAndStepper(),
-                        ...children,
-                      ],
+                      children: [_buildTitleAndStepper(), ...children],
                     ),
                   ),
                 ),
@@ -484,57 +480,58 @@ class VolunteerRegistrationShell extends StatelessWidget {
                       ),
                     )
                   : isActive
-                      ? Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: VolunteerRegPalette.accentTeal
-                                .withValues(alpha: 0.16),
-                          ),
-                          child: Center(
-                            child: Container(
-                              width: 26,
-                              height: 26,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: VolunteerRegPalette.accentTeal,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  stepNumber,
-                                  style: const TextStyle(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        )
-                      : Container(
+                  ? Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: VolunteerRegPalette.accentTeal.withValues(
+                          alpha: 0.16,
+                        ),
+                      ),
+                      child: Center(
+                        child: Container(
                           width: 26,
                           height: 26,
-                          decoration: BoxDecoration(
+                          decoration: const BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white,
-                            border: Border.all(
-                              color: VolunteerRegPalette.stepInactiveBorder,
-                              width: 1.2,
-                            ),
+                            color: VolunteerRegPalette.accentTeal,
                           ),
                           child: Center(
                             child: Text(
                               stepNumber,
                               style: const TextStyle(
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                                color: VolunteerRegPalette.stepMuted,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
                               ),
                             ),
                           ),
                         ),
+                      ),
+                    )
+                  : Container(
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white,
+                        border: Border.all(
+                          color: VolunteerRegPalette.stepInactiveBorder,
+                          width: 1.2,
+                        ),
+                      ),
+                      child: Center(
+                        child: Text(
+                          stepNumber,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: VolunteerRegPalette.stepMuted,
+                          ),
+                        ),
+                      ),
+                    ),
             ),
           ),
           const SizedBox(height: 4),

@@ -1,4 +1,3 @@
-
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -8,8 +7,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 
 import 'voice_record_cleanup_native.dart'
-    if (dart.library.js_interop)
-        'voice_record_cleanup_web.dart' as cleanup;
+    if (dart.library.js_interop) 'voice_record_cleanup_web.dart'
+    as cleanup;
 
 // ========================================
 // RESCUELINK LK - INLINE VOICE RECORDER
@@ -26,12 +25,10 @@ class VoiceRecordCard extends StatefulWidget {
   });
 
   @override
-  State<VoiceRecordCard> createState() =>
-      _VoiceRecordCardState();
+  State<VoiceRecordCard> createState() => _VoiceRecordCardState();
 }
 
-class _VoiceRecordCardState
-    extends State<VoiceRecordCard> {
+class _VoiceRecordCardState extends State<VoiceRecordCard> {
   final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _player = AudioPlayer();
 
@@ -60,13 +57,11 @@ class _VoiceRecordCardState
   void initState() {
     super.initState();
 
-    _playerSubscription =
-        _player.playerStateStream.listen((state) {
+    _playerSubscription = _player.playerStateStream.listen((state) {
       if (!mounted) return;
 
-      final playing = state.playing &&
-          state.processingState !=
-              ProcessingState.completed;
+      final playing =
+          state.playing && state.processingState != ProcessingState.completed;
 
       if (_isPlaying != playing) {
         setState(() {
@@ -107,9 +102,7 @@ class _VoiceRecordCardState
     if (_isBusy || _isRecording) return;
 
     if (_savedPath != null) {
-      _message(
-        'Delete your previous recording first.',
-      );
+      _message('Delete your previous recording first.');
       return;
     }
 
@@ -118,37 +111,27 @@ class _VoiceRecordCardState
     });
 
     try {
-      final permission =
-          await _recorder.hasPermission();
+      final permission = await _recorder.hasPermission();
 
       if (!permission) {
-        _message(
-          'Please allow microphone permission.',
-        );
+        _message('Please allow microphone permission.');
         return;
       }
 
-      final timestamp =
-          DateTime.now().millisecondsSinceEpoch;
+      final timestamp = DateTime.now().millisecondsSinceEpoch;
 
       final String path;
 
       if (kIsWeb) {
         path = 'rescuelink_$timestamp.webm';
       } else {
-        final directory =
-            await getTemporaryDirectory();
+        final directory = await getTemporaryDirectory();
 
-        path =
-            '${directory.path}/rescuelink_$timestamp.m4a';
+        path = '${directory.path}/rescuelink_$timestamp.m4a';
       }
 
       await _recorder.start(
-        RecordConfig(
-          encoder: kIsWeb
-              ? AudioEncoder.opus
-              : AudioEncoder.aacLc,
-        ),
+        RecordConfig(encoder: kIsWeb ? AudioEncoder.opus : AudioEncoder.aacLc),
         path: path,
       );
 
@@ -164,24 +147,18 @@ class _VoiceRecordCardState
 
       _timer?.cancel();
 
-      _timer = Timer.periodic(
-        const Duration(seconds: 1),
-        (timer) {
-          if (!mounted || !_isRecording) {
-            timer.cancel();
-            return;
-          }
+      _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+        if (!mounted || !_isRecording) {
+          timer.cancel();
+          return;
+        }
 
-          setState(() {
-            _recordDuration +=
-                const Duration(seconds: 1);
-          });
-        },
-      );
+        setState(() {
+          _recordDuration += const Duration(seconds: 1);
+        });
+      });
     } catch (error) {
-      _message(
-        'Unable to start recording: $error',
-      );
+      _message('Unable to start recording: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -214,9 +191,7 @@ class _VoiceRecordCardState
       });
 
       if (path == null || path.isEmpty) {
-        _message(
-          'Recording could not be saved.',
-        );
+        _message('Recording could not be saved.');
         return;
       }
 
@@ -240,9 +215,7 @@ class _VoiceRecordCardState
           });
         }
       } catch (error) {
-        _message(
-          'Recording saved, but playback failed: $error',
-        );
+        _message('Recording saved, but playback failed: $error');
       }
     } catch (error) {
       if (mounted) {
@@ -251,9 +224,7 @@ class _VoiceRecordCardState
         });
       }
 
-      _message(
-        'Unable to stop recording: $error',
-      );
+      _message('Unable to stop recording: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -274,8 +245,7 @@ class _VoiceRecordCardState
       if (_player.playing) {
         await _player.pause();
       } else {
-        if (_player.processingState ==
-            ProcessingState.completed) {
+        if (_player.processingState == ProcessingState.completed) {
           await _player.seek(Duration.zero);
         }
 
@@ -305,12 +275,8 @@ class _VoiceRecordCardState
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text(
-            'Delete recording?',
-          ),
-          content: const Text(
-            'Your voice recording will be deleted.',
-          ),
+          title: const Text('Delete recording?'),
+          content: const Text('Your voice recording will be deleted.'),
           actions: [
             TextButton(
               onPressed: () {
@@ -323,12 +289,7 @@ class _VoiceRecordCardState
               onPressed: () {
                 Navigator.pop(dialogContext, true);
               },
-              child: const Text(
-                'Delete',
-                style: TextStyle(
-                  color: Colors.red,
-                ),
-              ),
+              child: const Text('Delete', style: TextStyle(color: Colors.red)),
             ),
           ],
         );
@@ -371,9 +332,7 @@ class _VoiceRecordCardState
 
       _message('Recording deleted.');
     } catch (error) {
-      _message(
-        'Unable to delete recording: $error',
-      );
+      _message('Unable to delete recording: $error');
     } finally {
       if (mounted) {
         setState(() {
@@ -390,34 +349,22 @@ class _VoiceRecordCardState
   Widget _waveform() {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final barCount =
-            (constraints.maxWidth / 6)
-                .floor()
-                .clamp(8, 38);
+        final barCount = (constraints.maxWidth / 6).floor().clamp(8, 38);
 
         return Row(
-          mainAxisAlignment:
-              MainAxisAlignment.spaceEvenly,
-          children: List.generate(
-            barCount,
-            (index) {
-              final height =
-                  (6 + (index * 11) % 22)
-                      .toDouble();
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: List.generate(barCount, (index) {
+            final height = (6 + (index * 11) % 22).toDouble();
 
-              return Container(
-                width: 2.5,
-                height: height,
-                decoration: BoxDecoration(
-                  color: index < barCount ~/ 2
-                      ? teal
-                      : greyWave,
-                  borderRadius:
-                      BorderRadius.circular(3),
-                ),
-              );
-            },
-          ),
+            return Container(
+              width: 2.5,
+              height: height,
+              decoration: BoxDecoration(
+                color: index < barCount ~/ 2 ? teal : greyWave,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            );
+          }),
         );
       },
     );
@@ -431,9 +378,7 @@ class _VoiceRecordCardState
     return Container(
       width: double.infinity,
       height: 54,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 4,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 4),
       decoration: BoxDecoration(
         color: mint,
         borderRadius: BorderRadius.circular(12),
@@ -443,18 +388,14 @@ class _VoiceRecordCardState
         children: [
           // Play / Pause
           IconButton(
-            tooltip: _isPlaying
-                ? 'Pause recording'
-                : 'Play recording',
+            tooltip: _isPlaying ? 'Pause recording' : 'Play recording',
             onPressed: _readyToPlay && !_isBusy
                 ? () {
                     unawaited(_playPause());
                   }
                 : null,
             icon: Icon(
-              _isPlaying
-                  ? Icons.pause_circle_filled
-                  : Icons.play_circle_fill,
+              _isPlaying ? Icons.pause_circle_filled : Icons.play_circle_fill,
               size: 30,
               color: teal,
             ),
@@ -463,9 +404,7 @@ class _VoiceRecordCardState
           const SizedBox(width: 4),
 
           // Audio waveform
-          Expanded(
-            child: _waveform(),
-          ),
+          Expanded(child: _waveform()),
 
           const SizedBox(width: 5),
 
@@ -506,18 +445,14 @@ class _VoiceRecordCardState
   Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment:
-          CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             // Character counter
             Text(
               '${widget.characterCount}/300',
-              style: const TextStyle(
-                fontSize: 11,
-                color: navy,
-              ),
+              style: const TextStyle(fontSize: 11, color: navy),
             ),
 
             const Spacer(),
@@ -552,18 +487,14 @@ class _VoiceRecordCardState
                     },
 
               style: IconButton.styleFrom(
-                backgroundColor: _isRecording
-                    ? Colors.red
-                    : teal,
+                backgroundColor: _isRecording ? Colors.red : teal,
                 foregroundColor: Colors.white,
                 minimumSize: const Size(44, 44),
                 shape: const CircleBorder(),
               ),
 
               icon: Icon(
-                _isRecording
-                    ? Icons.stop_rounded
-                    : Icons.mic_rounded,
+                _isRecording ? Icons.stop_rounded : Icons.mic_rounded,
                 size: 23,
               ),
             ),
@@ -598,9 +529,7 @@ class _VoiceRecordCardState
         await cleanup.deleteSavedAudio(path);
       }
     } catch (error) {
-      debugPrint(
-        'Voice cleanup error: $error',
-      );
+      debugPrint('Voice cleanup error: $error');
     }
   }
 

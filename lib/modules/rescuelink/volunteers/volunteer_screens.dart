@@ -802,205 +802,200 @@ class _VolunteerHomeScreenState extends State<VolunteerHomeScreen> {
                     children: [
                       Expanded(
                         child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
-                                Text(
-                                  'Volunteer\nHome',
-                                  style: TextStyle(
-                                    color: _navy,
-                                    fontSize: 27,
-                                    fontWeight: FontWeight.w900,
-                                    height: 1.15,
-                                    letterSpacing: -0.5,
-                                  ),
-                                ),
-                                SizedBox(height: 6),
-                                Text(
-                                  'Be part of community support efforts in need.',
-                                  style: TextStyle(
-                                    color: _secondary,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w500,
-                                    height: 1.3,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 100, height: 85),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Orange Demo Notice
-                      _buildDemoNoticeCard(
-                        'This is a demonstration version for academic use only. No real coordination, deployment or rescue services.',
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Green Volunteering is Free Card
-                      _buildGreenFreeCard(),
-                      const SizedBox(height: 16),
-
-                      // Choose District Dropdown
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: _volunteerCardDecoration(),
-                        child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on_rounded,
-                                  color: _teal,
-                                  size: 20,
-                                ),
-                                SizedBox(width: 6),
-                                Text(
-                                  'Choose District (Demo)',
-                                  style: TextStyle(
-                                    color: _navy,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ],
+                          children: const [
+                            Text(
+                              'Volunteer\nHome',
+                              style: TextStyle(
+                                color: _navy,
+                                fontSize: 27,
+                                fontWeight: FontWeight.w900,
+                                height: 1.15,
+                                letterSpacing: -0.5,
+                              ),
                             ),
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF7FDFC),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: const Color(0xFFC7EAE6),
-                                ),
-                              ),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  value: _selectedDistrict,
-                                  isExpanded: true,
-                                  icon: const Icon(
-                                    Icons.keyboard_arrow_down_rounded,
-                                    color: _teal,
-                                  ),
-                                  style: const TextStyle(
-                                    color: _navy,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                  items: kSriLankaDistricts.map((d) {
-                                    return DropdownMenuItem<String>(
-                                      value: d,
-                                      child: Text(d),
-                                    );
-                                  }).toList(),
-                                  onChanged: (val) {
-                                    if (val != null) {
-                                      setState(() => _selectedDistrict = val);
-                                    }
-                                  },
-                                ),
+                            SizedBox(height: 6),
+                            Text(
+                              'Be part of community support efforts in need.',
+                              style: TextStyle(
+                                color: _secondary,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                                height: 1.3,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(width: 100, height: 85),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
 
-                      // Primary Action Buttons
-                      _buildPrimaryButton(
-                        label: 'Find Opportunities',
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  VolunteerOpportunitiesScreen(
-                                    initialDistrict: _selectedDistrict,
-                                  ),
+                  // Orange Demo Notice
+                  _buildDemoNoticeCard(
+                    'This is a demonstration version for academic use only. No real coordination, deployment or rescue services.',
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Green Volunteering is Free Card
+                  _buildGreenFreeCard(),
+                  const SizedBox(height: 16),
+
+                  // Choose District Dropdown
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: _volunteerCardDecoration(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(
+                              Icons.location_on_rounded,
+                              color: _teal,
+                              size: 20,
                             ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      _buildPrimaryButton(
-                        label: 'Offer My Help',
-                        isOutlined: true,
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => VolunteerAvailabilityScreen(
-                                initialDistrict: _selectedDistrict,
+                            SizedBox(width: 6),
+                            Text(
+                              'Choose District (Demo)',
+                              style: TextStyle(
+                                color: _navy,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 18),
-
-                      // My Volunteer Summary (Demo)
-                      const Text(
-                        'My Volunteer Summary (Demo)',
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 16.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _buildSummaryTile(
-                              icon: Icons.calendar_today_rounded,
-                              count: '$offerCount',
-                              label: 'Saved\nOffers',
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (context) =>
-                                        const VolunteerActivityScreen(),
-                                  ),
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF7FDFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFC7EAE6)),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedDistrict,
+                              isExpanded: true,
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: _teal,
+                              ),
+                              style: const TextStyle(
+                                color: _navy,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                              items: kSriLankaDistricts.map((d) {
+                                return DropdownMenuItem<String>(
+                                  value: d,
+                                  child: Text(d),
                                 );
+                              }).toList(),
+                              onChanged: (val) {
+                                if (val != null) {
+                                  setState(() => _selectedDistrict = val);
+                                }
                               },
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _buildSummaryTile(
-                              icon: Icons.star_border_rounded,
-                              count: '0',
-                              label: 'Activities\n(Demo)',
-                              onTap: () {},
-                            ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Primary Action Buttons
+                  _buildPrimaryButton(
+                    label: 'Find Opportunities',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => VolunteerOpportunitiesScreen(
+                            initialDistrict: _selectedDistrict,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: _buildSummaryTile(
-                              icon: Icons.check_circle_outline_rounded,
-                              count: '0',
-                              label: 'Completed\n(Demo)',
-                              onTap: () {},
-                            ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 10),
+                  _buildPrimaryButton(
+                    label: 'Offer My Help',
+                    isOutlined: true,
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => VolunteerAvailabilityScreen(
+                            initialDistrict: _selectedDistrict,
                           ),
-                        ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 18),
+
+                  // My Volunteer Summary (Demo)
+                  const Text(
+                    'My Volunteer Summary (Demo)',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildSummaryTile(
+                          icon: Icons.calendar_today_rounded,
+                          count: '$offerCount',
+                          label: 'Saved\nOffers',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                    const VolunteerActivityScreen(),
+                              ),
+                            );
+                          },
+                        ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildSummaryTile(
+                          icon: Icons.star_border_rounded,
+                          count: '0',
+                          label: 'Activities\n(Demo)',
+                          onTap: () {},
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildSummaryTile(
+                          icon: Icons.check_circle_outline_rounded,
+                          count: '0',
+                          label: 'Completed\n(Demo)',
+                          onTap: () {},
+                        ),
+                      ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 24),
+                ],
               ),
             ),
           ),
-          bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
-        );
+        ),
+      ),
+      bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
+    );
   }
 
   Widget _buildSummaryTile({
@@ -1108,178 +1103,176 @@ class _VolunteerOpportunitiesScreenState
                       letterSpacing: -0.4,
                     ),
                   ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'Nearby needs and support activities (Demo).',
-                        style: TextStyle(
-                          color: _secondary,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Nearby needs and support activities (Demo).',
+                    style: TextStyle(
+                      color: _secondary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
-                      // District Selector with DEMO ONLY pill
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
+                  // District Selector with DEMO ONLY pill
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: const Color(0xFFC7EAE6)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.location_on_rounded,
+                              color: _teal,
+                              size: 18,
                             ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFC7EAE6),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.location_on_rounded,
+                            const SizedBox(width: 4),
+                            DropdownButtonHideUnderline(
+                              child: DropdownButton<String>(
+                                value: _district,
+                                icon: const Icon(
+                                  Icons.keyboard_arrow_down_rounded,
                                   color: _teal,
                                   size: 18,
                                 ),
-                                const SizedBox(width: 4),
-                                DropdownButtonHideUnderline(
-                                  child: DropdownButton<String>(
-                                    value: _district,
-                                    icon: const Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      color: _teal,
-                                      size: 18,
-                                    ),
-                                    style: const TextStyle(
-                                      color: _navy,
-                                      fontSize: 13.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                    items: kSriLankaDistricts.map((d) {
-                                      return DropdownMenuItem<String>(
-                                        value: d,
-                                        child: Text(d),
-                                      );
-                                    }).toList(),
-                                    onChanged: (val) {
-                                      if (val != null) {
-                                        setState(() => _district = val);
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _orangeNoticeBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: _orangeNoticeBorder),
-                            ),
-                            child: const Text(
-                              'DEMO ONLY',
-                              style: TextStyle(
-                                color: _orangeText,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Info Notice
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF5FBFC),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: const Color(0xFFD6F0ED)),
-                        ),
-                        child: const Text(
-                          'These are sample opportunities for demonstration only. Not live and not from any verified agency or rescue centres.',
-                          style: TextStyle(
-                            color: _secondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            height: 1.3,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // List of Opportunity Cards
-                      if (opportunities.isNotEmpty) ...[
-                        for (final opp in opportunities) ...[
-                          _buildOpportunityCard(opp),
-                          const SizedBox(height: 10),
-                        ],
-                        const SizedBox(height: 6),
-                        Center(
-                          child: Text(
-                            'No other opportunities at the moment (Demo).\nNew sample entries may be added.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: _secondary.withValues(alpha: 0.8),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ] else ...[
-                        Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: _volunteerCardDecoration(),
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Icons.info_outline_rounded,
-                                color: _teal,
-                                size: 36,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'No sample opportunities for $_district',
                                 style: const TextStyle(
                                   color: _navy,
-                                  fontSize: 15,
+                                  fontSize: 13.5,
                                   fontWeight: FontWeight.w800,
                                 ),
+                                items: kSriLankaDistricts.map((d) {
+                                  return DropdownMenuItem<String>(
+                                    value: d,
+                                    child: Text(d),
+                                  );
+                                }).toList(),
+                                onChanged: (val) {
+                                  if (val != null) {
+                                    setState(() => _district = val);
+                                  }
+                                },
                               ),
-                              const SizedBox(height: 4),
-                              const Text(
-                                'Sample opportunities are currently demonstrated for Mannar district only. Please select Mannar from the dropdown above to view demo activities.',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: _secondary,
-                                  fontSize: 12.5,
-                                  height: 1.3,
-                                ),
-                              ),
-                            ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _orangeNoticeBg,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _orangeNoticeBorder),
+                        ),
+                        child: const Text(
+                          'DEMO ONLY',
+                          style: TextStyle(
+                            color: _orangeText,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
-                      ],
-                      const SizedBox(height: 20),
+                      ),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 12),
+
+                  // Info Notice
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 9,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5FBFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFD6F0ED)),
+                    ),
+                    child: const Text(
+                      'These are sample opportunities for demonstration only. Not live and not from any verified agency or rescue centres.',
+                      style: TextStyle(
+                        color: _secondary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // List of Opportunity Cards
+                  if (opportunities.isNotEmpty) ...[
+                    for (final opp in opportunities) ...[
+                      _buildOpportunityCard(opp),
+                      const SizedBox(height: 10),
+                    ],
+                    const SizedBox(height: 6),
+                    Center(
+                      child: Text(
+                        'No other opportunities at the moment (Demo).\nNew sample entries may be added.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: _secondary.withValues(alpha: 0.8),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ] else ...[
+                    Container(
+                      padding: const EdgeInsets.all(24),
+                      decoration: _volunteerCardDecoration(),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.info_outline_rounded,
+                            color: _teal,
+                            size: 36,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'No sample opportunities for $_district',
+                            style: const TextStyle(
+                              color: _navy,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Sample opportunities are currently demonstrated for Mannar district only. Please select Mannar from the dropdown above to view demo activities.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: _secondary,
+                              fontSize: 12.5,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                ],
               ),
             ),
           ),
-          bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
-        );
+        ),
+      ),
+      bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
+    );
   }
 
   Widget _buildOpportunityCard(VolunteerOpportunity opp) {
@@ -1387,161 +1380,160 @@ class OpportunityDetailsScreen extends StatelessWidget {
                       letterSpacing: -0.4,
                     ),
                   ),
-                      const SizedBox(height: 3),
-                      const Text(
-                        'View details of this volunteer activity (Demo).',
-                        style: TextStyle(
-                          color: _secondary,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'View details of this volunteer activity (Demo).',
+                    style: TextStyle(
+                      color: _secondary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
 
-                      // Selected Opportunity Banner Card
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
+                  // Selected Opportunity Banner Card
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: _volunteerCardDecoration(),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            color: _paleAqua,
+                            child: Icon(
+                              opportunity.icon,
+                              color: _teal,
+                              size: 24,
+                            ),
+                          ),
                         ),
-                        decoration: _volunteerCardDecoration(),
-                        child: Row(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Container(
-                                width: 44,
-                                height: 44,
-                                color: _paleAqua,
-                                child: Icon(
-                                  opportunity.icon,
-                                  color: _teal,
-                                  size: 24,
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                opportunity.title,
+                                style: const TextStyle(
+                                  color: _navy,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    opportunity.title,
-                                    style: const TextStyle(
-                                      color: _navy,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    opportunity.location,
-                                    style: const TextStyle(
-                                      color: _secondary,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ],
+                              const SizedBox(height: 2),
+                              Text(
+                                opportunity.location,
+                                style: const TextStyle(
+                                  color: _secondary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Orange Demo Notice
-                      _buildDemoNoticeCard(
-                        'This is a demonstration activity only. It is not connected to any live operation, agency or rescue service.',
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Activity Details Card
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: _volunteerCardDecoration(),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Activity Details (Demo)',
-                              style: TextStyle(
-                                color: _navy,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              opportunity.description,
-                              style: const TextStyle(
-                                color: _secondary,
-                                fontSize: 13,
-                                height: 1.35,
-                              ),
-                            ),
-                            const Divider(height: 22, color: Color(0xFFE2F4F7)),
-
-                            // Rows with Icons
-                            _buildDetailRow(
-                              Icons.location_on_outlined,
-                              'Location (Demo)',
-                              opportunity.location,
-                            ),
-                            const SizedBox(height: 10),
-                            _buildDetailRow(
-                              Icons.calendar_today_outlined,
-                              'Date (Demo)',
-                              opportunity.dateText,
-                            ),
-                            const SizedBox(height: 10),
-                            _buildDetailRow(
-                              Icons.access_time_rounded,
-                              'Time (Demo)',
-                              opportunity.timeText,
-                            ),
-                            const SizedBox(height: 10),
-                            _buildDetailRow(
-                              Icons.handshake_outlined,
-                              'Needed Skills (Example)',
-                              opportunity.neededSkills,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Volunteering is Free Card
-                      _buildGreenFreeCard(
-                        title: 'Volunteering is FREE',
-                        subtitle:
-                            'There is no payment or fee for this activity.',
-                      ),
-                      const SizedBox(height: 18),
-
-                      // Button to Screen 4
-                      _buildPrimaryButton(
-                        label: 'Offer My Help for This Activity',
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => VolunteerAvailabilityScreen(
-                                initialOpportunity: opportunity.title,
-                                initialDistrict: 'Mannar',
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 12),
+
+                  // Orange Demo Notice
+                  _buildDemoNoticeCard(
+                    'This is a demonstration activity only. It is not connected to any live operation, agency or rescue service.',
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Activity Details Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: _volunteerCardDecoration(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Activity Details (Demo)',
+                          style: TextStyle(
+                            color: _navy,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          opportunity.description,
+                          style: const TextStyle(
+                            color: _secondary,
+                            fontSize: 13,
+                            height: 1.35,
+                          ),
+                        ),
+                        const Divider(height: 22, color: Color(0xFFE2F4F7)),
+
+                        // Rows with Icons
+                        _buildDetailRow(
+                          Icons.location_on_outlined,
+                          'Location (Demo)',
+                          opportunity.location,
+                        ),
+                        const SizedBox(height: 10),
+                        _buildDetailRow(
+                          Icons.calendar_today_outlined,
+                          'Date (Demo)',
+                          opportunity.dateText,
+                        ),
+                        const SizedBox(height: 10),
+                        _buildDetailRow(
+                          Icons.access_time_rounded,
+                          'Time (Demo)',
+                          opportunity.timeText,
+                        ),
+                        const SizedBox(height: 10),
+                        _buildDetailRow(
+                          Icons.handshake_outlined,
+                          'Needed Skills (Example)',
+                          opportunity.neededSkills,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Volunteering is Free Card
+                  _buildGreenFreeCard(
+                    title: 'Volunteering is FREE',
+                    subtitle: 'There is no payment or fee for this activity.',
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Button to Screen 4
+                  _buildPrimaryButton(
+                    label: 'Offer My Help for This Activity',
+                    onTap: () {
+                      Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) => VolunteerAvailabilityScreen(
+                            initialOpportunity: opportunity.title,
+                            initialDistrict: 'Mannar',
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                ],
               ),
             ),
           ),
-          bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
-        );
+        ),
+      ),
+      bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
+    );
   }
 
   Widget _buildDetailRow(IconData icon, String label, String value) {
@@ -1771,249 +1763,247 @@ class _VolunteerAvailabilityScreenState
                       style: TextStyle(
                         color: _navy,
                         fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.4,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    const Text(
+                      'Share your availability and skills for this opportunity.',
+                      style: TextStyle(
+                        color: _secondary,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Orange Demo Notice
+                    _buildDemoNoticeCard(
+                      'This information is saved locally on your device for demonstration only. It is not sent to any real system.',
+                    ),
+                    const SizedBox(height: 14),
+
+                    // 1. Your Skills
+                    _buildSectionHeader(
+                      '1. Your Skills (Select all that apply)',
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _allSkills.map((skill) {
+                        final selected = _selectedSkills.contains(skill);
+                        return _buildCheckboxChip(
+                          label: skill,
+                          selected: selected,
+                          onTap: () {
+                            setState(() {
+                              if (selected) {
+                                _selectedSkills.remove(skill);
+                              } else {
+                                _selectedSkills.add(skill);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 2. Type of Help
+                    _buildSectionHeader('2. Type of Help (Select one or more)'),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _allHelpTypes.map((type) {
+                        final selected = _selectedHelpTypes.contains(type);
+                        return _buildCheckboxChip(
+                          label: type,
+                          selected: selected,
+                          onTap: () {
+                            setState(() {
+                              if (selected) {
+                                _selectedHelpTypes.remove(type);
+                              } else {
+                                _selectedHelpTypes.add(type);
+                              }
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 3. District
+                    _buildSectionHeader('3. District *'),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: _volunteerCardDecoration(),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: _district,
+                          isExpanded: true,
+                          icon: const Icon(
+                            Icons.keyboard_arrow_down_rounded,
+                            color: _teal,
                           ),
+                          style: const TextStyle(
+                            color: _navy,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          items: kSriLankaDistricts.map((d) {
+                            return DropdownMenuItem<String>(
+                              value: d,
+                              child: Text(d),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() => _district = val);
+                            }
+                          },
                         ),
-                        const SizedBox(height: 3),
-                        const Text(
-                          'Share your availability and skills for this opportunity.',
-                          style: TextStyle(
-                            color: _secondary,
-                            fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 4. Preferred Area
+                    _buildSectionHeader('4. Preferred Area (Optional)'),
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: _volunteerCardDecoration(),
+                      child: TextFormField(
+                        controller: _preferredAreaController,
+                        style: const TextStyle(
+                          color: _navy,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'e.g. Mannar Town, Nanaddan',
+                          hintStyle: TextStyle(
+                            color: _secondary.withValues(alpha: 0.6),
+                            fontSize: 14,
                             fontWeight: FontWeight.w500,
                           ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Orange Demo Notice
-                        _buildDemoNoticeCard(
-                          'This information is saved locally on your device for demonstration only. It is not sent to any real system.',
-                        ),
-                        const SizedBox(height: 14),
-
-                        // 1. Your Skills
-                        _buildSectionHeader(
-                          '1. Your Skills (Select all that apply)',
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _allSkills.map((skill) {
-                            final selected = _selectedSkills.contains(skill);
-                            return _buildCheckboxChip(
-                              label: skill,
-                              selected: selected,
-                              onTap: () {
-                                setState(() {
-                                  if (selected) {
-                                    _selectedSkills.remove(skill);
-                                  } else {
-                                    _selectedSkills.add(skill);
-                                  }
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // 2. Type of Help
-                        _buildSectionHeader(
-                          '2. Type of Help (Select one or more)',
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _allHelpTypes.map((type) {
-                            final selected = _selectedHelpTypes.contains(type);
-                            return _buildCheckboxChip(
-                              label: type,
-                              selected: selected,
-                              onTap: () {
-                                setState(() {
-                                  if (selected) {
-                                    _selectedHelpTypes.remove(type);
-                                  } else {
-                                    _selectedHelpTypes.add(type);
-                                  }
-                                });
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // 3. District
-                        _buildSectionHeader('3. District *'),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          decoration: _volunteerCardDecoration(),
-                          child: DropdownButtonHideUnderline(
-                            child: DropdownButton<String>(
-                              value: _district,
-                              isExpanded: true,
-                              icon: const Icon(
-                                Icons.keyboard_arrow_down_rounded,
-                                color: _teal,
-                              ),
-                              style: const TextStyle(
-                                color: _navy,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              items: kSriLankaDistricts.map((d) {
-                                return DropdownMenuItem<String>(
-                                  value: d,
-                                  child: Text(d),
-                                );
-                              }).toList(),
-                              onChanged: (val) {
-                                if (val != null) {
-                                  setState(() => _district = val);
-                                }
-                              },
-                            ),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
                           ),
+                          border: InputBorder.none,
                         ),
-                        const SizedBox(height: 16),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
 
-                        // 4. Preferred Area
-                        _buildSectionHeader('4. Preferred Area (Optional)'),
-                        const SizedBox(height: 6),
-                        Container(
-                          decoration: _volunteerCardDecoration(),
-                          child: TextFormField(
-                            controller: _preferredAreaController,
-                            style: const TextStyle(
-                              color: _navy,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            decoration: InputDecoration(
-                              hintText: 'e.g. Mannar Town, Nanaddan',
-                              hintStyle: TextStyle(
-                                color: _secondary.withValues(alpha: 0.6),
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              border: InputBorder.none,
-                            ),
-                          ),
+                    // 5. Your Available Dates
+                    _buildSectionHeader('5. Your Available Dates *'),
+                    const SizedBox(height: 6),
+                    InkWell(
+                      onTap: _pickDateRange,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
                         ),
-                        const SizedBox(height: 16),
-
-                        // 5. Your Available Dates
-                        _buildSectionHeader('5. Your Available Dates *'),
-                        const SizedBox(height: 6),
-                        InkWell(
-                          onTap: _pickDateRange,
-                          borderRadius: BorderRadius.circular(20),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
+                        decoration: _volunteerCardDecoration(),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.calendar_today_rounded,
+                              color: _teal,
+                              size: 20,
                             ),
-                            decoration: _volunteerCardDecoration(),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.calendar_today_rounded,
-                                  color: _teal,
-                                  size: 20,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _formatDateRange(_selectedDateRange),
+                                style: const TextStyle(
+                                  color: _navy,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    _formatDateRange(_selectedDateRange),
-                                    style: const TextStyle(
-                                      color: _navy,
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w800,
-                                    ),
+                              ),
+                            ),
+                            const Icon(
+                              Icons.edit_calendar_rounded,
+                              color: _teal,
+                              size: 20,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 6. Contact Sharing
+                    _buildSectionHeader('6. Contact Sharing (Optional)'),
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      decoration: _volunteerCardDecoration(),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: const [
+                                Text(
+                                  'Allow sharing of your phone number only with authorized coordination roles (Demo only).',
+                                  style: TextStyle(
+                                    color: _navy,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.25,
                                   ),
                                 ),
-                                const Icon(
-                                  Icons.edit_calendar_rounded,
-                                  color: _teal,
-                                  size: 20,
+                                SizedBox(height: 2),
+                                Text(
+                                  'Your number will never be shown publicly.',
+                                  style: TextStyle(
+                                    color: _secondary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-
-                        // 6. Contact Sharing
-                        _buildSectionHeader('6. Contact Sharing (Optional)'),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 10,
+                          Switch(
+                            value: _allowContactSharing,
+                            activeThumbColor: _emeraldTeal,
+                            onChanged: (val) {
+                              setState(() => _allowContactSharing = val);
+                            },
                           ),
-                          decoration: _volunteerCardDecoration(),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: const [
-                                    Text(
-                                      'Allow sharing of your phone number only with authorized coordination roles (Demo only).',
-                                      style: TextStyle(
-                                        color: _navy,
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w600,
-                                        height: 1.25,
-                                      ),
-                                    ),
-                                    SizedBox(height: 2),
-                                    Text(
-                                      'Your number will never be shown publicly.',
-                                      style: TextStyle(
-                                        color: _secondary,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Switch(
-                                value: _allowContactSharing,
-                                activeThumbColor: _emeraldTeal,
-                                onChanged: (val) {
-                                  setState(() => _allowContactSharing = val);
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-
-                        // Review My Offer Button
-                        _buildPrimaryButton(
-                          label: 'Review My Offer',
-                          onTap: _proceedToReview,
-                        ),
-                        const SizedBox(height: 20),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 20),
+
+                    // Review My Offer Button
+                    _buildPrimaryButton(
+                      label: 'Review My Offer',
+                      onTap: _proceedToReview,
+                    ),
+                    const SizedBox(height: 20),
+                  ],
                 ),
               ),
             ),
           ),
-          bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
-        );
+        ),
+      ),
+      bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
+    );
   }
 
   Widget _buildSectionHeader(String title) {
@@ -2173,161 +2163,158 @@ class ReviewVolunteerOfferScreen extends StatelessWidget {
                       letterSpacing: -0.4,
                     ),
                   ),
-                      const SizedBox(height: 3),
-                      const Text(
-                        'Check your details before saving (Demo).',
-                        style: TextStyle(
-                          color: _secondary,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Orange Demo Notice
-                      _buildDemoNoticeCard(
-                        'This is a demonstration flow. Your details will be saved locally on this device only.',
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Details Card
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: _volunteerCardDecoration(),
-                        child: Column(
-                          children: [
-                            _buildReviewRow(
-                              Icons.handshake_outlined,
-                              'Opportunity',
-                              opportunityTitle,
-                            ),
-                            const Divider(height: 20, color: Color(0xFFE2F4F7)),
-                            _buildReviewRow(
-                              Icons.star_outline_rounded,
-                              'Skills',
-                              skills.join(', '),
-                            ),
-                            const Divider(height: 20, color: Color(0xFFE2F4F7)),
-                            _buildReviewRow(
-                              Icons.volunteer_activism_outlined,
-                              'Type of Help',
-                              helpTypes.join(', '),
-                            ),
-                            const Divider(height: 20, color: Color(0xFFE2F4F7)),
-                            _buildReviewRow(
-                              Icons.location_on_outlined,
-                              'District',
-                              district,
-                            ),
-                            const Divider(height: 20, color: Color(0xFFE2F4F7)),
-                            _buildReviewRow(
-                              Icons.near_me_outlined,
-                              'Preferred Area',
-                              preferredArea,
-                            ),
-                            const Divider(height: 20, color: Color(0xFFE2F4F7)),
-                            _buildReviewRow(
-                              Icons.calendar_today_outlined,
-                              'Availability',
-                              availabilityDates,
-                            ),
-                            const Divider(height: 20, color: Color(0xFFE2F4F7)),
-                            _buildReviewRow(
-                              Icons.phone_outlined,
-                              'Contact Sharing',
-                              allowContactSharing
-                                  ? 'Yes — Share with authorized coordination roles (Demo only)'
-                                  : 'No — Keep confidential',
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Privacy & Use Notice
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _greenNoticeBg,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: _greenNoticeBorder,
-                            width: 1.2,
-                          ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Icon(
-                              Icons.shield_outlined,
-                              color: _greenNoticeIcon,
-                              size: 22,
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Privacy & Use (Demo)',
-                                    style: TextStyle(
-                                      color: _greenNoticeText,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                  SizedBox(height: 2),
-                                  Text(
-                                    'Your information is saved only on this device for demonstration. No real coordination, assignment or deployment will take place.',
-                                    style: TextStyle(
-                                      color: Color(0xFF14532D),
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w500,
-                                      height: 1.25,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // Save on This Device Button
-                      _buildPrimaryButton(
-                        label: 'Save on This Device (Demo)',
-                        icon: Icons.save_alt_rounded,
-                        onTap: () => _saveOffer(context),
-                      ),
-                      const SizedBox(height: 8),
-
-                      // Edit Details Button
-                      Center(
-                        child: TextButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: const Text(
-                            'Edit Details',
-                            style: TextStyle(
-                              color: _teal,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Check your details before saving (Demo).',
+                    style: TextStyle(
+                      color: _secondary,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 12),
+
+                  // Orange Demo Notice
+                  _buildDemoNoticeCard(
+                    'This is a demonstration flow. Your details will be saved locally on this device only.',
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Details Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: _volunteerCardDecoration(),
+                    child: Column(
+                      children: [
+                        _buildReviewRow(
+                          Icons.handshake_outlined,
+                          'Opportunity',
+                          opportunityTitle,
+                        ),
+                        const Divider(height: 20, color: Color(0xFFE2F4F7)),
+                        _buildReviewRow(
+                          Icons.star_outline_rounded,
+                          'Skills',
+                          skills.join(', '),
+                        ),
+                        const Divider(height: 20, color: Color(0xFFE2F4F7)),
+                        _buildReviewRow(
+                          Icons.volunteer_activism_outlined,
+                          'Type of Help',
+                          helpTypes.join(', '),
+                        ),
+                        const Divider(height: 20, color: Color(0xFFE2F4F7)),
+                        _buildReviewRow(
+                          Icons.location_on_outlined,
+                          'District',
+                          district,
+                        ),
+                        const Divider(height: 20, color: Color(0xFFE2F4F7)),
+                        _buildReviewRow(
+                          Icons.near_me_outlined,
+                          'Preferred Area',
+                          preferredArea,
+                        ),
+                        const Divider(height: 20, color: Color(0xFFE2F4F7)),
+                        _buildReviewRow(
+                          Icons.calendar_today_outlined,
+                          'Availability',
+                          availabilityDates,
+                        ),
+                        const Divider(height: 20, color: Color(0xFFE2F4F7)),
+                        _buildReviewRow(
+                          Icons.phone_outlined,
+                          'Contact Sharing',
+                          allowContactSharing
+                              ? 'Yes — Share with authorized coordination roles (Demo only)'
+                              : 'No — Keep confidential',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Privacy & Use Notice
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _greenNoticeBg,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: _greenNoticeBorder, width: 1.2),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Icon(
+                          Icons.shield_outlined,
+                          color: _greenNoticeIcon,
+                          size: 22,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Privacy & Use (Demo)',
+                                style: TextStyle(
+                                  color: _greenNoticeText,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Your information is saved only on this device for demonstration. No real coordination, assignment or deployment will take place.',
+                                style: TextStyle(
+                                  color: Color(0xFF14532D),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.25,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Save on This Device Button
+                  _buildPrimaryButton(
+                    label: 'Save on This Device (Demo)',
+                    icon: Icons.save_alt_rounded,
+                    onTap: () => _saveOffer(context),
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Edit Details Button
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text(
+                        'Edit Details',
+                        style: TextStyle(
+                          color: _teal,
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
               ),
             ),
           ),
-          bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
-        );
+        ),
+      ),
+      bottomNavigationBar: _buildVolunteerBottomNav(context, 0),
+    );
   }
 
   Widget _buildReviewRow(IconData icon, String label, String value) {
@@ -2697,152 +2684,152 @@ class _VolunteerProfileScreenState extends State<VolunteerProfileScreen> {
                   const Text(
                     'Volunteer Profile',
                     style: TextStyle(
-                          color: _navy,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.4,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      const Text(
-                        'Your volunteer information (Demo).',
-                        style: TextStyle(
-                          color: _secondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Avatar & Name Card
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: _volunteerCardDecoration(),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 54,
-                              height: 54,
-                              decoration: const BoxDecoration(
-                                color: _paleAqua,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.person_rounded,
-                                color: _teal,
-                                size: 32,
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    profile.displayName,
-                                    style: const TextStyle(
-                                      color: _navy,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _orangeNoticeBg,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Text(
-                                      'DEMO / NOT LIVE',
-                                      style: TextStyle(
-                                        color: _orangeText,
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Profile Details Card
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: _volunteerCardDecoration(),
-                        child: Column(
-                          children: [
-                            _buildProfileRow(
-                              Icons.favorite_border_rounded,
-                              'Interests',
-                              profile.interests.join(', '),
-                            ),
-                            const Divider(height: 22, color: Color(0xFFE2F4F7)),
-                            _buildProfileRow(
-                              Icons.star_outline_rounded,
-                              'Skills',
-                              profile.skills.join(', '),
-                            ),
-                            const Divider(height: 22, color: Color(0xFFE2F4F7)),
-                            _buildProfileRow(
-                              Icons.location_on_outlined,
-                              'Chosen Districts',
-                              profile.district,
-                            ),
-                            const Divider(height: 22, color: Color(0xFFE2F4F7)),
-                            _buildProfileRow(
-                              Icons.lock_outline_rounded,
-                              'Contact Privacy',
-                              profile.allowContactSharing
-                                  ? 'Share only with authorized roles (Demo only)'
-                                  : 'Private',
-                            ),
-                            const Divider(height: 22, color: Color(0xFFE2F4F7)),
-                            _buildProfileRow(
-                              Icons.inventory_2_outlined,
-                              'Saved Offers',
-                              '$offersCount offer (Demo)',
-                            ),
-                            const Divider(height: 22, color: Color(0xFFE2F4F7)),
-                            _buildProfileRow(
-                              Icons.settings_outlined,
-                              'Settings',
-                              'App preferences (Demo)',
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-
-                      // Edit Profile Button
-                      _buildPrimaryButton(
-                        label: 'Edit Profile',
-                        onTap: () async {
-                          await Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) =>
-                                  const EditVolunteerProfileScreen(),
-                            ),
-                          );
-                          setState(() {});
-                        },
-                      ),
-                      const SizedBox(height: 14),
-                    ],
+                      color: _navy,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: -0.4,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Your volunteer information (Demo).',
+                    style: TextStyle(
+                      color: _secondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Avatar & Name Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: _volunteerCardDecoration(),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 54,
+                          height: 54,
+                          decoration: const BoxDecoration(
+                            color: _paleAqua,
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.person_rounded,
+                            color: _teal,
+                            size: 32,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                profile.displayName,
+                                style: const TextStyle(
+                                  color: _navy,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _orangeNoticeBg,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Text(
+                                  'DEMO / NOT LIVE',
+                                  style: TextStyle(
+                                    color: _orangeText,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Profile Details Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: _volunteerCardDecoration(),
+                    child: Column(
+                      children: [
+                        _buildProfileRow(
+                          Icons.favorite_border_rounded,
+                          'Interests',
+                          profile.interests.join(', '),
+                        ),
+                        const Divider(height: 22, color: Color(0xFFE2F4F7)),
+                        _buildProfileRow(
+                          Icons.star_outline_rounded,
+                          'Skills',
+                          profile.skills.join(', '),
+                        ),
+                        const Divider(height: 22, color: Color(0xFFE2F4F7)),
+                        _buildProfileRow(
+                          Icons.location_on_outlined,
+                          'Chosen Districts',
+                          profile.district,
+                        ),
+                        const Divider(height: 22, color: Color(0xFFE2F4F7)),
+                        _buildProfileRow(
+                          Icons.lock_outline_rounded,
+                          'Contact Privacy',
+                          profile.allowContactSharing
+                              ? 'Share only with authorized roles (Demo only)'
+                              : 'Private',
+                        ),
+                        const Divider(height: 22, color: Color(0xFFE2F4F7)),
+                        _buildProfileRow(
+                          Icons.inventory_2_outlined,
+                          'Saved Offers',
+                          '$offersCount offer (Demo)',
+                        ),
+                        const Divider(height: 22, color: Color(0xFFE2F4F7)),
+                        _buildProfileRow(
+                          Icons.settings_outlined,
+                          'Settings',
+                          'App preferences (Demo)',
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  // Edit Profile Button
+                  _buildPrimaryButton(
+                    label: 'Edit Profile',
+                    onTap: () async {
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (context) =>
+                              const EditVolunteerProfileScreen(),
+                        ),
+                      );
+                      setState(() {});
+                    },
+                  ),
+                  const SizedBox(height: 14),
+                ],
               ),
             ),
           ),
-          bottomNavigationBar: _buildVolunteerBottomNav(context, 3),
-        );
+        ),
+      ),
+      bottomNavigationBar: _buildVolunteerBottomNav(context, 3),
+    );
   }
 
   Widget _buildProfileRow(IconData icon, String label, String value) {
@@ -2979,238 +2966,238 @@ class _EditVolunteerProfileScreenState
                       letterSpacing: -0.4,
                     ),
                   ),
-                      const SizedBox(height: 3),
-                      const Text(
-                        'Update your volunteer information (Demo).',
-                        style: TextStyle(
-                          color: _secondary,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // Orange Demo Notice
-                      _buildDemoNoticeCard(
-                        'This information is saved locally on your device for demonstration only.',
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Display Name
-                      const Text(
-                        'Display Name (Optional)',
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        decoration: _volunteerCardDecoration(),
-                        child: TextFormField(
-                          controller: _nameController,
-                          style: const TextStyle(
-                            color: _navy,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          decoration: const InputDecoration(
-                            hintText: 'Demo Volunteer',
-                            contentPadding: EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            border: InputBorder.none,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Interests
-                      const Text(
-                        'Interests (Select all that apply)',
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _allInterests.map((interest) {
-                          final selected = _interests.contains(interest);
-                          return _buildFilterChip(
-                            label: interest,
-                            selected: selected,
-                            onTap: () {
-                              setState(() {
-                                if (selected) {
-                                  _interests.remove(interest);
-                                } else {
-                                  _interests.add(interest);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Skills
-                      const Text(
-                        'Skills (Select all that apply)',
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _allSkills.map((skill) {
-                          final selected = _skills.contains(skill);
-                          return _buildFilterChip(
-                            label: skill,
-                            selected: selected,
-                            onTap: () {
-                              setState(() {
-                                if (selected) {
-                                  _skills.remove(skill);
-                                } else {
-                                  _skills.add(skill);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Preferred Area (District)
-                      const Text(
-                        'Preferred Area (District)',
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: _volunteerCardDecoration(),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: _district,
-                            isExpanded: true,
-                            icon: const Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              color: _teal,
-                            ),
-                            style: const TextStyle(
-                              color: _navy,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
-                            items: kSriLankaDistricts.map((d) {
-                              return DropdownMenuItem<String>(
-                                value: d,
-                                child: Text(d),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() => _district = val);
-                              }
-                            },
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Languages
-                      const Text(
-                        'Languages (Select all that apply)',
-                        style: TextStyle(
-                          color: _navy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _allLanguages.map((lang) {
-                          final selected = _languages.contains(lang);
-                          return _buildFilterChip(
-                            label: lang,
-                            selected: selected,
-                            onTap: () {
-                              setState(() {
-                                if (selected) {
-                                  _languages.remove(lang);
-                                } else {
-                                  _languages.add(lang);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 14),
-
-                      // Contact Sharing
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 10,
-                        ),
-                        decoration: _volunteerCardDecoration(),
-                        child: Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                'Allow sharing of my phone number only with authorized coordination roles (Demo).',
-                                style: TextStyle(
-                                  color: _navy,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            Switch(
-                              value: _allowContactSharing,
-                              activeThumbColor: _emeraldTeal,
-                              onChanged: (val) {
-                                setState(() => _allowContactSharing = val);
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-
-                      // Save Locally Button
-                      _buildPrimaryButton(
-                        label: 'Save Locally (Demo)',
-                        icon: Icons.save_alt_rounded,
-                        onTap: _saveProfile,
-                      ),
-                      const SizedBox(height: 14),
-                    ],
+                  const SizedBox(height: 3),
+                  const Text(
+                    'Update your volunteer information (Demo).',
+                    style: TextStyle(
+                      color: _secondary,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
+                  const SizedBox(height: 12),
+
+                  // Orange Demo Notice
+                  _buildDemoNoticeCard(
+                    'This information is saved locally on your device for demonstration only.',
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Display Name
+                  const Text(
+                    'Display Name (Optional)',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    decoration: _volunteerCardDecoration(),
+                    child: TextFormField(
+                      controller: _nameController,
+                      style: const TextStyle(
+                        color: _navy,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      decoration: const InputDecoration(
+                        hintText: 'Demo Volunteer',
+                        contentPadding: EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        border: InputBorder.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Interests
+                  const Text(
+                    'Interests (Select all that apply)',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _allInterests.map((interest) {
+                      final selected = _interests.contains(interest);
+                      return _buildFilterChip(
+                        label: interest,
+                        selected: selected,
+                        onTap: () {
+                          setState(() {
+                            if (selected) {
+                              _interests.remove(interest);
+                            } else {
+                              _interests.add(interest);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Skills
+                  const Text(
+                    'Skills (Select all that apply)',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _allSkills.map((skill) {
+                      final selected = _skills.contains(skill);
+                      return _buildFilterChip(
+                        label: skill,
+                        selected: selected,
+                        onTap: () {
+                          setState(() {
+                            if (selected) {
+                              _skills.remove(skill);
+                            } else {
+                              _skills.add(skill);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Preferred Area (District)
+                  const Text(
+                    'Preferred Area (District)',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: _volunteerCardDecoration(),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _district,
+                        isExpanded: true,
+                        icon: const Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          color: _teal,
+                        ),
+                        style: const TextStyle(
+                          color: _navy,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        items: kSriLankaDistricts.map((d) {
+                          return DropdownMenuItem<String>(
+                            value: d,
+                            child: Text(d),
+                          );
+                        }).toList(),
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() => _district = val);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Languages
+                  const Text(
+                    'Languages (Select all that apply)',
+                    style: TextStyle(
+                      color: _navy,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: _allLanguages.map((lang) {
+                      final selected = _languages.contains(lang);
+                      return _buildFilterChip(
+                        label: lang,
+                        selected: selected,
+                        onTap: () {
+                          setState(() {
+                            if (selected) {
+                              _languages.remove(lang);
+                            } else {
+                              _languages.add(lang);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Contact Sharing
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: _volunteerCardDecoration(),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                          child: Text(
+                            'Allow sharing of my phone number only with authorized coordination roles (Demo).',
+                            style: TextStyle(
+                              color: _navy,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Switch(
+                          value: _allowContactSharing,
+                          activeThumbColor: _emeraldTeal,
+                          onChanged: (val) {
+                            setState(() => _allowContactSharing = val);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Save Locally Button
+                  _buildPrimaryButton(
+                    label: 'Save Locally (Demo)',
+                    icon: Icons.save_alt_rounded,
+                    onTap: _saveProfile,
+                  ),
+                  const SizedBox(height: 14),
+                ],
               ),
             ),
           ),
-          bottomNavigationBar: _buildVolunteerBottomNav(context, 3),
-        );
+        ),
+      ),
+      bottomNavigationBar: _buildVolunteerBottomNav(context, 3),
+    );
   }
 
   Widget _buildFilterChip({

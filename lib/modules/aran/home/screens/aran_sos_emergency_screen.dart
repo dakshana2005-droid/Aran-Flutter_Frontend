@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
+
+import 'dart:math';
+
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/location/device_location_service.dart';
+import '../../../../core/location/open_location_code.dart';
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../../../rescuelink/home/repositories/rescue_profile_repository.dart';
 import '../../../rescuelink/sos/models/rescue_request_model.dart';
 import '../../../rescuelink/sos/repositories/rescue_request_repository.dart';
+import '../../../rescuelink/home/models/emergency_contact_model.dart';
+import '../../../rescuelink/sos/services/emergency_sms_fallback_service.dart';
 
 /// Result of an actual server SOS transmission attempt.
-enum SosTransmissionOutcome {
-  notSent,
-  sending,
-  received,
-  failed,
-}
+enum SosTransmissionOutcome { notSent, sending, received, failed }
 
 class SosTransmissionResult {
   final SosTransmissionOutcome outcome;
@@ -43,8 +47,9 @@ class AranSosEmergencyScreen extends StatefulWidget {
   final Future<LocationPermission> Function()? checkLocationPermission;
   final Future<LocationPermission> Function()? requestLocationPermission;
   final Future<Position> Function()? getCurrentPosition;
+  final Future<Position?> Function()? getLastKnownPosition;
   final Future<SosTransmissionResult> Function(RescueRequestModel request)?
-      onSubmitSos;
+  onSubmitSos;
   final VoidCallback? onBackPressed;
 
   const AranSosEmergencyScreen({
@@ -55,6 +60,7 @@ class AranSosEmergencyScreen extends StatefulWidget {
     this.checkLocationPermission,
     this.requestLocationPermission,
     this.getCurrentPosition,
+    this.getLastKnownPosition,
     this.onSubmitSos,
     this.onBackPressed,
   });
@@ -86,6 +92,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
   late final RescueProfileRepository _profileRepo;
 
   final _manualLocationController = TextEditingController();
+  final _smsRecipientController = TextEditingController();
   final _peopleAffectedController = TextEditingController();
   final _landmarkController = TextEditingController();
   final _additionalDetailsController = TextEditingController();
@@ -100,12 +107,19 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
 
   double? _latitude;
   double? _longitude;
+  double? _locationAccuracyMeters;
+  DateTime? _locationCapturedAtUtc;
   String _locationStatus = 'Location not captured yet';
 
   String? _validationError;
   RescueRequestModel? _latestSavedRequest;
   String? _transmissionMessage;
   SosTransmissionOutcome? _transmissionOutcome;
+  String? _submissionClientRequestId;
+  RescueRequestModel? _pendingSosRequest;
+  List<EmergencyContactModel> _emergencyContacts = const [];
+  final Set<String> _selectedEmergencyContactIds = {};
+  bool _showSmsFallback = false;
 
   @override
   void initState() {
@@ -113,11 +127,59 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     _requestsRepo =
         widget.requestsRepository ?? RescueRequestRepository.instance;
     _profileRepo = widget.profileRepository ?? RescueProfileRepository.instance;
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _loadEmergencyContacts(),
+    );
+  }
+
+  Future<void> _loadEmergencyContacts() async {
+    if (!mounted) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final session = container.read(authSessionServiceProvider).state;
+      if (!session.isAuthenticated) return;
+      final userId = session.userId;
+      if (userId != null && userId.isNotEmpty) {
+        final cached = await container
+            .read(secureStorageServiceProvider)
+            .readEmergencyContacts(userId: userId);
+        if (!mounted) return;
+        if (cached != null) {
+          setState(() {
+            _emergencyContacts = cached
+                .map(EmergencyContactModel.fromJson)
+                .where((contact) => contact.notifyOnSos)
+                .toList();
+          });
+        }
+      }
+      final contacts = await container
+          .read(emergencyContactApiRepositoryProvider)
+          .list();
+      if (!mounted) return;
+      if (userId != null && userId.isNotEmpty) {
+        await container
+            .read(secureStorageServiceProvider)
+            .saveEmergencyContacts(
+              userId: userId,
+              contacts: contacts.map((contact) => contact.toJson()).toList(),
+            );
+      }
+      setState(() {
+        _emergencyContacts = contacts
+            .where((contact) => contact.notifyOnSos)
+            .toList();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _emergencyContacts = const []);
+    }
   }
 
   @override
   void dispose() {
     _manualLocationController.dispose();
+    _smsRecipientController.dispose();
     _peopleAffectedController.dispose();
     _landmarkController.dispose();
     _additionalDetailsController.dispose();
@@ -147,8 +209,9 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     });
 
     try {
-      final serviceEnabled = await (widget.isLocationServiceEnabled?.call() ??
-          Geolocator.isLocationServiceEnabled());
+      final serviceEnabled =
+          await (widget.isLocationServiceEnabled?.call() ??
+              Geolocator.isLocationServiceEnabled());
       if (!mounted) return;
       if (!serviceEnabled) {
         setState(() {
@@ -159,21 +222,22 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
         return;
       }
 
-      var permission = await (widget.checkLocationPermission?.call() ??
-          Geolocator.checkPermission());
+      var permission =
+          await (widget.checkLocationPermission?.call() ??
+              Geolocator.checkPermission());
       if (!mounted) return;
 
       if (permission == LocationPermission.denied) {
-        permission = await (widget.requestLocationPermission?.call() ??
-            Geolocator.requestPermission());
+        permission =
+            await (widget.requestLocationPermission?.call() ??
+                Geolocator.requestPermission());
         if (!mounted) return;
       }
 
       if (permission == LocationPermission.denied ||
           permission == LocationPermission.deniedForever) {
         setState(() {
-          _locationStatus =
-              'GPS permission denied — enter location manually';
+          _locationStatus = 'GPS permission denied — enter location manually';
           _showManualLocationInput = true;
         });
         return;
@@ -183,20 +247,51 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
         _locationStatus = 'Capturing GPS coordinates...';
       });
 
-      final position = await (widget.getCurrentPosition?.call() ??
-          Geolocator.getCurrentPosition());
+      final position =
+          await (widget.getCurrentPosition?.call() ??
+              Geolocator.getCurrentPosition());
       if (!mounted) return;
 
       setState(() {
         _latitude = position.latitude;
         _longitude = position.longitude;
+        _locationAccuracyMeters =
+            position.accuracy.isFinite && position.accuracy >= 0
+            ? position.accuracy
+            : null;
+        _locationCapturedAtUtc = position.timestamp;
         _locationStatus =
             'GPS captured (${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)})';
       });
     } catch (_) {
       if (!mounted) return;
+      try {
+        final lastKnown =
+            await (widget.getLastKnownPosition?.call() ??
+                Geolocator.getLastKnownPosition());
+        if (!mounted) return;
+        if (lastKnown != null &&
+            DeviceLocationSnapshot.isValidCoordinate(
+              latitude: lastKnown.latitude,
+              longitude: lastKnown.longitude,
+            )) {
+          setState(() {
+            _latitude = lastKnown.latitude;
+            _longitude = lastKnown.longitude;
+            _locationAccuracyMeters =
+                lastKnown.accuracy.isFinite && lastKnown.accuracy >= 0
+                ? lastKnown.accuracy
+                : null;
+            _locationCapturedAtUtc = lastKnown.timestamp;
+            _locationStatus =
+                'Last-known GPS location (not current) — captured ${lastKnown.timestamp.toLocal().toIso8601String()}';
+          });
+          return;
+        }
+      } catch (_) {}
+      if (!mounted) return;
       setState(() {
-        _locationStatus = 'Unable to capture GPS — enter location manually';
+        _locationStatus = 'Unable to capture GPS — enter a manual location or submit without location';
         _showManualLocationInput = true;
       });
     } finally {
@@ -206,21 +301,33 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     }
   }
 
-  bool get _hasValidLocation =>
-      (_latitude != null && _longitude != null) ||
-      _manualLocationController.text.trim().isNotEmpty;
-
   String _effectiveLocationText() {
     final manual = _manualLocationController.text.trim();
     final landmark = _landmarkController.text.trim();
     final base = manual.isNotEmpty
         ? manual
         : (_latitude != null && _longitude != null
-            ? 'GPS: ${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)}'
-            : '');
+              ? 'GPS: ${_latitude!.toStringAsFixed(4)}, ${_longitude!.toStringAsFixed(4)}'
+              : '');
     if (landmark.isEmpty) return base;
     if (base.isEmpty) return landmark;
     return '$base (Near $landmark)';
+  }
+
+  String _generateSubmissionClientRequestId() {
+    if (_submissionClientRequestId != null) {
+      return _submissionClientRequestId!;
+    }
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join();
+    _submissionClientRequestId =
+        '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+    return _submissionClientRequestId!;
   }
 
   Future<void> _onSendSosTapped() async {
@@ -230,25 +337,6 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     if (_selectedCategory == null) {
       setState(() {
         _validationError = 'Please select an emergency category.';
-      });
-      return;
-    }
-
-    if (!_hasValidLocation) {
-      setState(() {
-        _showManualLocationInput = true;
-        _validationError =
-            'Please capture your GPS location or enter your location manually.';
-      });
-      return;
-    }
-
-    if (_selectedCategory == 'Other' &&
-        _additionalDetailsController.text.trim().isEmpty) {
-      setState(() {
-        _isDetailsExpanded = true;
-        _validationError =
-            'Please provide additional details for "Other" emergency.';
       });
       return;
     }
@@ -307,27 +395,105 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     await _submitSosRequest();
   }
 
+  Future<SosTransmissionResult> _submitSosToBackend(
+    RescueRequestModel request,
+  ) async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final session = container.read(authSessionServiceProvider).state;
+    String? guestToken;
+    if (!session.isAuthenticated) {
+      final guestSession = await container
+          .read(guestSessionCoordinatorProvider)
+          .ensureSession();
+      guestToken = guestSession?.sessionToken;
+      if (guestToken == null || guestToken.isEmpty) {
+        throw StateError('Guest SOS session unavailable.');
+      }
+    }
+
+    final response = await container
+        .read(rescueSosApiRepositoryProvider)
+        .submit(
+          clientRequestId: _generateSubmissionClientRequestId(),
+          emergencyCategory: request.emergencyCategory,
+          locationDescription: request.location.trim().isEmpty
+              ? null
+              : request.location,
+          nearbyLandmark: _landmarkController.text.trim().isEmpty
+              ? null
+              : _landmarkController.text.trim(),
+          reporterPhone: request.contactNumber.trim().isEmpty
+              ? null
+              : request.contactNumber,
+          latitude: request.latitude,
+          longitude: request.longitude,
+          locationAccuracyMeters: request.locationAccuracyMeters,
+          locationCapturedAtUtc: request.locationCapturedAt,
+          affectedPeopleCount: request.affectedPersonCount,
+          urgency: request.urgency,
+          description: request.description.trim().isEmpty
+              ? null
+              : request.description,
+          selectedEmergencyContactIds: _selectedEmergencyContactIds.toList(
+            growable: false,
+          ),
+          guestToken: guestToken,
+        );
+
+    final serverId = response['id']?.toString();
+    if (serverId == null || serverId.isEmpty) {
+      throw StateError(
+        'SOS response did not contain an authoritative request ID.',
+      );
+    }
+    final acknowledged =
+        response['serverReceiptStatus']?.toString() == 'Received';
+    if (!acknowledged) {
+      return const SosTransmissionResult(
+        outcome: SosTransmissionOutcome.failed,
+        message: 'The server did not acknowledge SOS receipt.',
+      );
+    }
+
+    final serverReceivedAt = DateTime.tryParse(
+      response['serverReceivedAtUtc']?.toString() ?? '',
+    );
+    return SosTransmissionResult(
+      outcome: SosTransmissionOutcome.received,
+      serverRequestId: serverId,
+      acknowledgedAt: serverReceivedAt,
+      qrPayload: response['compactSmsPayload']?.toString(),
+      message: 'SOS received by ARAN. Emergency responder dispatch has not been confirmed.',
+    );
+  }
+
   Future<void> _submitSosRequest() async {
     if (_isSubmitting) return;
 
     final now = DateTime.now();
-    final localId = RescueRequestRepository.generateLocalReferenceId(now);
     final profile = _profileRepo.currentProfile;
     final parsedPeople = int.tryParse(_peopleAffectedController.text.trim());
 
-    final initialRequest = RescueRequestModel(
-      localReferenceId: localId,
-      emergencyCategory: _selectedCategory!,
-      location: _effectiveLocationText(),
-      latitude: _latitude,
-      longitude: _longitude,
-      affectedPersonCount: parsedPeople,
-      urgency: _selectedUrgency,
-      description: _additionalDetailsController.text.trim(),
-      contactNumber: profile.contactNumber,
-      createdAt: now,
-      transmissionStatus: 'Not sent',
-    );
+    final initialRequest =
+        _pendingSosRequest ??
+        RescueRequestModel(
+          localReferenceId: RescueRequestRepository.generateLocalReferenceId(
+            now,
+          ),
+          emergencyCategory: _selectedCategory!,
+          location: _effectiveLocationText(),
+          latitude: _latitude,
+          longitude: _longitude,
+          locationAccuracyMeters: _locationAccuracyMeters,
+          locationCapturedAt: _locationCapturedAtUtc,
+          affectedPersonCount: parsedPeople,
+          urgency: _selectedUrgency,
+          description: _additionalDetailsController.text.trim(),
+          contactNumber: profile.contactNumber,
+          createdAt: now,
+          transmissionStatus: 'Not sent',
+        );
+    _pendingSosRequest = initialRequest;
 
     _requestsRepo.addRequest(initialRequest);
 
@@ -340,46 +506,67 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
 
     try {
       if (widget.onSubmitSos == null) {
-        // Backend SOS API unavailable: keep status truthfully as "Not sent".
+        final result = await _submitSosToBackend(initialRequest);
         if (!mounted) return;
-        setState(() {
-          _transmissionOutcome = SosTransmissionOutcome.notSent;
-          _transmissionMessage =
-              'Saved locally (Not sent). Backend SOS transmission is pending integration; no alert was sent.';
-        });
-        return;
-      }
-
-      final result = await widget.onSubmitSos!(initialRequest);
-      if (!mounted) return;
-
-      if (result.outcome == SosTransmissionOutcome.received &&
-          result.serverRequestId != null) {
-        final updated = initialRequest.copyWith(
-          serverRequestId: result.serverRequestId,
-          transmissionStatus: 'Received',
-          acknowledgedAt: result.acknowledgedAt ?? DateTime.now(),
-          qrPayload: result.qrPayload,
-        );
-        _requestsRepo.updateRequest(updated);
-        setState(() {
-          _latestSavedRequest = updated;
-          _transmissionOutcome = SosTransmissionOutcome.received;
-          _transmissionMessage = result.message ??
-              'Server acknowledged receipt (${updated.serverRequestId}). Receipt does not confirm rescue dispatch.';
-        });
-      } else if (result.outcome == SosTransmissionOutcome.failed) {
-        setState(() {
-          _transmissionOutcome = SosTransmissionOutcome.failed;
-          _transmissionMessage = result.message ??
-              'Transmission failed. Request remains saved locally as Not sent.';
-        });
+        if (result.outcome == SosTransmissionOutcome.received &&
+            result.serverRequestId != null) {
+          final updated = initialRequest.copyWith(
+            serverRequestId: result.serverRequestId,
+            transmissionStatus: 'Received',
+            acknowledgedAt: result.acknowledgedAt ?? DateTime.now(),
+            qrPayload: result.qrPayload,
+          );
+          _requestsRepo.updateRequest(updated);
+          setState(() {
+            _latestSavedRequest = updated;
+            _transmissionOutcome = SosTransmissionOutcome.received;
+            _transmissionMessage = result.message ?? 'SOS received by ARAN. Emergency responder dispatch has not been confirmed.';
+            _submissionClientRequestId = null;
+            _pendingSosRequest = null;
+          });
+        } else {
+          setState(() {
+            _transmissionOutcome = result.outcome;
+            _transmissionMessage =
+                result.message ?? 'Request remains saved locally as Not sent.';
+            _showSmsFallback = true;
+          });
+        }
       } else {
-        setState(() {
-          _transmissionOutcome = result.outcome;
-          _transmissionMessage = result.message ??
-              'Saved locally (Not sent). Server acknowledgment has not been received.';
-        });
+        final result = await widget.onSubmitSos!(initialRequest);
+        if (!mounted) return;
+
+        if (result.outcome == SosTransmissionOutcome.received &&
+            result.serverRequestId != null) {
+          final updated = initialRequest.copyWith(
+            serverRequestId: result.serverRequestId,
+            transmissionStatus: 'Received',
+            acknowledgedAt: result.acknowledgedAt ?? DateTime.now(),
+            qrPayload: result.qrPayload,
+          );
+          _requestsRepo.updateRequest(updated);
+          setState(() {
+            _latestSavedRequest = updated;
+            _transmissionOutcome = SosTransmissionOutcome.received;
+            _transmissionMessage =
+                result.message ??
+                'Server acknowledged receipt (${updated.serverRequestId}). Receipt does not confirm rescue dispatch.';
+            _submissionClientRequestId = null;
+            _pendingSosRequest = null;
+          });
+        } else if (result.outcome == SosTransmissionOutcome.failed) {
+          setState(() {
+            _transmissionOutcome = SosTransmissionOutcome.failed;
+            _transmissionMessage = result.message ?? 'Transmission failed. Request remains saved locally as Not sent.';
+            _showSmsFallback = true;
+          });
+        } else {
+          setState(() {
+            _transmissionOutcome = result.outcome;
+            _transmissionMessage = result.message ?? 'Saved locally (Not sent). Server acknowledgment has not been received.';
+            _showSmsFallback = true;
+          });
+        }
       }
     } catch (_) {
       if (!mounted) return;
@@ -387,6 +574,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
         _transmissionOutcome = SosTransmissionOutcome.failed;
         _transmissionMessage =
             'Transmission failed. Request remains saved locally as Not sent.';
+        _showSmsFallback = true;
       });
     } finally {
       if (mounted) {
@@ -552,6 +740,11 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                   // 8. Collapsible Emergency Details section
                   _buildCollapsibleDetails(),
 
+                  const SizedBox(height: 12),
+
+                  // Emergency contacts are optional and account-scoped.
+                  _buildEmergencyContactsCard(),
+
                   if (_validationError != null) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -569,6 +762,10 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                   if (_latestSavedRequest != null) ...[
                     const SizedBox(height: 12),
                     _buildStatusBanner(loc),
+                    if (_showSmsFallback) ...[
+                      const SizedBox(height: 12),
+                      _buildSmsFallbackCard(),
+                    ],
                   ],
 
                   const SizedBox(height: 16),
@@ -619,7 +816,10 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                       });
                     },
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
@@ -643,8 +843,9 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                         style: TextStyle(
                           color: _navy,
                           fontSize: 13.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: isSelected
+                              ? FontWeight.w800
+                              : FontWeight.w600,
                         ),
                       ),
                     ),
@@ -859,9 +1060,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                       isDense: true,
                     ),
                     items: _urgencyLevels
-                        .map(
-                          (u) => DropdownMenuItem(value: u, child: Text(u)),
-                        )
+                        .map((u) => DropdownMenuItem(value: u, child: Text(u)))
                         .toList(),
                     onChanged: (val) => setState(() => _selectedUrgency = val),
                   ),
@@ -894,21 +1093,230 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     );
   }
 
+  Widget _buildEmergencyContactsCard() {
+    if (_emergencyContacts.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      key: const Key('aran_sos_emergency_contacts_card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _lightBlueBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Emergency Contacts (Optional)',
+            style: TextStyle(
+              color: _navy,
+              fontSize: 14.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Select saved trusted contacts for this SOS.',
+            style: TextStyle(color: AppColors.secondaryText, fontSize: 12.5),
+          ),
+          ..._emergencyContacts.map(
+            (contact) => CheckboxListTile(
+              key: Key('aran_sos_contact_${contact.id}'),
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: _selectedEmergencyContactIds.contains(contact.id),
+              activeColor: _secondaryBlue,
+              title: Text(
+                contact.name,
+                style: const TextStyle(
+                  color: _navy,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+              subtitle: Text(
+                contact.phoneNumber,
+                style: const TextStyle(fontSize: 12),
+              ),
+              onChanged: _isSubmitting
+                  ? null
+                  : (selected) {
+                      setState(() {
+                        if (selected == true) {
+                          _selectedEmergencyContactIds
+                            ..clear()
+                            ..add(contact.id);
+                        } else {
+                          _selectedEmergencyContactIds.remove(contact.id);
+                        }
+                      });
+                    },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _smsRecipientPhone() {
+    if (_selectedEmergencyContactIds.isNotEmpty) {
+      final id = _selectedEmergencyContactIds.first;
+      for (final contact in _emergencyContacts) {
+        if (contact.id == id) return contact.phoneNumber;
+      }
+    }
+    return _smsRecipientController.text.trim();
+  }
+
+  String _buildEmergencySmsMessage() {
+    final request = _latestSavedRequest;
+    if (request == null) return '';
+    final lines = <String>[
+      'ARAN SOS - Emergency assistance requested.',
+      'Emergency: ${request.emergencyCategory}',
+    ];
+
+    if (request.latitude != null && request.longitude != null) {
+      lines
+        ..add('Latitude: ${request.latitude}')
+        ..add('Longitude: ${request.longitude}');
+      try {
+        final plusCode = OpenLocationCode.encode(
+          latitude: request.latitude!,
+          longitude: request.longitude!,
+        );
+        lines.add('Plus Code: $plusCode');
+      } on OpenLocationCodeException {
+        // No Plus Code is generated for invalid coordinates.
+      }
+      if (request.locationAccuracyMeters != null) {
+        lines.add(
+          'Location accuracy: ${request.locationAccuracyMeters!.toStringAsFixed(1)} m',
+        );
+      }
+      if (request.locationCapturedAt != null) {
+        lines.add(
+          'Location time: ${request.locationCapturedAt!.toUtc().toIso8601String()}',
+        );
+      }
+    } else if (request.location.trim().isNotEmpty) {
+      lines.add('Location: ${request.location.trim()}');
+    }
+
+    lines.add(
+      'Report reference: ${request.serverRequestId != null ? 'server ${request.serverRequestId}' : 'local ${request.localReferenceId}'}',
+    );
+    if (request.description.trim().isNotEmpty) {
+      lines.add('Details: ${request.description.trim()}');
+    }
+    lines.add('ARAN server acknowledgement: Not confirmed.');
+    return lines.join('\n');
+  }
+
+  Future<void> _openSmsComposer() async {
+    final recipient = _smsRecipientPhone();
+    if (recipient.isEmpty) {
+      setState(() {
+        _transmissionMessage =
+            'Enter or select one SMS recipient before opening the composer.';
+      });
+      return;
+    }
+    final status = await const EmergencySmsFallbackService().openComposer(
+      recipient: recipient,
+      message: _buildEmergencySmsMessage(),
+    );
+    if (!mounted) return;
+    setState(() {
+      switch (status) {
+        case EmergencySmsComposerStatus.opened:
+          _transmissionMessage = 'SMS composer opened. Sending and delivery are not confirmed. ARAN SOS remains Not sent.';
+        case EmergencySmsComposerStatus.failedToOpen:
+          _transmissionMessage =
+              'SMS composer could not be opened. ARAN SOS remains Not sent.';
+        case EmergencySmsComposerStatus.unsupported:
+          _transmissionMessage = 'Carrier SMS composer is unavailable on this platform. ARAN SOS remains Not sent.';
+      }
+    });
+  }
+
+  Widget _buildSmsFallbackCard() {
+    return Container(
+      key: const Key('aran_sos_sms_fallback_card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFF3B4B4)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'SMS fallback',
+            style: TextStyle(
+              color: _navy,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Opening the carrier SMS composer does not send or deliver the SOS or confirm ARAN server receipt.',
+            style: TextStyle(
+              color: AppColors.secondaryText,
+              fontSize: 12.5,
+              height: 1.35,
+            ),
+          ),
+          if (_selectedEmergencyContactIds.isEmpty) ...[
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('aran_sos_sms_recipient_field'),
+              controller: _smsRecipientController,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'SMS recipient',
+                hintText: '0712345678',
+                isDense: true,
+              ),
+            ),
+          ],
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('aran_sos_sms_composer_button'),
+            onPressed: _openSmsComposer,
+            icon: const Icon(Icons.sms_outlined, color: _sosRed),
+            label: const Text(
+              'Open SMS Composer',
+              style: TextStyle(color: _sosRed, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStatusBanner(RescueLinkLocalizations loc) {
     final outcome = _transmissionOutcome ?? SosTransmissionOutcome.notSent;
     final statusLabel = switch (outcome) {
       SosTransmissionOutcome.notSent => loc.statusNotSent,
       SosTransmissionOutcome.sending => loc.statusSending,
       SosTransmissionOutcome.received => loc.statusReceived,
-      SosTransmissionOutcome.failed => loc.statusFailed,
+      SosTransmissionOutcome.failed => loc.statusNotSent,
     };
 
     final isReceived = outcome == SosTransmissionOutcome.received;
     final bg = isReceived ? const Color(0xFFE6F7EE) : const Color(0xFFFFF8EB);
-    final border =
-        isReceived ? const Color(0xFFBDE8D1) : const Color(0xFFE7C78C);
-    final textColor =
-        isReceived ? const Color(0xFF0F766E) : const Color(0xFF7A5100);
+    final border = isReceived
+        ? const Color(0xFFBDE8D1)
+        : const Color(0xFFE7C78C);
+    final textColor = isReceived
+        ? const Color(0xFF0F766E)
+        : const Color(0xFF7A5100);
 
     return Container(
       key: const Key('aran_sos_status_banner'),
@@ -933,11 +1341,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
             const SizedBox(height: 4),
             Text(
               _transmissionMessage!,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 12.5,
-                height: 1.35,
-              ),
+              style: TextStyle(color: textColor, fontSize: 12.5, height: 1.35),
             ),
           ],
         ],
@@ -997,11 +1401,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                           ),
                         ),
                         SizedBox(width: 8),
-                        Icon(
-                          Icons.send_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
+                        Icon(Icons.send_rounded, color: Colors.white, size: 20),
                       ],
                     ),
             ),

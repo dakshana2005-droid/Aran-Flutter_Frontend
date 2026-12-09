@@ -2,12 +2,11 @@ import 'package:aran/l10n/nearfix_localizations.dart';
 
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/location/device_location_service.dart';
 
 /// Screen 3: NearFix Your Location (Set Location)
 ///
@@ -25,11 +24,13 @@ class SetLocationScreen extends StatefulWidget {
     required this.selectedCategory,
     this.initialLocation,
     this.isPicker = false,
+    this.locationService,
   });
 
   final String selectedCategory;
   final String? initialLocation;
   final bool isPicker;
+  final DeviceLocationService? locationService;
 
   @override
   State<SetLocationScreen> createState() => _SetLocationScreenState();
@@ -107,89 +108,37 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
     });
 
     try {
-      final serviceEnabled = await Geolocator.isLocationServiceEnabled()
-          .timeout(const Duration(milliseconds: 400), onTimeout: () => false);
-      if (!serviceEnabled) {
-        if (kReleaseMode) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Location services are unavailable.')),
-          );
-          return;
-        }
-        _applyDemoLocation(
-          'Location service unavailable. Demo mode active: Colombo 03.',
-        );
-        return;
-      }
-
-      LocationPermission permission = await Geolocator.checkPermission()
-          .timeout(
-            const Duration(milliseconds: 400),
-            onTimeout: () => LocationPermission.denied,
-          );
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission().timeout(
-          const Duration(milliseconds: 400),
-          onTimeout: () => LocationPermission.denied,
-        );
-        if (permission == LocationPermission.denied) {
-          if (kReleaseMode) {
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Location permission is required.')),
-            );
-            return;
-          }
-          _applyDemoLocation(
-            'Location permission denied. Demo mode active: Colombo 03.',
-          );
-          return;
-        }
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        if (kReleaseMode) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Location permission was permanently denied.'),
-            ),
-          );
-          return;
-        }
-        _applyDemoLocation(
-          'Location permission permanently denied. Demo mode active: Colombo 03.',
-        );
-        return;
-      }
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 8),
-        ),
-      );
+      final location = await (widget.locationService ?? DeviceLocationService())
+          .getCurrent();
       if (!mounted) return;
       setState(() {
         _isLocating = false;
-        _currentLatitude = position.latitude;
-        _currentLongitude = position.longitude;
+        _currentLatitude = location.latitude;
+        _currentLongitude = location.longitude;
         _currentAddress = 'Current GPS location';
         _locationController.text = 'Current GPS location';
       });
+    } on LocationCaptureException catch (error) {
+      if (!mounted) return;
+      final message = switch (error.failure) {
+        LocationCaptureFailure.servicesDisabled =>
+          'Location services are unavailable.',
+        LocationCaptureFailure.permissionDenied =>
+          'Location permission is required.',
+        LocationCaptureFailure.permissionDeniedForever => 'Location permission was permanently denied. Enable it in device settings.',
+        LocationCaptureFailure.timeout =>
+          'Current location could not be obtained before the timeout.',
+        LocationCaptureFailure.unavailable =>
+          'Could not obtain an authorized location.',
+      };
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
-      if (kReleaseMode) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Could not obtain an authorized location.'),
-          ),
-        );
-        return;
-      }
-      _applyDemoLocation(
-        'Demo location active: Colombo 03, Colombo (GPS simulation).',
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not obtain an authorized location.'),
+        ),
       );
     } finally {
       if (mounted) {
@@ -198,23 +147,6 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         });
       }
     }
-  }
-
-  void _applyDemoLocation(String message) {
-    if (!mounted) return;
-    setState(() {
-      _isLocating = false;
-      _locationController.text = 'Colombo 03';
-      _currentAddress = 'Colombo 03, Colombo';
-    });
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
   }
 
   void _onNextTapped() {

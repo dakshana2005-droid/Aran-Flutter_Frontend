@@ -50,20 +50,24 @@ class RescueRequestRepository {
   /// Adds a new request at the front of the list.
   void addRequest(RescueRequestModel request) {
     // Avoid duplicate reference IDs
-    _requests.removeWhere((r) =>
-        r.localReferenceId == request.localReferenceId ||
-        (request.serverRequestId != null &&
-            r.serverRequestId == request.serverRequestId));
+    _requests.removeWhere(
+      (r) =>
+          r.localReferenceId == request.localReferenceId ||
+          (request.serverRequestId != null &&
+              r.serverRequestId == request.serverRequestId),
+    );
     _requests.insert(0, request);
     requestsNotifier.value = List.unmodifiable(_requests);
   }
 
   /// Updates an existing request in place.
   void updateRequest(RescueRequestModel updated) {
-    final idx = _requests.indexWhere((r) =>
-        r.localReferenceId == updated.localReferenceId ||
-        (updated.serverRequestId != null &&
-            r.serverRequestId == updated.serverRequestId));
+    final idx = _requests.indexWhere(
+      (r) =>
+          r.localReferenceId == updated.localReferenceId ||
+          (updated.serverRequestId != null &&
+              r.serverRequestId == updated.serverRequestId),
+    );
     if (idx != -1) {
       _requests[idx] = updated;
       requestsNotifier.value = List.unmodifiable(_requests);
@@ -88,8 +92,9 @@ class RescueRequestRepository {
     if (!RescueRequestModel.isValidVerificationCode(code)) {
       return false;
     }
-    final idx = _requests.indexWhere((r) =>
-        r.localReferenceId == requestId || r.serverRequestId == requestId);
+    final idx = _requests.indexWhere(
+      (r) => r.localReferenceId == requestId || r.serverRequestId == requestId,
+    );
     if (idx == -1) return false;
 
     final current = _requests[idx];

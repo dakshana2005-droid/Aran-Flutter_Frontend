@@ -69,8 +69,15 @@ void main() {
         createdAt: DateTime(2026, 12, 1, 14, 0),
         referenceId: 'DEMO-COLLECTED-002',
       );
-      final acceptedState = PickupWorkflowStore.instance.stateFor(acceptedPickup);
-      acceptedState.acceptRequestDemo();
+      final acceptedState = PickupWorkflowStore.instance.stateFor(
+        acceptedPickup,
+      );
+      acceptedState.acceptServerCredential(
+        qrPayload:
+            'RESCUELINK:PICKUP:00000000-0000-4000-8000-000000000001:ABC123',
+        otp: '123456',
+        expiresAt: DateTime.now().add(const Duration(minutes: 5)),
+      );
 
       final deliveredDropoff = DonationPledge(
         area: 'Galle',
@@ -175,21 +182,22 @@ void main() {
     },
   );
 
-  testWidgets('History tab shows clean empty state when no history records exist', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: MyDonationsScreen(
-          area: 'Mannar',
-          customPledges: [],
-          initialTabIndex: 2,
+  testWidgets(
+    'History tab shows clean empty state when no history records exist',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MyDonationsScreen(
+            area: 'Mannar',
+            customPledges: [],
+            initialTabIndex: 2,
+          ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('No donation history yet.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      expect(find.text('No donation history yet.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

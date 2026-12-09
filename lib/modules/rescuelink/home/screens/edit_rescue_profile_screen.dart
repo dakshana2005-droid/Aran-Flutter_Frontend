@@ -60,7 +60,9 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n = RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         return Scaffold(
           backgroundColor: RescueLinkColors.background,
@@ -105,11 +107,14 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: const Color(0xFFE2E9F0)),
+                                border: Border.all(
+                                  color: const Color(0xFFE2E9F0),
+                                ),
                                 boxShadow: [
                                   BoxShadow(
-                                    color: RescueLinkColors.navy
-                                        .withValues(alpha: 0.05),
+                                    color: RescueLinkColors.navy.withValues(
+                                      alpha: 0.05,
+                                    ),
                                     blurRadius: 10,
                                     offset: const Offset(0, 3),
                                   ),
@@ -147,10 +152,11 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
                                       ),
                                       filled: true,
                                       fillColor: const Color(0xFFF8FAFC),
-                                      contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 12,
-                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 12,
+                                          ),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: const BorderSide(
@@ -204,10 +210,11 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
                                       ),
                                       filled: true,
                                       fillColor: const Color(0xFFF8FAFC),
-                                      contentPadding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 12,
-                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 14,
+                                            vertical: 12,
+                                          ),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(12),
                                         borderSide: const BorderSide(
@@ -245,37 +252,41 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
                                     children: RescueUserProfileModel
                                         .supportedLanguages
                                         .map((lang) {
-                                      final isSelected = _selectedLanguage == lang;
-                                      return ChoiceChip(
-                                        label: Text(lang),
-                                        selected: isSelected,
-                                        onSelected: (selected) {
-                                          if (selected) {
-                                            setState(() {
-                                              _selectedLanguage = lang;
-                                            });
-                                          }
-                                        },
-                                        selectedColor: RescueLinkColors.darkTeal,
-                                        backgroundColor: Colors.white,
-                                        labelStyle: TextStyle(
-                                          color: isSelected
-                                              ? Colors.white
-                                              : RescueLinkColors.navy,
-                                          fontWeight: isSelected
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(12),
-                                          side: BorderSide(
-                                            color: isSelected
-                                                ? RescueLinkColors.darkTeal
-                                                : const Color(0xFFCBD5E1),
-                                          ),
-                                        ),
-                                      );
-                                    }).toList(),
+                                          final isSelected =
+                                              _selectedLanguage == lang;
+                                          return ChoiceChip(
+                                            label: Text(lang),
+                                            selected: isSelected,
+                                            onSelected: (selected) {
+                                              if (selected) {
+                                                setState(() {
+                                                  _selectedLanguage = lang;
+                                                });
+                                              }
+                                            },
+                                            selectedColor:
+                                                RescueLinkColors.darkTeal,
+                                            backgroundColor: Colors.white,
+                                            labelStyle: TextStyle(
+                                              color: isSelected
+                                                  ? Colors.white
+                                                  : RescueLinkColors.navy,
+                                              fontWeight: isSelected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                              side: BorderSide(
+                                                color: isSelected
+                                                    ? RescueLinkColors.darkTeal
+                                                    : const Color(0xFFCBD5E1),
+                                              ),
+                                            ),
+                                          );
+                                        })
+                                        .toList(),
                                   ),
                                 ],
                               ),

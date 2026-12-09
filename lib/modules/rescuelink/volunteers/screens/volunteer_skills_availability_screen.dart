@@ -98,11 +98,13 @@ class _VolunteerSkillsAvailabilityScreenState
       _selectedAvailability!.isNotEmpty;
 
   VolunteerSkillsAvailabilityData _buildSnapshot() {
-    final vehicleText = _selectedSkills.contains('Driving') &&
+    final vehicleText =
+        _selectedSkills.contains('Driving') &&
             _vehicleController.text.trim().isNotEmpty
         ? _vehicleController.text.trim()
         : null;
-    final otherText = _selectedSkills.contains('Other') &&
+    final otherText =
+        _selectedSkills.contains('Other') &&
             _otherSkillController.text.trim().isNotEmpty
         ? _otherSkillController.text.trim()
         : null;
@@ -128,29 +130,29 @@ class _VolunteerSkillsAvailabilityScreenState
       return;
     }
 
-    final returnedIdentity =
-        await Navigator.of(context).push<VolunteerIdentityVerificationData>(
-      MaterialPageRoute<VolunteerIdentityVerificationData>(
-        settings: const RouteSettings(
-          name: '/volunteer-registration-identity',
-        ),
-        builder: (context) => VolunteerIdentityVerificationScreen(
-          personalDetails: widget.personalDetails,
-          skillsDetails: data,
-          initialData: _savedIdentityData,
-          initialLanguage: _language,
-          onDraftChanged: (draft) {
-            _savedIdentityData = draft;
-            widget.onIdentityDraftChanged?.call(draft);
-          },
-          onPickDocumentImage: widget.onPickDocumentImage,
-          onCaptureFacePhoto: widget.onCaptureFacePhoto,
-          onSubmitApplication: widget.onSubmitApplication,
-          onApplicationCompletedGoHome: widget.onApplicationCompletedGoHome,
-          onWithdrawApplication: widget.onWithdrawApplication,
-        ),
-      ),
-    );
+    final returnedIdentity = await Navigator.of(context)
+        .push<VolunteerIdentityVerificationData>(
+          MaterialPageRoute<VolunteerIdentityVerificationData>(
+            settings: const RouteSettings(
+              name: '/volunteer-registration-identity',
+            ),
+            builder: (context) => VolunteerIdentityVerificationScreen(
+              personalDetails: widget.personalDetails,
+              skillsDetails: data,
+              initialData: _savedIdentityData,
+              initialLanguage: _language,
+              onDraftChanged: (draft) {
+                _savedIdentityData = draft;
+                widget.onIdentityDraftChanged?.call(draft);
+              },
+              onPickDocumentImage: widget.onPickDocumentImage,
+              onCaptureFacePhoto: widget.onCaptureFacePhoto,
+              onSubmitApplication: widget.onSubmitApplication,
+              onApplicationCompletedGoHome: widget.onApplicationCompletedGoHome,
+              onWithdrawApplication: widget.onWithdrawApplication,
+            ),
+          ),
+        );
 
     if (mounted) {
       setState(() {
@@ -297,20 +299,13 @@ class _VolunteerSkillsAvailabilityScreenState
             borderRadius: BorderRadius.circular(999),
             border: isSelected
                 ? null
-                : Border.all(
-                    color: const Color(0xFFDCE4EC),
-                    width: 1.1,
-                  ),
+                : Border.all(color: const Color(0xFFDCE4EC), width: 1.1),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               if (isSelected) ...[
-                const Icon(
-                  Icons.check_rounded,
-                  size: 15,
-                  color: Colors.white,
-                ),
+                const Icon(Icons.check_rounded, size: 15, color: Colors.white),
                 const SizedBox(width: 6),
               ],
               Flexible(
@@ -319,10 +314,12 @@ class _VolunteerSkillsAvailabilityScreenState
                   style: l10n.applyStyle(
                     TextStyle(
                       fontSize: 13,
-                      fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w500,
-                      color:
-                          isSelected ? Colors.white : VolunteerRegPalette.navy,
+                      fontWeight: isSelected
+                          ? FontWeight.w600
+                          : FontWeight.w500,
+                      color: isSelected
+                          ? Colors.white
+                          : VolunteerRegPalette.navy,
                     ),
                   ),
                 ),
@@ -376,8 +373,9 @@ class _VolunteerSkillsAvailabilityScreenState
           labelBuilder: l10n.travelDistanceDisplayLabel,
           onTap: (value) {
             setState(() {
-              _selectedTravelDistance =
-                  _selectedTravelDistance == value ? null : value;
+              _selectedTravelDistance = _selectedTravelDistance == value
+                  ? null
+                  : value;
             });
           },
         ),
@@ -452,10 +450,7 @@ class _VolunteerSkillsAvailabilityScreenState
             borderRadius: BorderRadius.circular(999),
             border: isSelected
                 ? null
-                : Border.all(
-                    color: const Color(0xFFDCE4EC),
-                    width: 1.1,
-                  ),
+                : Border.all(color: const Color(0xFFDCE4EC), width: 1.1),
           ),
           child: Center(
             child: Text(

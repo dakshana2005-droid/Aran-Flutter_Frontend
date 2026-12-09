@@ -79,10 +79,7 @@ class RescueLinkBackground extends StatelessWidget {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0xFFEAF7FD),
-                            Color(0xFFECF7FD),
-                          ],
+                          colors: [Color(0xFFEAF7FD), Color(0xFFECF7FD)],
                         ),
                       ),
                     ),

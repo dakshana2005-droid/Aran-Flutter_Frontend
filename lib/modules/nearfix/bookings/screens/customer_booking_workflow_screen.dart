@@ -9,7 +9,6 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -492,12 +491,8 @@ class _CustomerBookingWorkflowScreenState
       final repository = container.read(nearFixQuotationApiRepositoryProvider);
       await repository.approveQuotation(bookingId: bookingId);
       if (!mounted) return;
-      final success = BookingRepository.simulateQuoteApproval(bookingId);
-      if (success) {
-        _show('track');
-      } else {
-        throw StateError('The approved quotation could not refresh locally.');
-      }
+      BookingRepository.simulateQuoteApproval(bookingId);
+      _show('track');
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -519,12 +514,8 @@ class _CustomerBookingWorkflowScreenState
           : 'Customer declined quotation';
       await repository.rejectQuotation(bookingId: bookingId, reason: reason);
       if (!mounted) return;
-      final success = BookingRepository.simulateQuoteRejection(bookingId);
-      if (success) {
-        _show('track');
-      } else {
-        throw StateError('The rejected quotation could not refresh locally.');
-      }
+      BookingRepository.simulateQuoteRejection(bookingId);
+      _show('track');
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -546,6 +537,25 @@ class _CustomerBookingWorkflowScreenState
           .where((item) => item['bookingId']?.toString() == bookingId)
           .firstOrNull;
       final jobId = job?['jobId']?.toString();
+      if (widget.stage == 'arrival') {
+        if (jobId == null || jobId.isEmpty) {
+          throw StateError('Live job record not found.');
+        }
+        final arrival = await api.getArrival(jobId);
+        final reportId = arrival['reportId']?.toString();
+        if (reportId == null || reportId.isEmpty) {
+          throw StateError('Provider arrival report not found.');
+        }
+        await api.confirmArrival(jobId, reportId: reportId);
+        if (!mounted) return;
+        final success = CustomerBookingWorkflow.respondToStart(
+          bookingId,
+          _requestAt!,
+          arrived: true,
+        );
+        if (success) _show('track');
+        return;
+      }
       final requestId = job?['activeStartRequestId']?.toString();
       if (jobId == null || requestId == null || requestId.isEmpty) {
         throw StateError('Live start request not found.');
@@ -579,6 +589,31 @@ class _CustomerBookingWorkflowScreenState
           .where((item) => item['bookingId']?.toString() == bookingId)
           .firstOrNull;
       final jobId = job?['jobId']?.toString();
+      if (widget.stage == 'arrival') {
+        if (jobId == null || jobId.isEmpty) {
+          throw StateError('Live job record not found.');
+        }
+        final arrival = await api.getArrival(jobId);
+        final reportId = arrival['reportId']?.toString();
+        if (reportId == null || reportId.isEmpty) {
+          throw StateError('Provider arrival report not found.');
+        }
+        await api.disputeArrival(
+          jobId,
+          reportId: reportId,
+          reason: _detail.text.trim().isEmpty
+              ? 'Provider has not arrived at the service location'
+              : _detail.text.trim(),
+        );
+        if (!mounted) return;
+        final success = CustomerBookingWorkflow.respondToStart(
+          bookingId,
+          _requestAt!,
+          arrived: false,
+        );
+        if (success) _show('track');
+        return;
+      }
       final requestId = job?['activeStartRequestId']?.toString();
       if (jobId == null || requestId == null || requestId.isEmpty) {
         throw StateError('Live start request not found.');

@@ -162,8 +162,7 @@ class _VolunteerApplicationApprovedScreenState
                 onLeadingPressed: _handleCloseToHome,
                 leadingIcon: Icons.close_rounded,
                 leadingTooltip: l10n.closeTooltip,
-                leadingButtonKey:
-                    const Key('volunteer_approved_close_button'),
+                leadingButtonKey: const Key('volunteer_approved_close_button'),
                 showLanguageSelector: false,
               ),
               Expanded(
@@ -359,9 +358,7 @@ class _VolunteerApplicationApprovedScreenState
                 decoration: BoxDecoration(
                   color: const Color(0xFFE6F7F5),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: const Color(0xFFB5E5DF),
-                  ),
+                  border: Border.all(color: const Color(0xFFB5E5DF)),
                 ),
                 child: Text(
                   chipLabel,

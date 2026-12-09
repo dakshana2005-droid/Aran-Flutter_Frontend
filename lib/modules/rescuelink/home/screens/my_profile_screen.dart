@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../models/rescue_user_profile_model.dart';
 import '../repositories/rescue_profile_repository.dart';
 import 'edit_rescue_profile_screen.dart';
+import 'emergency_contacts_screen.dart';
 import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 
 /// Full implementation of My Profile screen matching the simplified reference design.
 /// Binds to [RescueProfileRepository] and adheres to all color and styling tokens.
-class MyProfileScreen extends StatelessWidget {
+class MyProfileScreen extends ConsumerWidget {
   final VoidCallback? onBack;
 
-  const MyProfileScreen({
-    super.key,
-    this.onBack,
-  });
+  const MyProfileScreen({super.key, this.onBack});
 
   static const Color redLogout = Color(0xFFDC2626);
   static const Color mintBackground = Color(0xFFD0F0F0);
@@ -56,8 +57,9 @@ class MyProfileScreen extends StatelessWidget {
                       lang,
                       style: TextStyle(
                         fontSize: 15,
-                        fontWeight:
-                            isSelected ? FontWeight.w800 : FontWeight.w500,
+                        fontWeight: isSelected
+                            ? FontWeight.w800
+                            : FontWeight.w500,
                         color: isSelected
                             ? RescueLinkColors.darkTeal
                             : RescueLinkColors.navy,
@@ -71,7 +73,8 @@ class MyProfileScreen extends StatelessWidget {
                         : null,
                     onTap: () {
                       final updated = RescueProfileRepository
-                          .instance.currentProfile
+                          .instance
+                          .currentProfile
                           .copyWith(preferredLanguage: lang);
                       RescueProfileRepository.instance.updateProfile(updated);
                       Navigator.of(context).pop();
@@ -86,22 +89,29 @@ class MyProfileScreen extends StatelessWidget {
     );
   }
 
-  void _handleLogout(BuildContext context, RescueLinkLocalizations l10n) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(l10n.authNotConnected),
-        duration: const Duration(seconds: 2),
-      ),
-    );
+  Future<void> _handleLogout(
+    BuildContext context,
+    WidgetRef ref,
+    RescueLinkLocalizations l10n,
+  ) async {
+    final session = ref.read(authSessionServiceProvider);
+    if (session.state.isAuthenticated) {
+      await session.logout();
+    } else {
+      ref.read(guestSessionCoordinatorProvider).clear();
+    }
+    if (!context.mounted) return;
+    context.go(AppRoutes.welcome);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n =
-            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         return Scaffold(
           backgroundColor: RescueLinkColors.background,
@@ -126,7 +136,14 @@ class MyProfileScreen extends StatelessWidget {
                   const SizedBox(height: 18),
                   _buildEditProfileButton(context, l10n),
                   const SizedBox(height: 12),
-                  _buildLogoutButton(context, l10n),
+                  if (ref
+                      .read(authSessionServiceProvider)
+                      .state
+                      .isAuthenticated) ...[
+                    _buildEmergencyContactsButton(context, l10n),
+                    const SizedBox(height: 12),
+                  ],
+                  _buildLogoutButton(context, ref, l10n),
                 ],
               ),
             ),
@@ -406,11 +423,7 @@ class MyProfileScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 6),
-          Container(
-            width: 1.2,
-            height: 22,
-            color: const Color(0xFFE2E9F0),
-          ),
+          Container(width: 1.2, height: 22, color: const Color(0xFFE2E9F0)),
           const SizedBox(width: 10),
           Expanded(
             flex: 4,
@@ -425,10 +438,7 @@ class MyProfileScreen extends StatelessWidget {
               ),
             ),
           ),
-          if (trailing != null) ...[
-            const SizedBox(width: 4),
-            trailing,
-          ],
+          if (trailing != null) ...[const SizedBox(width: 4), trailing],
         ],
       ),
     );
@@ -473,11 +483,7 @@ class MyProfileScreen extends StatelessWidget {
     );
   }
 
-  // ==========================================================================
-  // RED LOG OUT BUTTON
-  // ==========================================================================
-
-  Widget _buildLogoutButton(
+  Widget _buildEmergencyContactsButton(
     BuildContext context,
     RescueLinkLocalizations l10n,
   ) {
@@ -485,7 +491,51 @@ class MyProfileScreen extends StatelessWidget {
       height: 50,
       width: double.infinity,
       child: OutlinedButton.icon(
-        onPressed: () => _handleLogout(context, l10n),
+        onPressed: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const EmergencyContactsScreen(),
+            ),
+          );
+        },
+        icon: const Icon(
+          Icons.contact_phone_outlined,
+          size: 20,
+          color: RescueLinkColors.darkTeal,
+        ),
+        label: Text(
+          l10n.emergencyContacts,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: RescueLinkColors.navy,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          side: const BorderSide(color: RescueLinkColors.darkTeal),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          backgroundColor: Colors.white,
+        ),
+      ),
+    );
+  }
+
+  // ==========================================================================
+  // RED LOG OUT BUTTON
+  // ==========================================================================
+
+  Widget _buildLogoutButton(
+    BuildContext context,
+    WidgetRef ref,
+    RescueLinkLocalizations l10n,
+  ) {
+    return SizedBox(
+      height: 50,
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () => _handleLogout(context, ref, l10n),
         icon: const Icon(Icons.logout_rounded, size: 20, color: redLogout),
         label: Text(
           l10n.logOutButton,

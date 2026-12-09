@@ -216,12 +216,7 @@ const Map<String, List<String>> kSriLankaDsDivisionsByDistrict = {
     'Warakapola',
     'Yatiyantota',
   ],
-  'Kilinochchi': [
-    'Kandavalai',
-    'Karachchi',
-    'Pachchilaipalli',
-    'Poonakary',
-  ],
+  'Kilinochchi': ['Kandavalai', 'Karachchi', 'Pachchilaipalli', 'Poonakary'],
   'Kurunegala': [
     'Alawwa',
     'Ambanpola',
@@ -254,13 +249,7 @@ const Map<String, List<String>> kSriLankaDsDivisionsByDistrict = {
     'Wariyapola',
     'Weerambugedara',
   ],
-  'Mannar': [
-    'Madhu',
-    'Mannar Town',
-    'Manthai West',
-    'Musali',
-    'Nanaddan',
-  ],
+  'Mannar': ['Madhu', 'Mannar Town', 'Manthai West', 'Musali', 'Nanaddan'],
   'Matale': [
     'Ambanganga Korale',
     'Dambulla',

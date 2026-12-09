@@ -45,9 +45,7 @@ class NearFixProviderApiRepository {
   Map<String, dynamic> _decodeMap(dynamic json) =>
       json is Map ? Map<String, dynamic>.from(json) : const <String, dynamic>{};
 
-  Future<Map<String, dynamic>> getDashboard({
-    CancelToken? cancelToken,
-  }) async {
+  Future<Map<String, dynamic>> getDashboard({CancelToken? cancelToken}) async {
     final response = await _apiClient.get<Map<String, dynamic>>(
       providerDashboardPath,
       requiresAuth: true,
@@ -82,15 +80,30 @@ class NearFixProviderApiRepository {
     return response.data ?? const <String, dynamic>{};
   }
 
-  Future<void> acceptBooking(
+  Future<Map<String, dynamic>> getNavigation(
+    String jobId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '/nearfix/jobs/$jobId/navigation',
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      decoder: _decodeMap,
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  Future<Map<String, dynamic>> acceptBooking(
     String bookingId, {
     CancelToken? cancelToken,
   }) async {
-    await _apiClient.patch<void>(
+    final response = await _apiClient.patch<Map<String, dynamic>>(
       '$providerBookingsPath/$bookingId/accept',
       requiresAuth: true,
       cancelToken: cancelToken,
+      decoder: _decodeMap,
     );
+    return response.data ?? const <String, dynamic>{};
   }
 
   Future<void> rejectBooking(
@@ -145,10 +158,7 @@ class NearFixProviderApiRepository {
     );
   }
 
-  Future<void> requestJobStart(
-    String jobId, {
-    CancelToken? cancelToken,
-  }) async {
+  Future<void> requestJobStart(String jobId, {CancelToken? cancelToken}) async {
     await _apiClient.patch<void>(
       '$jobsPath/$jobId/start',
       requiresAuth: true,
@@ -156,10 +166,7 @@ class NearFixProviderApiRepository {
     );
   }
 
-  Future<void> completeJob(
-    String jobId, {
-    CancelToken? cancelToken,
-  }) async {
+  Future<void> completeJob(String jobId, {CancelToken? cancelToken}) async {
     await _apiClient.patch<void>(
       '$jobsPath/$jobId/complete',
       requiresAuth: true,
@@ -192,15 +199,20 @@ class NearFixProviderApiRepository {
 
   Future<Map<String, dynamic>?> getMySchedule() async {
     final response = await _apiClient.get<Map<String, dynamic>>(
-      schedulePath, requiresAuth: true,
+      schedulePath,
+      requiresAuth: true,
       decoder: (json) => Map<String, dynamic>.from(json as Map),
     );
     return response.data;
   }
 
-  Future<Map<String, dynamic>> setMySchedule(Map<String, dynamic> schedule) async {
+  Future<Map<String, dynamic>> setMySchedule(
+    Map<String, dynamic> schedule,
+  ) async {
     final response = await _apiClient.put<Map<String, dynamic>>(
-      schedulePath, data: schedule, requiresAuth: true,
+      schedulePath,
+      data: schedule,
+      requiresAuth: true,
       decoder: (json) => Map<String, dynamic>.from(json as Map),
     );
     final result = response.data;
@@ -293,9 +305,7 @@ class NearFixProviderApiRepository {
     return response.data ?? const <Map<String, dynamic>>[];
   }
 
-  Future<Map<String, dynamic>> getCommission({
-    CancelToken? cancelToken,
-  }) async {
+  Future<Map<String, dynamic>> getCommission({CancelToken? cancelToken}) async {
     final response = await _apiClient.get<Map<String, dynamic>>(
       commissionPath,
       requiresAuth: true,

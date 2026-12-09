@@ -43,7 +43,29 @@ class SafetyInstruction {
     required this.stage,
   });
 
-  /// Official verified flood safety instructions for Sri Lanka.
+  /// General hazard references reviewed; local thresholds and contact details
+  /// still require confirmation from the relevant Sri Lankan authorities.
+  static const Map<DisasterType, List<String>> sourceReferences = {
+    DisasterType.flood: [
+      'https://www.ready.gov/floods',
+      'https://www.cdc.gov/water-emergency/about/index.html',
+      'https://www.dmc.gov.lk/',
+    ],
+    DisasterType.cyclone: [
+      'https://www.ready.gov/hurricanes',
+      'https://www.dmc.gov.lk/',
+    ],
+    DisasterType.earthquake: ['https://www.ready.gov/earthquakes'],
+    DisasterType.fire: [
+      'https://www.ready.gov/home-fires',
+      'https://www.usfa.fema.gov/prevention/home-fires/',
+    ],
+    DisasterType.landslide: [
+      'https://www.ready.gov/landslides-debris-flow',
+      'https://nbri.gov.lk/index.php?option=com_content&view=article&id=747&lang=en',
+    ],
+  };
+
   static const List<SafetyInstruction> floodInstructions = [
     // Before Stage (G.png) - 4 instructions
     SafetyInstruction(

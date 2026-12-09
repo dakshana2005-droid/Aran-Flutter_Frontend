@@ -71,6 +71,12 @@ import '../../modules/nearfix/service_discovery/screens/set_location_screen.dart
 import '../../modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
 import '../../modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 import '../../modules/rescuelink/sos/screens/request_help_screen.dart';
+import '../../modules/rescuelink/sos/repositories/rescue_sos_api_repository.dart';
+import '../../modules/rescuelink/relief/repositories/relief_request_api_repository.dart';
+import '../../modules/rescuelink/shelters/repositories/rescue_shelters_api_repository.dart';
+import '../../modules/rescuelink/disaster_info/repositories/disaster_information_api_repository.dart';
+import '../../modules/rescuelink/home/repositories/emergency_contact_api_repository.dart';
+import '../../modules/rescuelink/donations/pickup_credential_api_repository.dart';
 
 /// Central route paths for the application.
 class AppRoutes {
@@ -126,12 +132,16 @@ class AppRoutes {
 class _ProviderDashboardGate extends ConsumerStatefulWidget {
   const _ProviderDashboardGate();
   @override
-  ConsumerState<_ProviderDashboardGate> createState() => _ProviderDashboardGateState();
+  ConsumerState<_ProviderDashboardGate> createState() =>
+      _ProviderDashboardGateState();
 }
 
-class _ProviderDashboardGateState extends ConsumerState<_ProviderDashboardGate> {
-  late final Future<bool> _access = ref.read(roleApplicationApiRepositoryProvider)
-      .getProviderStatus().then((status) => status.providerAccessEnabled);
+class _ProviderDashboardGateState
+    extends ConsumerState<_ProviderDashboardGate> {
+  late final Future<bool> _access = ref
+      .read(roleApplicationApiRepositoryProvider)
+      .getProviderStatus()
+      .then((status) => status.providerAccessEnabled);
 
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
@@ -141,7 +151,10 @@ class _ProviderDashboardGateState extends ConsumerState<_ProviderDashboardGate> 
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
       if (snapshot.data == true) return const ProviderDashboardScreen();
-      return const VerificationPendingScreen(isGenuineVerification: true, isEmailVerified: true);
+      return const VerificationPendingScreen(
+        isGenuineVerification: true,
+        isEmailVerified: true,
+      );
     },
   );
 }
@@ -222,10 +235,43 @@ final guestSessionCoordinatorProvider = Provider<GuestSessionCoordinator>((
   ref,
 ) {
   final repo = ref.watch(guestRepositoryProvider);
-  final coordinator = GuestSessionCoordinator(repository: repo);
+  final coordinator = GuestSessionCoordinator(
+    repository: repo,
+    secureStorage: ref.watch(secureStorageServiceProvider),
+  );
   ref.onDispose(coordinator.dispose);
   return coordinator;
 });
+
+final rescueSosApiRepositoryProvider = Provider<RescueSosApiRepository>((ref) {
+  return RescueSosApiRepository(ref.watch(apiClientProvider));
+});
+
+final reliefRequestApiRepositoryProvider = Provider<ReliefRequestApiRepository>(
+  (ref) {
+    return ReliefRequestApiRepository(ref.watch(apiClientProvider));
+  },
+);
+
+final emergencyContactApiRepositoryProvider =
+    Provider<EmergencyContactApiRepository>((ref) {
+      return EmergencyContactApiRepository(ref.watch(apiClientProvider));
+    });
+
+final pickupCredentialApiRepositoryProvider =
+    Provider<PickupCredentialApiRepository>((ref) {
+      return PickupCredentialApiRepository(ref.watch(apiClientProvider));
+    });
+
+final rescueSheltersApiRepositoryProvider =
+    Provider<RescueSheltersApiRepository>((ref) {
+      return RescueSheltersApiRepository(ref.watch(apiClientProvider));
+    });
+
+final disasterInformationApiRepositoryProvider =
+    Provider<DisasterInformationApiRepository>((ref) {
+      return DisasterInformationApiRepository(ref.watch(apiClientProvider));
+    });
 
 /// Notification API repository provider bound to [apiClientProvider].
 final notificationApiRepositoryProvider = Provider<NotificationApiRepository>((

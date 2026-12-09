@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'dart:ui' as ui;
+
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/l10n/rescuelink_localizations.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../home/models/rescue_user_profile_model.dart';
 import '../../home/repositories/rescue_profile_repository.dart';
 import '../models/disaster_contact.dart';
@@ -22,6 +28,40 @@ class DisasterUpdatesScreen extends StatefulWidget {
 }
 
 class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
+  List<Map<String, dynamic>> _records = const <Map<String, dynamic>>[];
+  bool _loading = true;
+  String? _loadError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadDisasters());
+  }
+
+  Future<void> _loadDisasters() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final records = await container
+          .read(disasterInformationApiRepositoryProvider)
+          .list();
+      if (!mounted) return;
+      setState(() {
+        _records = records;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _loadError = 'Current disaster information could not be retrieved. Previously saved warnings are not available.';
+      });
+    }
+  }
   // ==========================================================================
   // ACTION HANDLERS
   // ==========================================================================
@@ -41,26 +81,17 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
         mode: LaunchMode.externalApplication,
       );
       if (!launched && mounted) {
-        _showFeedback(
-          l10n.couldNotLaunchDialer(phoneNumber),
-          l10n,
-        );
+        _showFeedback(l10n.couldNotLaunchDialer(phoneNumber), l10n);
       }
     } catch (error) {
       if (mounted) {
-        _showFeedback(
-          l10n.dialerUnavailable(phoneNumber),
-          l10n,
-        );
+        _showFeedback(l10n.dialerUnavailable(phoneNumber), l10n);
       }
     }
   }
 
   /// Opens verified official government websites in the external browser.
-  Future<void> _openWebsite(
-    String url,
-    RescueLinkLocalizations l10n,
-  ) async {
+  Future<void> _openWebsite(String url, RescueLinkLocalizations l10n) async {
     final uri = Uri.parse(url);
 
     try {
@@ -92,6 +123,159 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
     );
   }
 
+  Widget _disasterRecords(String language) {
+    if (_loading) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.symmetric(vertical: 12),
+          child: CircularProgressIndicator(color: RescueLinkColors.teal),
+        ),
+      );
+    }
+    if (_loadError != null) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF4F4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFFCDD2)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Information unavailable',
+              style: TextStyle(
+                color: RescueLinkColors.navy,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _loadError!,
+              style: const TextStyle(color: Color(0xFF5A6B82), height: 1.35),
+            ),
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: _loadDisasters,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Retry'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (_records.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 8),
+        child: Text(
+          'No verified published disaster information is currently available.',
+          style: TextStyle(color: Color(0xFF5A6B82), height: 1.35),
+        ),
+      );
+    }
+
+    String field(Map<String, dynamic> record, String prefix) {
+      final key =
+          '$prefix${language == 'Sinhala'
+              ? 'Sinhala'
+              : language == 'Tamil'
+              ? 'Tamil'
+              : 'English'}';
+      return record[key]?.toString() ??
+          record['${prefix}English']?.toString() ??
+          '';
+    }
+
+    return Column(
+      children: _records.map((record) {
+        final publishedAt = DateTime.tryParse(
+          record['publishedAt']?.toString() ?? '',
+        );
+        final expiresAt = DateTime.tryParse(
+          record['expiresAt']?.toString() ?? '',
+        );
+        final publishedLabel = publishedAt == null
+            ? 'Publication time unavailable'
+            : DateFormat('d MMM yyyy, hh:mm a').format(publishedAt.toLocal());
+        final expiryLabel = expiresAt == null
+            ? null
+            : 'Valid until ${DateFormat('d MMM yyyy, hh:mm a').format(expiresAt.toLocal())}';
+        final title = field(record, 'title');
+        final content = field(record, 'content');
+        final source = record['sourceAttribution']?.toString();
+        final category = record['category']?.toString();
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E9F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title.isEmpty ? 'Disaster information' : title,
+                style: const TextStyle(
+                  color: RescueLinkColors.navy,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (category != null && category.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  category,
+                  style: const TextStyle(
+                    color: RescueLinkColors.teal,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+              if (content.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  content,
+                  style: const TextStyle(
+                    color: Color(0xFF5A6B82),
+                    height: 1.35,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                'Source: ${source == null || source.isEmpty ? 'Not provided' : source}',
+                style: const TextStyle(
+                  color: RescueLinkColors.navy,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Published: $publishedLabel',
+                style: const TextStyle(color: Color(0xFF5A6B82), fontSize: 12),
+              ),
+              if (expiryLabel != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  expiryLabel,
+                  style: const TextStyle(
+                    color: Color(0xFF5A6B82),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
   // ==========================================================================
   // BUILD METHOD
   // ==========================================================================
@@ -101,8 +285,9 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n =
-            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         return Scaffold(
           backgroundColor: RescueLinkColors.background,
@@ -123,6 +308,8 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                           children: [
                             _disasterBanner(l10n),
                             const SizedBox(height: 22),
+                            _disasterRecords(profile.preferredLanguage),
+                            const SizedBox(height: 18),
                             _sectionHeader(l10n),
                             const SizedBox(height: 14),
                             ...DisasterContact.defaultContacts.map(
@@ -178,7 +365,8 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                         border: Border.all(color: const Color(0xFFE2E9F0)),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF071B4D).withValues(alpha: 0.04),
+                            color: const Color(0xFF071B4D)
+                                .withValues(alpha: 0.04),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -373,13 +561,12 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
   // CONTACT CARD WIDGET
   // ==========================================================================
 
-  Widget _contactCard(
-    DisasterContact contact,
-    RescueLinkLocalizations l10n,
-  ) {
+  Widget _contactCard(DisasterContact contact, RescueLinkLocalizations l10n) {
     final localizedName = l10n.disasterContactName(contact.index, contact.name);
-    final localizedDesc =
-        l10n.disasterContactDesc(contact.index, contact.description);
+    final localizedDesc = l10n.disasterContactDesc(
+      contact.index,
+      contact.description,
+    );
 
     return Container(
       decoration: BoxDecoration(
@@ -698,7 +885,7 @@ class _DmcEmblemPainter extends CustomPainter {
           letterSpacing: 0.8,
         ),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: ui.TextDirection.ltr,
     )..layout();
 
     textPainter.paint(

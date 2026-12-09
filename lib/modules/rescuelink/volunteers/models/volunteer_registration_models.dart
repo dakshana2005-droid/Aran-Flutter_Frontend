@@ -77,9 +77,10 @@ class VolunteerEmergencyContactData {
   });
 
   String get effectiveRelationship =>
-      relationship == 'Other' && (customRelationship?.trim().isNotEmpty ?? false)
-          ? customRelationship!.trim()
-          : relationship;
+      relationship == 'Other' &&
+          (customRelationship?.trim().isNotEmpty ?? false)
+      ? customRelationship!.trim()
+      : relationship;
 }
 
 /// Validated VOL-01 / VOL-03 Personal Details payload preserved for the next registration step.
@@ -174,17 +175,10 @@ class VolunteerSkillsAvailabilityData {
 }
 
 /// Supported identity document types in VOL-05.
-enum VolunteerIdType {
-  nic,
-  passport,
-  drivingLicence,
-}
+enum VolunteerIdType { nic, passport, drivingLicence }
 
 /// Sides of an identity document captured locally in VOL-05.
-enum VolunteerDocumentSide {
-  front,
-  back,
-}
+enum VolunteerDocumentSide { front, back }
 
 /// Maximum accepted image file size (5 MB) for local document/face uploads.
 const int kVolunteerDocumentMaxBytes = 5 * 1024 * 1024;
@@ -251,14 +245,17 @@ VolunteerDocumentValidationError validateVolunteerPickedImage(
   final normalizedMime = image.mimeType.trim().toLowerCase();
 
   final hasValidExtension =
-      extension.isNotEmpty && kVolunteerAllowedImageExtensions.contains(extension);
+      extension.isNotEmpty &&
+      kVolunteerAllowedImageExtensions.contains(extension);
   final hasValidMime =
-      normalizedMime.isNotEmpty && kVolunteerAllowedImageMimeTypes.contains(normalizedMime);
+      normalizedMime.isNotEmpty &&
+      kVolunteerAllowedImageMimeTypes.contains(normalizedMime);
 
   if (!hasValidExtension && !hasValidMime) {
     return VolunteerDocumentValidationError.unsupportedFormat;
   }
-  if (extension.isNotEmpty && !kVolunteerAllowedImageExtensions.contains(extension)) {
+  if (extension.isNotEmpty &&
+      !kVolunteerAllowedImageExtensions.contains(extension)) {
     return VolunteerDocumentValidationError.unsupportedFormat;
   }
   return VolunteerDocumentValidationError.none;
@@ -345,10 +342,12 @@ class VolunteerIdentityVerificationData {
     return VolunteerIdentityVerificationData(
       idType: idType ?? this.idType,
       documentNumber: documentNumber ?? this.documentNumber,
-      frontDocument:
-          clearFrontDocument ? null : (frontDocument ?? this.frontDocument),
-      backDocument:
-          clearBackDocument ? null : (backDocument ?? this.backDocument),
+      frontDocument: clearFrontDocument
+          ? null
+          : (frontDocument ?? this.frontDocument),
+      backDocument: clearBackDocument
+          ? null
+          : (backDocument ?? this.backDocument),
       facePhoto: clearFacePhoto ? null : (facePhoto ?? this.facePhoto),
       isConfirmed: isConfirmed ?? this.isConfirmed,
     );
@@ -366,11 +365,7 @@ enum VolunteerApplicationStatus {
 }
 
 /// Specific verification artifacts an admin may request a volunteer to retake.
-enum VolunteerCorrectionItemType {
-  frontDocument,
-  backDocument,
-  facePhoto,
-}
+enum VolunteerCorrectionItemType { frontDocument, backDocument, facePhoto }
 
 /// Sections already verified and accepted during admin review.
 enum VolunteerAcceptedItemType {
@@ -445,24 +440,13 @@ enum VolunteerTaskCategory {
 }
 
 /// Delivery route methods for free volunteer donation & relief tasks.
-enum VolunteerDeliveryMethod {
-  localDelivery,
-  hubTransfer,
-}
+enum VolunteerDeliveryMethod { localDelivery, hubTransfer }
 
 /// Lifecycle state of an assistance or relief task.
-enum VolunteerTaskStatus {
-  open,
-  assigned,
-  cancelled,
-  completed,
-}
+enum VolunteerTaskStatus { open, assigned, cancelled, completed }
 
 /// Urgency priority of a nearby task.
-enum VolunteerTaskPriority {
-  normal,
-  urgent,
-}
+enum VolunteerTaskPriority { normal, urgent }
 
 /// Task summary shown in Nearby Tasks, Task Details (Screen 17), or Active Task.
 /// Exact requester addresses and contact numbers are excluded or locked until
@@ -548,7 +532,8 @@ class VolunteerTaskItem {
     bool? isCompletedToday,
   }) {
     final nextAssigned = isAssigned ?? this.isAssigned;
-    final nextStatus = status ??
+    final nextStatus =
+        status ??
         (nextAssigned && this.status == VolunteerTaskStatus.open
             ? VolunteerTaskStatus.assigned
             : this.status);
@@ -657,8 +642,9 @@ class VolunteerDashboardState {
           : (onlineSessionStartedAt ?? this.onlineSessionStartedAt),
       completedToday: completedToday ?? this.completedToday,
       activeTask: clearActiveTask ? null : (activeTask ?? this.activeTask),
-      verifiedAlert:
-          clearVerifiedAlert ? null : (verifiedAlert ?? this.verifiedAlert),
+      verifiedAlert: clearVerifiedAlert
+          ? null
+          : (verifiedAlert ?? this.verifiedAlert),
       nearbyTasks: nearbyTasks ?? this.nearbyTasks,
       unreadNotificationCount:
           unreadNotificationCount ?? this.unreadNotificationCount,
@@ -762,7 +748,8 @@ class VolunteerApplicationRecord {
 
   /// Volunteer Dashboard access requires both approved status and an
   /// authorized Volunteer role claim (backend-verified in production).
-  bool get canAccessVolunteerDashboard => isApproved && hasApprovedVolunteerRole;
+  bool get canAccessVolunteerDashboard =>
+      isApproved && hasApprovedVolunteerRole;
 
   /// Extracts the applicant's first name safely for the dashboard greeting.
   String get firstName {
@@ -799,25 +786,18 @@ class VolunteerApplicationRecord {
       hasApprovedVolunteerRole:
           hasApprovedVolunteerRole ?? this.hasApprovedVolunteerRole,
       isSimulatedPreview: isSimulatedPreview,
-      reviewFeedback:
-          clearReviewFeedback ? null : (reviewFeedback ?? this.reviewFeedback),
+      reviewFeedback: clearReviewFeedback
+          ? null
+          : (reviewFeedback ?? this.reviewFeedback),
     );
   }
 }
 
 /// Supported emergency categories on VOL-13 Emergency SOS screen.
-enum VolunteerSosType {
-  medical,
-  accident,
-  trapped,
-  other,
-}
+enum VolunteerSosType { medical, accident, trapped, other }
 
 /// Optional situational details supported alongside [RescueRequestModel].
-enum VolunteerSosDetailFlag {
-  twoOrMorePeople,
-  someoneInjured,
-}
+enum VolunteerSosDetailFlag { twoOrMorePeople, someoneInjured }
 
 /// Location snapshot displayed on VOL-13 Emergency SOS.
 /// Coordinates and GPS accuracy are null unless returned by real GPS/location services.
@@ -848,9 +828,9 @@ class VolunteerSosLocationSnapshot {
       area.trim().isNotEmpty || district.trim().isNotEmpty;
 
   String get displayTitle => [
-        if (area.trim().isNotEmpty) area.trim(),
-        if (district.trim().isNotEmpty) district.trim(),
-      ].join(', ');
+    if (area.trim().isNotEmpty) area.trim(),
+    if (district.trim().isNotEmpty) district.trim(),
+  ].join(', ');
 
   VolunteerSosLocationSnapshot copyWith({
     String? area,

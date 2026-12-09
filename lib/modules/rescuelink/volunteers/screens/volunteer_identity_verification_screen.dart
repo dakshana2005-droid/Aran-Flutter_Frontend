@@ -12,20 +12,19 @@ import '../widgets/volunteer_registration_chrome.dart';
 import 'volunteer_application_submitted_screen.dart';
 
 /// Optional hook for capturing a front/back document photo via live camera.
-typedef VolunteerDocumentPickerCallback = Future<VolunteerPickedImage?> Function(
-  VolunteerDocumentSide side,
-);
+typedef VolunteerDocumentPickerCallback =
+    Future<VolunteerPickedImage?> Function(VolunteerDocumentSide side);
 
 /// Optional hook for capturing a live front-camera face photo.
 typedef VolunteerFaceCaptureCallback = Future<VolunteerPickedImage?> Function();
 
 /// Optional hook for submitting the full volunteer application.
-typedef VolunteerApplicationSubmitCallback = Future<VolunteerApplicationRecord?>
-    Function(
-  VolunteerPersonalDetailsData personalDetails,
-  VolunteerSkillsAvailabilityData skillsDetails,
-  VolunteerIdentityVerificationData identityDetails,
-);
+typedef VolunteerApplicationSubmitCallback =
+    Future<VolunteerApplicationRecord?> Function(
+      VolunteerPersonalDetailsData personalDetails,
+      VolunteerSkillsAvailabilityData skillsDetails,
+      VolunteerIdentityVerificationData identityDetails,
+    );
 
 /// VOL-05: Volunteer Identity Verification (Step 3 of 3).
 class VolunteerIdentityVerificationScreen extends StatefulWidget {
@@ -79,14 +78,16 @@ class _VolunteerIdentityVerificationScreenState
   @override
   void initState() {
     super.initState();
-    _activeLanguage = widget.initialLanguage ??
+    _activeLanguage =
+        widget.initialLanguage ??
         VolunteerLanguage.values.firstWhere(
           (l) =>
               l.code.toUpperCase() ==
               widget.personalDetails.languageCode.toUpperCase(),
           orElse: () => VolunteerLanguage.en,
         );
-    final initial = widget.initialData ?? const VolunteerIdentityVerificationData();
+    final initial =
+        widget.initialData ?? const VolunteerIdentityVerificationData();
     _idType = initial.idType;
     _docNumberController = TextEditingController(text: initial.documentNumber);
     _frontDocument = initial.frontDocument;
@@ -282,9 +283,7 @@ class _VolunteerIdentityVerificationScreenState
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           l10n.privacyNoticePendingTitle,
           style: l10n.applyStyle(
@@ -359,8 +358,9 @@ class _VolunteerIdentityVerificationScreenState
 
       await Navigator.of(context).pushReplacement<void, void>(
         MaterialPageRoute<void>(
-          settings:
-              const RouteSettings(name: '/volunteer-application-submitted'),
+          settings: const RouteSettings(
+            name: '/volunteer-application-submitted',
+          ),
           builder: (_) => VolunteerApplicationSubmittedScreen(
             applicationRecord: record,
             initialLanguage: _activeLanguage,
@@ -392,7 +392,9 @@ class _VolunteerIdentityVerificationScreenState
     final l10n = _l10n;
     final missingItems = _missingItemLabels(l10n);
     final showDocValidationError =
-        _docNumberTouched && _docNumberController.text.isNotEmpty && !_isDocumentNumberValid;
+        _docNumberTouched &&
+        _docNumberController.text.isNotEmpty &&
+        !_isDocumentNumberValid;
 
     return PopScope(
       canPop: false,
@@ -676,11 +678,7 @@ class _VolunteerIdentityVerificationScreenState
             color: VolunteerRegPalette.sectionIconBadgeBg,
             borderRadius: BorderRadius.circular(9),
           ),
-          child: Icon(
-            icon,
-            size: 17,
-            color: VolunteerRegPalette.accentTeal,
-          ),
+          child: Icon(icon, size: 17, color: VolunteerRegPalette.accentTeal),
         ),
         const SizedBox(width: 10),
         Flexible(
@@ -822,8 +820,10 @@ class _VolunteerIdentityVerificationScreenState
         ),
         filled: true,
         fillColor: Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 13,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
@@ -1032,7 +1032,9 @@ class _VolunteerIdentityVerificationScreenState
                       TextSpan(text: l10n.confirmationCheckboxLabel),
                       const TextSpan(
                         text: ' *',
-                        style: TextStyle(color: VolunteerRegPalette.requiredRed),
+                        style: TextStyle(
+                          color: VolunteerRegPalette.requiredRed,
+                        ),
                       ),
                     ],
                   ),
@@ -1091,9 +1093,7 @@ class _VolunteerIdentityVerificationScreenState
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
-        border: Border(
-          top: BorderSide(color: VolunteerRegPalette.cardBorder),
-        ),
+        border: Border(top: BorderSide(color: VolunteerRegPalette.cardBorder)),
       ),
       padding: EdgeInsets.fromLTRB(
         18,
@@ -1380,8 +1380,9 @@ class _DocumentUploadCard extends StatelessWidget {
                   style: l10n.applyStyle(
                     TextStyle(
                       fontSize: 11,
-                      fontWeight:
-                          isUploaded ? FontWeight.w600 : FontWeight.w400,
+                      fontWeight: isUploaded
+                          ? FontWeight.w600
+                          : FontWeight.w400,
                       color: isUploaded
                           ? VolunteerRegPalette.uploadedCardBorder
                           : VolunteerRegPalette.mutedSlate,
@@ -1427,10 +1428,7 @@ class _DashedRoundedRectPainter extends CustomPainter {
   final Color color;
   final double radius;
 
-  const _DashedRoundedRectPainter({
-    required this.color,
-    required this.radius,
-  });
+  const _DashedRoundedRectPainter({required this.color, required this.radius});
 
   @override
   void paint(Canvas canvas, Size size) {

@@ -51,13 +51,13 @@ Future<Uint8List> buildDonationSummaryPdfBytes({
 
   final reliefCentreDisplay =
       cleanDistrict != pledge.area.trim() && pledge.area.trim().isNotEmpty
-          ? '$cleanDistrict Relief Centre (Pending coordination)'
-          : pledge.reliefCentre;
+      ? '$cleanDistrict Relief Centre (Pending coordination)'
+      : pledge.reliefCentre;
 
   final handoverMethod =
       pledge.fulfillmentType == DonationFulfillmentType.dropOff
-          ? 'Drop-off at Centre'
-          : 'Volunteer Pick-up';
+      ? 'Drop-off at Centre'
+      : 'Volunteer Pick-up';
 
   final readinessDisplay = pledge.supplyReadiness.trim().isNotEmpty
       ? pledge.supplyReadiness.trim()
@@ -93,9 +93,8 @@ Future<Uint8List> buildDonationSummaryPdfBytes({
       ? 'Anonymous Donor (Identity Protected)'
       : pledge.donorName;
 
-  final savedAtDisplay = DateFormat(
-    'MMM dd, yyyy - hh:mm a',
-  ).format(pledge.createdAt);
+  final savedAtDisplay = DateFormat('MMM dd, yyyy - hh:mm a')
+      .format(pledge.createdAt);
 
   pdf.addPage(
     pw.MultiPage(
@@ -141,10 +140,7 @@ Future<Uint8List> buildDonationSummaryPdfBytes({
                       ),
                       pw.Text(
                         'Relief | Donate | Support',
-                        style: const pw.TextStyle(
-                          color: navy,
-                          fontSize: 9.5,
-                        ),
+                        style: const pw.TextStyle(color: navy, fontSize: 9.5),
                       ),
                     ],
                   ),
@@ -244,13 +240,13 @@ Future<Uint8List> buildDonationSummaryPdfBytes({
               _detailRow('Saved Date & Time', savedAtDisplay, navy, muted),
               _detailRow('Selected District', cleanDistrict, navy, muted),
               _detailRow('Relief Centre', reliefCentreDisplay, navy, muted),
+              _detailRow('Donor Identity', donorIdentityDisplay, navy, muted),
               _detailRow(
-                'Donor Identity',
-                donorIdentityDisplay,
-                navy,
+                'Submission Status',
+                submissionDisplay,
+                amberText,
                 muted,
               ),
-              _detailRow('Submission Status', submissionDisplay, amberText, muted),
               _detailRow('Delivery Status', deliveryDisplay, amberText, muted),
               _detailRow('Handover Method', handoverMethod, navy, muted),
               _detailRow('Supply Readiness', readinessDisplay, navy, muted),
@@ -474,12 +470,7 @@ pw.Widget _buildItemRow({
           pw.ClipRRect(
             horizontalRadius: 6,
             verticalRadius: 6,
-            child: pw.Image(
-              image,
-              width: 40,
-              height: 40,
-              fit: pw.BoxFit.cover,
-            ),
+            child: pw.Image(image, width: 40, height: 40, fit: pw.BoxFit.cover),
           ),
           pw.SizedBox(width: 10),
         ],

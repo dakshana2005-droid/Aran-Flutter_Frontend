@@ -83,7 +83,9 @@ class DonorNotificationsStore {
       final list = <DonorNotificationItem>[];
       for (final item in customNotifications) {
         if (seen.add(item.id)) {
-          list.add(item.copyWith(isRead: item.isRead || _readIds.contains(item.id)));
+          list.add(
+            item.copyWith(isRead: item.isRead || _readIds.contains(item.id)),
+          );
         }
       }
       list.sort((a, b) => b.timestamp.compareTo(a.timestamp));
@@ -219,8 +221,7 @@ class DonorNotificationsStore {
       DonorNotificationItem(
         id: 'demo_verification_ready',
         title: 'Pickup Verification Ready',
-        description:
-            'Your pickup QR code and verification code are available.',
+        description: 'Your pickup QR code and verification code are available.',
         category: DonorNotificationCategory.pickupVerificationReady,
         timestamp: currentNow.subtract(const Duration(hours: 1)),
         isDemo: true,
@@ -293,9 +294,10 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
     final all = _allNotifications;
     return switch (_selectedTab) {
       1 => all.where((n) => !n.isRead).toList(),
-      2 => all
-          .where((n) => n.category == DonorNotificationCategory.reliefAlert)
-          .toList(),
+      2 =>
+        all
+            .where((n) => n.category == DonorNotificationCategory.reliefAlert)
+            .toList(),
       _ => all,
     };
   }
@@ -358,26 +360,20 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
     switch (item.category) {
       case DonorNotificationCategory.reliefAlert:
         Navigator.of(context).push(
-          instantDonorRoute(
-            (context) => DonationNeedsScreen(area: targetArea),
-          ),
+          instantDonorRoute((context) => DonationNeedsScreen(area: targetArea)),
         );
       case DonorNotificationCategory.donationCollected:
         Navigator.of(context).push(
           instantDonorRoute(
-            (context) => MyDonationsScreen(
-              area: targetArea,
-              initialTabIndex: 1,
-            ),
+            (context) =>
+                MyDonationsScreen(area: targetArea, initialTabIndex: 1),
           ),
         );
       case DonorNotificationCategory.donationDelivered:
         Navigator.of(context).push(
           instantDonorRoute(
-            (context) => MyDonationsScreen(
-              area: targetArea,
-              initialTabIndex: 2,
-            ),
+            (context) =>
+                MyDonationsScreen(area: targetArea, initialTabIndex: 2),
           ),
         );
       case DonorNotificationCategory.pickupRequestUpdate:
@@ -401,9 +397,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
         final screen = state.stage == PickupStage.pendingConfirmation
             ? PickupRequestStatusScreen(pledge: pledge)
             : PickupVerificationScreen(pledge: pledge);
-        Navigator.of(context).push(
-          instantDonorRoute((context) => screen),
-        );
+        Navigator.of(context).push(instantDonorRoute((context) => screen));
     }
   }
 
@@ -458,7 +452,11 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
                                   if (todayItems.isNotEmpty) ...[
                                     _buildGroupHeading('TODAY'),
                                     const SizedBox(height: 8),
-                                    for (int i = 0; i < todayItems.length; i++) ...[
+                                    for (
+                                      int i = 0;
+                                      i < todayItems.length;
+                                      i++
+                                    ) ...[
                                       _buildNotificationCard(todayItems[i]),
                                       if (i < todayItems.length - 1)
                                         const SizedBox(height: 10),
@@ -469,7 +467,11 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
                                       const SizedBox(height: 18),
                                     _buildGroupHeading('EARLIER'),
                                     const SizedBox(height: 8),
-                                    for (int i = 0; i < earlierItems.length; i++) ...[
+                                    for (
+                                      int i = 0;
+                                      i < earlierItems.length;
+                                      i++
+                                    ) ...[
                                       _buildNotificationCard(earlierItems[i]),
                                       if (i < earlierItems.length - 1)
                                         const SizedBox(height: 10),

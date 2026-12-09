@@ -159,6 +159,28 @@ void main() {
       expect(seenAuth, everyElement('Bearer jwt-abc'));
     });
 
+    test('preserves explicit Guest authorization headers on anonymous guest routes', () async {
+      String? authorization;
+      final client = ApiClient(
+        config: devConfig,
+        accessTokenProvider: () => 'must-not-replace-guest-token',
+      );
+      client.setHttpClientAdapter(
+        _MockHttpClientAdapter((options, _, _) async {
+          authorization = options.headers['Authorization'] as String?;
+          return _jsonBody({'guestId': 'g-1'}, 200);
+        }),
+      );
+
+      await client.get<Map<String, dynamic>>(
+        '/guests/me',
+        headers: const {'Authorization': 'Guest guest.test-token'},
+        requiresAuth: false,
+      );
+
+      expect(authorization, 'Guest guest.test-token');
+    });
+
     test('coordinates concurrent 401 responses with a single-flight refresh and retries once', () async {
       var activeToken = 'expired-token';
       var refreshCalls = 0;

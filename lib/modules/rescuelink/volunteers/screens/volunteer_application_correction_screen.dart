@@ -10,8 +10,10 @@ import 'volunteer_application_submitted_screen.dart';
 
 /// Optional custom capture callback (for example in widget tests) to capture
 /// a replacement verification artifact for [itemType].
-typedef VolunteerCorrectionCaptureCallback = Future<VolunteerPickedImage?>
-    Function(VolunteerCorrectionItemType itemType);
+typedef VolunteerCorrectionCaptureCallback =
+    Future<VolunteerPickedImage?> Function(
+      VolunteerCorrectionItemType itemType,
+    );
 
 /// Backend submission callback invoked when the volunteer taps
 /// "Resubmit for review" after replacing all requested correction items.
@@ -20,9 +22,9 @@ typedef VolunteerCorrectionCaptureCallback = Future<VolunteerPickedImage?>
 /// the backend (or preview controller). Never auto-approves client-side.
 typedef VolunteerCorrectionResubmitCallback =
     Future<VolunteerApplicationRecord?> Function(
-  VolunteerApplicationRecord record,
-  Map<VolunteerCorrectionItemType, VolunteerPickedImage> updatedFiles,
-);
+      VolunteerApplicationRecord record,
+      Map<VolunteerCorrectionItemType, VolunteerPickedImage> updatedFiles,
+    );
 
 /// VOL-08: Volunteer Application Correction Required ("We need a little more").
 ///
@@ -123,7 +125,8 @@ class _VolunteerApplicationCorrectionScreenState
                   controllerFactory: widget.controllerFactory,
                 );
               }
-              final docTitle = requirement.customTitle?.trim().isNotEmpty == true
+              final docTitle =
+                  requirement.customTitle?.trim().isNotEmpty == true
                   ? requirement.customTitle!.trim()
                   : l10n.correctionItemTitle(
                       itemType,
@@ -131,8 +134,8 @@ class _VolunteerApplicationCorrectionScreenState
                     );
               final prefix =
                   itemType == VolunteerCorrectionItemType.frontDocument
-                      ? 'id_front'
-                      : 'id_back';
+                  ? 'id_front'
+                  : 'id_back';
               return VolunteerFaceCameraScreen.document(
                 l10n: l10n,
                 title: docTitle,
@@ -187,8 +190,8 @@ class _VolunteerApplicationCorrectionScreenState
       }
 
       // Defensive status guard: never treat a client resubmit as approved.
-      final safePendingRecord = updatedRecord.status ==
-              VolunteerApplicationStatus.pendingAdminReview
+      final safePendingRecord =
+          updatedRecord.status == VolunteerApplicationStatus.pendingAdminReview
           ? updatedRecord
           : updatedRecord.copyWith(
               status: VolunteerApplicationStatus.pendingAdminReview,
@@ -203,7 +206,9 @@ class _VolunteerApplicationCorrectionScreenState
       _showSnackBar(l10n.correctionResubmitSuccessMessage);
       Navigator.of(context).pushReplacement(
         MaterialPageRoute<void>(
-          settings: const RouteSettings(name: '/volunteer-application-submitted'),
+          settings: const RouteSettings(
+            name: '/volunteer-application-submitted',
+          ),
           builder: (_) => VolunteerApplicationSubmittedScreen(
             applicationRecord: safePendingRecord,
             initialLanguage: widget.initialLanguage,
@@ -275,8 +280,9 @@ class _VolunteerApplicationCorrectionScreenState
                 onLeadingPressed: _handleCloseToHome,
                 leadingIcon: Icons.close_rounded,
                 leadingTooltip: l10n.closeTooltip,
-                leadingButtonKey:
-                    const Key('volunteer_correction_close_button'),
+                leadingButtonKey: const Key(
+                  'volunteer_correction_close_button',
+                ),
                 showLanguageSelector: false,
               ),
               Expanded(
@@ -289,10 +295,7 @@ class _VolunteerApplicationCorrectionScreenState
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white,
-                          VolunteerRegPalette.sheetBg,
-                        ],
+                        colors: [Colors.white, VolunteerRegPalette.sheetBg],
                         stops: [0.0, 0.25],
                       ),
                     ),
@@ -595,7 +598,8 @@ class _VolunteerApplicationCorrectionScreenState
     final title = requirement.customTitle?.trim().isNotEmpty == true
         ? requirement.customTitle!.trim()
         : l10n.correctionItemTitle(requirement.itemType, record.idType);
-    final itemIcon = requirement.itemType == VolunteerCorrectionItemType.facePhoto
+    final itemIcon =
+        requirement.itemType == VolunteerCorrectionItemType.facePhoto
         ? Icons.photo_camera_outlined
         : Icons.badge_outlined;
 
@@ -655,7 +659,9 @@ class _VolunteerApplicationCorrectionScreenState
           ),
           const SizedBox(width: 10),
           OutlinedButton(
-            key: Key('volunteer_correction_retake_${requirement.itemType.name}'),
+            key: Key(
+              'volunteer_correction_retake_${requirement.itemType.name}',
+            ),
             onPressed: _isResubmitting || _isCapturing
                 ? null
                 : () => _handleRetakeItem(requirement),
@@ -675,10 +681,7 @@ class _VolunteerApplicationCorrectionScreenState
             child: Text(
               l10n.retakeButton,
               style: l10n.applyStyle(
-                const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                ),
+                const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
               ),
             ),
           ),

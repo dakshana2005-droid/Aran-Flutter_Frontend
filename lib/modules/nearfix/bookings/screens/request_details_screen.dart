@@ -45,7 +45,8 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     final providerId = widget.request.providerId ?? 'ravi_ac_01';
 
     // Enforce one-active-booking restriction and manual availability before showing dialog
-    if (BookingRepository.hasActiveBookingForProvider(providerId)) {
+    if (BookingRepository.isDemoMode &&
+        BookingRepository.hasActiveBookingForProvider(providerId)) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -70,7 +71,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       return;
     }
 
-    if (DemoAvailabilityStore.isUnavailable) {
+    if (BookingRepository.isDemoMode && DemoAvailabilityStore.isUnavailable) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
@@ -99,7 +100,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
     if (confirmed != true || !mounted) return;
 
     // Revalidate provider availability and active booking restriction before accepting
-    if (DemoAvailabilityStore.isUnavailable) {
+    if (BookingRepository.isDemoMode && DemoAvailabilityStore.isUnavailable) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -123,7 +124,8 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
       return;
     }
 
-    if (BookingRepository.hasActiveBookingForProvider(providerId)) {
+    if (BookingRepository.isDemoMode &&
+        BookingRepository.hasActiveBookingForProvider(providerId)) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -162,14 +164,22 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
         final providerApi = container.read(
           nearFixProviderApiRepositoryProvider,
         );
-        await providerApi.acceptBooking(widget.request.effectiveId);
+        final result = await providerApi.acceptBooking(
+          widget.request.effectiveId,
+        );
+        if (result['bookingId']?.toString() != widget.request.effectiveId &&
+            result['bookingId']?.toString().isNotEmpty == true) {
+          throw StateError('Backend acceptance returned a different booking.');
+        }
       } else if (kReleaseMode) {
         throw StateError('Live provider session is unavailable.');
       }
-      BookingRepository.confirmRequestBooking(
-        widget.request,
-        isDirectCharge: true,
-      );
+      if (BookingRepository.isDemoMode) {
+        BookingRepository.confirmRequestBooking(
+          widget.request,
+          isDirectCharge: true,
+        );
+      }
       NewRequestsScreen.acceptedRequestIds.add(widget.request.effectiveId);
       widget.onAcceptConfirmed?.call();
 

@@ -452,7 +452,7 @@ void main() {
       });
 
       testWidgets(
-        'navigates to AranHomeScreen in guest mode without creating fake identity',
+        'requires guest agreement before activating guest mode',
         (tester) async {
           await tester.pumpWidget(buildRoutedApp(initialLocation: AppRoutes.login));
           await tester.pumpAndSettle();
@@ -462,12 +462,13 @@ void main() {
           await tester.ensureVisible(guestButton);
           await tester.tap(guestButton);
           await tester.pumpAndSettle();
-
-          expect(find.byType(AranHomeScreen), findsOneWidget);
-          final homeWidget =
-              tester.widget<AranHomeScreen>(find.byType(AranHomeScreen));
-          expect(homeWidget.isGuest, isTrue);
-          expect(homeWidget.draft, isNull);
+          final agreementCheckbox =
+              find.byType(CheckboxListTile);
+          expect(agreementCheckbox, findsOneWidget);
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+          expect(find.byType(AranHomeScreen), findsNothing);
+          expect(find.text('Guest Access Agreement'), findsNothing);
         },
       );
     });

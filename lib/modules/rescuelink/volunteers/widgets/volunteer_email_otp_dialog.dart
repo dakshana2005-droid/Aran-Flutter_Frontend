@@ -6,11 +6,7 @@ import 'package:flutter/services.dart';
 import '../l10n/volunteer_registration_l10n.dart';
 
 /// Verification outcome returned by an email OTP verification handler.
-enum VolunteerOtpStatus {
-  verified,
-  invalid,
-  expired,
-}
+enum VolunteerOtpStatus { verified, invalid, expired }
 
 class VolunteerOtpVerificationResult {
   final VolunteerOtpStatus status;
@@ -19,13 +15,13 @@ class VolunteerOtpVerificationResult {
   const VolunteerOtpVerificationResult._(this.status, [this.errorMessage]);
 
   const VolunteerOtpVerificationResult.verified()
-      : this._(VolunteerOtpStatus.verified);
+    : this._(VolunteerOtpStatus.verified);
 
   const VolunteerOtpVerificationResult.invalid([String? message])
-      : this._(VolunteerOtpStatus.invalid, message);
+    : this._(VolunteerOtpStatus.invalid, message);
 
   const VolunteerOtpVerificationResult.expired([String? message])
-      : this._(VolunteerOtpStatus.expired, message);
+    : this._(VolunteerOtpStatus.expired, message);
 
   bool get isVerified => status == VolunteerOtpStatus.verified;
 }
@@ -39,7 +35,7 @@ Future<bool> showVolunteerEmailOtpDialog({
   required VolunteerRegistrationL10n l10n,
   required String maskedEmail,
   required Future<VolunteerOtpVerificationResult> Function(String otp)
-      onVerifyOtp,
+  onVerifyOtp,
   required Future<bool> Function() onResendOtp,
   int resendCooldownSeconds = 60,
   Duration otpValidityDuration = const Duration(minutes: 5),
@@ -231,7 +227,9 @@ class _VolunteerEmailOtpDialogState extends State<VolunteerEmailOtpDialog> {
       if (index == _otpLength - 1 && digitsOnly.length == 2) {
         final replacement = digitsOnly.substring(digitsOnly.length - 1);
         _controllers[index].text = replacement;
-        _controllers[index].selection = const TextSelection.collapsed(offset: 1);
+        _controllers[index].selection = const TextSelection.collapsed(
+          offset: 1,
+        );
       } else {
         _applyPastedDigits(digitsOnly, index);
       }

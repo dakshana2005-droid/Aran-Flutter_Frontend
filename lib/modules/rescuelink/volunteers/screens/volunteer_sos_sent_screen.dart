@@ -480,12 +480,11 @@ class _VolunteerSosSentScreenState extends State<VolunteerSosSentScreen> {
   }
 
   Widget _buildNetworkPill(VolunteerRegistrationL10n l10n, bool online) {
-    final bgColor =
-        online ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7);
-    final dotColor =
-        online ? const Color(0xFF16A34A) : const Color(0xFFD97706);
-    final textColor =
-        online ? const Color(0xFF15803D) : const Color(0xFF92400E);
+    final bgColor = online ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7);
+    final dotColor = online ? const Color(0xFF16A34A) : const Color(0xFFD97706);
+    final textColor = online
+        ? const Color(0xFF15803D)
+        : const Color(0xFF92400E);
 
     return Container(
       key: const Key('volunteer_sos_sent_connectivity_pill'),
@@ -538,8 +537,8 @@ class _VolunteerSosSentScreenState extends State<VolunteerSosSentScreen> {
     final bodyText = _isCancelledByServer
         ? l10n.sosCancelledSuccessMessage
         : (widget.isCoordinatorNotified
-            ? l10n.sosCoordinatorsNotifiedBody(areaLabel)
-            : l10n.sosReceivedSubtitleFallback);
+              ? l10n.sosCoordinatorsNotifiedBody(areaLabel)
+              : l10n.sosReceivedSubtitleFallback);
 
     return Container(
       key: const Key('volunteer_sos_sent_status_card'),
@@ -553,10 +552,7 @@ class _VolunteerSosSentScreenState extends State<VolunteerSosSentScreen> {
           Container(
             width: 68,
             height: 68,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: ringColor,
-            ),
+            decoration: BoxDecoration(shape: BoxShape.circle, color: ringColor),
             child: Center(
               child: Container(
                 width: 52,
@@ -631,8 +627,8 @@ class _VolunteerSosSentScreenState extends State<VolunteerSosSentScreen> {
     final secondStageLabel = _isCancelledByServer
         ? l10n.sosCancelledStageBadge
         : (widget.isMatchingActive
-            ? l10n.sosMatchingActiveLabel
-            : l10n.sosAwaitingCoordinatorLabel);
+              ? l10n.sosMatchingActiveLabel
+              : l10n.sosAwaitingCoordinatorLabel);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -812,18 +808,13 @@ class _VolunteerSosSentScreenState extends State<VolunteerSosSentScreen> {
         backgroundColor: VolunteerRegPalette.accentTeal,
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(52),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(26),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
       ),
       icon: const Icon(Icons.phone_outlined, size: 19),
       label: Text(
         l10n.callHotlineLabel(hotline),
         style: l10n.applyStyle(
-          const TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w800,
-          ),
+          const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
         ),
       ),
     );

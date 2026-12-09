@@ -150,66 +150,83 @@ void main() {
       );
     });
 
-    testWidgets('unauthenticated deep link to /nearfix/home redirects to LoginScreen', (tester) async {
-      final session = _sessionWith(const AuthSessionState.unauthenticated());
-      final router = createRouter(
-        initialLocation: AppRoutes.nearfixHome,
-        authSessionService: session,
-      );
+    testWidgets(
+      'unauthenticated deep link to /nearfix/home redirects to LoginScreen',
+      (tester) async {
+        final session = _sessionWith(const AuthSessionState.unauthenticated());
+        final router = createRouter(
+          initialLocation: AppRoutes.nearfixHome,
+          authSessionService: session,
+        );
 
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
 
-      expect(find.byType(LoginScreen), findsOneWidget);
-      expect(find.byType(NearfixHomeScreen), findsNothing);
-    });
+        expect(find.byType(LoginScreen), findsOneWidget);
+        expect(find.byType(NearfixHomeScreen), findsNothing);
+      },
+    );
 
-    testWidgets('authenticated normal_user accesses /nearfix/home but is redirected from provider dashboard', (tester) async {
-      final session = _sessionWith(
-        const AuthSessionState(
-          status: AuthStatus.authenticated,
-          userId: 'u-1',
-          roles: [AranRoles.normalUser],
-        ),
-      );
-      final router = createRouter(
-        initialLocation: AppRoutes.nearfixHome,
-        authSessionService: session,
-      );
+    testWidgets(
+      'authenticated normal_user accesses /nearfix/home but is redirected from provider dashboard',
+      (tester) async {
+        final session = _sessionWith(
+          const AuthSessionState(
+            status: AuthStatus.authenticated,
+            userId: 'u-1',
+            roles: [AranRoles.normalUser],
+          ),
+        );
+        final router = createRouter(
+          initialLocation: AppRoutes.nearfixHome,
+          authSessionService: session,
+        );
 
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-      expect(find.byType(NearfixHomeScreen), findsOneWidget);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+        expect(find.byType(NearfixHomeScreen), findsOneWidget);
 
-      router.go(AppRoutes.nearfixProviderDashboard);
-      await tester.pumpAndSettle();
-      expect(find.byType(AranHomeScreen), findsOneWidget);
-      expect(find.byType(ProviderDashboardScreen), findsNothing);
+        router.go(AppRoutes.nearfixProviderDashboard);
+        await tester.pumpAndSettle();
+        expect(find.byType(AranHomeScreen), findsOneWidget);
+        expect(find.byType(ProviderDashboardScreen), findsNothing);
 
-      // Session expiry / logout redirects back to LoginScreen automatically.
-      await session.logout();
-      await tester.pumpAndSettle();
-      expect(find.byType(LoginScreen), findsOneWidget);
-    });
+        // Session expiry / logout redirects back to LoginScreen automatically.
+        await session.logout();
+        await tester.pumpAndSettle();
+        expect(find.byType(LoginScreen), findsOneWidget);
+      },
+    );
 
-    testWidgets('guest access works on /home?guest=true, RescueLink, and Emergency SOS without login', (tester) async {
-      final session = _sessionWith(const AuthSessionState.guest());
-      final router = createRouter(
-        initialLocation: '${AppRoutes.aranHome}?guest=true',
-        authSessionService: session,
-      );
+    testWidgets(
+      'guest access works on /home?guest=true, RescueLink, and Emergency SOS without login',
+      (tester) async {
+        final session = _sessionWith(const AuthSessionState.guest());
+        final router = createRouter(
+          initialLocation: '${AppRoutes.aranHome}?guest=true',
+          authSessionService: session,
+        );
 
-      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-      await tester.pumpAndSettle();
-      expect(find.byType(AranHomeScreen), findsOneWidget);
+        await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+        await tester.pumpAndSettle();
+        expect(find.byType(AranHomeScreen), findsOneWidget);
 
-      router.go(AppRoutes.rescueLinkHome);
-      await tester.pumpAndSettle();
-      expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        await tester.tap(find.byKey(const Key('rescuelink_card_button')));
+        await tester.pumpAndSettle();
+        expect(find.byType(RescueLinkHomeScreen), findsOneWidget);
+        expect(
+          router
+              .routerDelegate
+              .currentConfiguration
+              .uri
+              .queryParameters['guest'],
+          'true',
+        );
 
-      router.go(AppRoutes.aranSos);
-      await tester.pumpAndSettle();
-      expect(find.byType(AranSosEmergencyScreen), findsOneWidget);
-    });
+        router.go(AppRoutes.aranSos);
+        await tester.pumpAndSettle();
+        expect(find.byType(AranSosEmergencyScreen), findsOneWidget);
+      },
+    );
   });
 }

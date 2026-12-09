@@ -25,7 +25,7 @@ class LoginScreen extends StatefulWidget {
   final VoidCallback? onRegisterPressed;
   final VoidCallback? onGuestPressed;
   final void Function(String identifier, String password, bool rememberMe)?
-      onLoginSubmit;
+  onLoginSubmit;
   final LoginController? controller;
 
   const LoginScreen({
@@ -78,10 +78,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     try {
       final container = ProviderScope.containerOf(context, listen: false);
-      _controllerSub ??= container.listen(
-        loginControllerProvider,
-        (_, _) {},
-      );
+      _controllerSub ??= container.listen(loginControllerProvider, (_, _) {});
       return _controllerSub!.read();
     } catch (_) {
       return null;
@@ -95,11 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final trimmedEmail = _emailController.text.trim();
     if (widget.onLoginSubmit != null) {
-      widget.onLoginSubmit!(
-        trimmedEmail,
-        _passwordController.text,
-        false,
-      );
+      widget.onLoginSubmit!(trimmedEmail, _passwordController.text, false);
       return;
     }
 
@@ -132,10 +125,14 @@ class _LoginScreenState extends State<LoginScreen> {
         // The screen can also run independently of the application scope.
       }
       final providerFlow = container?.read(providerRegistrationFlowProvider);
-      if (container != null && providerFlow != null && providerFlow.matchesEmail(trimmedEmail)) {
+      if (container != null &&
+          providerFlow != null &&
+          providerFlow.matchesEmail(trimmedEmail)) {
         setState(() => _isSubmitting = true);
         try {
-          await providerFlow.submit(container.read(roleApplicationApiRepositoryProvider));
+          await providerFlow.submit(
+            container.read(roleApplicationApiRepositoryProvider),
+          );
           if (!mounted) return;
           setState(() => _isSubmitting = false);
           context.go(AppRoutes.verificationPending, extra: true);
@@ -145,40 +142,56 @@ class _LoginScreenState extends State<LoginScreen> {
           setState(() => _isSubmitting = false);
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-              content: Text('${e.message} Your information is still available.'),
-              duration: const Duration(seconds: 4),
-            ));
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  '${e.message} Your information is still available.',
+                ),
+                duration: const Duration(seconds: 4),
+              ),
+            );
           return;
         } on StateError catch (e) {
           if (!mounted) return;
           setState(() => _isSubmitting = false);
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-              content: Text('${e.message} Your information is still available.'),
-              duration: const Duration(seconds: 4),
-            ));
+            ..showSnackBar(
+              SnackBar(
+                content: Text(
+                  '${e.message} Your information is still available.',
+                ),
+                duration: const Duration(seconds: 4),
+              ),
+            );
           return;
         } catch (_) {
           if (!mounted) return;
           setState(() => _isSubmitting = false);
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
-            ..showSnackBar(const SnackBar(
-              content: Text('Application could not be submitted. Your information is still available.'),
-              duration: Duration(seconds: 4),
-            ));
+            ..showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'Application could not be submitted. Your information is still available.',
+                ),
+                duration: Duration(seconds: 4),
+              ),
+            );
           return;
         }
       }
       providerFlow?.clear();
       if (container != null) {
         try {
-          final status = await container.read(roleApplicationApiRepositoryProvider).getProviderStatus();
+          final status = await container
+              .read(roleApplicationApiRepositoryProvider)
+              .getProviderStatus();
           if (!mounted) return;
-          if (status.applicationId != null && !status.providerAccessEnabled &&
-              (status.applicationStatus == 'Pending' || status.applicationStatus == 'Approved')) {
+          if (status.applicationId != null &&
+              !status.providerAccessEnabled &&
+              (status.applicationStatus == 'Pending' ||
+                  status.applicationStatus == 'Approved')) {
             context.go(AppRoutes.verificationPending, extra: true);
             return;
           }
@@ -192,9 +205,7 @@ class _LoginScreenState extends State<LoginScreen> {
         context.go(AppRoutes.aranHome);
       } else {
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) => const AranHomeScreen(),
-          ),
+          MaterialPageRoute(builder: (context) => const AranHomeScreen()),
         );
       }
       return;
@@ -221,20 +232,84 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  void _handleGuest() {
+  Future<void> _handleGuest() async {
     if (widget.onGuestPressed != null) {
       widget.onGuestPressed!();
       return;
     }
+    var accepted = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Guest Access Agreement'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'Guest access permits up to three eligible successful non-emergency requests. '
+                  'Emergency SOS and essential humanitarian assistance remain free and available. '
+                  'GPS location is collected only with permission for approved purposes. '
+                  'Registration or login is required after the guest allowance is exhausted.',
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: accepted,
+                  onChanged: (value) => setDialogState(() {
+                    accepted = value == true;
+                  }),
+                  title: const Text('I accept the guest access conditions'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: accepted
+                  ? () => Navigator.of(dialogContext).pop(true)
+                  : null,
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     try {
-      final container = ProviderScope.containerOf(
-        context,
-        listen: false,
-      );
+      final container = ProviderScope.containerOf(context, listen: false);
+      final session = await container
+          .read(guestSessionCoordinatorProvider)
+          .ensureSession();
+      if (!mounted) return;
+      if (session == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Guest access could not be activated. Please try again. Emergency SOS remains available.',
+            ),
+          ),
+        );
+        return;
+      }
       container.read(authSessionServiceProvider).enterGuestMode();
-      unawaited(container.read(guestSessionCoordinatorProvider).ensureSession());
     } catch (_) {
-      // Isolated widget tests without ProviderScope rely on ?guest=true / isGuest.
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Guest access could not be activated. Emergency SOS remains available.',
+          ),
+        ),
+      );
+      return;
     }
     final router = GoRouter.maybeOf(context);
     if (router != null) {
@@ -330,7 +405,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                 color: Colors.white,
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: AppColors.border.withValues(alpha: 0.8),
+                                  color: AppColors.border.withValues(
+                                    alpha: 0.8,
+                                  ),
                                   width: 1.2,
                                 ),
                                 boxShadow: const [
@@ -577,10 +654,7 @@ class _LoginScreenState extends State<LoginScreen> {
       height: 54.0,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFF397DBD),
-            Color(0xFF28669E),
-          ],
+          colors: [Color(0xFF397DBD), Color(0xFF28669E)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),

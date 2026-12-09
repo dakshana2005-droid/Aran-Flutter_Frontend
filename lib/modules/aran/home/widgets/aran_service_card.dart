@@ -13,8 +13,9 @@ class _ServiceCardCornerWavePainter extends CustomPainter {
     if (waveColors.isEmpty) return;
 
     final primaryWaveColor = waveColors[0];
-    final secondaryWaveColor =
-        waveColors.length > 1 ? waveColors[1] : waveColors[0];
+    final secondaryWaveColor = waveColors.length > 1
+        ? waveColors[1]
+        : waveColors[0];
 
     // Layer 1: Soft Outer Wave
     final outerPaint = Paint()
@@ -116,10 +117,7 @@ class AranServiceCard extends StatelessWidget {
         color: Colors.white,
         gradient: backgroundGradient,
         borderRadius: BorderRadius.circular(effectiveRadius),
-        border: Border.all(
-          color: borderColor,
-          width: borderWidth,
-        ),
+        border: Border.all(color: borderColor, width: borderWidth),
         boxShadow: [
           BoxShadow(
             color: shadowColor ?? const Color(0x14173B60),
@@ -154,6 +152,7 @@ class AranServiceCard extends StatelessWidget {
                 builder: (context, constraints) {
                   final innerWidth = constraints.maxWidth;
                   final isNarrow = innerWidth < 290;
+                  final isVeryNarrow = innerWidth < 220;
                   final logoSize = (innerWidth * 0.255).clamp(72.0, 96.0);
                   final separatorMargin = isNarrow ? 8.0 : 12.0;
                   final buttonWidth = (innerWidth * 0.72).clamp(
@@ -169,50 +168,52 @@ class AranServiceCard extends StatelessWidget {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Container(
-                            width: logoSize,
-                            height: logoSize,
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: logoBackgroundColor,
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.9),
-                                width: 1.2,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x14173B60),
-                                  blurRadius: 10,
-                                  offset: Offset(0, 3),
+                          if (!isVeryNarrow)
+                            Container(
+                              width: logoSize,
+                              height: logoSize,
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: logoBackgroundColor,
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  width: 1.2,
                                 ),
-                              ],
-                            ),
-                            child: Center(
-                              child: Image.asset(
-                                logoAsset,
-                                fit: BoxFit.contain,
-                                excludeFromSemantics: true,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return Icon(
-                                    Icons.business_center_rounded,
-                                    size: 40,
-                                    color: AppColors.actionBlue.withValues(
-                                      alpha: 0.5,
-                                    ),
-                                  );
-                                },
+                                boxShadow: const [
+                                  BoxShadow(
+                                    color: Color(0x14173B60),
+                                    blurRadius: 10,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Center(
+                                child: Image.asset(
+                                  logoAsset,
+                                  fit: BoxFit.contain,
+                                  excludeFromSemantics: true,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return Icon(
+                                      Icons.business_center_rounded,
+                                      size: 40,
+                                      color: AppColors.actionBlue.withValues(
+                                        alpha: 0.5,
+                                      ),
+                                    );
+                                  },
+                                ),
                               ),
                             ),
-                          ),
-                          Container(
-                            width: 1.2,
-                            height: logoSize * 0.85,
-                            margin: EdgeInsets.symmetric(
-                              horizontal: separatorMargin,
+                          if (!isVeryNarrow)
+                            Container(
+                              width: 1.2,
+                              height: logoSize * 0.85,
+                              margin: EdgeInsets.symmetric(
+                                horizontal: separatorMargin,
+                              ),
+                              color: dividerColor,
                             ),
-                            color: dividerColor,
-                          ),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

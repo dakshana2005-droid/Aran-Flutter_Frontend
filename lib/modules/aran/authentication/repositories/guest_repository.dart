@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../../core/errors/app_exception.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/storage/secure_storage_service.dart';
 
 /// Guest usage quota returned by `GET /api/guests/usage` and `POST /api/guests/session`.
 class GuestUsage {
@@ -58,7 +59,11 @@ class GuestSessionInfo {
       expiresAtUtc: rawExpiry != null ? DateTime.tryParse(rawExpiry) : null,
       usage: map['usage'] != null
           ? GuestUsage.fromJson(map['usage'])
-          : const GuestUsage(used: 0, remaining: 3, registrationRequired: false),
+          : const GuestUsage(
+              used: 0,
+              remaining: 3,
+              registrationRequired: false,
+            ),
     );
   }
 }
@@ -76,14 +81,21 @@ class GuestRepository {
   const GuestRepository({required this._apiClient});
 
   Map<String, String> _guestHeaders(String guestToken) => {
-        'Authorization': 'Guest ${guestToken.trim()}',
-      };
+    'Authorization': 'Guest ${guestToken.trim()}',
+  };
 
   /// Creates a new anonymous guest session via `POST /api/guests/session`.
-  Future<GuestSessionInfo> createSession({CancelToken? cancelToken}) async {
+  Future<GuestSessionInfo> createSession({
+    required bool agreementAccepted,
+    String agreementVersion = 'ARAN-GUEST-v1',
+    CancelToken? cancelToken,
+  }) async {
     final response = await _apiClient.post<GuestSessionInfo>(
       sessionPath,
-      data: const <String, dynamic>{},
+      data: <String, dynamic>{
+        'agreementAccepted': agreementAccepted,
+        'agreementVersion': agreementVersion,
+      },
       requiresAuth: false,
       cancelToken: cancelToken,
       decoder: GuestSessionInfo.fromJson,
@@ -153,7 +165,8 @@ class GuestRepository {
         'latitude': ?latitude,
         'longitude': ?longitude,
         'accuracyMeters': ?accuracyMeters,
-        if (capturedAt != null) 'capturedAt': capturedAt.toUtc().toIso8601String(),
+        if (capturedAt != null)
+          'capturedAt': capturedAt.toUtc().toIso8601String(),
       },
       decoder: (json) => Map<String, dynamic>.from(json as Map),
     );
@@ -183,11 +196,15 @@ class GuestRepository {
 /// `POST /api/guests/convert` whenever the backend is reachable.
 class GuestSessionCoordinator extends ChangeNotifier {
   final GuestRepository _repository;
+  final SecureStorageService _secureStorage;
 
   GuestSessionInfo? _session;
   bool _creating = false;
 
-  GuestSessionCoordinator({required this._repository});
+  GuestSessionCoordinator({
+    required this._repository,
+    required this._secureStorage,
+  });
 
   GuestSessionInfo? get session => _session;
   String? get guestToken => _session?.sessionToken;
@@ -200,7 +217,27 @@ class GuestSessionCoordinator extends ChangeNotifier {
     if (_creating) return _session;
     _creating = true;
     try {
-      final created = await _repository.createSession();
+      if (_secureStorage.isPersistentStorageSupported) {
+        final storedToken = await _secureStorage.readGuestToken();
+        if (storedToken != null) {
+          try {
+            final restored = await _repository.getMe(guestToken: storedToken);
+            _session = restored;
+            notifyListeners();
+            return restored;
+          } catch (_) {
+            await _secureStorage.clearGuestSession();
+          }
+        }
+      }
+      final created = await _repository.createSession(agreementAccepted: true);
+      if (created.sessionToken != null &&
+          await _secureStorage.saveGuestSession(
+                guestToken: created.sessionToken!,
+              ) ==
+              false) {
+        await _secureStorage.clearGuestSession();
+      }
       _session = created;
       notifyListeners();
       return created;
@@ -237,6 +274,7 @@ class GuestSessionCoordinator extends ChangeNotifier {
     if (token == null || token.isEmpty) return;
     try {
       await _repository.convertToAuthenticatedUser(guestToken: token);
+      await _secureStorage.clearGuestSession();
       _session = null;
       notifyListeners();
     } catch (_) {
@@ -249,5 +287,6 @@ class GuestSessionCoordinator extends ChangeNotifier {
       _session = null;
       notifyListeners();
     }
+    unawaited(_secureStorage.clearGuestSession());
   }
 }

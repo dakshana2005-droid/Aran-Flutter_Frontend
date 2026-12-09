@@ -6,12 +6,7 @@ import '../l10n/volunteer_registration_l10n.dart';
 import 'volunteer_registration_chrome.dart';
 
 /// Destinations in the approved Volunteer bottom navigation bar.
-enum VolunteerNavTab {
-  home,
-  myTasks,
-  map,
-  profile,
-}
+enum VolunteerNavTab { home, myTasks, map, profile }
 
 /// Reusable fixed Volunteer bottom navigation bar matching Volunteer_09.webp:
 /// Home | My Tasks | [Red SOS Circle + "Hold 3s"] | Map | Profile.
@@ -52,10 +47,7 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
   @override
   void initState() {
     super.initState();
-    _holdController = AnimationController(
-      vsync: this,
-      duration: _holdDuration,
-    );
+    _holdController = AnimationController(vsync: this, duration: _holdDuration);
   }
 
   @override
@@ -130,12 +122,14 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                 children: [
                   _NavBarTabItem(
                     key: const Key('volunteer_nav_home'),
-                    icon: !widget.isSosActive &&
+                    icon:
+                        !widget.isSosActive &&
                             widget.activeTab == VolunteerNavTab.home
                         ? Icons.home_rounded
                         : Icons.home_outlined,
                     label: l10n.volunteerNavHome,
-                    selected: !widget.isSosActive &&
+                    selected:
+                        !widget.isSosActive &&
                         widget.activeTab == VolunteerNavTab.home,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,
@@ -145,7 +139,8 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                     key: const Key('volunteer_nav_tasks'),
                     icon: Icons.assignment_outlined,
                     label: l10n.volunteerNavMyTasks,
-                    selected: !widget.isSosActive &&
+                    selected:
+                        !widget.isSosActive &&
                         widget.activeTab == VolunteerNavTab.myTasks,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,
@@ -177,7 +172,8 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                     key: const Key('volunteer_nav_map'),
                     icon: Icons.location_on_outlined,
                     label: l10n.volunteerNavMap,
-                    selected: !widget.isSosActive &&
+                    selected:
+                        !widget.isSosActive &&
                         widget.activeTab == VolunteerNavTab.map,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,
@@ -187,7 +183,8 @@ class _VolunteerBottomNavBarState extends State<VolunteerBottomNavBar>
                     key: const Key('volunteer_nav_profile'),
                     icon: Icons.person_outline_rounded,
                     label: l10n.volunteerNavProfile,
-                    selected: !widget.isSosActive &&
+                    selected:
+                        !widget.isSosActive &&
                         widget.activeTab == VolunteerNavTab.profile,
                     activeColor: activeColor,
                     inactiveColor: inactiveColor,

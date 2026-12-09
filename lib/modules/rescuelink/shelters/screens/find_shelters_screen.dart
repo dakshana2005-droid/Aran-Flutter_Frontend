@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart' hide Path;
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:aran/core/constants/app_constants.dart';
 
+import '../../../../app/routes/app_router.dart';
+import '../../../../core/location/device_location_service.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../../home/models/rescue_user_profile_model.dart';
 import '../../home/repositories/rescue_profile_repository.dart';
@@ -21,20 +27,173 @@ class FindSheltersScreen extends StatefulWidget {
 
 class _FindSheltersScreenState extends State<FindSheltersScreen> {
   final TextEditingController _searchController = TextEditingController();
+  final MapController _mapController = MapController();
   late List<ShelterModel> _filteredShelters;
+  List<ShelterModel> _sourceShelters = ShelterModel.demoShelters;
+  DeviceLocationSnapshot? _selectedLocation;
+  bool _locationLoading = false;
   String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
-    _filteredShelters = _getSortedShelters(ShelterModel.demoShelters);
+    _filteredShelters = _getSortedShelters(_sourceShelters);
     _searchController.addListener(_onSearchChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadShelters());
+  }
+
+  Future<void> _loadShelters() async {
+    try {
+      ProviderContainer? container;
+      try {
+        container = ProviderScope.containerOf(context, listen: false);
+      } catch (_) {
+        container = null;
+      }
+      if (container == null) return;
+      final rows = await container
+          .read(rescueSheltersApiRepositoryProvider)
+          .list();
+      if (!mounted) return;
+      if (rows.isEmpty) {
+        setState(() {
+          _sourceShelters = const <ShelterModel>[];
+          _applySearch();
+        });
+        return;
+      }
+      final liveShelters = rows.map((row) {
+        final facilities =
+            (row['facilities'] as List?)?.whereType<String>().toList() ??
+            const <String>[];
+        final available = (row['availablePlaces'] as num?)?.toInt() ?? 0;
+        final latitude = (row['latitude'] as num?)?.toDouble();
+        final longitude = (row['longitude'] as num?)?.toDouble();
+        final validCoordinates =
+            latitude != null &&
+            longitude != null &&
+            DeviceLocationSnapshot.isValidCoordinate(
+              latitude: latitude,
+              longitude: longitude,
+            );
+        return ShelterModel(
+          id: row['id']?.toString() ?? '',
+          name: row['name']?.toString() ?? 'Verified Shelter',
+          category: facilities.isNotEmpty ? facilities.first : 'Safe Zone',
+          distanceKm: 0,
+          sampleDistance: 'Verified shelter',
+          availability: available > 0
+              ? ShelterAvailability.available
+              : ShelterAvailability.limited,
+          categoryIcon: Icons.home_work_rounded,
+          locationArea: row['address']?.toString() ?? 'Sri Lanka',
+          latitude: validCoordinates ? latitude : null,
+          longitude: validCoordinates ? longitude : null,
+          contactName: row['contactName']?.toString(),
+          contactPhone: row['contactPhone']?.toString(),
+          isVerifiedPhoto: true,
+          photoDescription: row['sourceAttribution']?.toString() ?? '',
+        );
+      }).toList();
+      setState(() {
+        _sourceShelters = liveShelters;
+        _applySearch();
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _sourceShelters = const <ShelterModel>[];
+        _applySearch();
+      });
+    }
+  }
+
+  Future<void> _useCurrentLocation() async {
+    if (_locationLoading) return;
+    setState(() => _locationLoading = true);
+    try {
+      final snapshot = await DeviceLocationService().getCurrent();
+      if (!mounted) return;
+      setState(() {
+        _selectedLocation = snapshot;
+        _locationLoading = false;
+        _applySearch();
+      });
+      _mapController.move(LatLng(snapshot.latitude, snapshot.longitude), 10);
+    } on LocationCaptureException catch (error) {
+      if (!mounted) return;
+      setState(() => _locationLoading = false);
+      final message = switch (error.failure) {
+        LocationCaptureFailure.permissionDeniedForever ||
+        LocationCaptureFailure.permissionDenied => 'Location permission is required to use your current position. You can continue with the shelter map.',
+        LocationCaptureFailure.servicesDisabled => 'Location services are disabled. Enable GPS or browse shelter records.',
+        LocationCaptureFailure.timeout =>
+          'Location retrieval timed out. Please try again.',
+        LocationCaptureFailure.unavailable => 'Your current location is unavailable. Shelter records remain accessible.',
+      };
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: RescueLinkColors.navy,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _applySearch() {
+    final query = _searchQuery;
+    final matches = query.isEmpty
+        ? _sourceShelters
+        : _sourceShelters.where((shelter) {
+            final nameMatch = shelter.name.toLowerCase().contains(query);
+            final locationMatch = shelter.locationArea.toLowerCase().contains(
+              query,
+            );
+            final categoryMatch = shelter.category.toLowerCase().contains(
+              query,
+            );
+            final statusMatch = shelter.availabilityText.toLowerCase().contains(
+              query,
+            );
+            return nameMatch || locationMatch || categoryMatch || statusMatch;
+          }).toList();
+    if (_selectedLocation != null) {
+      final distance = const Distance();
+      for (var index = 0; index < matches.length; index++) {
+        final shelter = matches[index];
+        if (shelter.latitude == null || shelter.longitude == null) continue;
+        matches[index] = ShelterModel(
+          id: shelter.id,
+          name: shelter.name,
+          category: shelter.category,
+          distanceKm: distance.as(
+            LengthUnit.Kilometer,
+            LatLng(_selectedLocation!.latitude, _selectedLocation!.longitude),
+            LatLng(shelter.latitude!, shelter.longitude!),
+          ),
+          sampleDistance: 'straight-line',
+          availability: shelter.availability,
+          categoryIcon: shelter.categoryIcon,
+          locationArea: shelter.locationArea,
+          latitude: shelter.latitude,
+          longitude: shelter.longitude,
+          contactName: shelter.contactName,
+          contactPhone: shelter.contactPhone,
+          photoAsset: shelter.photoAsset,
+          isVerifiedPhoto: shelter.isVerifiedPhoto,
+          photoDescription: shelter.photoDescription,
+        );
+      }
+    }
+    _filteredShelters = _getSortedShelters(matches);
   }
 
   @override
   void dispose() {
     _searchController.removeListener(_onSearchChanged);
     _searchController.dispose();
+    _mapController.dispose();
     super.dispose();
   }
 
@@ -47,22 +206,8 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
     final query = _searchController.text.trim().toLowerCase();
     setState(() {
       _searchQuery = query;
-      if (query.isEmpty) {
-        _filteredShelters = _getSortedShelters(ShelterModel.demoShelters);
-      } else {
-        final matches = ShelterModel.demoShelters.where((shelter) {
-          final nameMatch = shelter.name.toLowerCase().contains(query);
-          final locationMatch = shelter.locationArea.toLowerCase().contains(
-            query,
-          );
-          final categoryMatch = shelter.category.toLowerCase().contains(query);
-          final statusMatch = shelter.availabilityText.toLowerCase().contains(
-            query,
-          );
-          return nameMatch || locationMatch || categoryMatch || statusMatch;
-        }).toList();
-        _filteredShelters = _getSortedShelters(matches);
-      }
+      _applySearch();
+      _filteredShelters = _getSortedShelters(_filteredShelters);
     });
   }
 
@@ -132,7 +277,10 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                             ),
                             const SizedBox(width: 4),
                             Text(
-                              l10n.shelterDistance(shelter.distanceKm, shelter.sampleDistance),
+                              l10n.shelterDistance(
+                                shelter.distanceKm,
+                                shelter.sampleDistance,
+                              ),
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w600,
@@ -157,7 +305,10 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                               const SizedBox(width: 4),
                               Expanded(
                                 child: Text(
-                                  l10n.shelterPhotoDescription(shelter.photoDescription, shelter.isVerifiedPhoto),
+                                  l10n.shelterPhotoDescription(
+                                    shelter.photoDescription,
+                                    shelter.isVerifiedPhoto,
+                                  ),
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: shelter.isVerifiedPhoto
@@ -201,17 +352,51 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () {
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
                         Navigator.of(context).pop();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              l10n.openingDirections(shelter.name),
+                        if (shelter.latitude == null ||
+                            shelter.longitude == null) {
+                          messenger.showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'This shelter does not have navigation coordinates.',
+                              ),
+                              backgroundColor: RescueLinkColors.navy,
                             ),
+                          );
+                          return;
+                        }
+                        final origin = _selectedLocation;
+                        final uri = origin == null
+                            ? Uri.parse(
+                                'https://www.google.com/maps/dir/?api=1&destination=${shelter.latitude},${shelter.longitude}',
+                              )
+                            : Uri.parse(
+                                'https://www.google.com/maps/dir/?api=1&origin=${origin.latitude},${origin.longitude}&destination=${shelter.latitude},${shelter.longitude}',
+                              );
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(l10n.openingDirections(shelter.name)),
                             backgroundColor: RescueLinkColors.navy,
                             behavior: SnackBarBehavior.floating,
                           ),
                         );
+                        final opened = await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                        if (!opened) {
+                          messenger.showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                l10n.openingDirections(shelter.name),
+                              ),
+                              backgroundColor: RescueLinkColors.navy,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                        }
                       },
                       icon: const Icon(Icons.directions_rounded, size: 18),
                       label: Text(l10n.directionsButton),
@@ -288,9 +473,7 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
                       borderRadius: BorderRadius.circular(16),
                       child: Stack(
                         children: [
-                          Positioned.fill(
-                            child: CustomPaint(painter: _SheltersMapPainter()),
-                          ),
+                          Positioned.fill(child: _buildShelterMap(height: 560)),
                           Positioned(
                             bottom: 12,
                             left: 12,
@@ -376,8 +559,9 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {
-        final l10n =
-            RescueLinkLocalizations.fromLanguage(profile.preferredLanguage);
+        final l10n = RescueLinkLocalizations.fromLanguage(
+          profile.preferredLanguage,
+        );
 
         return Scaffold(
           backgroundColor: RescueLinkColors.background,
@@ -746,6 +930,87 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
   // MAP CONTAINER (MATCHING E.PNG)
   // ==========================================================================
 
+  Widget _buildShelterMap({required double height}) {
+    final markedShelters = _filteredShelters
+        .where(
+          (shelter) => shelter.latitude != null && shelter.longitude != null,
+        )
+        .toList();
+    final initial = _selectedLocation != null
+        ? LatLng(_selectedLocation!.latitude, _selectedLocation!.longitude)
+        : markedShelters.isNotEmpty
+        ? LatLng(
+            markedShelters.first.latitude!,
+            markedShelters.first.longitude!,
+          )
+        : const LatLng(7.8731, 80.7718);
+
+    return FlutterMap(
+      mapController: _mapController,
+      options: MapOptions(
+        initialCenter: initial,
+        initialZoom: markedShelters.isEmpty ? 7 : 10,
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'lk.aran.rescuelink',
+        ),
+        RichAttributionWidget(
+          attributions: [
+            TextSourceAttribution(
+              'OpenStreetMap contributors',
+              onTap: () => launchUrl(
+                Uri.parse('https://www.openstreetmap.org/copyright'),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
+          ],
+        ),
+        MarkerLayer(
+          markers: [
+            for (final shelter in markedShelters)
+              Marker(
+                point: LatLng(shelter.latitude!, shelter.longitude!),
+                width: 44,
+                height: 44,
+                child: GestureDetector(
+                  onTap: () => _showShelterDetails(
+                    shelter,
+                    RescueLinkLocalizations.fromLanguage(
+                      RescueProfileRepository
+                          .instance
+                          .currentProfile
+                          .preferredLanguage,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.location_on_rounded,
+                    color: RescueLinkColors.teal,
+                    size: 40,
+                  ),
+                ),
+              ),
+            if (_selectedLocation != null)
+              Marker(
+                point: LatLng(
+                  _selectedLocation!.latitude,
+                  _selectedLocation!.longitude,
+                ),
+                width: 34,
+                height: 34,
+                child: const Icon(
+                  Icons.my_location_rounded,
+                  color: Color(0xFF1E88E5),
+                  size: 32,
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _mapContainer(RescueLinkLocalizations l10n) {
     return Container(
       height: 180,
@@ -765,8 +1030,40 @@ class _FindSheltersScreenState extends State<FindSheltersScreen> {
         borderRadius: BorderRadius.circular(22),
         child: Stack(
           children: [
-            // Detailed Road, River, and Park Vector Map Canvas
-            Positioned.fill(child: CustomPaint(painter: _SheltersMapPainter())),
+            Positioned.fill(child: _buildShelterMap(height: 180)),
+
+            Positioned(
+              left: 12,
+              top: 10,
+              child: Material(
+                color: Colors.white.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  onTap: _locationLoading ? null : _useCurrentLocation,
+                  borderRadius: BorderRadius.circular(10),
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFD4E5E9)),
+                    ),
+                    child: _locationLoading
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(
+                            Icons.my_location_rounded,
+                            color: RescueLinkColors.teal,
+                            size: 20,
+                          ),
+                  ),
+                ),
+              ),
+            ),
 
             // Expand / Fullscreen map button at top-right
             Positioned(
@@ -1060,7 +1357,9 @@ class _ShelterCardWidgetState extends State<_ShelterCardWidget> {
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
-                            widget.l10n.shelterCategory(widget.shelter.category),
+                            widget.l10n.shelterCategory(
+                              widget.shelter.category,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -1110,184 +1409,4 @@ class _ShelterCardWidgetState extends State<_ShelterCardWidget> {
       ),
     );
   }
-}
-
-// ============================================================================
-// VECTOR ARTWORK PAINTERS (MATCHING E.PNG)
-// ============================================================================
-
-/// Paints the clean map illustration matching E.png:
-/// Soft beige road base, pale white roadways, curving light blue river,
-/// organic green park patches, three teal shelter pins, and a blue user radar dot.
-class _SheltersMapPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    // 1. Soft beige / warm off-white road terrain background
-    final bgPaint = Paint()..color = const Color(0xFFF5F2EB);
-    canvas.drawRect(Rect.fromLTWH(0, 0, w, h), bgPaint);
-
-    // 2. Light green park zones (organic rounded shapes matching E.png)
-    final parkPaint = Paint()
-      ..color = const Color(0xFFE5F2DF)
-      ..style = PaintingStyle.fill;
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.06, h * 0.10, w * 0.24, h * 0.32),
-        const Radius.circular(12),
-      ),
-      parkPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.68, h * 0.44, w * 0.26, h * 0.34),
-        const Radius.circular(12),
-      ),
-      parkPaint,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.72, h * 0.12, w * 0.20, h * 0.22),
-        const Radius.circular(10),
-      ),
-      parkPaint,
-    );
-
-    // 3. Grid roadway networks (clean pale white roads)
-    final roadPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 6.5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final thinRoadPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 3.5
-      ..style = PaintingStyle.stroke;
-
-    // Main horizontal & diagonal road arteries
-    canvas.drawLine(Offset(-10, h * 0.38), Offset(w + 10, h * 0.42), roadPaint);
-    canvas.drawLine(Offset(-10, h * 0.70), Offset(w + 10, h * 0.66), roadPaint);
-    canvas.drawLine(Offset(w * 0.28, -10), Offset(w * 0.30, h + 10), roadPaint);
-    canvas.drawLine(Offset(w * 0.78, -10), Offset(w * 0.74, h + 10), roadPaint);
-
-    // Secondary connecting road paths
-    canvas.drawLine(
-      Offset(w * 0.08, h * 0.15),
-      Offset(w * 0.52, h * 0.62),
-      thinRoadPaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.42, h * 0.18),
-      Offset(w * 0.92, h * 0.68),
-      thinRoadPaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.12, h * 0.88),
-      Offset(w * 0.86, h * 0.24),
-      thinRoadPaint,
-    );
-
-    // 4. Curving River (soft sky blue) flowing gracefully down matching E.png
-    final riverPaint = Paint()
-      ..color = const Color(0xFF86CDFA)
-      ..strokeWidth = 7.5
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    final riverPath = Path()
-      ..moveTo(w * 0.46, -10)
-      ..cubicTo(w * 0.48, h * 0.22, w * 0.54, h * 0.34, w * 0.50, h * 0.48)
-      ..cubicTo(w * 0.45, h * 0.64, w * 0.28, h * 0.76, w * 0.16, h + 10);
-    canvas.drawPath(riverPath, riverPaint);
-
-    // 5. User location radar dot with concentric pulse rings (near river crossing)
-    final userX = w * 0.49;
-    final userY = h * 0.50;
-
-    final pulsePaintOuter = Paint()
-      ..color = const Color(0xFF1E88E5).withValues(alpha: 0.16)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(userX, userY), 24, pulsePaintOuter);
-
-    final pulsePaintInner = Paint()
-      ..color = const Color(0xFF1E88E5).withValues(alpha: 0.32)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(userX, userY), 13, pulsePaintInner);
-
-    final userDotPaint = Paint()
-      ..color = const Color(0xFF1976D2)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(Offset(userX, userY), 7, userDotPaint);
-
-    final userDotBorder = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke;
-    canvas.drawCircle(Offset(userX, userY), 7, userDotBorder);
-
-    // 6. Three Teal Shelter Location Markers (with white house icon inside)
-    _drawShelterMarker(canvas, Offset(w * 0.34, h * 0.42));
-    _drawShelterMarker(canvas, Offset(w * 0.67, h * 0.38));
-    _drawShelterMarker(canvas, Offset(w * 0.61, h * 0.76));
-  }
-
-  void _drawShelterMarker(Canvas canvas, Offset center) {
-    // Drop shadow
-    final shadowPaint = Paint()
-      ..color = const Color(0xFF071B4D).withValues(alpha: 0.18)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    canvas.drawCircle(Offset(center.dx, center.dy + 2), 14.5, shadowPaint);
-
-    // Teal circle
-    final markerPaint = Paint()
-      ..color = const Color(0xFF007D83)
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, 14, markerPaint);
-
-    // White border
-    final borderPaint = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 1.8
-      ..style = PaintingStyle.stroke;
-    canvas.drawCircle(center, 14, borderPaint);
-
-    // House vector icon in white
-    final housePaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.fill;
-
-    // Roof
-    final roof = Path()
-      ..moveTo(center.dx, center.dy - 7)
-      ..lineTo(center.dx + 6, center.dy - 1.5)
-      ..lineTo(center.dx - 6, center.dy - 1.5)
-      ..close();
-    canvas.drawPath(roof, housePaint);
-
-    // Base
-    final base = Rect.fromCenter(
-      center: Offset(center.dx, center.dy + 2.5),
-      width: 8,
-      height: 7,
-    );
-    canvas.drawRect(base, housePaint);
-
-    // Door cutout
-    final doorPaint = Paint()
-      ..color = const Color(0xFF007D83)
-      ..style = PaintingStyle.fill;
-    final door = Rect.fromCenter(
-      center: Offset(center.dx, center.dy + 3.5),
-      width: 3,
-      height: 5,
-    );
-    canvas.drawRect(door, doorPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

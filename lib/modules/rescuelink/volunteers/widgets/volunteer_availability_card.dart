@@ -43,10 +43,10 @@ class VolunteerAvailabilityCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isOnlineOrConfirmingOffline =
         availability == VolunteerAvailabilityStatus.online ||
-            availability == VolunteerAvailabilityStatus.confirmGoOffline;
+        availability == VolunteerAvailabilityStatus.confirmGoOffline;
     final isConfirming =
         availability == VolunteerAvailabilityStatus.confirmGoOnline ||
-            availability == VolunteerAvailabilityStatus.confirmGoOffline;
+        availability == VolunteerAvailabilityStatus.confirmGoOffline;
 
     final Color statusDotColor;
     final Color statusTextColor;
@@ -103,7 +103,9 @@ class VolunteerAvailabilityCard extends StatelessWidget {
               Flexible(
                 child: Text(
                   statusLabel,
-                  key: const Key('volunteer_dashboard_availability_status_text'),
+                  key: const Key(
+                    'volunteer_dashboard_availability_status_text',
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: l10n.applyStyle(
@@ -125,7 +127,8 @@ class VolunteerAvailabilityCard extends StatelessWidget {
             child: Center(
               child: isConfirming
                   ? _SwipeConfirmSection(
-                      isGoingOnline: availability ==
+                      isGoingOnline:
+                          availability ==
                           VolunteerAvailabilityStatus.confirmGoOnline,
                       isUpdating: isUpdating,
                       l10n: l10n,
@@ -236,8 +239,9 @@ class VolunteerAvailabilityCard extends StatelessWidget {
     }
 
     // Online state (Screen 11): live calculated duration + optional live location status.
-    final durationLabel =
-        l10n.onlineForDurationText(onlineDuration ?? Duration.zero);
+    final durationLabel = l10n.onlineForDurationText(
+      onlineDuration ?? Duration.zero,
+    );
     final statusSuffix = isSharingLiveLocation
         ? ' · ${l10n.sharingLiveLocationText}'
         : '';
@@ -290,10 +294,12 @@ class _CircularAvailabilityButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final outerBg =
-        isOnline ? const Color(0xFFDCFCE7) : const Color(0xFFECEFF3);
-    final innerBg =
-        isOnline ? const Color(0xFF16A34A) : const Color(0xFF64748B);
+    final outerBg = isOnline
+        ? const Color(0xFFDCFCE7)
+        : const Color(0xFFECEFF3);
+    final innerBg = isOnline
+        ? const Color(0xFF16A34A)
+        : const Color(0xFF64748B);
 
     return Material(
       color: outerBg,
@@ -408,10 +414,13 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
           builder: (context, constraints) {
             const thumbSize = 50.0;
             const horizontalPad = 5.0;
-            final trackWidth =
-                constraints.maxWidth.clamp(180.0, 360.0).toDouble();
-            final maxDrag =
-                (trackWidth - thumbSize - horizontalPad * 2).clamp(1.0, 400.0);
+            final trackWidth = constraints.maxWidth
+                .clamp(180.0, 360.0)
+                .toDouble();
+            final maxDrag = (trackWidth - thumbSize - horizontalPad * 2).clamp(
+              1.0,
+              400.0,
+            );
             final clampedOffset = _dragOffset.clamp(0.0, maxDrag);
 
             return Semantics(
