@@ -524,7 +524,6 @@ class _VolunteerVerifyPickupScreenState
             ? l10n.verificationDurableOfflineSyncNote
             : l10n.verificationOfflineBlockedNotice;
       });
-      _showSnackBar(_syncStatusMessage!, isError: true);
       return;
     }
 
@@ -533,7 +532,6 @@ class _VolunteerVerifyPickupScreenState
       setState(() {
         _syncStatusMessage = l10n.verificationServiceUnavailableError;
       });
-      _showSnackBar(_syncStatusMessage!, isError: true);
       return;
     }
 
@@ -680,26 +678,29 @@ class _VolunteerVerifyPickupScreenState
         case VolunteerPickupVerificationStatus.networkError:
           _syncStatusMessage =
               result.errorMessage ?? l10n.verificationNetworkError;
-          _showSnackBar(_syncStatusMessage!, isError: true);
           break;
         case VolunteerPickupVerificationStatus.serviceUnavailable:
           _syncStatusMessage =
               result.errorMessage ?? l10n.verificationServiceUnavailableError;
-          _showSnackBar(_syncStatusMessage!, isError: true);
           break;
         case VolunteerPickupVerificationStatus.unauthorized:
           _syncStatusMessage =
               result.errorMessage ?? l10n.donorPickupUnauthorizedBody;
-          _showSnackBar(_syncStatusMessage!, isError: true);
           break;
         case VolunteerPickupVerificationStatus.invalidQuantity:
           _syncStatusMessage = result.errorMessage ?? l10n.invalidQuantityError;
-          _showSnackBar(_syncStatusMessage!, isError: true);
           break;
         case VolunteerPickupVerificationStatus.alreadyCollected:
           _syncStatusMessage =
               result.errorMessage ?? l10n.alreadyCollectedNotice;
-          _showSnackBar(_syncStatusMessage!, isError: true);
+          if (result.updatedTask != null) {
+            _task = result.updatedTask!;
+          } else if (result.confirmation != null) {
+            _task = _task.copyWith(
+              pickupStage: VolunteerPickupStage.collected,
+              collectionConfirmation: result.confirmation,
+            );
+          }
           break;
         case VolunteerPickupVerificationStatus.verified:
           break;
@@ -948,7 +949,10 @@ class _VolunteerVerifyPickupScreenState
           const SizedBox(height: 12),
           VolunteerPickupProgressBar(
             l10n: l10n,
-            activeStage: VolunteerPickupStage.verified,
+            activeStage: _isAlreadyCollected
+                ? VolunteerPickupStage.collected
+                : VolunteerPickupStage.verified,
+            allCompleted: _isAlreadyCollected,
           ),
           const SizedBox(height: 12),
           Container(

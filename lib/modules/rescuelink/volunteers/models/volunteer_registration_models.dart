@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Models supporting RescueLink LK Volunteer Registration (VOL-01..VOL-06).
 class VolunteerAccountSummary {
@@ -1609,13 +1612,22 @@ class VolunteerPickupVerificationSessionStore {
     }
   }
 
+  void clearTaskForVolunteer({
+    required String taskId,
+    required String volunteerId,
+  }) {
+    final k = _key(taskId, volunteerId);
+    _remainingAttemptsByTask.remove(k);
+    _lockedByTask.remove(k);
+    _confirmedByTask.remove(k);
+  }
+
   void clear() {
     _remainingAttemptsByTask.clear();
     _lockedByTask.clear();
     _confirmedByTask.clear();
   }
 }
-
 /// Immutable per-item delivered quantity record preserving [collectedQuantity]
 /// separately from [deliveredQuantity] without modifying collection history.
 class VolunteerDeliveryQuantityEntry {
@@ -1824,13 +1836,22 @@ class VolunteerDeliveryVerificationSessionStore {
     }
   }
 
+  void clearTaskForVolunteer({
+    required String taskId,
+    required String volunteerId,
+  }) {
+    final k = _key(taskId, volunteerId);
+    _remainingAttemptsByTask.remove(k);
+    _lockedByTask.remove(k);
+    _confirmedByTask.remove(k);
+  }
+
   void clear() {
     _remainingAttemptsByTask.clear();
     _lockedByTask.clear();
     _confirmedByTask.clear();
   }
 }
-
 /// Confirmed hub handover completion record returned by the authorized hub
 /// handover verification service (or isolated preview simulator).
 class VolunteerHubHandoverConfirmation {
@@ -2000,9 +2021,582 @@ class VolunteerHubHandoverSessionStore {
     }
   }
 
+  void clearTaskForVolunteer({
+    required String taskId,
+    required String volunteerId,
+  }) {
+    final k = _key(taskId, volunteerId);
+    _remainingAttemptsByTask.remove(k);
+    _lockedByTask.remove(k);
+    _confirmedByTask.remove(k);
+  }
+
   void clear() {
     _remainingAttemptsByTask.clear();
     _lockedByTask.clear();
     _confirmedByTask.clear();
+  }
+}
+
+/// Supported ground incident categories for Screens 35–37.
+enum VolunteerIncidentType {
+  flood,
+  landslide,
+  fire,
+  roadBlocked,
+  other,
+}
+
+/// Ground incident severity levels for Screens 35–37.
+enum VolunteerIncidentSeverity {
+  low,
+  medium,
+  high,
+}
+
+/// Submission & review status of a volunteer incident report.
+enum VolunteerIncidentReportStatus {
+  sentUnderReview,
+  acknowledged,
+  pendingSync,
+}
+
+/// Incident location distinguishing device GPS from a manually adjusted pin.
+class VolunteerIncidentLocation {
+  final double latitude;
+  final double longitude;
+  final String displayName;
+  final double? accuracyMeters;
+  final DateTime recordedAt;
+  final bool isManualPin;
+  final bool isSimulated;
+
+  const VolunteerIncidentLocation({
+    required this.latitude,
+    required this.longitude,
+    required this.displayName,
+    this.accuracyMeters,
+    required this.recordedAt,
+    this.isManualPin = false,
+    this.isSimulated = false,
+  });
+
+  bool get hasValidCoordinates =>
+      latitude.isFinite &&
+      longitude.isFinite &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180;
+
+  Map<String, dynamic> toJson() => {
+        'latitude': latitude,
+        'longitude': longitude,
+        'displayName': displayName,
+        'accuracyMeters': accuracyMeters,
+        'recordedAt': recordedAt.toIso8601String(),
+        'isManualPin': isManualPin,
+        'isSimulated': isSimulated,
+      };
+
+  factory VolunteerIncidentLocation.fromJson(Map<String, dynamic> json) {
+    return VolunteerIncidentLocation(
+      latitude: (json['latitude'] as num).toDouble(),
+      longitude: (json['longitude'] as num).toDouble(),
+      displayName: (json['displayName'] as String?) ?? '',
+      accuracyMeters: (json['accuracyMeters'] as num?)?.toDouble(),
+      recordedAt: DateTime.tryParse((json['recordedAt'] as String?) ?? '') ??
+          DateTime.now(),
+      isManualPin: (json['isManualPin'] as bool?) ?? false,
+      isSimulated: (json['isSimulated'] as bool?) ?? false,
+    );
+  }
+}
+
+/// Request payload submitted for ground incident reporting (Screens 35–36).
+class VolunteerIncidentSubmissionRequest {
+  final VolunteerApplicationRecord volunteer;
+  final VolunteerIncidentType type;
+  final VolunteerIncidentLocation location;
+  final VolunteerIncidentSeverity severity;
+  final String description;
+  final VolunteerPickedImage? photoEvidence;
+  final String idempotencyKey;
+  final DateTime submittedAt;
+
+  const VolunteerIncidentSubmissionRequest({
+    required this.volunteer,
+    required this.type,
+    required this.location,
+    required this.severity,
+    required this.description,
+    this.photoEvidence,
+    required this.idempotencyKey,
+    required this.submittedAt,
+  });
+}
+
+/// Result status returned by incident submission callbacks.
+enum VolunteerIncidentSubmissionStatus {
+  acknowledged,
+  pendingSync,
+  networkError,
+  serviceUnavailable,
+  unauthorized,
+  validationError,
+}
+
+/// Server-acknowledged or durably queued ground incident report record.
+class VolunteerIncidentReportRecord {
+  final String localId;
+  final String referenceCode;
+  final VolunteerIncidentType type;
+  final VolunteerIncidentLocation location;
+  final VolunteerIncidentSeverity severity;
+  final String description;
+  final VolunteerIncidentReportStatus status;
+  final DateTime submittedAt;
+  final String idempotencyKey;
+  final bool supportsAdminReview;
+  final bool isSimulated;
+  final String? photoFileName;
+
+  const VolunteerIncidentReportRecord({
+    required this.localId,
+    required this.referenceCode,
+    required this.type,
+    required this.location,
+    required this.severity,
+    required this.description,
+    required this.status,
+    required this.submittedAt,
+    required this.idempotencyKey,
+    this.supportsAdminReview = false,
+    this.isSimulated = false,
+    this.photoFileName,
+  });
+
+  VolunteerIncidentReportRecord copyWith({
+    String? referenceCode,
+    VolunteerIncidentReportStatus? status,
+    bool? supportsAdminReview,
+  }) {
+    return VolunteerIncidentReportRecord(
+      localId: localId,
+      referenceCode: referenceCode ?? this.referenceCode,
+      type: type,
+      location: location,
+      severity: severity,
+      description: description,
+      status: status ?? this.status,
+      submittedAt: submittedAt,
+      idempotencyKey: idempotencyKey,
+      supportsAdminReview: supportsAdminReview ?? this.supportsAdminReview,
+      isSimulated: isSimulated,
+      photoFileName: photoFileName,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'localId': localId,
+        'referenceCode': referenceCode,
+        'type': type.name,
+        'location': location.toJson(),
+        'severity': severity.name,
+        'description': description,
+        'status': status.name,
+        'submittedAt': submittedAt.toIso8601String(),
+        'idempotencyKey': idempotencyKey,
+        'supportsAdminReview': supportsAdminReview,
+        'isSimulated': isSimulated,
+        'photoFileName': photoFileName,
+      };
+
+  factory VolunteerIncidentReportRecord.fromJson(Map<String, dynamic> json) {
+    return VolunteerIncidentReportRecord(
+      localId: (json['localId'] as String?) ?? '',
+      referenceCode: (json['referenceCode'] as String?) ?? '',
+      type: VolunteerIncidentType.values.firstWhere(
+        (e) => e.name == json['type'],
+        orElse: () => VolunteerIncidentType.other,
+      ),
+      location: VolunteerIncidentLocation.fromJson(
+        Map<String, dynamic>.from(json['location'] as Map),
+      ),
+      severity: VolunteerIncidentSeverity.values.firstWhere(
+        (e) => e.name == json['severity'],
+        orElse: () => VolunteerIncidentSeverity.low,
+      ),
+      description: (json['description'] as String?) ?? '',
+      status: VolunteerIncidentReportStatus.values.firstWhere(
+        (e) => e.name == json['status'],
+        orElse: () => VolunteerIncidentReportStatus.pendingSync,
+      ),
+      submittedAt: DateTime.tryParse((json['submittedAt'] as String?) ?? '') ??
+          DateTime.now(),
+      idempotencyKey: (json['idempotencyKey'] as String?) ?? '',
+      supportsAdminReview: (json['supportsAdminReview'] as bool?) ?? false,
+      isSimulated: (json['isSimulated'] as bool?) ?? false,
+      photoFileName: json['photoFileName'] as String?,
+    );
+  }
+}
+
+/// Outcome of submitting an incident report.
+class VolunteerIncidentSubmissionResult {
+  final VolunteerIncidentSubmissionStatus status;
+  final VolunteerIncidentReportRecord? record;
+  final String? errorMessage;
+
+  const VolunteerIncidentSubmissionResult({
+    required this.status,
+    this.record,
+    this.errorMessage,
+  });
+
+  bool get isAcknowledged =>
+      status == VolunteerIncidentSubmissionStatus.acknowledged &&
+      record != null;
+}
+
+/// Durable SharedPreferences-backed queue for offline ground incident reports.
+class VolunteerOfflineIncidentQueueStore {
+  VolunteerOfflineIncidentQueueStore._();
+
+  static final VolunteerOfflineIncidentQueueStore instance =
+      VolunteerOfflineIncidentQueueStore._();
+
+  static const String _storageKey = 'volunteer_offline_incident_reports_v1';
+
+  Future<List<VolunteerIncidentReportRecord>> loadPending() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storageKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .map(
+            (e) => VolunteerIncidentReportRecord.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> enqueue(VolunteerIncidentReportRecord record) async {
+    final existing = await loadPending();
+    if (existing.any((e) => e.idempotencyKey == record.idempotencyKey)) {
+      return;
+    }
+    final next = [...existing, record];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _storageKey,
+      jsonEncode(next.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> removeByIdempotencyKey(String idempotencyKey) async {
+    final existing = await loadPending();
+    final next =
+        existing.where((e) => e.idempotencyKey != idempotencyKey).toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _storageKey,
+      jsonEncode(next.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_storageKey);
+  }
+}
+
+/// Filter tabs for Screen 38–39 Live Map.
+enum VolunteerMapFilter {
+  all,
+  donations,
+  hubs,
+  incidents,
+}
+
+/// Marker/list item category on Screen 38–39 Live Map.
+enum VolunteerMapLocationKind {
+  donation,
+  hub,
+  incident,
+}
+
+/// Map marker and nearby list item for Screen 38–39.
+/// Never stores exact donor addresses prior to authorized task acceptance,
+/// nor private recipient/SOS locations.
+class VolunteerLiveMapItem {
+  final String id;
+  final VolunteerMapLocationKind kind;
+  final String title;
+  final String approximateArea;
+  final String subtitle;
+  final double latitude;
+  final double longitude;
+  final double? distanceKm;
+  final int? estimatedMinutes;
+  final bool isUrgent;
+  final bool isVerifiedIncident;
+  final VolunteerIncidentSeverity? incidentSeverity;
+  final VolunteerTaskItem? taskItem;
+  final String? hubAcceptsLabel;
+  final String? hubHoursLabel;
+  final bool isSimulated;
+
+  const VolunteerLiveMapItem({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.approximateArea,
+    required this.subtitle,
+    required this.latitude,
+    required this.longitude,
+    this.distanceKm,
+    this.estimatedMinutes,
+    this.isUrgent = false,
+    this.isVerifiedIncident = false,
+    this.incidentSeverity,
+    this.taskItem,
+    this.hubAcceptsLabel,
+    this.hubHoursLabel,
+    this.isSimulated = false,
+  });
+}
+
+/// Live or cached snapshot rendered by VolunteerLiveMapScreen.
+class VolunteerLiveMapSnapshot {
+  final List<VolunteerLiveMapItem> items;
+  final double? volunteerLatitude;
+  final double? volunteerLongitude;
+  final DateTime? lastUpdated;
+  final bool isFromCache;
+  final bool isSimulated;
+  final VolunteerOfflineMapDownloadInfo? offlineDownloadInfo;
+
+  const VolunteerLiveMapSnapshot({
+    required this.items,
+    this.volunteerLatitude,
+    this.volunteerLongitude,
+    this.lastUpdated,
+    this.isFromCache = false,
+    this.isSimulated = false,
+    this.offlineDownloadInfo,
+  });
+}
+
+/// Authorized offline map region download metadata for Screen 40.
+/// Never hardcodes sizes or falsely claims an offline map is downloaded.
+class VolunteerOfflineMapDownloadInfo {
+  final String regionName;
+  final String? downloadSizeLabel;
+  final bool supportsOfflineDownload;
+  final bool requiresInternetForDownload;
+  final bool isDownloaded;
+
+  const VolunteerOfflineMapDownloadInfo({
+    required this.regionName,
+    this.downloadSizeLabel,
+    this.supportsOfflineDownload = false,
+    this.requiresInternetForDownload = true,
+    this.isDownloaded = false,
+  });
+}
+
+/// Tabs for Screens 41–42 My Tasks.
+enum VolunteerMyTasksTab {
+  active,
+  completed,
+  cancelled,
+}
+
+/// Sync state for active/pending operations on My Tasks.
+enum VolunteerTaskSyncState {
+  synced,
+  savedSyncing,
+  pendingSync,
+}
+
+/// Confirmed cancelled task record for Screen 42.
+class VolunteerCancelledTaskRecord {
+  final VolunteerTaskItem task;
+  final String reason;
+  final DateTime cancelledAt;
+
+  const VolunteerCancelledTaskRecord({
+    required this.task,
+    required this.reason,
+    required this.cancelledAt,
+  });
+}
+
+/// Authorized statistics shown on Screen 43 Volunteer Profile.
+/// Leaves [volunteeredHoursLabel] null when unavailable so unsupported hours are
+/// never fabricated.
+class VolunteerProfileStats {
+  final int completedCount;
+  final int activeCount;
+  final String? volunteeredHoursLabel;
+
+  const VolunteerProfileStats({
+    required this.completedCount,
+    required this.activeCount,
+    this.volunteeredHoursLabel,
+  });
+}
+
+/// Authoritative server/service check result for switching to User mode.
+class VolunteerModeSwitchCheckResult {
+  final bool canSwitch;
+  final List<String> blockingTaskRefs;
+  final String? errorMessage;
+
+  const VolunteerModeSwitchCheckResult({
+    required this.canSwitch,
+    this.blockingTaskRefs = const [],
+    this.errorMessage,
+  });
+}
+
+/// Primary tabs on Screens 46–49 Notifications.
+enum VolunteerNotificationPrimaryTab {
+  all,
+  unread,
+}
+
+/// Category filters on Screens 46–49 Notifications.
+enum VolunteerNotificationCategory {
+  all,
+  tasks,
+  alerts,
+  system,
+}
+
+/// Supported notification card types on Screens 46–49.
+enum VolunteerNotificationKind {
+  disasterAlert,
+  accountSecurity,
+  newDonationTask,
+  deliveryCompleted,
+  savedItemsSynced,
+  taskCancelled,
+}
+
+/// Notification item model for Screens 46–49.
+class VolunteerNotificationItem {
+  final String id;
+  final VolunteerNotificationKind kind;
+  final VolunteerNotificationCategory category;
+  final String title;
+  final String body;
+  final DateTime timestamp;
+  final String timeLabel;
+  final bool isUnread;
+  final bool isSimulated;
+
+  // Disaster alert fields
+  final String? alertCategory;
+  final String? affectedArea;
+  final String? validityLabel;
+  final String? officialSource;
+  final VolunteerLiveMapItem? mapTargetItem;
+
+  // Account security fields
+  final bool supportsNotMeAction;
+
+  // Donation task notification fields
+  final VolunteerTaskItem? taskItem;
+  final bool isTaskAvailable;
+
+  // Task cancelled fields
+  final String? cancelledTaskRef;
+  final String? cancellationReason;
+
+  const VolunteerNotificationItem({
+    required this.id,
+    required this.kind,
+    required this.category,
+    required this.title,
+    required this.body,
+    required this.timestamp,
+    required this.timeLabel,
+    this.isUnread = false,
+    this.isSimulated = false,
+    this.alertCategory,
+    this.affectedArea,
+    this.validityLabel,
+    this.officialSource,
+    this.mapTargetItem,
+    this.supportsNotMeAction = false,
+    this.taskItem,
+    this.isTaskAvailable = true,
+    this.cancelledTaskRef,
+    this.cancellationReason,
+  });
+
+  VolunteerNotificationItem copyWith({
+    bool? isUnread,
+    bool? isTaskAvailable,
+  }) {
+    return VolunteerNotificationItem(
+      id: id,
+      kind: kind,
+      category: category,
+      title: title,
+      body: body,
+      timestamp: timestamp,
+      timeLabel: timeLabel,
+      isUnread: isUnread ?? this.isUnread,
+      isSimulated: isSimulated,
+      alertCategory: alertCategory,
+      affectedArea: affectedArea,
+      validityLabel: validityLabel,
+      officialSource: officialSource,
+      mapTargetItem: mapTargetItem,
+      supportsNotMeAction: supportsNotMeAction,
+      taskItem: taskItem,
+      isTaskAvailable: isTaskAvailable ?? this.isTaskAvailable,
+      cancelledTaskRef: cancelledTaskRef,
+      cancellationReason: cancellationReason,
+    );
+  }
+}
+
+/// Snapshot of notifications with cache/update metadata for Screen 48.
+class VolunteerNotificationFeedState {
+  final List<VolunteerNotificationItem> items;
+  final DateTime? lastUpdated;
+  final bool isSavedOnPhone;
+  final bool isSimulated;
+
+  const VolunteerNotificationFeedState({
+    required this.items,
+    this.lastUpdated,
+    this.isSavedOnPhone = false,
+    this.isSimulated = false,
+  });
+
+  int get unreadCount => items.where((e) => e.isUnread).length;
+
+  VolunteerNotificationFeedState copyWith({
+    List<VolunteerNotificationItem>? items,
+    DateTime? lastUpdated,
+    bool? isSavedOnPhone,
+    bool? isSimulated,
+  }) {
+    return VolunteerNotificationFeedState(
+      items: items ?? this.items,
+      lastUpdated: lastUpdated ?? this.lastUpdated,
+      isSavedOnPhone: isSavedOnPhone ?? this.isSavedOnPhone,
+      isSimulated: isSimulated ?? this.isSimulated,
+    );
   }
 }

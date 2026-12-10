@@ -18,6 +18,12 @@ import 'modules/rescuelink/volunteers/screens/volunteer_home_dashboard_screen.da
 import 'modules/rescuelink/volunteers/screens/volunteer_hub_handover_completed_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_hub_handover_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_identity_verification_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_incident_report_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_incident_report_sent_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_live_map_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_my_tasks_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_notifications_screen.dart';
+import 'modules/rescuelink/volunteers/screens/volunteer_profile_screen.dart';
 import 'modules/rescuelink/volunteers/screens/volunteer_registration_screen.dart';
 import 'modules/rescuelink/volunteers/widgets/volunteer_email_otp_dialog.dart';
 import 'modules/rescuelink/volunteers/widgets/volunteer_registration_chrome.dart';
@@ -115,13 +121,27 @@ class _PreviewSimulatedPickupVerifier {
   _PreviewSimulatedPickupVerifier({DateTime Function()? nowProvider})
       : nowProvider = nowProvider ?? DateTime.now;
 
+  String _key(String taskId, String volunteerId) => '$volunteerId::$taskId';
+
   void reset() {
     _remainingByTask.clear();
     _confirmationsByTask.clear();
   }
 
-  VolunteerDonorCodeRecoveryResult recoverTask(String taskId) {
-    _remainingByTask[taskId] = maxPreviewAttempts;
+  void clearTaskForVolunteer({
+    required String taskId,
+    required String volunteerId,
+  }) {
+    final k = _key(taskId, volunteerId);
+    _remainingByTask.remove(k);
+    _confirmationsByTask.remove(k);
+  }
+
+  VolunteerDonorCodeRecoveryResult recoverTask(
+    String taskId, {
+    String volunteerId = '',
+  }) {
+    _remainingByTask[_key(taskId, volunteerId)] = maxPreviewAttempts;
     return const VolunteerDonorCodeRecoveryResult(
       supported: true,
       didResetAttempts: true,
@@ -146,7 +166,8 @@ class _PreviewSimulatedPickupVerifier {
       );
     }
 
-    final existing = _confirmationsByTask[task.id];
+    final sessionKey = _key(task.id, volunteerId);
+    final existing = _confirmationsByTask[sessionKey];
     if (existing != null) {
       if (existing.idempotencyKey == request.idempotencyKey) {
         return VolunteerPickupVerificationResult(
@@ -160,8 +181,24 @@ class _PreviewSimulatedPickupVerifier {
           ),
         );
       }
-      return const VolunteerPickupVerificationResult(
+      return VolunteerPickupVerificationResult(
         status: VolunteerPickupVerificationStatus.alreadyCollected,
+        confirmation: existing,
+        updatedTask: task.copyWith(
+          pickupStage: VolunteerPickupStage.collected,
+          verifiedAt: existing.confirmedAt,
+          collectedAt: existing.confirmedAt,
+          collectionConfirmation: existing,
+        ),
+      );
+    }
+
+    if (task.pickupStage == VolunteerPickupStage.collected ||
+        task.collectionConfirmation != null) {
+      return VolunteerPickupVerificationResult(
+        status: VolunteerPickupVerificationStatus.alreadyCollected,
+        confirmation: task.collectionConfirmation,
+        updatedTask: task,
       );
     }
 
@@ -173,7 +210,7 @@ class _PreviewSimulatedPickupVerifier {
     }
 
     final currentRemaining =
-        _remainingByTask.putIfAbsent(task.id, () => maxPreviewAttempts);
+        _remainingByTask.putIfAbsent(sessionKey, () => maxPreviewAttempts);
     if (currentRemaining <= 0) {
       return const VolunteerPickupVerificationResult(
         status: VolunteerPickupVerificationStatus.attemptsExhausted,
@@ -183,7 +220,7 @@ class _PreviewSimulatedPickupVerifier {
 
     if (request.enteredCode.trim() != previewSimulatedHandoverCode) {
       final nextRemaining = currentRemaining - 1;
-      _remainingByTask[task.id] = nextRemaining;
+      _remainingByTask[sessionKey] = nextRemaining;
       if (nextRemaining <= 0) {
         return const VolunteerPickupVerificationResult(
           status: VolunteerPickupVerificationStatus.attemptsExhausted,
@@ -207,7 +244,8 @@ class _PreviewSimulatedPickupVerifier {
       idempotencyKey: request.idempotencyKey,
       isSimulated: true,
     );
-    _confirmationsByTask[task.id] = confirmation;
+    _confirmationsByTask[sessionKey] = confirmation;
+    _remainingByTask.remove(sessionKey);
 
     return VolunteerPickupVerificationResult(
       status: VolunteerPickupVerificationStatus.verified,
@@ -542,6 +580,8 @@ class _RescueLinkVolunteerPreviewAppState
   late final _PreviewSimulatedPickupVerifier _previewPickupVerifier;
   late final _PreviewSimulatedDeliveryVerifier _previewDeliveryVerifier;
   late final _PreviewSimulatedHubHandoverVerifier _previewHubHandoverVerifier;
+  final Map<String, VolunteerIncidentReportRecord> _previewIncidentReports =
+      {};
   VolunteerApplicationRecord? _submittedRecord;
   VolunteerTaskItem? _activePreviewTask;
   Timer? _simulatedApprovalTimer;
@@ -574,6 +614,122 @@ class _RescueLinkVolunteerPreviewAppState
     _simulatedPickupLocationNotifier.dispose();
     _simulatedDeliveryLocationNotifier.dispose();
     super.dispose();
+  }
+
+  VolunteerNotificationFeedState _buildPreviewNotificationsFeed(
+    VolunteerApplicationRecord record,
+  ) {
+    final now = widget.nowProvider?.call() ?? DateTime.now();
+    return VolunteerNotificationFeedState(
+      lastUpdated: now,
+      isSavedOnPhone: false,
+      isSimulated: true,
+      items: [
+        VolunteerNotificationItem(
+          id: 'notif_alert_1',
+          kind: VolunteerNotificationKind.disasterAlert,
+          category: VolunteerNotificationCategory.alerts,
+          title: 'Heavy rainfall warning',
+          body:
+              '${record.district} district · Valid until 6:00 PM today',
+          officialSource: 'Source: Department of Meteorology (DEV PREVIEW)',
+          timestamp: now.subtract(const Duration(minutes: 30)),
+          timeLabel: '30 min',
+          isUnread: true,
+          isSimulated: true,
+        ),
+        VolunteerNotificationItem(
+          id: 'notif_sec_1',
+          kind: VolunteerNotificationKind.accountSecurity,
+          category: VolunteerNotificationCategory.system,
+          title: 'New sign-in on your account',
+          body: 'Signed in from a new device in Colombo.',
+          timestamp: now.subtract(const Duration(minutes: 12)),
+          timeLabel: '12 min',
+          isUnread: true,
+          isSimulated: true,
+          supportsNotMeAction: true,
+        ),
+        VolunteerNotificationItem(
+          id: 'notif_task_1',
+          kind: VolunteerNotificationKind.newDonationTask,
+          category: VolunteerNotificationCategory.tasks,
+          title: 'New donation task',
+          body: '20 food packs · ${record.dsDivision} · 1.8 km.',
+          timestamp: now.subtract(const Duration(minutes: 5)),
+          timeLabel: '5 min',
+          isUnread: true,
+          isSimulated: true,
+          isTaskAvailable: true,
+        ),
+        VolunteerNotificationItem(
+          id: 'notif_done_1',
+          kind: VolunteerNotificationKind.deliveryCompleted,
+          category: VolunteerNotificationCategory.tasks,
+          title: 'Delivery completed',
+          body: 'Task DN-4082 was verified by the server.',
+          timestamp: now.subtract(const Duration(hours: 1)),
+          timeLabel: '1 h',
+          isUnread: false,
+          isSimulated: true,
+        ),
+      ],
+    );
+  }
+
+  VolunteerLiveMapSnapshot _buildPreviewMapSnapshot(
+    VolunteerApplicationRecord record,
+  ) {
+    final now = widget.nowProvider?.call() ?? DateTime.now();
+    return VolunteerLiveMapSnapshot(
+      volunteerLatitude: 9.6640,
+      volunteerLongitude: 80.0245,
+      lastUpdated: now,
+      isSimulated: true,
+      items: [
+        VolunteerLiveMapItem(
+          id: 'preview_task_1',
+          kind: VolunteerMapLocationKind.donation,
+          title: 'Food packs · ${record.district}',
+          approximateArea: '${record.dsDivision}, ${record.district}',
+          subtitle:
+              '20 packs · approx. area. Exact address after you accept.',
+          latitude: 9.6695,
+          longitude: 80.0310,
+          distanceKm: 1.8,
+          estimatedMinutes: 6,
+          isUrgent: true,
+          isSimulated: true,
+        ),
+        VolunteerLiveMapItem(
+          id: 'preview_hub_1',
+          kind: VolunteerMapLocationKind.hub,
+          title: 'Relief hub · ${record.dsDivision}',
+          approximateArea: '${record.dsDivision}, ${record.district}',
+          subtitle: 'Open · accepts food & medical',
+          latitude: 9.6625,
+          longitude: 80.0320,
+          distanceKm: 2.4,
+          estimatedMinutes: 8,
+          hubAcceptsLabel: 'Accepts: food packs, medical supplies',
+          hubHoursLabel: 'Open 24 hours',
+          isSimulated: true,
+        ),
+        VolunteerLiveMapItem(
+          id: 'preview_incident_1',
+          kind: VolunteerMapLocationKind.incident,
+          title: 'Flooding · ${record.dsDivision} Bridge',
+          approximateArea: '${record.dsDivision}, ${record.district}',
+          subtitle: 'Road partially flooded · verified ground report',
+          latitude: 9.6590,
+          longitude: 80.0205,
+          distanceKm: 1.1,
+          isVerifiedIncident: true,
+          incidentSeverity: VolunteerIncidentSeverity.high,
+          isSimulated: true,
+        ),
+      ],
+    );
   }
 
   VolunteerApplicationRecord _buildDefaultPreviewApprovedRecord() {
@@ -1086,8 +1242,11 @@ class _RescueLinkVolunteerPreviewAppState
             );
           },
           onVerifyPickupCode: _previewPickupVerifier.verifyAndConfirm,
-          onRequestDonorCodeRecovery: (_, task) async =>
-              _previewPickupVerifier.recoverTask(task.id),
+          onRequestDonorCodeRecovery: (volunteer, task) async =>
+              _previewPickupVerifier.recoverTask(
+            task.id,
+            volunteerId: volunteer.volunteerId?.trim() ?? '',
+          ),
           simulatedDeliveryLocationListenable: _useSimulatedPreviewServices
               ? _simulatedDeliveryLocationNotifier
               : null,
@@ -1155,8 +1314,70 @@ class _RescueLinkVolunteerPreviewAppState
             return true;
           },
           onRequestLiveLocationSharing: () async => true,
+          onDetectIncidentLocation: () async => VolunteerIncidentLocation(
+            latitude: 9.6685,
+            longitude: 80.0282,
+            displayName: 'Nallur, Jaffna',
+            accuracyMeters: 12,
+            recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+            isManualPin: false,
+            isSimulated: true,
+          ),
+          onSubmitIncidentReport: (request) async {
+            await Future<void>.delayed(const Duration(milliseconds: 180));
+            final existing = _previewIncidentReports[request.idempotencyKey];
+            if (existing != null) {
+              return VolunteerIncidentSubmissionResult(
+                status: VolunteerIncidentSubmissionStatus.acknowledged,
+                record: existing,
+              );
+            }
+            final record = VolunteerIncidentReportRecord(
+              localId: 'LOCAL-${_previewIncidentReports.length + 1}',
+              referenceCode: 'RP-${2031 + _previewIncidentReports.length}',
+              type: request.type,
+              location: request.location,
+              severity: request.severity,
+              description: request.description,
+              status: VolunteerIncidentReportStatus.sentUnderReview,
+              submittedAt: request.submittedAt,
+              idempotencyKey: request.idempotencyKey,
+              supportsAdminReview: true,
+              isSimulated: true,
+              photoFileName: request.photoEvidence?.fileName,
+            );
+            _previewIncidentReports[request.idempotencyKey] = record;
+            return VolunteerIncidentSubmissionResult(
+              status: VolunteerIncidentSubmissionStatus.acknowledged,
+              record: record,
+            );
+          },
+          liveMapSnapshot: _buildPreviewMapSnapshot(approvedRecord),
+          notificationFeedState: _buildPreviewNotificationsFeed(approvedRecord),
+          emergencyContactsCount: 2,
+          profileStats: const VolunteerProfileStats(
+            completedCount: 12,
+            activeCount: 1,
+            volunteeredHoursLabel: '38 h',
+          ),
           onAcceptTask: (task) async {
             await Future<void>.delayed(const Duration(milliseconds: 180));
+            final volunteerId = approvedRecord.volunteerId?.trim() ?? '';
+            if (task.collectionConfirmation == null &&
+                task.pickupStage != VolunteerPickupStage.collected &&
+                volunteerId.isNotEmpty) {
+              _previewPickupVerifier.clearTaskForVolunteer(
+                taskId: task.id,
+                volunteerId: volunteerId,
+              );
+              if (task.isSimulatedPreviewData) {
+                VolunteerPickupVerificationSessionStore.instance
+                    .clearTaskForVolunteer(
+                  taskId: task.id,
+                  volunteerId: volunteerId,
+                );
+              }
+            }
             final accepted = task.copyWith(
               isAssigned: true,
               status: VolunteerTaskStatus.assigned,
@@ -1454,6 +1675,163 @@ class _RescueLinkVolunteerPreviewAppState
             unreadNotificationCount: 1,
           );
         },
+        '/volunteer-incident-report': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          return VolunteerIncidentReportScreen(
+            applicationRecord: record,
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+            onDetectIncidentLocation: () async => VolunteerIncidentLocation(
+              latitude: 9.6685,
+              longitude: 80.0282,
+              displayName: 'Nallur, Jaffna',
+              accuracyMeters: 12,
+              recordedAt: widget.nowProvider?.call() ?? DateTime.now(),
+              isManualPin: false,
+              isSimulated: true,
+            ),
+            onSubmitIncidentReport: (request) async {
+              await Future<void>.delayed(const Duration(milliseconds: 180));
+              final rec = VolunteerIncidentReportRecord(
+                localId: 'LOCAL-PREVIEW-1',
+                referenceCode: 'RP-2031',
+                type: request.type,
+                location: request.location,
+                severity: request.severity,
+                description: request.description,
+                status: VolunteerIncidentReportStatus.sentUnderReview,
+                submittedAt: request.submittedAt,
+                idempotencyKey: request.idempotencyKey,
+                supportsAdminReview: true,
+                isSimulated: true,
+                photoFileName: request.photoEvidence?.fileName,
+              );
+              return VolunteerIncidentSubmissionResult(
+                status: VolunteerIncidentSubmissionStatus.acknowledged,
+                record: rec,
+              );
+            },
+            nowProvider: widget.nowProvider,
+          );
+        },
+        '/volunteer-incident-report-sent': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          final now = widget.nowProvider?.call() ?? DateTime.now();
+          return VolunteerIncidentReportSentScreen(
+            applicationRecord: record,
+            reportRecord: VolunteerIncidentReportRecord(
+              localId: 'LOCAL-PREVIEW-1',
+              referenceCode: 'RP-2031',
+              type: VolunteerIncidentType.flood,
+              location: VolunteerIncidentLocation(
+                latitude: 9.6685,
+                longitude: 80.0282,
+                displayName: 'Nallur, Jaffna',
+                accuracyMeters: 12,
+                recordedAt: now,
+                isSimulated: true,
+              ),
+              severity: VolunteerIncidentSeverity.high,
+              description:
+                  'Water level rising near Nallur bridge. About 3 families need help getting out.',
+              status: VolunteerIncidentReportStatus.sentUnderReview,
+              submittedAt: now,
+              idempotencyKey: 'preview-incident-rp-2031',
+              supportsAdminReview: true,
+              isSimulated: true,
+            ),
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+          );
+        },
+        '/volunteer-live-map': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          return VolunteerLiveMapScreen(
+            applicationRecord: record,
+            snapshot: _buildPreviewMapSnapshot(record),
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+            showBackButton: true,
+          );
+        },
+        '/volunteer-live-map-offline': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          return VolunteerLiveMapScreen(
+            applicationRecord: record,
+            hasInternetConnection: false,
+            snapshot: VolunteerLiveMapSnapshot(
+              items: _buildPreviewMapSnapshot(record).items,
+              lastUpdated: widget.nowProvider?.call() ?? DateTime.now(),
+              isFromCache: true,
+              isSimulated: true,
+              offlineDownloadInfo: VolunteerOfflineMapDownloadInfo(
+                regionName: record.district,
+                downloadSizeLabel: '12 MB',
+                supportsOfflineDownload: true,
+                requiresInternetForDownload: true,
+                isDownloaded: false,
+              ),
+            ),
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 1,
+            showBackButton: true,
+          );
+        },
+        '/volunteer-my-tasks': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          final active = _buildPreviewCollectedDeliveryTask(
+            stage: VolunteerDeliveryStage.onTheWay,
+          );
+          return VolunteerMyTasksScreen(
+            applicationRecord: record,
+            activeTasks: [active],
+            completedTasks: [
+              _buildPreviewCollectedDeliveryTask(
+                stage: VolunteerDeliveryStage.delivered,
+              ),
+            ],
+            sentIncidentCount: 1,
+            pendingIncidentCount: 1,
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 3,
+          );
+        },
+        '/volunteer-profile': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          return VolunteerProfileScreen(
+            applicationRecord: record,
+            stats: const VolunteerProfileStats(
+              completedCount: 12,
+              activeCount: 2,
+              volunteeredHoursLabel: '38 h',
+            ),
+            emergencyContactsCount: 2,
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+            unreadNotificationCount: 3,
+          );
+        },
+        '/volunteer-notifications': (_) {
+          final record = _buildDefaultPreviewApprovedRecord();
+          return VolunteerNotificationsScreen(
+            applicationRecord: record,
+            initialFeedState: _buildPreviewNotificationsFeed(record),
+            initialLanguage: VolunteerLanguage.fromProfileName(
+              RescueProfileRepository.instance.currentProfile.preferredLanguage,
+            ),
+          );
+        },
       },
       home: ValueListenableBuilder<VolunteerApplicationRecord?>(
         valueListenable: _submittedRecordNotifier,
@@ -1617,6 +1995,9 @@ class _RescueLinkVolunteerPreviewAppState
                               _previewPickupVerifier.reset();
                               _previewDeliveryVerifier.reset();
                               _previewHubHandoverVerifier.reset();
+                              _previewIncidentReports.clear();
+                              VolunteerOfflineIncidentQueueStore.instance
+                                  .clear();
                               VolunteerPickupVerificationSessionStore.instance
                                   .clear();
                               VolunteerDeliveryVerificationSessionStore.instance
