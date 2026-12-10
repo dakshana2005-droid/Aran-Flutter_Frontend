@@ -139,6 +139,7 @@ class VolunteerAvailabilityCard extends StatelessWidget {
                       isOnline:
                           availability == VolunteerAvailabilityStatus.online,
                       isUpdating: isUpdating,
+                      l10n: l10n,
                       label: availability == VolunteerAvailabilityStatus.online
                           ? l10n.onlineStatusLabel
                           : l10n.goOnlineLabel,
@@ -282,12 +283,14 @@ class VolunteerAvailabilityCard extends StatelessWidget {
 class _CircularAvailabilityButton extends StatelessWidget {
   final bool isOnline;
   final bool isUpdating;
+  final VolunteerRegistrationL10n l10n;
   final String label;
   final VoidCallback onTap;
 
   const _CircularAvailabilityButton({
     required this.isOnline,
     required this.isUpdating,
+    required this.l10n,
     required this.label,
     required this.onTap,
   });
@@ -345,10 +348,15 @@ class _CircularAvailabilityButton extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           label,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: l10n.applyStyle(
+                            const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
                       ],
@@ -441,14 +449,15 @@ class _SwipeConfirmSectionState extends State<_SwipeConfirmSection> {
                   children: [
                     Center(
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 54),
+                        padding: const EdgeInsets.only(left: 58, right: 14),
                         child: Text(
                           promptText,
-                          maxLines: 1,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: l10n.applyStyle(
                             TextStyle(
-                              fontSize: 14.5,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w600,
                               color: labelColor,
                             ),

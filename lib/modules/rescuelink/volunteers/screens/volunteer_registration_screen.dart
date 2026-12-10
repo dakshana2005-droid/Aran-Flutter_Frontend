@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/utils/validators.dart';
 import '../../home/repositories/rescue_profile_repository.dart';
 import '../data/sri_lanka_ds_divisions.dart';
 import '../l10n/volunteer_registration_l10n.dart';
@@ -131,7 +130,6 @@ class _EmergencyContactDraft {
 
 class _VolunteerRegistrationScreenState
     extends State<VolunteerRegistrationScreen> {
-  static const Color _cardDarkStart = Color(0xFF0B585B);
   static const Color _cardDarkEnd = Color(0xFF073E44);
   static const Color _avatarMint = Color(0xFFD8ECE9);
   static const Color _avatarInk = Color(0xFF09474C);
@@ -225,7 +223,9 @@ class _VolunteerRegistrationScreenState
         contact.customRelationshipController.text.trim().isEmpty) {
       return false;
     }
-    if (AppValidators.phone(contact.phoneController.text) != null) {
+    if (!VolunteerPersonalDetailsData.isValidSriLankanNationalDigits(
+      contact.phoneController.text,
+    )) {
       return false;
     }
     return true;
@@ -554,9 +554,14 @@ class _VolunteerRegistrationScreenState
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_cardDarkStart, _cardDarkEnd],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Color(0xFF00566F),
+            Color(0xFF007E8A),
+            Color(0xFF009FA0),
+          ],
+          stops: [0.0, 0.5, 1.0],
         ),
         boxShadow: [
           BoxShadow(
@@ -626,24 +631,32 @@ class _VolunteerRegistrationScreenState
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              _account.fullName,
+                              _account.fullName == 'Account Holder'
+                                  ? l10n.accountHolderFallback
+                                  : _account.fullName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                              style: l10n.applyStyle(
+                                const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _account.phoneNumber,
+                              _account.phoneNumber == 'Not added'
+                                  ? l10n.notAddedFallback
+                                  : _account.phoneNumber,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w400,
-                                color: Colors.white.withValues(alpha: 0.86),
+                              style: l10n.applyStyle(
+                                TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w400,
+                                  color: Colors.white.withValues(alpha: 0.86),
+                                ),
                               ),
                             ),
                           ],
@@ -721,13 +734,17 @@ class _VolunteerRegistrationScreenState
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              _account.maskedEmail,
+                              _account.email.trim().isEmpty
+                                  ? l10n.notAddedFallback
+                                  : _account.maskedEmail,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white,
+                              style: l10n.applyStyle(
+                                const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
                               ),
                             ),
                           ],
@@ -856,7 +873,9 @@ class _VolunteerRegistrationScreenState
         _buildDropdownBox(
           l10n: l10n,
           fieldKey: const Key('volunteer_district_dropdown'),
-          value: _selectedDistrict,
+          value: _selectedDistrict != null
+              ? l10n.districtDisplayName(_selectedDistrict!)
+              : null,
           placeholder: l10n.selectDistrictPlaceholder,
           enabled: _isFormUnlocked,
           useFilledBorderlessStyle: true,
@@ -865,6 +884,7 @@ class _VolunteerRegistrationScreenState
             title: l10n.selectDistrictModalTitle,
             options: kSriLankaDistricts,
             selectedValue: _selectedDistrict,
+            displayMapper: l10n.districtDisplayName,
             onSelected: (district) {
               setState(() {
                 if (_selectedDistrict != district) {
@@ -881,7 +901,12 @@ class _VolunteerRegistrationScreenState
         _buildDropdownBox(
           l10n: l10n,
           fieldKey: const Key('volunteer_ds_division_dropdown'),
-          value: _selectedDsDivision,
+          value: _selectedDsDivision != null
+              ? l10n.dsDivisionDisplayName(
+                  _selectedDsDivision!,
+                  district: _selectedDistrict,
+                )
+              : null,
           placeholder: dsPlaceholder,
           enabled: _isFormUnlocked && _selectedDistrict != null,
           onTap: () => _pickOption(
@@ -889,6 +914,10 @@ class _VolunteerRegistrationScreenState
             title: l10n.selectDsDivisionModalTitle,
             options: _availableDsDivisions,
             selectedValue: _selectedDsDivision,
+            displayMapper: (division) => l10n.dsDivisionDisplayName(
+              division,
+              district: _selectedDistrict,
+            ),
             onSelected: (division) {
               setState(() {
                 _selectedDsDivision = division;
@@ -1039,7 +1068,9 @@ class _VolunteerRegistrationScreenState
     final phoneError =
         _isFormUnlocked &&
             contact.phoneTouched &&
-            AppValidators.phone(contact.phoneController.text) != null
+            !VolunteerPersonalDetailsData.isValidSriLankanNationalDigits(
+              contact.phoneController.text,
+            )
         ? l10n.contactPhoneRequiredError
         : null;
 
@@ -1122,10 +1153,12 @@ class _VolunteerRegistrationScreenState
           controller: contact.phoneController,
           placeholder: l10n.contactNumberPlaceholder,
           enabled: _isFormUnlocked,
-          keyboardType: TextInputType.phone,
+          keyboardType: TextInputType.number,
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s\-]')),
+            _SriLankanNationalPhoneInputFormatter(),
           ],
+          fixedPrefix: '+94',
+          prefixKey: Key('volunteer_emergency_phone_prefix_$index'),
           errorText: phoneError,
           onChanged: (_) {
             if (!contact.phoneTouched) {
@@ -1248,6 +1281,8 @@ class _VolunteerRegistrationScreenState
     required bool enabled,
     TextInputType keyboardType = TextInputType.text,
     List<TextInputFormatter>? inputFormatters,
+    String? fixedPrefix,
+    Key? prefixKey,
     String? errorText,
     ValueChanged<String>? onChanged,
   }) {
@@ -1274,6 +1309,35 @@ class _VolunteerRegistrationScreenState
             color: VolunteerRegPalette.placeholder,
           ),
         ),
+        prefixIcon: fixedPrefix != null
+            ? Padding(
+                key: prefixKey,
+                padding: const EdgeInsets.only(left: 14, right: 10),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      fixedPrefix,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: enabled
+                            ? VolunteerRegPalette.navy
+                            : VolunteerRegPalette.placeholder,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 1,
+                      height: 20,
+                      color: const Color(0xFFD0D9E2),
+                    ),
+                  ],
+                ),
+              )
+            : null,
+        prefixIconConstraints:
+            fixedPrefix != null ? const BoxConstraints(minWidth: 0, minHeight: 0) : null,
         errorText: errorText,
         errorStyle: l10n.applyStyle(
           const TextStyle(
@@ -1283,9 +1347,11 @@ class _VolunteerRegistrationScreenState
         ),
         filled: true,
         fillColor: VolunteerRegPalette.disabledFill,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 13,
+        contentPadding: EdgeInsets.fromLTRB(
+          fixedPrefix != null ? 0 : 14,
+          13,
+          14,
+          13,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -1321,6 +1387,63 @@ class _VolunteerRegistrationScreenState
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Enforces a 9-digit national Sri Lankan mobile number behind the fixed `+94`
+/// prefix: allows digits only when typing normally, prevents duplicate `+94`/trunk
+/// codes, and normalizes pasted local (`07XXXXXXXX`) or international
+/// (`+947XXXXXXXX`, `00947XXXXXXXX`, `947XXXXXXXX`) formats.
+class _SriLankanNationalPhoneInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final oldSelectedLen = oldValue.selection.isValid
+        ? (oldValue.selection.end - oldValue.selection.start).abs()
+        : 0;
+    final insertedLen =
+        newValue.text.length - (oldValue.text.length - oldSelectedLen);
+
+    // Normal single-character typing vs deletion vs multi-character paste.
+    if (insertedLen <= 0) {
+      final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+      final clamped = digits.length > 9 ? digits.substring(0, 9) : digits;
+      final offset = newValue.selection.extentOffset.clamp(0, clamped.length);
+      return TextEditingValue(
+        text: clamped,
+        selection: TextSelection.collapsed(offset: offset),
+      );
+    }
+
+    if (insertedLen == 1) {
+      // Reject any non-digit character typed during normal typing.
+      if (RegExp(r'[^0-9]').hasMatch(newValue.text)) {
+        return oldValue;
+      }
+      var digits = newValue.text;
+      while (digits.startsWith('0')) {
+        digits = digits.substring(1);
+      }
+      if (digits.length > 9) {
+        return oldValue;
+      }
+      final offset = newValue.selection.extentOffset.clamp(0, digits.length);
+      return TextEditingValue(
+        text: digits,
+        selection: TextSelection.collapsed(offset: offset),
+      );
+    }
+
+    // Paste or programmatic bulk entry: normalize country code & leading zero.
+    final normalized = VolunteerPersonalDetailsData.normalizeSriLankanNationalDigits(
+      newValue.text,
+    );
+    return TextEditingValue(
+      text: normalized,
+      selection: TextSelection.collapsed(offset: normalized.length),
     );
   }
 }

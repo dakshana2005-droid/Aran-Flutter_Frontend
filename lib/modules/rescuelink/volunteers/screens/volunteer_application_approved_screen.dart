@@ -122,8 +122,13 @@ class _VolunteerApplicationApprovedScreenState
     ];
 
     final locationParts = [
-      if (record.district.trim().isNotEmpty) record.district.trim(),
-      if (record.dsDivision.trim().isNotEmpty) record.dsDivision.trim(),
+      if (record.district.trim().isNotEmpty)
+        l10n.districtDisplayName(record.district.trim()),
+      if (record.dsDivision.trim().isNotEmpty)
+        l10n.dsDivisionDisplayName(
+          record.dsDivision.trim(),
+          district: record.district.trim(),
+        ),
     ];
     if (locationParts.isNotEmpty) {
       chips.add(locationParts.join(' · '));

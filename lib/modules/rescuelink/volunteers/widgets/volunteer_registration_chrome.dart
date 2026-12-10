@@ -120,6 +120,7 @@ class VolunteerTopHeaderBar extends StatelessWidget {
   final EdgeInsetsGeometry padding;
   final bool showLanguageSelector;
   final bool showLeadingButton;
+  final bool alignLeadingInTitleRow;
   final Widget? trailingAction;
 
   const VolunteerTopHeaderBar({
@@ -134,6 +135,7 @@ class VolunteerTopHeaderBar extends StatelessWidget {
     this.padding = const EdgeInsets.fromLTRB(12, 8, 16, 14),
     this.showLanguageSelector = false,
     this.showLeadingButton = true,
+    this.alignLeadingInTitleRow = false,
     this.trailingAction,
   });
 
@@ -146,7 +148,7 @@ class VolunteerTopHeaderBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (showLeadingButton) ...[
+          if (showLeadingButton && !alignLeadingInTitleRow) ...[
             Align(
               alignment: Alignment.centerLeft,
               child: Semantics(
@@ -178,6 +180,31 @@ class VolunteerTopHeaderBar extends StatelessWidget {
           Stack(
             alignment: Alignment.center,
             children: [
+              if (showLeadingButton && alignLeadingInTitleRow)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Semantics(
+                    button: true,
+                    label: leadingTooltip,
+                    child: Tooltip(
+                      message: leadingTooltip,
+                      child: InkWell(
+                        key: leadingButtonKey ??
+                            const Key('volunteer_reg_back_button'),
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: onLeadingPressed,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            leadingIcon,
+                            size: 22,
+                            color: VolunteerRegPalette.navy,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 mainAxisAlignment: MainAxisAlignment.center,

@@ -77,25 +77,71 @@ class _VolunteerSkillsAvailabilityScreenState
         : <String>{};
     _vehicleController = TextEditingController(
       text: initial?.vehicleAvailable ?? '',
-    );
+    )..addListener(_handleConditionalFieldChanged);
     _otherSkillController = TextEditingController(
       text: initial?.otherSkillDetail ?? '',
-    );
+    )..addListener(_handleConditionalFieldChanged);
     _selectedAvailability = initial?.availability;
     _selectedTravelDistance = initial?.travelDistance;
   }
 
   @override
   void dispose() {
+    _vehicleController.removeListener(_handleConditionalFieldChanged);
+    _otherSkillController.removeListener(_handleConditionalFieldChanged);
     _vehicleController.dispose();
     _otherSkillController.dispose();
     super.dispose();
   }
 
+  void _handleConditionalFieldChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  bool get _isDrivingSelected => _selectedSkills.contains('Driving');
+  bool get _isOtherSelected => _selectedSkills.contains('Other');
+
+  bool get _hasValidSkills => _selectedSkills.isNotEmpty;
+
+  bool get _hasValidAvailability =>
+      _selectedAvailability != null && _selectedAvailability!.trim().isNotEmpty;
+
+  bool get _hasValidTravelDistance =>
+      _selectedTravelDistance != null &&
+      _selectedTravelDistance!.trim().isNotEmpty;
+
+  bool get _hasValidVehicleDetails =>
+      !_isDrivingSelected || _vehicleController.text.trim().isNotEmpty;
+
+  bool get _hasValidOtherSkillDetails =>
+      !_isOtherSelected || _otherSkillController.text.trim().isNotEmpty;
+
   bool get _canContinue =>
-      _selectedSkills.isNotEmpty &&
-      _selectedAvailability != null &&
-      _selectedAvailability!.isNotEmpty;
+      _hasValidSkills &&
+      _hasValidAvailability &&
+      _hasValidTravelDistance &&
+      _hasValidVehicleDetails &&
+      _hasValidOtherSkillDetails;
+
+  String? _firstValidationError(VolunteerRegistrationL10n l10n) {
+    if (!_hasValidSkills) {
+      return l10n.skillsRequiredValidationError;
+    }
+    if (!_hasValidVehicleDetails) {
+      return l10n.vehicleDetailsRequiredValidationError;
+    }
+    if (!_hasValidOtherSkillDetails) {
+      return l10n.otherSkillDetailsRequiredValidationError;
+    }
+    if (!_hasValidAvailability) {
+      return l10n.availabilityRequiredValidationError;
+    }
+    if (!_hasValidTravelDistance) {
+      return l10n.travelDistanceRequiredValidationError;
+    }
+    return null;
+  }
 
   VolunteerSkillsAvailabilityData _buildSnapshot() {
     final vehicleText =
@@ -123,7 +169,21 @@ class _VolunteerSkillsAvailabilityScreenState
   }
 
   Future<void> _handleContinue() async {
-    if (!_canContinue) return;
+    final l10n = VolunteerRegistrationL10n(_language);
+    final validationError = _firstValidationError(l10n);
+    if (validationError != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(validationError),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: VolunteerRegPalette.requiredRed,
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      return;
+    }
     final data = _buildSnapshot();
     if (widget.onContinue != null) {
       widget.onContinue!(data);
@@ -254,7 +314,11 @@ class _VolunteerSkillsAvailabilityScreenState
         ),
         if (showVehicle) ...[
           const SizedBox(height: 16),
-          _buildSubFieldLabel(l10n, l10n.vehicleAvailableLabel),
+          _buildSubFieldLabel(
+            l10n,
+            l10n.vehicleAvailableLabel,
+            required: true,
+          ),
           const SizedBox(height: 6),
           _buildSoftTextField(
             l10n: l10n,
@@ -265,7 +329,11 @@ class _VolunteerSkillsAvailabilityScreenState
         ],
         if (showOther) ...[
           const SizedBox(height: 14),
-          _buildSubFieldLabel(l10n, l10n.pleaseSpecifyOtherLabel),
+          _buildSubFieldLabel(
+            l10n,
+            l10n.pleaseSpecifyOtherLabel,
+            required: true,
+          ),
           const SizedBox(height: 6),
           _buildSoftTextField(
             l10n: l10n,
@@ -362,7 +430,7 @@ class _VolunteerSkillsAvailabilityScreenState
         _buildQuestionLabel(
           l10n: l10n,
           label: l10n.howFarTravelLabel,
-          required: false,
+          required: true,
         ),
         const SizedBox(height: 12),
         _buildTwoByTwoPillGrid(
@@ -508,15 +576,34 @@ class _VolunteerSkillsAvailabilityScreenState
     );
   }
 
-  Widget _buildSubFieldLabel(VolunteerRegistrationL10n l10n, String label) {
-    return Text(
-      label,
-      style: l10n.applyStyle(
-        const TextStyle(
-          fontSize: 12.5,
-          fontWeight: FontWeight.w600,
-          color: VolunteerRegPalette.fieldLabel,
-        ),
+  Widget _buildSubFieldLabel(
+    VolunteerRegistrationL10n l10n,
+    String label, {
+    bool required = false,
+  }) {
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: required ? '$label ' : label,
+            style: l10n.applyStyle(
+              const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+                color: VolunteerRegPalette.fieldLabel,
+              ),
+            ),
+          ),
+          if (required)
+            const TextSpan(
+              text: '*',
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w700,
+                color: VolunteerRegPalette.requiredRed,
+              ),
+            ),
+        ],
       ),
     );
   }

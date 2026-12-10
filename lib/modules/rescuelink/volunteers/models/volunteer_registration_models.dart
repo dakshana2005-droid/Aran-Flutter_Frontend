@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Models supporting RescueLink LK Volunteer Registration (VOL-01..VOL-06).
 class VolunteerAccountSummary {
@@ -101,19 +105,46 @@ class VolunteerPersonalDetailsData {
     required this.languageCode,
   });
 
+  /// Extracts up to 9 national digits (`7XXXXXXXX`) from raw/pasted Sri Lankan
+  /// local (`07XXXXXXXX`), international (`+947XXXXXXXX`, `00947XXXXXXXX`,
+  /// `947XXXXXXXX`), or duplicate-prefixed input.
+  static String normalizeSriLankanNationalDigits(String raw) {
+    var cleaned = raw.replaceAll(RegExp(r'[\s\-()]'), '').trim();
+    while (true) {
+      if (cleaned.startsWith('+94')) {
+        cleaned = cleaned.substring(3);
+      } else if (cleaned.startsWith('0094')) {
+        cleaned = cleaned.substring(4);
+      } else {
+        break;
+      }
+    }
+    var digits = cleaned.replaceAll(RegExp(r'\D'), '');
+    while (digits.startsWith('94') &&
+        (digits.length > 9 ||
+            digits.startsWith('947') ||
+            digits.startsWith('940'))) {
+      digits = digits.substring(2);
+    }
+    while (digits.startsWith('0')) {
+      digits = digits.substring(1);
+    }
+    if (digits.length > 9) {
+      digits = digits.substring(0, 9);
+    }
+    return digits;
+  }
+
+  /// Validates the 9-digit national Sri Lankan mobile number (`7XXXXXXXX`).
+  static bool isValidSriLankanNationalDigits(String raw) {
+    return RegExp(r'^7[0-9]{8}$').hasMatch(raw.trim());
+  }
+
   /// Normalizes Sri Lankan mobile numbers consistently with ARAN auth flows (`+947XXXXXXXX`).
   static String normalizeSriLankanPhone(String raw) {
-    var cleaned = raw.replaceAll(RegExp(r'[\s\-]'), '').trim();
-    if (cleaned.startsWith('+94')) {
-      cleaned = cleaned.substring(3);
-    } else if (cleaned.startsWith('0094')) {
-      cleaned = cleaned.substring(4);
-    } else if (cleaned.startsWith('94')) {
-      cleaned = cleaned.substring(2);
-    } else if (cleaned.startsWith('0')) {
-      cleaned = cleaned.substring(1);
-    }
-    return '+94$cleaned';
+    final national = normalizeSriLankanNationalDigits(raw);
+    if (national.isEmpty) return '';
+    return '+94$national';
   }
 }
 
@@ -278,16 +309,65 @@ bool isValidSriLankanNic(String raw) {
   return RegExp(r'^(\d{9}[VX]|\d{12})$').hasMatch(normalized);
 }
 
+/// Normalizes a Passport number by trimming outer whitespace and converting
+/// ASCII lowercase letters to uppercase without removing internal characters.
+String normalizeVolunteerPassport(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  return trimmed.toUpperCase();
+}
+
+/// Validates app-configured Passport formats (based on supplied UI specs, not
+/// represented as officially verified government document standards):
+/// - Ordinary Passport: `P` followed by exactly 7 digits (e.g. `P1234567`)
+/// - Official Passport: `OL` followed by digits (e.g. `OL1234567`)
+/// - Diplomatic Passport: `D` followed by digits (e.g. `D1234567`)
+bool isValidVolunteerPassport(String raw) {
+  final normalized = normalizeVolunteerPassport(raw);
+  return RegExp(r'^(P\d{7}|OL\d+|D\d+)$').hasMatch(normalized);
+}
+
+/// Normalizes a Driving Licence number by trimming outer whitespace and
+/// converting ASCII lowercase letters to uppercase without removing internal
+/// characters.
+String normalizeVolunteerDrivingLicence(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return '';
+  return trimmed.toUpperCase();
+}
+
+/// Validates app-configured Driving Licence formats (based on supplied UI specs,
+/// not represented as officially verified government document standards):
+/// - Old driving licence: exactly 7 digits (e.g. `1234567`)
+/// - New smart card driving licence: 1 English letter followed by 7 digits
+///   (e.g. `B1234567`)
+bool isValidVolunteerDrivingLicence(String raw) {
+  final normalized = normalizeVolunteerDrivingLicence(raw);
+  return RegExp(r'^(\d{7}|[A-Z]\d{7})$').hasMatch(normalized);
+}
+
+/// Normalizes [raw] according to [idType] without silently stripping invalid
+/// internal characters.
+String normalizeVolunteerDocumentNumber(VolunteerIdType idType, String raw) {
+  switch (idType) {
+    case VolunteerIdType.nic:
+      return normalizeSriLankanNic(raw);
+    case VolunteerIdType.passport:
+      return normalizeVolunteerPassport(raw);
+    case VolunteerIdType.drivingLicence:
+      return normalizeVolunteerDrivingLicence(raw);
+  }
+}
+
 /// Validates the document number according to [idType].
-/// Applies strict Sri Lankan NIC validation for [VolunteerIdType.nic], and
-/// avoids inventing unverified country regexes for Passport or Driving Licence.
 bool isValidVolunteerDocumentNumber(VolunteerIdType idType, String raw) {
   switch (idType) {
     case VolunteerIdType.nic:
       return isValidSriLankanNic(raw);
     case VolunteerIdType.passport:
+      return isValidVolunteerPassport(raw);
     case VolunteerIdType.drivingLicence:
-      return raw.trim().isNotEmpty;
+      return isValidVolunteerDrivingLicence(raw);
   }
 }
 
@@ -314,9 +394,8 @@ class VolunteerIdentityVerificationData {
   bool get hasBackDocument => backDocument != null;
   bool get hasFacePhoto => facePhoto != null;
 
-  String get normalizedDocumentNumber => idType == VolunteerIdType.nic
-      ? normalizeSriLankanNic(documentNumber)
-      : documentNumber.trim();
+  String get normalizedDocumentNumber =>
+      normalizeVolunteerDocumentNumber(idType, documentNumber);
 
   bool get isDocumentNumberValid =>
       isValidVolunteerDocumentNumber(idType, documentNumber);
@@ -448,6 +527,191 @@ enum VolunteerTaskStatus { open, assigned, cancelled, completed }
 /// Urgency priority of a nearby task.
 enum VolunteerTaskPriority { normal, urgent }
 
+/// Collection progress stages for authorized volunteer donor pickup workflows.
+enum VolunteerPickupStage {
+  accepted,
+  arrived,
+  verified,
+  collected,
+}
+
+/// Delivery progress stages for Screen 24 local delivery workflow.
+enum VolunteerDeliveryStage {
+  collected,
+  onTheWay,
+  arrived,
+  delivered,
+}
+
+/// Maximum distance (in metres) from an authorized pickup point that unlocks
+/// arrival confirmation.
+const double kVolunteerPickupArrivalRadiusMeters = 100.0;
+
+/// Maximum GPS age accepted for confirming arrival within 100 metres.
+const Duration kVolunteerPickupMaxGpsAge = Duration(minutes: 2);
+
+/// Maximum reported GPS horizontal uncertainty (in metres) trusted for the
+/// 100-metre geofence check.
+const double kVolunteerPickupMaxGpsAccuracyMeters = 100.0;
+
+/// GPS sample evaluated against a pickup point for Screen 18/19 arrival gating.
+class VolunteerPickupLocationSample {
+  final double? latitude;
+  final double? longitude;
+  final double? accuracyMeters;
+  final DateTime? recordedAt;
+  final bool isPermissionDenied;
+  final bool isUnavailable;
+  final bool isSimulated;
+
+  const VolunteerPickupLocationSample({
+    this.latitude,
+    this.longitude,
+    this.accuracyMeters,
+    this.recordedAt,
+    this.isPermissionDenied = false,
+    this.isUnavailable = false,
+    this.isSimulated = false,
+  });
+
+  bool get hasCoordinates =>
+      !isPermissionDenied &&
+      !isUnavailable &&
+      latitude != null &&
+      longitude != null;
+}
+
+/// Time-limited Volunteer ID QR token bound to an assigned task and volunteer.
+class VolunteerPickupQrToken {
+  final String qrPayload;
+  final String taskId;
+  final String volunteerId;
+  final DateTime issuedAt;
+  final DateTime expiresAt;
+  final bool isRedeemed;
+  final bool isSimulated;
+
+  const VolunteerPickupQrToken({
+    required this.qrPayload,
+    required this.taskId,
+    required this.volunteerId,
+    required this.issuedAt,
+    required this.expiresAt,
+    this.isRedeemed = false,
+    this.isSimulated = false,
+  });
+
+  bool isValidFor({
+    required String activeTaskId,
+    required String activeVolunteerId,
+    required DateTime now,
+  }) {
+    if (qrPayload.trim().isEmpty || isRedeemed) return false;
+    if (taskId != activeTaskId || volunteerId != activeVolunteerId) {
+      return false;
+    }
+    return now.isBefore(expiresAt);
+  }
+}
+
+/// Computes great-circle distance in metres between two WGS-84 coordinates.
+double calculateDistanceMeters(
+  double startLatitude,
+  double startLongitude,
+  double endLatitude,
+  double endLongitude,
+) {
+  const double earthRadiusMeters = 6371000.0;
+  final dLat = _degToRad(endLatitude - startLatitude);
+  final dLon = _degToRad(endLongitude - startLongitude);
+  final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+      math.cos(_degToRad(startLatitude)) *
+          math.cos(_degToRad(endLatitude)) *
+          math.sin(dLon / 2) *
+          math.sin(dLon / 2);
+  final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  return earthRadiusMeters * c;
+}
+
+double _degToRad(double degrees) => degrees * (math.pi / 180.0);
+
+bool _isSampleWithinTargetRange({
+  required double? targetLat,
+  required double? targetLon,
+  required VolunteerPickupLocationSample? sample,
+  required DateTime now,
+  required double radiusMeters,
+  required Duration maxAge,
+  required double maxAccuracyMeters,
+}) {
+  if (targetLat == null || targetLon == null) return false;
+  if (sample == null || !sample.hasCoordinates) return false;
+
+  final recordedAt = sample.recordedAt;
+  if (recordedAt == null) return false;
+  final age = now.difference(recordedAt);
+  if (age < const Duration(seconds: -5) || age > maxAge) {
+    return false;
+  }
+
+  final accuracy = sample.accuracyMeters;
+  if (accuracy == null || accuracy < 0 || accuracy > maxAccuracyMeters) {
+    return false;
+  }
+
+  final distance = calculateDistanceMeters(
+    sample.latitude!,
+    sample.longitude!,
+    targetLat,
+    targetLon,
+  );
+  return distance <= radiusMeters;
+}
+
+/// Returns `true` only when [sample] provides sufficiently recent and reliable
+/// location coordinates within [radiusMeters] of [task]'s authorized pickup
+/// coordinates. Never fabricates arrival when GPS is missing/denied/stale.
+bool isWithinPickupArrivalRange({
+  required VolunteerTaskItem task,
+  required VolunteerPickupLocationSample? sample,
+  required DateTime now,
+  double radiusMeters = kVolunteerPickupArrivalRadiusMeters,
+  Duration maxAge = kVolunteerPickupMaxGpsAge,
+  double maxAccuracyMeters = kVolunteerPickupMaxGpsAccuracyMeters,
+}) {
+  return _isSampleWithinTargetRange(
+    targetLat: task.pickupLatitude,
+    targetLon: task.pickupLongitude,
+    sample: sample,
+    now: now,
+    radiusMeters: radiusMeters,
+    maxAge: maxAge,
+    maxAccuracyMeters: maxAccuracyMeters,
+  );
+}
+
+/// Returns `true` only when [sample] provides sufficiently recent and reliable
+/// location coordinates within [radiusMeters] of [task]'s authorized delivery
+/// destination coordinates.
+bool isWithinDeliveryArrivalRange({
+  required VolunteerTaskItem task,
+  required VolunteerPickupLocationSample? sample,
+  required DateTime now,
+  double radiusMeters = kVolunteerPickupArrivalRadiusMeters,
+  Duration maxAge = kVolunteerPickupMaxGpsAge,
+  double maxAccuracyMeters = kVolunteerPickupMaxGpsAccuracyMeters,
+}) {
+  return _isSampleWithinTargetRange(
+    targetLat: task.deliveryDestinationLatitude,
+    targetLon: task.deliveryDestinationLongitude,
+    sample: sample,
+    now: now,
+    radiusMeters: radiusMeters,
+    maxAge: maxAge,
+    maxAccuracyMeters: maxAccuracyMeters,
+  );
+}
+
 /// Task summary shown in Nearby Tasks, Task Details (Screen 17), or Active Task.
 /// Exact requester addresses and contact numbers are excluded or locked until
 /// authorized task acceptance succeeds.
@@ -469,12 +733,39 @@ class VolunteerTaskItem {
   final Duration? completionWindow;
   final String? completionDeadlineLabel;
   final String? summaryNote;
+  final String? protectedDonorName;
   final String? protectedPickupAddress;
   final String? protectedDropoffAddress;
   final String? protectedContactPhone;
+  final double? pickupLatitude;
+  final double? pickupLongitude;
+  final String? pickupWindowLabel;
+  final VolunteerPickupStage pickupStage;
+  final DateTime? arrivedAt;
+  final DateTime? verifiedAt;
+  final DateTime? collectedAt;
+  final List<VolunteerDonationItem> donationItems;
+  final String? deliveryDestinationName;
+  final String? deliveryDestinationAddress;
+  final double? deliveryDestinationLatitude;
+  final double? deliveryDestinationLongitude;
+  final String? protectedRecipientName;
+  final String? protectedRecipientPhone;
+  final String? protectedHubCoordinatorName;
+  final String? protectedHubCoordinatorPhone;
+  final String? deliveryDistanceLabel;
+  final String? deliveryEtaLabel;
+  final bool isDeliveryRoutingSimulated;
+  final VolunteerPickupCollectionConfirmation? collectionConfirmation;
+  final VolunteerDeliveryStage deliveryStage;
+  final DateTime? deliveryArrivedAt;
+  final DateTime? deliveredAt;
+  final VolunteerDeliveryConfirmation? deliveryConfirmation;
+  final VolunteerHubHandoverConfirmation? hubHandoverConfirmation;
   final bool isAssigned;
   final bool isCompletedToday;
   final bool isFreeService;
+  final bool isSimulatedPreviewData;
 
   const VolunteerTaskItem({
     required this.id,
@@ -494,12 +785,39 @@ class VolunteerTaskItem {
     this.completionWindow,
     this.completionDeadlineLabel,
     this.summaryNote,
+    this.protectedDonorName,
     this.protectedPickupAddress,
     this.protectedDropoffAddress,
     this.protectedContactPhone,
+    this.pickupLatitude,
+    this.pickupLongitude,
+    this.pickupWindowLabel,
+    this.pickupStage = VolunteerPickupStage.accepted,
+    this.arrivedAt,
+    this.verifiedAt,
+    this.collectedAt,
+    this.donationItems = const [],
+    this.deliveryDestinationName,
+    this.deliveryDestinationAddress,
+    this.deliveryDestinationLatitude,
+    this.deliveryDestinationLongitude,
+    this.protectedRecipientName,
+    this.protectedRecipientPhone,
+    this.protectedHubCoordinatorName,
+    this.protectedHubCoordinatorPhone,
+    this.deliveryDistanceLabel,
+    this.deliveryEtaLabel,
+    this.isDeliveryRoutingSimulated = false,
+    this.collectionConfirmation,
+    this.deliveryStage = VolunteerDeliveryStage.collected,
+    this.deliveryArrivedAt,
+    this.deliveredAt,
+    this.deliveryConfirmation,
+    this.hubHandoverConfirmation,
     this.isAssigned = false,
     this.isCompletedToday = false,
     this.isFreeService = true,
+    this.isSimulatedPreviewData = false,
   });
 
   bool get isOpenForAcceptance =>
@@ -507,6 +825,18 @@ class VolunteerTaskItem {
 
   bool get requiresVehicle =>
       requiredVehicleLabel != null && requiredVehicleLabel!.trim().isNotEmpty;
+
+  bool get hasPickupCoordinates =>
+      pickupLatitude != null && pickupLongitude != null;
+
+  bool get hasDeliveryCoordinates =>
+      deliveryDestinationLatitude != null && deliveryDestinationLongitude != null;
+
+  bool get isDeliveryCompleted =>
+      deliveryStage == VolunteerDeliveryStage.delivered ||
+      deliveryConfirmation != null ||
+      hubHandoverConfirmation != null ||
+      status == VolunteerTaskStatus.completed;
 
   /// Evaluates skill compatibility against [volunteer]'s approved skills.
   bool matchesVolunteerSkills(VolunteerApplicationRecord volunteer) {
@@ -519,15 +849,61 @@ class VolunteerTaskItem {
   /// Evaluates vehicle eligibility when the task specifies a vehicle need.
   bool meetsVehicleRequirement(VolunteerApplicationRecord volunteer) {
     if (!requiresVehicle) return true;
-    return volunteer.selectedSkills.contains('driving');
+    return volunteer.selectedSkills
+        .any((skill) => skill.trim().toLowerCase() == 'driving');
   }
 
   /// Returns true only when both required skills and vehicle needs are satisfied.
   bool meetsAllRequirements(VolunteerApplicationRecord volunteer) =>
       matchesVolunteerSkills(volunteer) && meetsVehicleRequirement(volunteer);
 
+  /// Returns structured donation items for quantity verification/confirmation.
+  /// If [donationItems] is empty, parses a single structured item from
+  /// [quantityAndWeightLabel] / [title] while preserving the task description.
+  List<VolunteerDonationItem> get resolvedDonationItems {
+    if (donationItems.isNotEmpty) {
+      return donationItems;
+    }
+    return [parsePrimaryVolunteerDonationItem(this)];
+  }
+
+  /// Returns formatted delivery distance/ETA summary if actual routing data exists.
+  String? get formattedDeliveryRouteSummary {
+    final dist = deliveryDistanceLabel?.trim() ?? '';
+    final eta = deliveryEtaLabel?.trim() ?? '';
+    if (dist.isNotEmpty && eta.isNotEmpty) {
+      return '$dist · $eta';
+    }
+    if (dist.isNotEmpty) return dist;
+    if (eta.isNotEmpty) return eta;
+    return null;
+  }
+
   VolunteerTaskItem copyWith({
+    VolunteerDeliveryMethod? deliveryMethod,
     VolunteerTaskStatus? status,
+    VolunteerPickupStage? pickupStage,
+    DateTime? arrivedAt,
+    DateTime? verifiedAt,
+    DateTime? collectedAt,
+    List<VolunteerDonationItem>? donationItems,
+    String? deliveryDestinationName,
+    String? deliveryDestinationAddress,
+    double? deliveryDestinationLatitude,
+    double? deliveryDestinationLongitude,
+    String? protectedRecipientName,
+    String? protectedRecipientPhone,
+    String? protectedHubCoordinatorName,
+    String? protectedHubCoordinatorPhone,
+    String? deliveryDistanceLabel,
+    String? deliveryEtaLabel,
+    bool? isDeliveryRoutingSimulated,
+    VolunteerPickupCollectionConfirmation? collectionConfirmation,
+    VolunteerDeliveryStage? deliveryStage,
+    DateTime? deliveryArrivedAt,
+    DateTime? deliveredAt,
+    VolunteerDeliveryConfirmation? deliveryConfirmation,
+    VolunteerHubHandoverConfirmation? hubHandoverConfirmation,
     bool? isAssigned,
     bool? isCompletedToday,
   }) {
@@ -548,19 +924,58 @@ class VolunteerTaskItem {
       createdAt: createdAt,
       quantityAndWeightLabel: quantityAndWeightLabel,
       priority: priority,
-      deliveryMethod: deliveryMethod,
+      deliveryMethod: deliveryMethod ?? this.deliveryMethod,
       status: nextStatus,
       requiredSkills: requiredSkills,
       requiredVehicleLabel: requiredVehicleLabel,
       completionWindow: completionWindow,
       completionDeadlineLabel: completionDeadlineLabel,
       summaryNote: summaryNote,
+      protectedDonorName: protectedDonorName,
       protectedPickupAddress: protectedPickupAddress,
       protectedDropoffAddress: protectedDropoffAddress,
       protectedContactPhone: protectedContactPhone,
+      pickupLatitude: pickupLatitude,
+      pickupLongitude: pickupLongitude,
+      pickupWindowLabel: pickupWindowLabel,
+      pickupStage: pickupStage ?? this.pickupStage,
+      arrivedAt: arrivedAt ?? this.arrivedAt,
+      verifiedAt: verifiedAt ?? this.verifiedAt,
+      collectedAt: collectedAt ?? this.collectedAt,
+      donationItems: donationItems ?? this.donationItems,
+      deliveryDestinationName:
+          deliveryDestinationName ?? this.deliveryDestinationName,
+      deliveryDestinationAddress:
+          deliveryDestinationAddress ?? this.deliveryDestinationAddress,
+      deliveryDestinationLatitude:
+          deliveryDestinationLatitude ?? this.deliveryDestinationLatitude,
+      deliveryDestinationLongitude:
+          deliveryDestinationLongitude ?? this.deliveryDestinationLongitude,
+      protectedRecipientName:
+          protectedRecipientName ?? this.protectedRecipientName,
+      protectedRecipientPhone:
+          protectedRecipientPhone ?? this.protectedRecipientPhone,
+      protectedHubCoordinatorName:
+          protectedHubCoordinatorName ?? this.protectedHubCoordinatorName,
+      protectedHubCoordinatorPhone:
+          protectedHubCoordinatorPhone ?? this.protectedHubCoordinatorPhone,
+      deliveryDistanceLabel:
+          deliveryDistanceLabel ?? this.deliveryDistanceLabel,
+      deliveryEtaLabel: deliveryEtaLabel ?? this.deliveryEtaLabel,
+      isDeliveryRoutingSimulated:
+          isDeliveryRoutingSimulated ?? this.isDeliveryRoutingSimulated,
+      collectionConfirmation:
+          collectionConfirmation ?? this.collectionConfirmation,
+      deliveryStage: deliveryStage ?? this.deliveryStage,
+      deliveryArrivedAt: deliveryArrivedAt ?? this.deliveryArrivedAt,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      deliveryConfirmation: deliveryConfirmation ?? this.deliveryConfirmation,
+      hubHandoverConfirmation:
+          hubHandoverConfirmation ?? this.hubHandoverConfirmation,
       isAssigned: nextAssigned,
       isCompletedToday: isCompletedToday ?? this.isCompletedToday,
       isFreeService: isFreeService,
+      isSimulatedPreviewData: isSimulatedPreviewData,
     );
   }
 }
@@ -884,5 +1299,1284 @@ VolunteerSosType volunteerSosTypeFromWire(String wireValue) {
       return VolunteerSosType.trapped;
     default:
       return VolunteerSosType.other;
+  }
+}
+
+/// Structured donation item expected in an authorized donor pickup task.
+class VolunteerDonationItem {
+  final String id;
+  final String name;
+  final int expectedQuantity;
+  final String unit;
+  final int? maxAllowedQuantity;
+
+  const VolunteerDonationItem({
+    required this.id,
+    required this.name,
+    required this.expectedQuantity,
+    this.unit = '',
+    this.maxAllowedQuantity,
+  });
+
+  String formatQuantity(int quantity) {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) {
+      return '$quantity $cleanUnit';
+    }
+    final cleanName = name.trim();
+    if (cleanName.isNotEmpty) {
+      return '$quantity $cleanName';
+    }
+    return '$quantity';
+  }
+}
+
+/// Parses a fallback [VolunteerDonationItem] from a task when structured
+/// [VolunteerTaskItem.donationItems] were not separately provided.
+VolunteerDonationItem parsePrimaryVolunteerDonationItem(VolunteerTaskItem task) {
+  final raw = (task.quantityAndWeightLabel ?? '').trim();
+  final primarySegment = raw.split('·').first.trim();
+  final match = RegExp(r'^(\d+)\s*(.*)$').firstMatch(primarySegment);
+  if (match != null) {
+    final qty = int.tryParse(match.group(1) ?? '') ?? 1;
+    final unit = (match.group(2) ?? '').trim();
+    return VolunteerDonationItem(
+      id: '${task.id}_primary',
+      name: unit.isNotEmpty ? unit : task.title,
+      expectedQuantity: qty > 0 ? qty : 1,
+      unit: unit,
+    );
+  }
+  final cleanTitle = task.title
+      .replaceFirst(RegExp(r'^DEV PREVIEW\s*·\s*', caseSensitive: false), '')
+      .trim()
+      .toLowerCase();
+  return VolunteerDonationItem(
+    id: '${task.id}_primary',
+    name: cleanTitle.isNotEmpty ? cleanTitle : 'item',
+    expectedQuantity: 1,
+    unit: cleanTitle.isNotEmpty ? cleanTitle : 'item',
+  );
+}
+
+/// Immutable per-item collected quantity record preserving the original
+/// [expectedQuantity] separately from [collectedQuantity].
+class VolunteerCollectionQuantityEntry {
+  final String itemId;
+  final String itemName;
+  final String unit;
+  final int expectedQuantity;
+  final int collectedQuantity;
+
+  const VolunteerCollectionQuantityEntry({
+    required this.itemId,
+    required this.itemName,
+    required this.unit,
+    required this.expectedQuantity,
+    required this.collectedQuantity,
+  });
+
+  bool get hasDiscrepancy => collectedQuantity != expectedQuantity;
+
+  String get formattedCollected {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) return '$collectedQuantity $cleanUnit';
+    final cleanName = itemName.trim();
+    if (cleanName.isNotEmpty) return '$collectedQuantity $cleanName';
+    return '$collectedQuantity';
+  }
+
+  String get formattedExpected {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) return '$expectedQuantity $cleanUnit';
+    final cleanName = itemName.trim();
+    if (cleanName.isNotEmpty) return '$expectedQuantity $cleanName';
+    return '$expectedQuantity';
+  }
+}
+
+/// Confirmed pickup collection payload returned by the backend (or isolated
+/// development preview simulator) after donor handover verification succeeds.
+class VolunteerPickupCollectionConfirmation {
+  final String taskId;
+  final String volunteerId;
+  final String donorName;
+  final List<VolunteerCollectionQuantityEntry> items;
+  final DateTime confirmedAt;
+  final String idempotencyKey;
+  final bool isSimulated;
+
+  const VolunteerPickupCollectionConfirmation({
+    required this.taskId,
+    required this.volunteerId,
+    required this.donorName,
+    required this.items,
+    required this.confirmedAt,
+    required this.idempotencyKey,
+    this.isSimulated = false,
+  });
+
+  bool get hasAnyDiscrepancy => items.any((entry) => entry.hasDiscrepancy);
+
+  String get formattedCollectedSummary =>
+      items.map((entry) => entry.formattedCollected).join(', ');
+
+  String get formattedExpectedSummary =>
+      items.map((entry) => entry.formattedExpected).join(', ');
+}
+
+/// Required numeric digit length for the donor pickup verification code.
+const int kVolunteerPickupVerificationCodeLength = 6;
+
+/// Request sent to an authorized verification handler to validate the donor's
+/// 6-digit code and confirm collected item quantities.
+class VolunteerPickupVerificationRequest {
+  final VolunteerApplicationRecord volunteer;
+  final VolunteerTaskItem task;
+  final String enteredCode;
+  final List<VolunteerCollectionQuantityEntry> items;
+  final String idempotencyKey;
+  final VolunteerPickupQrToken? activeQrToken;
+  final bool isQrVerified;
+
+  const VolunteerPickupVerificationRequest({
+    required this.volunteer,
+    required this.task,
+    required this.enteredCode,
+    required this.items,
+    required this.idempotencyKey,
+    this.activeQrToken,
+    this.isQrVerified = false,
+  });
+}
+
+/// Outcome returned when validating a donor's pickup verification QR code.
+enum VolunteerDonorQrVerificationStatus {
+  verified,
+  invalid,
+  expired,
+  unrelatedTask,
+  alreadyUsed,
+  unauthorized,
+  networkError,
+  serviceUnavailable,
+}
+
+class VolunteerDonorQrVerificationResult {
+  final VolunteerDonorQrVerificationStatus status;
+  final String? verifiedCode;
+  final String? errorMessage;
+  final bool isSimulated;
+
+  const VolunteerDonorQrVerificationResult({
+    required this.status,
+    this.verifiedCode,
+    this.errorMessage,
+    this.isSimulated = false,
+  });
+
+  bool get isVerified =>
+      status == VolunteerDonorQrVerificationStatus.verified;
+}
+
+/// Outcome returned by donor verification & collection confirmation service.
+enum VolunteerPickupVerificationStatus {
+  verified,
+  incorrectCode,
+  attemptsExhausted,
+  unauthorized,
+  networkError,
+  serviceUnavailable,
+  invalidQuantity,
+  alreadyCollected,
+}
+
+class VolunteerPickupVerificationResult {
+  final VolunteerPickupVerificationStatus status;
+  final int? remainingAttempts;
+  final String? errorMessage;
+  final VolunteerTaskItem? updatedTask;
+  final VolunteerPickupCollectionConfirmation? confirmation;
+
+  const VolunteerPickupVerificationResult({
+    required this.status,
+    this.remainingAttempts,
+    this.errorMessage,
+    this.updatedTask,
+    this.confirmation,
+  });
+
+  bool get isVerified => status == VolunteerPickupVerificationStatus.verified;
+
+  bool get consumesAttempt =>
+      status == VolunteerPickupVerificationStatus.incorrectCode ||
+      status == VolunteerPickupVerificationStatus.attemptsExhausted;
+}
+
+/// Result returned when triggering supported donor-code recovery assistance.
+class VolunteerDonorCodeRecoveryResult {
+  final bool supported;
+  final bool didResetAttempts;
+  final int? remainingAttempts;
+  final String message;
+  final bool isSimulated;
+
+  const VolunteerDonorCodeRecoveryResult({
+    required this.supported,
+    this.didResetAttempts = false,
+    this.remainingAttempts,
+    required this.message,
+    this.isSimulated = false,
+  });
+}
+
+/// In-memory session guard preserving non-sensitive remaining attempt counts
+/// and lockout status across screen reopens without storing any donor code.
+class VolunteerPickupVerificationSessionStore {
+  VolunteerPickupVerificationSessionStore._();
+
+  static final VolunteerPickupVerificationSessionStore instance =
+      VolunteerPickupVerificationSessionStore._();
+
+  final Map<String, int?> _remainingAttemptsByTask = {};
+  final Map<String, bool> _lockedByTask = {};
+  final Map<String, VolunteerPickupCollectionConfirmation>
+      _confirmedByTask = {};
+
+  String _key(String taskId, String volunteerId) => '$volunteerId::$taskId';
+
+  int? remainingAttemptsFor(String taskId, String volunteerId) =>
+      _remainingAttemptsByTask[_key(taskId, volunteerId)];
+
+  bool isLockedFor(String taskId, String volunteerId) =>
+      _lockedByTask[_key(taskId, volunteerId)] ?? false;
+
+  VolunteerPickupCollectionConfirmation? confirmationFor(
+    String taskId,
+    String volunteerId,
+  ) =>
+      _confirmedByTask[_key(taskId, volunteerId)];
+
+  void recordOutcome({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerPickupVerificationResult result,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (result.remainingAttempts != null) {
+      _remainingAttemptsByTask[k] = result.remainingAttempts;
+    }
+    if (result.status == VolunteerPickupVerificationStatus.attemptsExhausted ||
+        (result.remainingAttempts != null && result.remainingAttempts! <= 0)) {
+      _lockedByTask[k] = true;
+    }
+    if (result.isVerified && result.confirmation != null) {
+      _confirmedByTask[k] = result.confirmation!;
+      _lockedByTask[k] = false;
+    }
+  }
+
+  void applyRecovery({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerDonorCodeRecoveryResult recovery,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (recovery.didResetAttempts) {
+      _lockedByTask[k] = false;
+      if (recovery.remainingAttempts != null) {
+        _remainingAttemptsByTask[k] = recovery.remainingAttempts;
+      } else {
+        _remainingAttemptsByTask.remove(k);
+      }
+    }
+  }
+
+  void clearTaskForVolunteer({
+    required String taskId,
+    required String volunteerId,
+  }) {
+    final k = _key(taskId, volunteerId);
+    _remainingAttemptsByTask.remove(k);
+    _lockedByTask.remove(k);
+    _confirmedByTask.remove(k);
+  }
+
+  void clear() {
+    _remainingAttemptsByTask.clear();
+    _lockedByTask.clear();
+    _confirmedByTask.clear();
+  }
+}
+/// Immutable per-item delivered quantity record preserving [collectedQuantity]
+/// separately from [deliveredQuantity] without modifying collection history.
+class VolunteerDeliveryQuantityEntry {
+  final String itemId;
+  final String itemName;
+  final String unit;
+  final int collectedQuantity;
+  final int deliveredQuantity;
+
+  const VolunteerDeliveryQuantityEntry({
+    required this.itemId,
+    required this.itemName,
+    required this.unit,
+    required this.collectedQuantity,
+    required this.deliveredQuantity,
+  });
+
+  bool get hasDiscrepancy => deliveredQuantity != collectedQuantity;
+
+  String get formattedDelivered {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) return '$deliveredQuantity $cleanUnit';
+    final cleanName = itemName.trim();
+    if (cleanName.isNotEmpty) return '$deliveredQuantity $cleanName';
+    return '$deliveredQuantity';
+  }
+
+  String get formattedCollected {
+    final cleanUnit = unit.trim();
+    if (cleanUnit.isNotEmpty) return '$collectedQuantity $cleanUnit';
+    final cleanName = itemName.trim();
+    if (cleanName.isNotEmpty) return '$collectedQuantity $cleanName';
+    return '$collectedQuantity';
+  }
+}
+
+/// Confirmed delivery completion record returned by the authorized delivery
+/// confirmation service (or isolated preview simulator).
+class VolunteerDeliveryConfirmation {
+  final String taskId;
+  final String volunteerId;
+  final String destinationName;
+  final String recipientName;
+  final List<VolunteerDeliveryQuantityEntry> items;
+  final DateTime confirmedAt;
+  final String idempotencyKey;
+  final bool isSynced;
+  final bool isSimulated;
+  final bool hasPhotoEvidence;
+  final String? photoFileName;
+
+  const VolunteerDeliveryConfirmation({
+    required this.taskId,
+    required this.volunteerId,
+    required this.destinationName,
+    required this.recipientName,
+    required this.items,
+    required this.confirmedAt,
+    required this.idempotencyKey,
+    this.isSynced = true,
+    this.isSimulated = false,
+    this.hasPhotoEvidence = false,
+    this.photoFileName,
+  });
+
+  bool get hasAnyDiscrepancy => items.any((entry) => entry.hasDiscrepancy);
+
+  String get formattedDeliveredSummary =>
+      items.map((entry) => entry.formattedDelivered).join(', ');
+
+  String get formattedCollectedSummary =>
+      items.map((entry) => entry.formattedCollected).join(', ');
+}
+
+/// Request submitted to verify a recipient's 6-digit handover code and
+/// complete a local delivery task.
+class VolunteerDeliveryVerificationRequest {
+  final VolunteerApplicationRecord volunteer;
+  final VolunteerTaskItem task;
+  final String enteredCode;
+  final List<VolunteerDeliveryQuantityEntry> items;
+  final String idempotencyKey;
+  final VolunteerPickedImage? photoEvidence;
+
+  const VolunteerDeliveryVerificationRequest({
+    required this.volunteer,
+    required this.task,
+    required this.enteredCode,
+    required this.items,
+    required this.idempotencyKey,
+    this.photoEvidence,
+  });
+}
+
+enum VolunteerDeliveryVerificationStatus {
+  verified,
+  incorrectCode,
+  attemptsExhausted,
+  unauthorized,
+  notArrived,
+  alreadyDelivered,
+  networkError,
+  serviceUnavailable,
+  invalidQuantity,
+}
+
+class VolunteerDeliveryVerificationResult {
+  final VolunteerDeliveryVerificationStatus status;
+  final int? remainingAttempts;
+  final String? errorMessage;
+  final VolunteerTaskItem? updatedTask;
+  final VolunteerDeliveryConfirmation? confirmation;
+  final int? updatedCompletedToday;
+
+  const VolunteerDeliveryVerificationResult({
+    required this.status,
+    this.remainingAttempts,
+    this.errorMessage,
+    this.updatedTask,
+    this.confirmation,
+    this.updatedCompletedToday,
+  });
+
+  bool get isVerified => status == VolunteerDeliveryVerificationStatus.verified;
+
+  bool get consumesAttempt =>
+      status == VolunteerDeliveryVerificationStatus.incorrectCode ||
+      status == VolunteerDeliveryVerificationStatus.attemptsExhausted;
+}
+
+/// Result returned when invoking recipient recovery assistance.
+class VolunteerRecipientRecoveryResult {
+  final bool supported;
+  final bool didResetAttempts;
+  final int? remainingAttempts;
+  final String message;
+  final bool isSimulated;
+
+  const VolunteerRecipientRecoveryResult({
+    required this.supported,
+    this.didResetAttempts = false,
+    this.remainingAttempts,
+    required this.message,
+    this.isSimulated = false,
+  });
+}
+
+/// Separate in-memory session guard preserving non-sensitive remaining attempt
+/// counts and delivery completion across reopens without storing recipient codes.
+class VolunteerDeliveryVerificationSessionStore {
+  VolunteerDeliveryVerificationSessionStore._();
+
+  static final VolunteerDeliveryVerificationSessionStore instance =
+      VolunteerDeliveryVerificationSessionStore._();
+
+  final Map<String, int?> _remainingAttemptsByTask = {};
+  final Map<String, bool> _lockedByTask = {};
+  final Map<String, VolunteerDeliveryConfirmation> _confirmedByTask = {};
+
+  String _key(String taskId, String volunteerId) => '$volunteerId::$taskId';
+
+  int? remainingAttemptsFor(String taskId, String volunteerId) =>
+      _remainingAttemptsByTask[_key(taskId, volunteerId)];
+
+  bool isLockedFor(String taskId, String volunteerId) =>
+      _lockedByTask[_key(taskId, volunteerId)] ?? false;
+
+  VolunteerDeliveryConfirmation? confirmationFor(
+    String taskId,
+    String volunteerId,
+  ) =>
+      _confirmedByTask[_key(taskId, volunteerId)];
+
+  void recordOutcome({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerDeliveryVerificationResult result,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (result.remainingAttempts != null) {
+      _remainingAttemptsByTask[k] = result.remainingAttempts;
+    }
+    if (result.status == VolunteerDeliveryVerificationStatus.attemptsExhausted ||
+        (result.remainingAttempts != null && result.remainingAttempts! <= 0)) {
+      _lockedByTask[k] = true;
+    }
+    if (result.isVerified && result.confirmation != null) {
+      _confirmedByTask[k] = result.confirmation!;
+      _lockedByTask[k] = false;
+    }
+  }
+
+  void applyRecovery({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerRecipientRecoveryResult recovery,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (recovery.didResetAttempts) {
+      _lockedByTask[k] = false;
+      if (recovery.remainingAttempts != null) {
+        _remainingAttemptsByTask[k] = recovery.remainingAttempts;
+      } else {
+        _remainingAttemptsByTask.remove(k);
+      }
+    }
+  }
+
+  void clearTaskForVolunteer({
+    required String taskId,
+    required String volunteerId,
+  }) {
+    final k = _key(taskId, volunteerId);
+    _remainingAttemptsByTask.remove(k);
+    _lockedByTask.remove(k);
+    _confirmedByTask.remove(k);
+  }
+
+  void clear() {
+    _remainingAttemptsByTask.clear();
+    _lockedByTask.clear();
+    _confirmedByTask.clear();
+  }
+}
+/// Confirmed hub handover completion record returned by the authorized hub
+/// handover verification service (or isolated preview simulator).
+class VolunteerHubHandoverConfirmation {
+  final String taskId;
+  final String volunteerId;
+  final String hubName;
+  final String coordinatorName;
+  final List<VolunteerDeliveryQuantityEntry> items;
+  final DateTime confirmedAt;
+  final String idempotencyKey;
+  final bool isSynced;
+  final bool isSimulated;
+  final String photoFileName;
+
+  const VolunteerHubHandoverConfirmation({
+    required this.taskId,
+    required this.volunteerId,
+    required this.hubName,
+    required this.coordinatorName,
+    required this.items,
+    required this.confirmedAt,
+    required this.idempotencyKey,
+    this.isSynced = true,
+    this.isSimulated = false,
+    required this.photoFileName,
+  });
+
+  String get formattedDeliveredSummary =>
+      items.map((entry) => entry.formattedDelivered).join(', ');
+}
+
+/// Request submitted to verify a hub coordinator's 6-digit handover code and
+/// mandatory handover photo evidence.
+class VolunteerHubHandoverVerificationRequest {
+  final VolunteerApplicationRecord volunteer;
+  final VolunteerTaskItem task;
+  final String enteredCode;
+  final List<VolunteerDeliveryQuantityEntry> items;
+  final String idempotencyKey;
+  final VolunteerPickedImage photoEvidence;
+
+  const VolunteerHubHandoverVerificationRequest({
+    required this.volunteer,
+    required this.task,
+    required this.enteredCode,
+    required this.items,
+    required this.idempotencyKey,
+    required this.photoEvidence,
+  });
+}
+
+enum VolunteerHubHandoverVerificationStatus {
+  verified,
+  incorrectCode,
+  expiredCode,
+  attemptsExhausted,
+  unauthorized,
+  notArrived,
+  alreadyHandedOver,
+  missingPhoto,
+  networkError,
+  serviceUnavailable,
+  invalidQuantity,
+}
+
+class VolunteerHubHandoverVerificationResult {
+  final VolunteerHubHandoverVerificationStatus status;
+  final int? remainingAttempts;
+  final String? errorMessage;
+  final VolunteerTaskItem? updatedTask;
+  final VolunteerHubHandoverConfirmation? confirmation;
+  final int? updatedCompletedToday;
+
+  const VolunteerHubHandoverVerificationResult({
+    required this.status,
+    this.remainingAttempts,
+    this.errorMessage,
+    this.updatedTask,
+    this.confirmation,
+    this.updatedCompletedToday,
+  });
+
+  bool get isVerified =>
+      status == VolunteerHubHandoverVerificationStatus.verified;
+
+  bool get consumesAttempt =>
+      status == VolunteerHubHandoverVerificationStatus.incorrectCode ||
+      status == VolunteerHubHandoverVerificationStatus.attemptsExhausted;
+}
+
+/// Result returned when invoking hub coordinator recovery assistance.
+class VolunteerHubHandoverRecoveryResult {
+  final bool supported;
+  final bool didResetAttempts;
+  final int? remainingAttempts;
+  final String message;
+  final bool isSimulated;
+
+  const VolunteerHubHandoverRecoveryResult({
+    required this.supported,
+    this.didResetAttempts = false,
+    this.remainingAttempts,
+    required this.message,
+    this.isSimulated = false,
+  });
+}
+
+/// Separate in-memory session guard preserving non-sensitive remaining attempt
+/// counts and handover completion across reopens without storing coordinator codes.
+class VolunteerHubHandoverSessionStore {
+  VolunteerHubHandoverSessionStore._();
+
+  static final VolunteerHubHandoverSessionStore instance =
+      VolunteerHubHandoverSessionStore._();
+
+  final Map<String, int?> _remainingAttemptsByTask = {};
+  final Map<String, bool> _lockedByTask = {};
+  final Map<String, VolunteerHubHandoverConfirmation> _confirmedByTask = {};
+
+  String _key(String taskId, String volunteerId) => '$volunteerId::$taskId';
+
+  int? remainingAttemptsFor(String taskId, String volunteerId) =>
+      _remainingAttemptsByTask[_key(taskId, volunteerId)];
+
+  bool isLockedFor(String taskId, String volunteerId) =>
+      _lockedByTask[_key(taskId, volunteerId)] ?? false;
+
+  VolunteerHubHandoverConfirmation? confirmationFor(
+    String taskId,
+    String volunteerId,
+  ) =>
+      _confirmedByTask[_key(taskId, volunteerId)];
+
+  void recordOutcome({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerHubHandoverVerificationResult result,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (result.remainingAttempts != null) {
+      _remainingAttemptsByTask[k] = result.remainingAttempts;
+    }
+    if (result.status ==
+            VolunteerHubHandoverVerificationStatus.attemptsExhausted ||
+        (result.remainingAttempts != null && result.remainingAttempts! <= 0)) {
+      _lockedByTask[k] = true;
+    }
+    if (result.isVerified && result.confirmation != null) {
+      _confirmedByTask[k] = result.confirmation!;
+      _lockedByTask[k] = false;
+    }
+  }
+
+  void applyRecovery({
+    required String taskId,
+    required String volunteerId,
+    required VolunteerHubHandoverRecoveryResult recovery,
+  }) {
+    final k = _key(taskId, volunteerId);
+    if (recovery.didResetAttempts) {
+      _lockedByTask[k] = false;
+      if (recovery.remainingAttempts != null) {
+        _remainingAttemptsByTask[k] = recovery.remainingAttempts;
+      } else {
+        _remainingAttemptsByTask.remove(k);
+      }
+    }
+  }
+
+  void clearTaskForVolunteer({
+    required String taskId,
+    required String volunteerId,
+  }) {
+    final k = _key(taskId, volunteerId);
+    _remainingAttemptsByTask.remove(k);
+    _lockedByTask.remove(k);
+    _confirmedByTask.remove(k);
+  }
+
+  void clear() {
+    _remainingAttemptsByTask.clear();
+    _lockedByTask.clear();
+    _confirmedByTask.clear();
+  }
+}
+
+/// Supported ground incident categories for Screens 35–37.
+enum VolunteerIncidentType {
+  flood,
+  landslide,
+  fire,
+  roadBlocked,
+  other,
+}
+
+/// Ground incident severity levels for Screens 35–37.
+enum VolunteerIncidentSeverity {
+  low,
+  medium,
+  high,
+}
+
+/// Submission & review status of a volunteer incident report.
+enum VolunteerIncidentReportStatus {
+  sentUnderReview,
+  acknowledged,
+  pendingSync,
+}
+
+/// Incident location distinguishing device GPS from a manually adjusted pin.
+class VolunteerIncidentLocation {
+  final double latitude;
+  final double longitude;
+  final String displayName;
+  final double? accuracyMeters;
+  final DateTime recordedAt;
+  final bool isManualPin;
+  final bool isSimulated;
+
+  const VolunteerIncidentLocation({
+    required this.latitude,
+    required this.longitude,
+    required this.displayName,
+    this.accuracyMeters,
+    required this.recordedAt,
+    this.isManualPin = false,
+    this.isSimulated = false,
+  });
+
+  bool get hasValidCoordinates =>
+      latitude.isFinite &&
+      longitude.isFinite &&
+      latitude >= -90 &&
+      latitude <= 90 &&
+      longitude >= -180 &&
+      longitude <= 180;
+
+  Map<String, dynamic> toJson() => {
+        'latitude': latitude,
+        'longitude': longitude,
+        'displayName': displayName,
+        'accuracyMeters': accuracyMeters,
+        'recordedAt': recordedAt.toIso8601String(),
+        'isManualPin': isManualPin,
+        'isSimulated': isSimulated,
+      };
+
+  factory VolunteerIncidentLocation.fromJson(Map<String, dynamic> json) {
+    return VolunteerIncidentLocation(
+      latitude: (json['latitude'] as num).toDouble(),
+      longitude: (json['longitude'] as num).toDouble(),
+      displayName: (json['displayName'] as String?) ?? '',
+      accuracyMeters: (json['accuracyMeters'] as num?)?.toDouble(),
+      recordedAt: DateTime.tryParse((json['recordedAt'] as String?) ?? '') ??
+          DateTime.now(),
+      isManualPin: (json['isManualPin'] as bool?) ?? false,
+      isSimulated: (json['isSimulated'] as bool?) ?? false,
+    );
+  }
+}
+
+/// Request payload submitted for ground incident reporting (Screens 35–36).
+class VolunteerIncidentSubmissionRequest {
+  final VolunteerApplicationRecord volunteer;
+  final VolunteerIncidentType type;
+  final VolunteerIncidentLocation location;
+  final VolunteerIncidentSeverity severity;
+  final String description;
+  final VolunteerPickedImage? photoEvidence;
+  final String idempotencyKey;
+  final DateTime submittedAt;
+
+  const VolunteerIncidentSubmissionRequest({
+    required this.volunteer,
+    required this.type,
+    required this.location,
+    required this.severity,
+    required this.description,
+    this.photoEvidence,
+    required this.idempotencyKey,
+    required this.submittedAt,
+  });
+}
+
+/// Result status returned by incident submission callbacks.
+enum VolunteerIncidentSubmissionStatus {
+  acknowledged,
+  pendingSync,
+  networkError,
+  serviceUnavailable,
+  unauthorized,
+  validationError,
+}
+
+/// Server-acknowledged or durably queued ground incident report record.
+class VolunteerIncidentReportRecord {
+  final String localId;
+  final String referenceCode;
+  final VolunteerIncidentType type;
+  final VolunteerIncidentLocation location;
+  final VolunteerIncidentSeverity severity;
+  final String description;
+  final VolunteerIncidentReportStatus status;
+  final DateTime submittedAt;
+  final String idempotencyKey;
+  final bool supportsAdminReview;
+  final bool isSimulated;
+  final String? photoFileName;
+
+  const VolunteerIncidentReportRecord({
+    required this.localId,
+    required this.referenceCode,
+    required this.type,
+    required this.location,
+    required this.severity,
+    required this.description,
+    required this.status,
+    required this.submittedAt,
+    required this.idempotencyKey,
+    this.supportsAdminReview = false,
+    this.isSimulated = false,
+    this.photoFileName,
+  });
+
+  VolunteerIncidentReportRecord copyWith({
+    String? referenceCode,
+    VolunteerIncidentReportStatus? status,
+    bool? supportsAdminReview,
+  }) {
+    return VolunteerIncidentReportRecord(
+      localId: localId,
+      referenceCode: referenceCode ?? this.referenceCode,
+      type: type,
+      location: location,
+      severity: severity,
+      description: description,
+      status: status ?? this.status,
+      submittedAt: submittedAt,
+      idempotencyKey: idempotencyKey,
+      supportsAdminReview: supportsAdminReview ?? this.supportsAdminReview,
+      isSimulated: isSimulated,
+      photoFileName: photoFileName,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'localId': localId,
+        'referenceCode': referenceCode,
+        'type': type.name,
+        'location': location.toJson(),
+        'severity': severity.name,
+        'description': description,
+        'status': status.name,
+        'submittedAt': submittedAt.toIso8601String(),
+        'idempotencyKey': idempotencyKey,
+        'supportsAdminReview': supportsAdminReview,
+        'isSimulated': isSimulated,
+        'photoFileName': photoFileName,
+      };
+
+  factory VolunteerIncidentReportRecord.fromJson(Map<String, dynamic> json) {
+    return VolunteerIncidentReportRecord(
+      localId: (json['localId'] as String?) ?? '',
+      referenceCode: (json['referenceCode'] as String?) ?? '',
+      type: VolunteerIncidentType.values.firstWhere(
+        (e) => e.name == json['type'],
+        orElse: () => VolunteerIncidentType.other,
+      ),
+      location: VolunteerIncidentLocation.fromJson(
+        Map<String, dynamic>.from(json['location'] as Map),
+      ),
+      severity: VolunteerIncidentSeverity.values.firstWhere(
+        (e) => e.name == json['severity'],
+        orElse: () => VolunteerIncidentSeverity.low,
+      ),
+      description: (json['description'] as String?) ?? '',
+      status: VolunteerIncidentReportStatus.values.firstWhere(
+        (e) => e.name == json['status'],
+        orElse: () => VolunteerIncidentReportStatus.pendingSync,
+      ),
+      submittedAt: DateTime.tryParse((json['submittedAt'] as String?) ?? '') ??
+          DateTime.now(),
+      idempotencyKey: (json['idempotencyKey'] as String?) ?? '',
+      supportsAdminReview: (json['supportsAdminReview'] as bool?) ?? false,
+      isSimulated: (json['isSimulated'] as bool?) ?? false,
+      photoFileName: json['photoFileName'] as String?,
+    );
+  }
+}
+
+/// Outcome of submitting an incident report.
+class VolunteerIncidentSubmissionResult {
+  final VolunteerIncidentSubmissionStatus status;
+  final VolunteerIncidentReportRecord? record;
+  final String? errorMessage;
+
+  const VolunteerIncidentSubmissionResult({
+    required this.status,
+    this.record,
+    this.errorMessage,
+  });
+
+  bool get isAcknowledged =>
+      status == VolunteerIncidentSubmissionStatus.acknowledged &&
+      record != null;
+}
+
+/// Durable SharedPreferences-backed queue for offline ground incident reports.
+class VolunteerOfflineIncidentQueueStore {
+  VolunteerOfflineIncidentQueueStore._();
+
+  static final VolunteerOfflineIncidentQueueStore instance =
+      VolunteerOfflineIncidentQueueStore._();
+
+  static const String _storageKey = 'volunteer_offline_incident_reports_v1';
+
+  Future<List<VolunteerIncidentReportRecord>> loadPending() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_storageKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .map(
+            (e) => VolunteerIncidentReportRecord.fromJson(
+              Map<String, dynamic>.from(e as Map),
+            ),
+          )
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> enqueue(VolunteerIncidentReportRecord record) async {
+    final existing = await loadPending();
+    if (existing.any((e) => e.idempotencyKey == record.idempotencyKey)) {
+      return;
+    }
+    final next = [...existing, record];
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _storageKey,
+      jsonEncode(next.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> removeByIdempotencyKey(String idempotencyKey) async {
+    final existing = await loadPending();
+    final next =
+        existing.where((e) => e.idempotencyKey != idempotencyKey).toList();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _storageKey,
+      jsonEncode(next.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> clear() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_storageKey);
+  }
+}
+
+/// Filter tabs for Screen 38–39 Live Map.
+enum VolunteerMapFilter {
+  all,
+  donations,
+  hubs,
+  incidents,
+}
+
+/// Marker/list item category on Screen 38–39 Live Map.
+enum VolunteerMapLocationKind {
+  donation,
+  hub,
+  incident,
+}
+
+/// Map marker and nearby list item for Screen 38–39.
+/// Never stores exact donor addresses prior to authorized task acceptance,
+/// nor private recipient/SOS locations.
+class VolunteerLiveMapItem {
+  final String id;
+  final VolunteerMapLocationKind kind;
+  final String title;
+  final String approximateArea;
+  final String subtitle;
+  final double latitude;
+  final double longitude;
+  final double? distanceKm;
+  final int? estimatedMinutes;
+  final bool isUrgent;
+  final bool isVerifiedIncident;
+  final VolunteerIncidentSeverity? incidentSeverity;
+  final VolunteerTaskItem? taskItem;
+  final String? hubAcceptsLabel;
+  final String? hubHoursLabel;
+  final bool isSimulated;
+
+  const VolunteerLiveMapItem({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.approximateArea,
+    required this.subtitle,
+    required this.latitude,
+    required this.longitude,
+    this.distanceKm,
+    this.estimatedMinutes,
+    this.isUrgent = false,
+    this.isVerifiedIncident = false,
+    this.incidentSeverity,
+    this.taskItem,
+    this.hubAcceptsLabel,
+    this.hubHoursLabel,
+    this.isSimulated = false,
+  });
+}
+
+/// Live or cached snapshot rendered by VolunteerLiveMapScreen.
+class VolunteerLiveMapSnapshot {
+  final List<VolunteerLiveMapItem> items;
+  final double? volunteerLatitude;
+  final double? volunteerLongitude;
+  final DateTime? lastUpdated;
+  final bool isFromCache;
+  final bool isSimulated;
+  final VolunteerOfflineMapDownloadInfo? offlineDownloadInfo;
+
+  const VolunteerLiveMapSnapshot({
+    required this.items,
+    this.volunteerLatitude,
+    this.volunteerLongitude,
+    this.lastUpdated,
+    this.isFromCache = false,
+    this.isSimulated = false,
+    this.offlineDownloadInfo,
+  });
+}
+
+/// Authorized offline map region download metadata for Screen 40.
+/// Never hardcodes sizes or falsely claims an offline map is downloaded.
+class VolunteerOfflineMapDownloadInfo {
+  final String regionName;
+  final String? downloadSizeLabel;
+  final bool supportsOfflineDownload;
+  final bool requiresInternetForDownload;
+  final bool isDownloaded;
+
+  const VolunteerOfflineMapDownloadInfo({
+    required this.regionName,
+    this.downloadSizeLabel,
+    this.supportsOfflineDownload = false,
+    this.requiresInternetForDownload = true,
+    this.isDownloaded = false,
+  });
+}
+
+/// Tabs for Screens 41–42 My Tasks.
+enum VolunteerMyTasksTab {
+  active,
+  completed,
+  cancelled,
+}
+
+/// Sync state for active/pending operations on My Tasks.
+enum VolunteerTaskSyncState {
+  synced,
+  savedSyncing,
+  pendingSync,
+}
+
+/// Confirmed cancelled task record for Screen 42.
+class VolunteerCancelledTaskRecord {
+  final VolunteerTaskItem task;
+  final String reason;
+  final DateTime cancelledAt;
+
+  const VolunteerCancelledTaskRecord({
+    required this.task,
+    required this.reason,
+    required this.cancelledAt,
+  });
+}
+
+/// Authorized statistics shown on Screen 43 Volunteer Profile.
+/// Leaves [volunteeredHoursLabel] null when unavailable so unsupported hours are
+/// never fabricated.
+class VolunteerProfileStats {
+  final int completedCount;
+  final int activeCount;
+  final String? volunteeredHoursLabel;
+
+  const VolunteerProfileStats({
+    required this.completedCount,
+    required this.activeCount,
+    this.volunteeredHoursLabel,
+  });
+}
+
+/// Authoritative server/service check result for switching to User mode.
+class VolunteerModeSwitchCheckResult {
+  final bool canSwitch;
+  final List<String> blockingTaskRefs;
+  final String? errorMessage;
+
+  const VolunteerModeSwitchCheckResult({
+    required this.canSwitch,
+    this.blockingTaskRefs = const [],
+    this.errorMessage,
+  });
+}
+
+/// Primary tabs on Screens 46–49 Notifications.
+enum VolunteerNotificationPrimaryTab {
+  all,
+  unread,
+}
+
+/// Category filters on Screens 46–49 Notifications.
+enum VolunteerNotificationCategory {
+  all,
+  tasks,
+  alerts,
+  system,
+}
+
+/// Supported notification card types on Screens 46–49.
+enum VolunteerNotificationKind {
+  disasterAlert,
+  accountSecurity,
+  newDonationTask,
+  deliveryCompleted,
+  savedItemsSynced,
+  taskCancelled,
+}
+
+/// Notification item model for Screens 46–49.
+class VolunteerNotificationItem {
+  final String id;
+  final VolunteerNotificationKind kind;
+  final VolunteerNotificationCategory category;
+  final String title;
+  final String body;
+  final DateTime timestamp;
+  final String timeLabel;
+  final bool isUnread;
+  final bool isSimulated;
+
+  // Disaster alert fields
+  final String? alertCategory;
+  final String? affectedArea;
+  final String? validityLabel;
+  final String? officialSource;
+  final VolunteerLiveMapItem? mapTargetItem;
+
+  // Account security fields
+  final bool supportsNotMeAction;
+
+  // Donation task notification fields
+  final VolunteerTaskItem? taskItem;
+  final bool isTaskAvailable;
+
+  // Task cancelled fields
+  final String? cancelledTaskRef;
+  final String? cancellationReason;
+
+  const VolunteerNotificationItem({
+    required this.id,
+    required this.kind,
+    required this.category,
+    required this.title,
+    required this.body,
+    required this.timestamp,
+    required this.timeLabel,
+    this.isUnread = false,
+    this.isSimulated = false,
+    this.alertCategory,
+    this.affectedArea,
+    this.validityLabel,
+    this.officialSource,
+    this.mapTargetItem,
+    this.supportsNotMeAction = false,
+    this.taskItem,
+    this.isTaskAvailable = true,
+    this.cancelledTaskRef,
+    this.cancellationReason,
+  });
+
+  VolunteerNotificationItem copyWith({
+    bool? isUnread,
+    bool? isTaskAvailable,
+  }) {
+    return VolunteerNotificationItem(
+      id: id,
+      kind: kind,
+      category: category,
+      title: title,
+      body: body,
+      timestamp: timestamp,
+      timeLabel: timeLabel,
+      isUnread: isUnread ?? this.isUnread,
+      isSimulated: isSimulated,
+      alertCategory: alertCategory,
+      affectedArea: affectedArea,
+      validityLabel: validityLabel,
+      officialSource: officialSource,
+      mapTargetItem: mapTargetItem,
+      supportsNotMeAction: supportsNotMeAction,
+      taskItem: taskItem,
+      isTaskAvailable: isTaskAvailable ?? this.isTaskAvailable,
+      cancelledTaskRef: cancelledTaskRef,
+      cancellationReason: cancellationReason,
+    );
+  }
+}
+
+/// Snapshot of notifications with cache/update metadata for Screen 48.
+class VolunteerNotificationFeedState {
+  final List<VolunteerNotificationItem> items;
+  final DateTime? lastUpdated;
+  final bool isSavedOnPhone;
+  final bool isSimulated;
+
+  const VolunteerNotificationFeedState({
+    required this.items,
+    this.lastUpdated,
+    this.isSavedOnPhone = false,
+    this.isSimulated = false,
+  });
+
+  int get unreadCount => items.where((e) => e.isUnread).length;
+
+  VolunteerNotificationFeedState copyWith({
+    List<VolunteerNotificationItem>? items,
+    DateTime? lastUpdated,
+    bool? isSavedOnPhone,
+    bool? isSimulated,
+  }) {
+    return VolunteerNotificationFeedState(
+      items: items ?? this.items,
+      lastUpdated: lastUpdated ?? this.lastUpdated,
+      isSavedOnPhone: isSavedOnPhone ?? this.isSavedOnPhone,
+      isSimulated: isSimulated ?? this.isSimulated,
+    );
   }
 }

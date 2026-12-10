@@ -235,8 +235,8 @@ class _VolunteerSosSentScreenState extends State<VolunteerSosSentScreen> {
     final acknowledgedAt = _request.acknowledgedAt ?? _request.createdAt;
     final isServerConfirmed = _request.isReceived || _isCancelledByServer;
     final areaLabel = _request.location.trim().isNotEmpty
-        ? _request.location.trim()
-        : widget.applicationRecord.district;
+        ? l10n.areaOrLocationDisplayName(_request.location.trim())
+        : l10n.districtDisplayName(widget.applicationRecord.district);
 
     return Scaffold(
       backgroundColor: VolunteerRegPalette.headerTeal,
@@ -307,6 +307,35 @@ class _VolunteerSosSentScreenState extends State<VolunteerSosSentScreen> {
                                   ),
                                 ),
                               ),
+                              if (widget.applicationRecord.isSimulatedPreview) ...[
+                                const SizedBox(height: 12),
+                                Container(
+                                  key: const Key(
+                                    'volunteer_sos_sent_simulated_badge',
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFFFF4EC),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: const Color(0xFFFFD8A8),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    l10n.simulatedPreviewSosLabel,
+                                    style: l10n.applyStyle(
+                                      const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFFC05621),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                               const SizedBox(height: 16),
                               _buildStatusCard(l10n, areaLabel),
                               const SizedBox(height: 14),

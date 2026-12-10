@@ -745,7 +745,7 @@ class _VolunteerOfflineSosScreenState extends State<VolunteerOfflineSosScreen> {
                   children: [
                     Text(
                       _request.location.trim().isNotEmpty
-                          ? _request.location.trim()
+                          ? l10n.areaOrLocationDisplayName(_request.location.trim())
                           : l10n.locationNotSetLabel,
                       key: const Key('volunteer_offline_sos_location_text'),
                       textAlign: TextAlign.right,

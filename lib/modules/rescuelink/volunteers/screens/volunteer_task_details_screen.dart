@@ -1,9 +1,31 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_bottom_nav_bar.dart';
 import '../widgets/volunteer_registration_chrome.dart';
+import 'volunteer_active_delivery_screen.dart';
+import 'volunteer_collection_confirmed_screen.dart'
+    show VolunteerStartDeliveryCallback;
+import 'volunteer_confirm_delivery_screen.dart';
+import 'volunteer_donor_pickup_screen.dart'
+    show
+        VolunteerDonorPickupScreen,
+        VolunteerIssuePickupQrTokenCallback,
+        VolunteerNextEnterDonorCodeCallback,
+        VolunteerPickupArrivedCallback,
+        VolunteerPickupLocationDetector,
+        VolunteerPickupNavigateCallback;
+import 'volunteer_hub_handover_screen.dart'
+    show
+        VolunteerRequestCoordinatorRecoveryCallback,
+        VolunteerVerifyHubHandoverCallback;
+import 'volunteer_sos_sent_screen.dart' show VolunteerPhoneDialCallback;
+import 'volunteer_verify_pickup_screen.dart'
+    show
+        VolunteerRequestDonorCodeRecoveryCallback,
+        VolunteerVerifyPickupCodeCallback;
 
 /// Async callback to report an issue with [task] back to coordinators.
 /// Returns `true` only when the server acknowledges receipt of the report.
@@ -32,6 +54,34 @@ class VolunteerTaskDetailsScreen extends StatefulWidget {
   final int unreadNotificationCount;
   final VolunteerTaskAcceptCallback? onAcceptTask;
   final ValueChanged<VolunteerTaskItem>? onTaskAcceptedNavigate;
+  final bool openDonorPickupOnAccept;
+  final VolunteerPickupLocationDetector? onDetectPickupLocation;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedPickupLocationListenable;
+  final VolunteerPickupNavigateCallback? onNavigateToPickup;
+  final VolunteerPickupArrivedCallback? onMarkArrived;
+  final VolunteerPhoneDialCallback? onCallDonor;
+  final VolunteerIssuePickupQrTokenCallback? onIssueQrToken;
+  final VolunteerNextEnterDonorCodeCallback? onNextEnterDonorCode;
+  final VolunteerVerifyPickupCodeCallback? onVerifyPickupCode;
+  final VolunteerRequestDonorCodeRecoveryCallback? onRequestDonorCodeRecovery;
+  final VolunteerStartDeliveryCallback? onStartDelivery;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedDeliveryLocationListenable;
+  final VolunteerDetectDeliveryLocationCallback? onDetectDeliveryLocation;
+  final VolunteerStartDeliveryNavigationCallback? onStartDeliveryNavigation;
+  final VolunteerMarkDeliveryArrivedCallback? onMarkDeliveryArrived;
+  final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
+  final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
+  final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
+  final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
+  final ValueChanged<VolunteerTaskItem>? onBackToHome;
+  final bool hasInternetConnection;
+  final bool hasDurableOfflineSync;
+  final Uint8List? volunteerPhotoBytes;
   final VolunteerTaskProblemReportCallback? onReportProblem;
   final VoidCallback? onNotificationsPressed;
   final ValueChanged<VolunteerNavTab>? onTabSelected;
@@ -47,6 +97,31 @@ class VolunteerTaskDetailsScreen extends StatefulWidget {
     this.unreadNotificationCount = 0,
     this.onAcceptTask,
     this.onTaskAcceptedNavigate,
+    this.openDonorPickupOnAccept = true,
+    this.onDetectPickupLocation,
+    this.simulatedPickupLocationListenable,
+    this.onNavigateToPickup,
+    this.onMarkArrived,
+    this.onCallDonor,
+    this.onIssueQrToken,
+    this.onNextEnterDonorCode,
+    this.onVerifyPickupCode,
+    this.onRequestDonorCodeRecovery,
+    this.onStartDelivery,
+    this.simulatedDeliveryLocationListenable,
+    this.onDetectDeliveryLocation,
+    this.onStartDeliveryNavigation,
+    this.onMarkDeliveryArrived,
+    this.onVerifyDeliveryCode,
+    this.onRequestRecipientRecovery,
+    this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
+    this.onDeliveryCompleted,
+    this.onBackToHome,
+    this.hasInternetConnection = true,
+    this.hasDurableOfflineSync = false,
+    this.volunteerPhotoBytes,
     this.onReportProblem,
     this.onNotificationsPressed,
     this.onTabSelected,
@@ -136,7 +211,59 @@ class _VolunteerTaskDetailsScreenState
 
     if (widget.onTaskAcceptedNavigate != null) {
       widget.onTaskAcceptedNavigate!(assigned);
+      Navigator.of(context).pop<VolunteerTaskItem>(assigned);
+      return;
     }
+
+    if (widget.openDonorPickupOnAccept &&
+        assigned.category == VolunteerTaskCategory.donationPickup &&
+        widget.applicationRecord.canAccessVolunteerDashboard) {
+      await Navigator.of(context).pushReplacement<void, VolunteerTaskItem>(
+        MaterialPageRoute<void>(
+          settings: const RouteSettings(name: '/volunteer-donor-pickup'),
+          builder: (_) => VolunteerDonorPickupScreen(
+            applicationRecord: widget.applicationRecord,
+            task: assigned!,
+            initialLanguage: widget.initialLanguage,
+            unreadNotificationCount: widget.unreadNotificationCount,
+            simulatedLocationListenable:
+                widget.simulatedPickupLocationListenable,
+            onDetectPickupLocation: widget.onDetectPickupLocation,
+            onNavigateToPickup: widget.onNavigateToPickup,
+            onMarkArrived: widget.onMarkArrived,
+            onCallDonor: widget.onCallDonor,
+            onReportProblem: widget.onReportProblem,
+            onIssueQrToken: widget.onIssueQrToken,
+            onNextEnterDonorCode: widget.onNextEnterDonorCode,
+            onVerifyPickupCode: widget.onVerifyPickupCode,
+            onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+            onStartDelivery: widget.onStartDelivery,
+            simulatedDeliveryLocationListenable:
+                widget.simulatedDeliveryLocationListenable,
+            onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+            onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+            onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+            onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+            onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+            onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+            onVerifyHubHandover: widget.onVerifyHubHandover,
+            onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
+            onDeliveryCompleted: widget.onDeliveryCompleted,
+            onBackToHome: widget.onBackToHome,
+            hasInternetConnection: widget.hasInternetConnection,
+            hasDurableOfflineSync: widget.hasDurableOfflineSync,
+            volunteerPhotoBytes: widget.volunteerPhotoBytes,
+            onNotificationsPressed: widget.onNotificationsPressed,
+            onTabSelected: widget.onTabSelected,
+            onSosTriggered: widget.onSosTriggered,
+            nowProvider: widget.nowProvider,
+          ),
+        ),
+        result: assigned,
+      );
+      return;
+    }
+
     Navigator.of(context).pop<VolunteerTaskItem>(assigned);
   }
 
@@ -144,9 +271,9 @@ class _VolunteerTaskDetailsScreenState
     if (_isReporting) return;
     final l10n = _l10n;
 
-    final reason = await showDialog<String>(
+    final reason = await showVolunteerTaskProblemDialog(
       context: context,
-      builder: (_) => _TaskProblemReportDialog(l10n: l10n),
+      l10n: l10n,
     );
     if (reason == null || !mounted) return;
 
@@ -705,7 +832,7 @@ class _VolunteerTaskDetailsScreenState
                     if (relativeTime != null)
                       l10n.postedTimeLabel(relativeTime),
                     if (_task.generalArea.trim().isNotEmpty)
-                      _task.generalArea.trim(),
+                      l10n.areaOrLocationDisplayName(_task.generalArea.trim()),
                   ].join(' · '),
                   style: l10n.applyStyle(
                     const TextStyle(
@@ -828,7 +955,11 @@ class _VolunteerTaskDetailsScreenState
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    l10n.vehicleNeededText(_task.requiredVehicleLabel!.trim()),
+                    l10n.vehicleNeededText(
+                      l10n.vehicleDisplayLabel(
+                        _task.requiredVehicleLabel!.trim(),
+                      ),
+                    ),
                     key: const Key('volunteer_task_vehicle_needed_text'),
                     style: l10n.applyStyle(
                       const TextStyle(
@@ -931,10 +1062,30 @@ class _VolunteerTaskDetailsScreenState
   }
 }
 
+/// Shared dialog prompting the volunteer to describe a task issue before
+/// reporting via coordinator API.
+Future<String?> showVolunteerTaskProblemDialog({
+  required BuildContext context,
+  required VolunteerRegistrationL10n l10n,
+  String? initialReason,
+}) {
+  return showDialog<String>(
+    context: context,
+    builder: (_) => _TaskProblemReportDialog(
+      l10n: l10n,
+      initialReason: initialReason,
+    ),
+  );
+}
+
 class _TaskProblemReportDialog extends StatefulWidget {
   final VolunteerRegistrationL10n l10n;
+  final String? initialReason;
 
-  const _TaskProblemReportDialog({required this.l10n});
+  const _TaskProblemReportDialog({
+    required this.l10n,
+    this.initialReason,
+  });
 
   @override
   State<_TaskProblemReportDialog> createState() =>
@@ -942,7 +1093,13 @@ class _TaskProblemReportDialog extends StatefulWidget {
 }
 
 class _TaskProblemReportDialogState extends State<_TaskProblemReportDialog> {
-  final TextEditingController _controller = TextEditingController();
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialReason ?? '');
+  }
 
   @override
   void dispose() {

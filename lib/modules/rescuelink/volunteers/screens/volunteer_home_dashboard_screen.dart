@@ -1,23 +1,41 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../disaster_info/screens/disaster_updates_screen.dart';
-import '../../sos/screens/request_help_screen.dart';
 import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_availability_card.dart';
 import '../widgets/volunteer_bottom_nav_bar.dart';
+import '../widgets/volunteer_emergency_sos_popup.dart';
 import '../widgets/volunteer_registration_chrome.dart';
 import '../widgets/volunteer_sos_countdown_sheet.dart'
     show VolunteerSosPersistOfflineCallback, VolunteerSosSubmitCallback;
 import 'volunteer_application_approved_screen.dart'
     show VolunteerRoleAuthorizationCheck;
-import 'volunteer_emergency_sos_screen.dart';
+import 'volunteer_active_delivery_screen.dart';
+import 'volunteer_collection_confirmed_screen.dart'
+    show VolunteerStartDeliveryCallback;
+import 'volunteer_confirm_delivery_screen.dart';
+import 'volunteer_donor_pickup_screen.dart';
+import 'volunteer_hub_handover_screen.dart'
+    show
+        VolunteerRequestCoordinatorRecoveryCallback,
+        VolunteerVerifyHubHandoverCallback;
+import 'volunteer_incident_report_screen.dart';
+import 'volunteer_live_map_screen.dart';
+import 'volunteer_my_tasks_screen.dart';
+import 'volunteer_notifications_screen.dart';
+import 'volunteer_profile_screen.dart';
+import 'volunteer_emergency_sos_screen.dart' show VolunteerSosGpsDetector;
 import 'volunteer_offline_sos_screen.dart' show VolunteerSmsComposerCallback;
-import 'volunteer_sos_sent_screen.dart'
-    show VolunteerPhoneDialCallback, VolunteerSosCancelCallback;
+import 'volunteer_sos_sent_screen.dart';
 import 'volunteer_task_details_screen.dart';
+import 'volunteer_verify_pickup_screen.dart'
+    show
+        VolunteerRequestDonorCodeRecoveryCallback,
+        VolunteerVerifyPickupCodeCallback;
 
 /// Async callback to persist volunteer availability change (`true` = online,
 /// `false` = offline) with backend/service confirmation.
@@ -60,9 +78,49 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
   final bool isMatchingActiveForSos;
   final VolunteerTaskProblemReportCallback? onReportTaskProblem;
   final ValueChanged<VolunteerTaskItem>? onTaskAcceptedNavigate;
+  final VolunteerPickupLocationDetector? onDetectPickupLocation;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedPickupLocationListenable;
+  final VolunteerPickupNavigateCallback? onNavigateToPickup;
+  final VolunteerPickupArrivedCallback? onMarkArrived;
+  final VolunteerPhoneDialCallback? onCallDonor;
+  final VolunteerIssuePickupQrTokenCallback? onIssueQrToken;
+  final VolunteerNextEnterDonorCodeCallback? onNextEnterDonorCode;
+  final VolunteerVerifyPickupCodeCallback? onVerifyPickupCode;
+  final VolunteerRequestDonorCodeRecoveryCallback? onRequestDonorCodeRecovery;
+  final VolunteerStartDeliveryCallback? onStartDelivery;
+  final ValueListenable<VolunteerPickupLocationSample?>?
+      simulatedDeliveryLocationListenable;
+  final VolunteerDetectDeliveryLocationCallback? onDetectDeliveryLocation;
+  final VolunteerStartDeliveryNavigationCallback? onStartDeliveryNavigation;
+  final VolunteerMarkDeliveryArrivedCallback? onMarkDeliveryArrived;
+  final VolunteerVerifyDeliveryCodeCallback? onVerifyDeliveryCode;
+  final VolunteerRequestRecipientRecoveryCallback? onRequestRecipientRecovery;
+  final VolunteerPickDeliveryPhotoCallback? onPickDeliveryPhoto;
+  final VolunteerVerifyHubHandoverCallback? onVerifyHubHandover;
+  final VolunteerRequestCoordinatorRecoveryCallback?
+      onRequestCoordinatorRecovery;
+  final VolunteerDeliveryCompletedCallback? onDeliveryCompleted;
+  final ValueChanged<VolunteerTaskItem>? onBackToHome;
+  final bool hasDurableOfflineSync;
+  final Uint8List? volunteerPhotoBytes;
   final ValueChanged<VolunteerNavTab>? onTabSelected;
   final VoidCallback? onExitUnauthorized;
   final DateTime Function()? nowProvider;
+  final VolunteerDetectIncidentLocationCallback? onDetectIncidentLocation;
+  final VolunteerPickIncidentPhotoCallback? onPickIncidentPhoto;
+  final VolunteerSubmitIncidentReportCallback? onSubmitIncidentReport;
+  final VolunteerLiveMapSnapshot? liveMapSnapshot;
+  final List<VolunteerTaskItem> completedTasks;
+  final List<VolunteerCancelledTaskRecord> cancelledTasks;
+  final VolunteerNotificationFeedState? notificationFeedState;
+  final VolunteerProfileStats? profileStats;
+  final int emergencyContactsCount;
+  final VolunteerCheckModeSwitchCallback? onCheckModeSwitchEligibility;
+  final VolunteerConfirmModeSwitchCallback? onConfirmSwitchToUser;
+  final VoidCallback? onSwitchedToUserMode;
+  final VolunteerMarkNotificationReadCallback? onMarkNotificationAsRead;
+  final VolunteerMarkAllNotificationsReadCallback? onMarkAllNotificationsAsRead;
 
   const VolunteerHomeDashboardScreen({
     super.key,
@@ -89,9 +147,46 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
     this.isMatchingActiveForSos = false,
     this.onReportTaskProblem,
     this.onTaskAcceptedNavigate,
+    this.onDetectPickupLocation,
+    this.simulatedPickupLocationListenable,
+    this.onNavigateToPickup,
+    this.onMarkArrived,
+    this.onCallDonor,
+    this.onIssueQrToken,
+    this.onNextEnterDonorCode,
+    this.onVerifyPickupCode,
+    this.onRequestDonorCodeRecovery,
+    this.onStartDelivery,
+    this.simulatedDeliveryLocationListenable,
+    this.onDetectDeliveryLocation,
+    this.onStartDeliveryNavigation,
+    this.onMarkDeliveryArrived,
+    this.onVerifyDeliveryCode,
+    this.onRequestRecipientRecovery,
+    this.onPickDeliveryPhoto,
+    this.onVerifyHubHandover,
+    this.onRequestCoordinatorRecovery,
+    this.onDeliveryCompleted,
+    this.onBackToHome,
+    this.hasDurableOfflineSync = false,
+    this.volunteerPhotoBytes,
     this.onTabSelected,
     this.onExitUnauthorized,
     this.nowProvider,
+    this.onDetectIncidentLocation,
+    this.onPickIncidentPhoto,
+    this.onSubmitIncidentReport,
+    this.liveMapSnapshot,
+    this.completedTasks = const [],
+    this.cancelledTasks = const [],
+    this.notificationFeedState,
+    this.profileStats,
+    this.emergencyContactsCount = 0,
+    this.onCheckModeSwitchEligibility,
+    this.onConfirmSwitchToUser,
+    this.onSwitchedToUserMode,
+    this.onMarkNotificationAsRead,
+    this.onMarkAllNotificationsAsRead,
   });
 
   @override
@@ -131,8 +226,7 @@ class _VolunteerHomeDashboardScreenState
   void initState() {
     super.initState();
     _dashboardState = widget.initialState;
-    _isRoleVerified =
-        widget.applicationRecord.canAccessVolunteerDashboard &&
+    _isRoleVerified = widget.applicationRecord.canAccessVolunteerDashboard &&
         widget.onVerifyVolunteerRole == null;
     if (widget.applicationRecord.canAccessVolunteerDashboard &&
         widget.onVerifyVolunteerRole != null) {
@@ -168,11 +262,14 @@ class _VolunteerHomeDashboardScreenState
 
   void _syncDurationTicker() {
     if (_dashboardState.isAvailableForTasks) {
-      _durationTicker ??= Timer.periodic(const Duration(seconds: 30), (_) {
-        if (mounted && _dashboardState.isAvailableForTasks) {
-          setState(() {});
-        }
-      });
+      _durationTicker ??= Timer.periodic(
+        const Duration(seconds: 30),
+        (_) {
+          if (mounted && _dashboardState.isAvailableForTasks) {
+            setState(() {});
+          }
+        },
+      );
     } else {
       _durationTicker?.cancel();
       _durationTicker = null;
@@ -249,7 +346,8 @@ class _VolunteerHomeDashboardScreenState
       return;
     }
 
-    final targetOnline = current == VolunteerAvailabilityStatus.confirmGoOnline;
+    final targetOnline =
+        current == VolunteerAvailabilityStatus.confirmGoOnline;
     final fallbackState = targetOnline
         ? VolunteerAvailabilityStatus.offline
         : VolunteerAvailabilityStatus.online;
@@ -288,8 +386,7 @@ class _VolunteerHomeDashboardScreenState
           liveLocationActive = false;
         }
       } else {
-        liveLocationActive =
-            _dashboardState.hasLocationPermission &&
+        liveLocationActive = _dashboardState.hasLocationPermission &&
             _dashboardState.isLiveLocationSharingActive;
       }
     }
@@ -306,8 +403,8 @@ class _VolunteerHomeDashboardScreenState
               _dashboardState.onlineSessionStartedAt ?? _now(),
           isCoordinatorServiceConnected:
               widget.onAvailabilityChangeRequested != null
-              ? true
-              : _dashboardState.isCoordinatorServiceConnected,
+                  ? true
+                  : _dashboardState.isCoordinatorServiceConnected,
           hasLocationPermission: locationPermissionGranted,
           isLiveLocationSharingActive: liveLocationActive,
         );
@@ -332,9 +429,96 @@ class _VolunteerHomeDashboardScreenState
       widget.onReportGroundIncident!();
       return;
     }
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute<void>(builder: (_) => const RequestHelpScreen()));
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-incident-report'),
+        builder: (_) => VolunteerIncidentReportScreen(
+          applicationRecord: widget.applicationRecord,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          hasDurableOfflineSync: widget.hasDurableOfflineSync,
+          onDetectIncidentLocation: widget.onDetectIncidentLocation,
+          onPickIncidentPhoto: widget.onPickIncidentPhoto,
+          onSubmitIncidentReport: widget.onSubmitIncidentReport,
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: (tab) {
+            if (tab == VolunteerNavTab.map) {
+              _openLiveMapScreen();
+              return;
+            }
+            widget.onTabSelected?.call(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+          nowProvider: widget.nowProvider,
+        ),
+      ),
+    );
+  }
+
+  VolunteerLiveMapSnapshot _buildDefaultMapSnapshot() {
+    final items = <VolunteerLiveMapItem>[
+      for (final task in _dashboardState.nearbyTasks)
+        if (task.hasPickupCoordinates)
+          VolunteerLiveMapItem(
+            id: task.id,
+            kind: VolunteerMapLocationKind.donation,
+            title: task.title,
+            approximateArea: task.generalArea,
+            subtitle:
+                '${task.quantityAndWeightLabel} · ${task.generalArea}',
+            latitude: task.pickupLatitude!,
+            longitude: task.pickupLongitude!,
+            isUrgent: task.priority == VolunteerTaskPriority.urgent,
+            taskItem: task,
+            isSimulated: task.isSimulatedPreviewData,
+          ),
+    ];
+    return VolunteerLiveMapSnapshot(
+      items: items,
+      isFromCache: !_dashboardState.hasInternetConnection,
+      isSimulated: widget.applicationRecord.isSimulatedPreview,
+    );
+  }
+
+  void _openLiveMapScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-live-map'),
+        builder: (_) => VolunteerLiveMapScreen(
+          applicationRecord: widget.applicationRecord,
+          snapshot: widget.liveMapSnapshot ?? _buildDefaultMapSnapshot(),
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          showBackButton: true,
+          onOpenDonationDetails: (item) {
+            if (item.taskItem != null) {
+              _handleViewTask(_l10n, item.taskItem!);
+            }
+          },
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: (tab) {
+            if (tab == VolunteerNavTab.home) {
+              Navigator.of(context).maybePop();
+              return;
+            }
+            widget.onTabSelected?.call(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() {
+          _activeTab = VolunteerNavTab.home;
+        });
+      }
+    });
   }
 
   void _handleAlertTap(VolunteerAlertSummary alert) {
@@ -343,7 +527,9 @@ class _VolunteerHomeDashboardScreenState
       return;
     }
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const DisasterUpdatesScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => const DisasterUpdatesScreen(),
+      ),
     );
   }
 
@@ -352,68 +538,129 @@ class _VolunteerHomeDashboardScreenState
       widget.onNotificationsPressed!();
       return;
     }
-    final l10n = _l10n;
-    final alert = _dashboardState.verifiedAlert;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: Text(
-            l10n.notificationsHeading,
-            style: l10n.applyStyle(
-              const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: VolunteerRegPalette.navy,
-              ),
-            ),
-          ),
-          content: (alert != null && alert.isVerified)
-              ? ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.warning_amber_rounded,
-                    color: Color(0xFFB91C1C),
-                  ),
-                  title: Text(
-                    alert.title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: VolunteerRegPalette.navy,
-                    ),
-                  ),
-                  subtitle: Text(alert.subtitle),
-                )
-              : Text(
-                  l10n.noNotificationsMessage,
-                  style: l10n.applyStyle(
-                    const TextStyle(
-                      fontSize: 14,
-                      color: VolunteerRegPalette.mutedSlate,
-                    ),
-                  ),
-                ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                if (_dashboardState.unreadNotificationCount > 0 && mounted) {
-                  setState(() {
-                    _dashboardState = _dashboardState.copyWith(
-                      unreadNotificationCount: 0,
-                    );
-                  });
-                }
-                Navigator.of(dialogContext).pop();
-              },
-              child: Text(l10n.closeTooltip),
-            ),
-          ],
+    final feed = widget.notificationFeedState ??
+        VolunteerNotificationFeedState(
+          items: const [],
+          lastUpdated: widget.nowProvider?.call(),
+          isSavedOnPhone: widget.hasDurableOfflineSync,
         );
-      },
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-notifications'),
+        builder: (_) => VolunteerNotificationsScreen(
+          applicationRecord: widget.applicationRecord,
+          initialFeedState: feed,
+          initialLanguage: widget.initialLanguage,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          onMarkAsRead: widget.onMarkNotificationAsRead,
+          onMarkAllAsRead: widget.onMarkAllNotificationsAsRead,
+          onViewAffectedArea: (_) => _openLiveMapScreen(),
+          onViewTask: (task) => _handleViewTask(_l10n, task),
+          onUnreadCountChanged: (newCount) {
+            if (!mounted) return;
+            setState(() {
+              _dashboardState = _dashboardState.copyWith(
+                unreadNotificationCount: newCount,
+              );
+            });
+          },
+          onTabSelected: (tab) {
+            Navigator.of(context).pop();
+            _handleTabSelected(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+        ),
+      ),
     );
+  }
+
+  void _openMyTasksScreen() {
+    final activeList = <VolunteerTaskItem>[
+      if (_dashboardState.activeTask != null) _dashboardState.activeTask!,
+    ];
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-my-tasks'),
+        builder: (_) => VolunteerMyTasksScreen(
+          applicationRecord: widget.applicationRecord,
+          activeTasks: activeList,
+          completedTasks: widget.completedTasks,
+          cancelledTasks: widget.cancelledTasks,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          onContinueTask: (task) {
+            Navigator.of(context).pop();
+            if (task.pickupStage == VolunteerPickupStage.collected ||
+                task.collectionConfirmation != null) {
+              _openActiveDeliveryScreen(task);
+            } else {
+              _openDonorPickupScreen(task);
+            }
+          },
+          onFindNewTasks: () => Navigator.of(context).maybePop(),
+          onNotificationsPressed: _handleNotificationsTap,
+          onTabSelected: (tab) {
+            Navigator.of(context).pop();
+            _handleTabSelected(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() => _activeTab = VolunteerNavTab.home);
+      }
+    });
+  }
+
+  void _openProfileScreen() {
+    final activeList = <VolunteerTaskItem>[
+      if (_dashboardState.activeTask != null) _dashboardState.activeTask!,
+    ];
+    final stats = widget.profileStats ??
+        VolunteerProfileStats(
+          completedCount: widget.completedTasks.length,
+          activeCount: activeList.length,
+        );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-profile'),
+        builder: (_) => VolunteerProfileScreen(
+          applicationRecord: widget.applicationRecord,
+          stats: stats,
+          emergencyContactsCount: widget.emergencyContactsCount,
+          activeTasks: activeList,
+          volunteerPhotoBytes: widget.volunteerPhotoBytes,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          onCheckModeSwitchEligibility: widget.onCheckModeSwitchEligibility,
+          onConfirmSwitchToUser: widget.onConfirmSwitchToUser,
+          onSwitchedToUserMode: widget.onSwitchedToUserMode,
+          onGoToMyTasks: () {
+            Navigator.of(context).pop();
+            _openMyTasksScreen();
+          },
+          onNotificationsPressed: _handleNotificationsTap,
+          onTabSelected: (tab) {
+            Navigator.of(context).pop();
+            _handleTabSelected(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() => _activeTab = VolunteerNavTab.home);
+      }
+    });
   }
 
   void _applyAcceptedTask(VolunteerTaskItem assignedTask) {
@@ -429,6 +676,23 @@ class _VolunteerHomeDashboardScreenState
     });
   }
 
+  void _applyDeliveryCompleted(
+    VolunteerTaskItem completedTask,
+    int? updatedCompletedToday,
+  ) {
+    if (!mounted) return;
+    final currentActive = _dashboardState.activeTask;
+    final clearsCurrentActive =
+        currentActive == null || currentActive.id == completedTask.id;
+    setState(() {
+      _dashboardState = _dashboardState.copyWith(
+        clearActiveTask: clearsCurrentActive,
+        completedToday: updatedCompletedToday ?? _dashboardState.completedToday,
+      );
+    });
+    widget.onDeliveryCompleted?.call(completedTask, updatedCompletedToday);
+  }
+
   Future<void> _handleSosTriggered() async {
     if (_isOpeningSos) return;
     if (widget.onSosTriggered != null) {
@@ -437,25 +701,33 @@ class _VolunteerHomeDashboardScreenState
     }
     _isOpeningSos = true;
     try {
+      final acknowledged = await showVolunteerEmergencySosPopup(
+        context: context,
+        applicationRecord: widget.applicationRecord,
+        l10n: _l10n,
+        hasInternetConnection: _dashboardState.hasInternetConnection,
+        onDetectGpsLocation: widget.onDetectSosGpsLocation,
+        onSubmitSos: widget.onSubmitSos,
+        onPersistOfflineSos: widget.onPersistOfflineSos,
+        onCallHotline: widget.onCallHotline,
+        nowProvider: widget.nowProvider,
+      );
+      if (!mounted || acknowledged == null || !acknowledged.isReceived) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          settings: const RouteSettings(name: '/volunteer-emergency-sos'),
-          builder: (_) => VolunteerEmergencySosScreen(
+          settings: const RouteSettings(name: '/volunteer-sos-sent'),
+          builder: (_) => VolunteerSosSentScreen(
             applicationRecord: widget.applicationRecord,
+            sosRequest: acknowledged,
             initialLanguage: widget.initialLanguage,
             hasInternetConnection: _dashboardState.hasInternetConnection,
-            unreadNotificationCount: _dashboardState.unreadNotificationCount,
-            onDetectGpsLocation: widget.onDetectSosGpsLocation,
-            onSubmitSos: widget.onSubmitSos,
-            onPersistOfflineSos: widget.onPersistOfflineSos,
-            onCallHotline: widget.onCallHotline,
-            onCancelSos: widget.onCancelSos,
-            onSendSms: widget.onSendSms,
-            verifiedSmsRecipient: widget.verifiedSosSmsRecipient,
             isCoordinatorNotified: widget.isCoordinatorNotifiedForSos,
             isMatchingActive: widget.isMatchingActiveForSos,
+            unreadNotificationCount: _dashboardState.unreadNotificationCount,
+            onCallHotline: widget.onCallHotline,
+            onCancelSos: widget.onCancelSos,
             onNotificationsPressed: widget.onNotificationsPressed,
-            nowProvider: widget.nowProvider,
+            onTabSelected: widget.onTabSelected,
           ),
         ),
       );
@@ -470,6 +742,18 @@ class _VolunteerHomeDashboardScreenState
     });
     if (widget.onTabSelected != null) {
       widget.onTabSelected!(tab);
+      return;
+    }
+    if (tab == VolunteerNavTab.map) {
+      _openLiveMapScreen();
+      return;
+    }
+    if (tab == VolunteerNavTab.myTasks) {
+      _openMyTasksScreen();
+      return;
+    }
+    if (tab == VolunteerNavTab.profile) {
+      _openProfileScreen();
       return;
     }
     if (tab != VolunteerNavTab.home) {
@@ -503,8 +787,13 @@ class _VolunteerHomeDashboardScreenState
     final l10n = _l10n;
     final record = widget.applicationRecord;
     final locationParts = [
-      if (record.dsDivision.trim().isNotEmpty) record.dsDivision.trim(),
-      if (record.district.trim().isNotEmpty) record.district.trim(),
+      if (record.dsDivision.trim().isNotEmpty)
+        l10n.dsDivisionDisplayName(
+          record.dsDivision.trim(),
+          district: record.district.trim(),
+        ),
+      if (record.district.trim().isNotEmpty)
+        l10n.districtDisplayName(record.district.trim()),
     ];
     final locationText = locationParts.join(', ');
 
@@ -537,117 +826,110 @@ class _VolunteerHomeDashboardScreenState
                   child: _isVerifyingRole
                       ? const Center(child: CircularProgressIndicator())
                       : (!_hasAccess
-                            ? _buildUnauthorizedGateView(l10n)
-                            : SingleChildScrollView(
-                                controller: _scrollController,
-                                physics: const BouncingScrollPhysics(),
-                                padding: const EdgeInsets.fromLTRB(
-                                  20,
-                                  22,
-                                  20,
-                                  28,
-                                ),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    Text(
-                                      l10n.helloVolunteerGreeting(
-                                        record.firstName,
-                                      ),
-                                      key: const Key(
-                                        'volunteer_dashboard_greeting_text',
-                                      ),
-                                      style: l10n.applyStyle(
-                                        const TextStyle(
-                                          fontSize: 24,
-                                          fontWeight: FontWeight.w800,
-                                          color: VolunteerRegPalette.navy,
-                                          letterSpacing: -0.4,
-                                        ),
+                          ? _buildUnauthorizedGateView(l10n)
+                          : SingleChildScrollView(
+                              controller: _scrollController,
+                              physics: const BouncingScrollPhysics(),
+                              padding:
+                                  const EdgeInsets.fromLTRB(20, 22, 20, 28),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    l10n.helloVolunteerGreeting(
+                                      record.applicantName.trim().isEmpty
+                                          ? l10n.volunteerDefaultName
+                                          : record.firstName,
+                                    ),
+                                    key: const Key(
+                                      'volunteer_dashboard_greeting_text',
+                                    ),
+                                    style: l10n.applyStyle(
+                                      const TextStyle(
+                                        fontSize: 24,
+                                        fontWeight: FontWeight.w800,
+                                        color: VolunteerRegPalette.navy,
+                                        letterSpacing: -0.4,
                                       ),
                                     ),
-                                    if (locationText.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Row(
-                                        children: [
-                                          const Icon(
-                                            Icons.location_on_outlined,
-                                            size: 15,
-                                            color:
-                                                VolunteerRegPalette.mutedSlate,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Expanded(
-                                            child: Text(
-                                              locationText,
-                                              key: const Key(
-                                                'volunteer_dashboard_location_text',
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: l10n.applyStyle(
-                                                const TextStyle(
-                                                  fontSize: 13.5,
-                                                  fontWeight: FontWeight.w500,
-                                                  color: VolunteerRegPalette
-                                                      .mutedSlate,
-                                                ),
+                                  ),
+                                  if (locationText.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Row(
+                                      children: [
+                                        const Icon(
+                                          Icons.location_on_outlined,
+                                          size: 15,
+                                          color: VolunteerRegPalette.mutedSlate,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Expanded(
+                                          child: Text(
+                                            locationText,
+                                            key: const Key(
+                                              'volunteer_dashboard_location_text',
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: l10n.applyStyle(
+                                              const TextStyle(
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w500,
+                                                color: VolunteerRegPalette
+                                                    .mutedSlate,
                                               ),
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                    ],
-                                    if (_dashboardState.verifiedAlert != null &&
-                                        _dashboardState
-                                            .verifiedAlert!
-                                            .isVerified) ...[
-                                      const SizedBox(height: 16),
-                                      _buildVerifiedAlertBanner(
-                                        l10n,
-                                        _dashboardState.verifiedAlert!,
-                                      ),
-                                    ],
-                                    const SizedBox(height: 16),
-                                    VolunteerAvailabilityCard(
-                                      availability:
-                                          _dashboardState.availability,
-                                      hasInternetConnection:
-                                          _dashboardState.hasInternetConnection,
-                                      isCoordinatorVisible: _dashboardState
-                                          .isVisibleToCoordinators,
-                                      isSharingLiveLocation:
-                                          _dashboardState.isSharingLiveLocation,
-                                      onlineDuration: _currentOnlineDuration,
-                                      isUpdating: _isUpdatingAvailability,
-                                      l10n: l10n,
-                                      onPrimaryCircleTap:
-                                          _handlePrimaryCircleTap,
-                                      onSwipeConfirmed: _handleSwipeConfirmed,
-                                      onCancelConfirmation:
-                                          _handleCancelConfirmation,
-                                    ),
-                                    const SizedBox(height: 14),
-                                    _buildStatsRow(l10n),
-                                    const SizedBox(height: 14),
-                                    _buildReportGroundIncidentCard(l10n),
-                                    const SizedBox(height: 20),
-                                    Text(
-                                      l10n.nearbyTasksHeading,
-                                      style: l10n.applyStyle(
-                                        const TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.w800,
-                                          color: VolunteerRegPalette.navy,
                                         ),
+                                      ],
+                                    ),
+                                  ],
+                                  if (_dashboardState.verifiedAlert != null &&
+                                      _dashboardState
+                                          .verifiedAlert!.isVerified) ...[
+                                    const SizedBox(height: 16),
+                                    _buildVerifiedAlertBanner(
+                                      l10n,
+                                      _dashboardState.verifiedAlert!,
+                                    ),
+                                  ],
+                                  const SizedBox(height: 16),
+                                  VolunteerAvailabilityCard(
+                                    availability: _dashboardState.availability,
+                                    hasInternetConnection:
+                                        _dashboardState.hasInternetConnection,
+                                    isCoordinatorVisible:
+                                        _dashboardState.isVisibleToCoordinators,
+                                    isSharingLiveLocation:
+                                        _dashboardState.isSharingLiveLocation,
+                                    onlineDuration: _currentOnlineDuration,
+                                    isUpdating: _isUpdatingAvailability,
+                                    l10n: l10n,
+                                    onPrimaryCircleTap: _handlePrimaryCircleTap,
+                                    onSwipeConfirmed: _handleSwipeConfirmed,
+                                    onCancelConfirmation:
+                                        _handleCancelConfirmation,
+                                  ),
+                                  const SizedBox(height: 14),
+                                  _buildStatsRow(l10n),
+                                  const SizedBox(height: 14),
+                                  _buildReportGroundIncidentCard(l10n),
+                                  const SizedBox(height: 20),
+                                  Text(
+                                    l10n.nearbyTasksHeading,
+                                    style: l10n.applyStyle(
+                                      const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        color: VolunteerRegPalette.navy,
                                       ),
                                     ),
-                                    const SizedBox(height: 10),
-                                    _buildNearbyTasksSection(l10n),
-                                  ],
-                                ),
-                              )),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  _buildNearbyTasksSection(l10n),
+                                ],
+                              ),
+                            )),
                 ),
               ),
             ),
@@ -838,10 +1120,11 @@ class _VolunteerHomeDashboardScreenState
 
   Widget _buildStatsRow(VolunteerRegistrationL10n l10n) {
     final activeTask = _dashboardState.activeTask;
-    final hasAssignedActiveTask = activeTask != null && activeTask.isAssigned;
-    final activeTitle = hasAssignedActiveTask
-        ? activeTask.title
-        : l10n.noneRightNowLabel;
+    final hasAssignedActiveTask = activeTask != null &&
+        activeTask.isAssigned &&
+        !activeTask.isDeliveryCompleted;
+    final activeTitle =
+        hasAssignedActiveTask ? activeTask.title : l10n.noneRightNowLabel;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -858,13 +1141,31 @@ class _VolunteerHomeDashboardScreenState
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: _buildStatCard(
-              key: const Key('volunteer_dashboard_active_task_card'),
-              label: l10n.activeTaskLabel,
-              value: activeTitle,
-              valueFontSize: 14.5,
-              valueFontWeight: FontWeight.w700,
-              l10n: l10n,
+            child: InkWell(
+              key: const Key('volunteer_dashboard_active_task_tap_target'),
+              borderRadius: BorderRadius.circular(16),
+              onTap: hasAssignedActiveTask &&
+                      activeTask.category ==
+                          VolunteerTaskCategory.donationPickup &&
+                      _hasAccess
+                  ? () {
+                      if (activeTask.pickupStage ==
+                              VolunteerPickupStage.collected ||
+                          activeTask.collectionConfirmation != null) {
+                        _openActiveDeliveryScreen(activeTask);
+                      } else {
+                        _openDonorPickupScreen(activeTask);
+                      }
+                    }
+                  : null,
+              child: _buildStatCard(
+                key: const Key('volunteer_dashboard_active_task_card'),
+                label: l10n.activeTaskLabel,
+                value: activeTitle,
+                valueFontSize: 14.5,
+                valueFontWeight: FontWeight.w700,
+                l10n: l10n,
+              ),
             ),
           ),
         ],
@@ -979,8 +1280,11 @@ class _VolunteerHomeDashboardScreenState
     if (!_dashboardState.isAvailableForTasks) {
       final waitingCount = _dashboardState.nearbyTasks.length;
       final areaLabel = widget.applicationRecord.dsDivision.trim().isNotEmpty
-          ? widget.applicationRecord.dsDivision.trim()
-          : widget.applicationRecord.district;
+          ? l10n.dsDivisionDisplayName(
+              widget.applicationRecord.dsDivision.trim(),
+              district: widget.applicationRecord.district.trim(),
+            )
+          : l10n.districtDisplayName(widget.applicationRecord.district);
 
       return Container(
         key: const Key('volunteer_dashboard_offline_tasks_card'),
@@ -1104,6 +1408,33 @@ class _VolunteerHomeDashboardScreenState
           unreadNotificationCount: _dashboardState.unreadNotificationCount,
           onAcceptTask: widget.onAcceptTask,
           onTaskAcceptedNavigate: widget.onTaskAcceptedNavigate,
+          openDonorPickupOnAccept: false,
+          onDetectPickupLocation: widget.onDetectPickupLocation,
+          simulatedPickupLocationListenable:
+              widget.simulatedPickupLocationListenable,
+          onNavigateToPickup: widget.onNavigateToPickup,
+          onMarkArrived: widget.onMarkArrived,
+          onCallDonor: widget.onCallDonor,
+          onIssueQrToken: widget.onIssueQrToken,
+          onNextEnterDonorCode: widget.onNextEnterDonorCode,
+          onVerifyPickupCode: widget.onVerifyPickupCode,
+          onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+          onStartDelivery: widget.onStartDelivery,
+          simulatedDeliveryLocationListenable:
+              widget.simulatedDeliveryLocationListenable,
+          onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+          onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+          onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
+          onDeliveryCompleted: _applyDeliveryCompleted,
+          onBackToHome: widget.onBackToHome,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          hasDurableOfflineSync: widget.hasDurableOfflineSync,
+          volunteerPhotoBytes: widget.volunteerPhotoBytes,
           onReportProblem: widget.onReportTaskProblem,
           onNotificationsPressed: widget.onNotificationsPressed,
           onSosTriggered: _handleSosTriggered,
@@ -1113,6 +1444,119 @@ class _VolunteerHomeDashboardScreenState
     );
     if (!mounted || acceptedTask == null || !acceptedTask.isAssigned) return;
     _applyAcceptedTask(acceptedTask);
+    if (acceptedTask.category == VolunteerTaskCategory.donationPickup &&
+        _hasAccess) {
+      await _openDonorPickupScreen(acceptedTask);
+    }
+  }
+
+  Future<void> _openDonorPickupScreen(VolunteerTaskItem activeTask) async {
+    final updated = await Navigator.of(context).push<VolunteerTaskItem>(
+      MaterialPageRoute<VolunteerTaskItem>(
+        settings: const RouteSettings(name: '/volunteer-donor-pickup'),
+        builder: (_) => VolunteerDonorPickupScreen(
+          applicationRecord: widget.applicationRecord,
+          task: activeTask,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          simulatedLocationListenable: widget.simulatedPickupLocationListenable,
+          onDetectPickupLocation: widget.onDetectPickupLocation,
+          onNavigateToPickup: widget.onNavigateToPickup,
+          onMarkArrived: widget.onMarkArrived,
+          onTaskUpdated: (nextTask) {
+            if (!mounted) return;
+            setState(() {
+              _dashboardState = _dashboardState.copyWith(
+                activeTask: nextTask,
+                clearActiveTask: nextTask.isDeliveryCompleted,
+              );
+            });
+          },
+          onCallDonor: widget.onCallDonor,
+          onReportProblem: widget.onReportTaskProblem,
+          onIssueQrToken: widget.onIssueQrToken,
+          onNextEnterDonorCode: widget.onNextEnterDonorCode,
+          onVerifyPickupCode: widget.onVerifyPickupCode,
+          onRequestDonorCodeRecovery: widget.onRequestDonorCodeRecovery,
+          onStartDelivery: widget.onStartDelivery,
+          simulatedDeliveryLocationListenable:
+              widget.simulatedDeliveryLocationListenable,
+          onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+          onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+          onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
+          onDeliveryCompleted: _applyDeliveryCompleted,
+          onBackToHome: widget.onBackToHome,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          hasDurableOfflineSync: widget.hasDurableOfflineSync,
+          volunteerPhotoBytes: widget.volunteerPhotoBytes,
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: widget.onTabSelected,
+          onSosTriggered: _handleSosTriggered,
+          nowProvider: widget.nowProvider,
+        ),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _dashboardState = _dashboardState.copyWith(
+        activeTask: updated,
+        clearActiveTask: updated.isDeliveryCompleted,
+      );
+    });
+  }
+
+  Future<void> _openActiveDeliveryScreen(VolunteerTaskItem activeTask) async {
+    if (activeTask.isDeliveryCompleted) return;
+    final updated = await Navigator.of(context).push<VolunteerTaskItem>(
+      MaterialPageRoute<VolunteerTaskItem>(
+        settings: const RouteSettings(name: '/volunteer-active-delivery'),
+        builder: (_) => VolunteerActiveDeliveryScreen(
+          applicationRecord: widget.applicationRecord,
+          task: activeTask,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          simulatedDeliveryLocationListenable:
+              widget.simulatedDeliveryLocationListenable,
+          onDetectDeliveryLocation: widget.onDetectDeliveryLocation,
+          onStartDeliveryNavigation: widget.onStartDeliveryNavigation,
+          onMarkDeliveryArrived: widget.onMarkDeliveryArrived,
+          onVerifyDeliveryCode: widget.onVerifyDeliveryCode,
+          onRequestRecipientRecovery: widget.onRequestRecipientRecovery,
+          onPickDeliveryPhoto: widget.onPickDeliveryPhoto,
+          onVerifyHubHandover: widget.onVerifyHubHandover,
+          onRequestCoordinatorRecovery: widget.onRequestCoordinatorRecovery,
+          onReportProblem: widget.onReportTaskProblem,
+          onTaskUpdated: (nextTask) {
+            if (!mounted) return;
+            setState(() {
+              _dashboardState = _dashboardState.copyWith(
+                activeTask: nextTask,
+                clearActiveTask: nextTask.isDeliveryCompleted,
+              );
+            });
+          },
+          onDeliveryCompleted: _applyDeliveryCompleted,
+          onBackToHome: widget.onBackToHome,
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: widget.onTabSelected,
+          onSosTriggered: _handleSosTriggered,
+          nowProvider: widget.nowProvider,
+        ),
+      ),
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _dashboardState = _dashboardState.copyWith(
+        activeTask: updated,
+        clearActiveTask: updated.isDeliveryCompleted,
+      );
+    });
   }
 
   Widget _buildTaskCard(
@@ -1125,8 +1569,7 @@ class _VolunteerHomeDashboardScreenState
       VolunteerTaskCategory.shelterSupport => Icons.night_shelter_outlined,
       VolunteerTaskCategory.fieldAssistance => Icons.support_outlined,
     };
-    final relativeTime =
-        task.timeAgoLabel ??
+    final relativeTime = task.timeAgoLabel ??
         (task.createdAt != null
             ? l10n.formatRelativeTimeAgo(task.createdAt!, _now())
             : null);
@@ -1180,7 +1623,7 @@ class _VolunteerHomeDashboardScreenState
                 const SizedBox(height: 3),
                 Text(
                   [
-                    task.generalArea,
+                    l10n.areaOrLocationDisplayName(task.generalArea),
                     ?task.distanceLabel,
                     ?relativeTime,
                   ].join(' · '),
@@ -1222,7 +1665,10 @@ class _VolunteerHomeDashboardScreenState
             child: Text(
               l10n.viewTaskButton,
               style: l10n.applyStyle(
-                const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
