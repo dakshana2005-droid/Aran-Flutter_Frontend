@@ -1,0 +1,392 @@
+import '../../home/repositories/nearfix_provider_api_repository.dart';
+import '../../quotations/repositories/nearfix_quotation_api_repository.dart';
+import '../models/booking_model.dart';
+import '../models/customer_booking_lifecycle.dart';
+import 'booking_repository.dart';
+import 'nearfix_booking_api_repository.dart';
+
+/// Brings live NearFix bookings from the backend into [BookingRepository].
+///
+/// The customer and provider act on different devices (or sessions), so a
+/// step taken by one side (accept, arrival, quotation, completion, payment)
+/// only reaches the other side through the backend. Every screen reads the
+/// local repository, so this sync writes the server state into the same
+/// fields the local workflow uses (status, request status, quotation,
+/// lifecycle timestamps, payment). Server timestamps are used so the values
+/// stay stable between syncs and the screens' request checks still match.
+class LiveBookingSync {
+  const LiveBookingSync._();
+
+  /// Customer side: all of the signed-in customer's live bookings.
+  static Future<List<BookingModel>> syncCustomer(
+    NearFixBookingApiRepository api, {
+    NearFixQuotationApiRepository? quotations,
+  }) async {
+    final rows = await api.getBookings();
+    final jobs = await _jobsByBooking(api);
+    final result = <BookingModel>[];
+    for (final row in rows) {
+      final model = await _syncRow(
+        api,
+        row,
+        jobs[row['bookingId']?.toString()],
+        quotations: quotations,
+        asCustomer: true,
+      );
+      if (model != null) result.add(model);
+    }
+    return result;
+  }
+
+  /// Provider side: the bookings behind the signed-in provider's jobs.
+  /// Providers read bookings through the provider booking list; the
+  /// customer booking endpoint answers 404 for them.
+  static Future<List<BookingModel>> syncProviderJobs(
+    NearFixBookingApiRepository api,
+    NearFixProviderApiRepository providerApi, {
+    NearFixQuotationApiRepository? quotations,
+  }) async {
+    final jobs = await api.getJobs();
+    final rows = <String, Map<String, dynamic>>{
+      for (final row in await providerApi.getBookings())
+        if (row['bookingId'] != null) row['bookingId'].toString(): row,
+    };
+    final result = <BookingModel>[];
+    for (final job in jobs) {
+      final bookingId = job['bookingId']?.toString();
+      if (bookingId == null || bookingId.isEmpty) continue;
+      final row = rows[bookingId];
+      if (row == null) continue;
+      final model = await _syncRow(
+        api,
+        row,
+        job,
+        quotations: quotations,
+        asCustomer: false,
+      );
+      if (model != null) result.add(model);
+    }
+    return result;
+  }
+
+  /// Re-syncs a single booking after an action. Pass [providerApi] on the
+  /// provider side.
+  static Future<BookingModel?> syncBooking(
+    NearFixBookingApiRepository api,
+    String bookingId, {
+    NearFixQuotationApiRepository? quotations,
+    NearFixProviderApiRepository? providerApi,
+  }) async {
+    final asCustomer = providerApi == null;
+    final row = asCustomer
+        ? await api.getBookingById(bookingId)
+        : await providerApi.getBookingById(bookingId);
+    if (row.isEmpty) return null;
+    final jobs = await _jobsByBooking(api);
+    return _syncRow(
+      api,
+      row,
+      jobs[bookingId],
+      quotations: quotations,
+      asCustomer: asCustomer,
+    );
+  }
+
+  static Future<Map<String, Map<String, dynamic>>> _jobsByBooking(
+    NearFixBookingApiRepository api,
+  ) async {
+    try {
+      final jobs = await api.getJobs();
+      return {
+        for (final job in jobs)
+          if (job['bookingId'] != null) job['bookingId'].toString(): job,
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  static Future<Map<String, dynamic>?> _optional(
+    Future<Map<String, dynamic>> Function() read,
+  ) async {
+    try {
+      final value = await read();
+      return value.isEmpty ? null : value;
+    } catch (_) {
+      // A missing arrival report, quotation or payment is a normal state.
+      return null;
+    }
+  }
+
+  static Future<BookingModel?> _syncRow(
+    NearFixBookingApiRepository api,
+    Map<String, dynamic> row,
+    Map<String, dynamic>? job, {
+    NearFixQuotationApiRepository? quotations,
+    required bool asCustomer,
+  }) async {
+    final id = row['bookingId']?.toString() ?? '';
+    if (id.isEmpty) return null;
+    // Anything the backend returns is live, even if a screen created a local
+    // placeholder for it earlier (those are marked simulated); the server wins.
+    final existing = BookingRepository.getBookingById(id);
+
+    final jobId = job?['jobId']?.toString();
+    final jobStatus = job?['status']?.toString();
+    final accepted = row['status']?.toString() == 'Accepted';
+    final arrival = asCustomer && accepted && jobId != null &&
+            jobStatus == 'Pending'
+        ? await _optional(() => api.getArrival(jobId))
+        : null;
+    final quote = accepted && quotations != null
+        ? await _optional(() => quotations.getQuotation(bookingId: id))
+        : null;
+    final payment = asCustomer && jobId != null && jobStatus == 'Completed'
+        ? await _optional(() => api.getPayment(jobId))
+        : null;
+
+    final model = apply(
+      existing,
+      row,
+      job,
+      arrival: arrival,
+      quote: quote,
+      payment: payment,
+      asCustomer: asCustomer,
+    );
+    BookingRepository.updateBooking(model);
+    return model;
+  }
+
+  static DateTime? _time(Object? value) =>
+      value == null ? null : DateTime.tryParse(value.toString());
+
+  static String? _iso(Object? value) => _time(value)?.toIso8601String();
+
+  /// Pure mapping from backend records to the local booking model.
+  static BookingModel apply(
+    BookingModel? existing,
+    Map<String, dynamic> row,
+    Map<String, dynamic>? job, {
+    Map<String, dynamic>? arrival,
+    Map<String, dynamic>? quote,
+    Map<String, dynamic>? payment,
+    required bool asCustomer,
+  }) {
+    final id = row['bookingId'].toString();
+    final preferred = _time(row['preferredAtUtc'])?.toLocal() ?? DateTime.now();
+    final labour = (row['agreedLabourChargeLkr'] as num?) ?? 0;
+    final transport = (row['agreedTransportChargeLkr'] as num?) ?? 0;
+    final description = row['workDescription']?.toString().trim();
+    final serviceName = row['serviceName']?.toString().trim().isNotEmpty == true
+        ? row['serviceName'].toString().trim()
+        : (description?.isNotEmpty == true ? description! : 'NearFix service');
+    final base =
+        existing ??
+        BookingModel(
+          id: id,
+          providerId: row['providerId']?.toString() ?? '',
+          providerName: row['providerName']?.toString() ?? 'Assigned provider',
+          providerAvatar: 'assets/images/nearfix/provider_avatar.png',
+          serviceNames: [serviceName],
+          category: 'NearFix',
+          location: 'Authorized customer location',
+          locationLabel: asCustomer ? 'Customer location' : 'Service location',
+          scheduledDate: preferred,
+          timeSlot:
+              '${preferred.hour.toString().padLeft(2, '0')}:${preferred.minute.toString().padLeft(2, '0')}',
+          status: BookingStatus.pendingConfirmation,
+          createdAt: _time(row['createdAtUtc'])?.toLocal() ?? preferred,
+          estimatedTotal: labour + transport,
+          isQuoteApproved: false,
+          isWorkFinished: false,
+          isSimulated: false,
+          paymentStatus: 'Unpaid',
+          otherServiceDescription: description,
+          latitude: (row['customerLatitude'] as num?)?.toDouble(),
+          longitude: (row['customerLongitude'] as num?)?.toDouble(),
+          customerId: asCustomer ? null : row['customerUserId']?.toString(),
+          customerName: row['customerName']?.toString(),
+          serviceCharge: labour,
+          transportFee: transport,
+          customerLifecycle: const CustomerBookingLifecycle(),
+        );
+    var lifecycle = base.customerLifecycle ?? const CustomerBookingLifecycle();
+    final changes = <String, Object?>{};
+
+    var status = base.status;
+    var requestStatus = base.requestStatus;
+    var isWorkFinished = base.isWorkFinished;
+    var arrivalStatus = base.arrivalConfirmationStatus;
+    var completionStatus = base.completionConfirmationStatus;
+    DateTime? arrivalRequestedAt = base.arrivalRequestedAt;
+    DateTime? jobStart = base.jobStartTimestamp;
+    DateTime? completionRequestedAt = base.completionRequestedAt;
+    DateTime? completionAt = base.completionDateTime;
+    String? progress = base.serviceProgress;
+
+    final bookingStatus = row['status']?.toString() ?? 'Pending';
+    final acceptedAt = _time(row['acceptedAtUtc']);
+    switch (bookingStatus) {
+      case 'Pending':
+        status = BookingStatus.pendingConfirmation;
+        requestStatus = BookingRequestStatus.pendingAcceptance;
+      case 'Rejected':
+        status = BookingStatus.cancelled;
+        requestStatus = BookingRequestStatus.declined;
+      case 'Expired':
+        status = BookingStatus.cancelled;
+        requestStatus = BookingRequestStatus.expired;
+      case 'Cancelled':
+      case 'Terminated':
+        status = BookingStatus.cancelled;
+        requestStatus = acceptedAt != null
+            ? BookingRequestStatus.accepted
+            : BookingRequestStatus.cancelled;
+      case 'Accepted':
+        requestStatus = BookingRequestStatus.accepted;
+        final startedAt = _time(job?['startedAtUtc']);
+        final workDoneAt = _time(job?['workCompletedAtUtc']);
+        final confirmedAt =
+            _time(job?['confirmedAtUtc']) ?? _time(job?['adminVerifiedAtUtc']);
+        void markStarted() {
+          final at = startedAt ?? _time(job?['updatedAtUtc']) ?? DateTime.now();
+          if (lifecycle.startRequestedAt == null) {
+            changes['startRequestedAt'] = at.toIso8601String();
+          }
+          if (lifecycle.arrivalConfirmedAt == null) {
+            changes['arrivalConfirmedAt'] = at.toIso8601String();
+          }
+          arrivalStatus = ArrivalConfirmationStatus.confirmed;
+          jobStart = startedAt ?? jobStart ?? at;
+        }
+
+        switch (job?['status']?.toString() ?? 'Pending') {
+          case 'InProgress':
+            status = BookingStatus.inProgress;
+            isWorkFinished = false;
+            markStarted();
+            progress = 'Work in Progress';
+          case 'AwaitingConfirmation':
+            status = BookingStatus.inProgress;
+            isWorkFinished = true;
+            markStarted();
+            completionRequestedAt = workDoneAt ?? completionRequestedAt;
+            changes['completionRequestedAt'] = _iso(
+              job?['workCompletedAtUtc'],
+            );
+            completionStatus = CompletionConfirmationStatus.awaitingCustomer;
+            progress = 'Awaiting Completion Confirmation';
+          case 'Disputed':
+            status = BookingStatus.inProgress;
+            isWorkFinished = false;
+            markStarted();
+            if (lifecycle.completionRejectedAt == null) {
+              changes['completionRejectedAt'] = _iso(job?['updatedAtUtc']);
+            }
+            completionStatus = CompletionConfirmationStatus.rejected;
+            progress = 'Completion Under Review';
+          case 'Completed':
+            status = BookingStatus.completed;
+            isWorkFinished = true;
+            markStarted();
+            completionRequestedAt = workDoneAt ?? completionRequestedAt;
+            changes['completionRequestedAt'] =
+                _iso(job?['workCompletedAtUtc']) ?? _iso(job?['confirmedAtUtc']);
+            changes['completionConfirmedAt'] =
+                confirmedAt?.toIso8601String() ??
+                lifecycle.completionConfirmedAt?.toIso8601String();
+            completionStatus = CompletionConfirmationStatus.confirmed;
+            completionAt = confirmedAt ?? completionAt;
+            progress = 'Completed';
+          case 'Cancelled':
+          case 'Terminated':
+            status = BookingStatus.cancelled;
+          default:
+            // Accepted job that has not started yet.
+            status = BookingStatus.confirmed;
+            isWorkFinished = false;
+            final reportStatus = arrival?['status']?.toString();
+            final reportedAt = arrival?['reportedAtUtc'];
+            if (reportStatus != null) {
+              changes['startRequestedAt'] = _iso(reportedAt);
+              arrivalRequestedAt = _time(reportedAt);
+            }
+            if (reportStatus == 'Pending') {
+              arrivalStatus = ArrivalConfirmationStatus.awaitingCustomer;
+              progress = 'Awaiting Start Confirmation';
+            } else if (reportStatus == 'Confirmed') {
+              changes['arrivalConfirmedAt'] = _iso(arrival?['decidedAtUtc']);
+              arrivalStatus = ArrivalConfirmationStatus.confirmed;
+              progress = 'Awaiting Quotation Approval';
+            } else if (reportStatus == 'Disputed') {
+              changes['startRejectedAt'] = _iso(arrival?['decidedAtUtc']);
+              arrivalStatus = ArrivalConfirmationStatus.rejected;
+              progress = 'Awaiting Provider Arrival Confirmation';
+            } else {
+              progress ??= 'Awaiting Provider Arrival';
+            }
+        }
+    }
+
+    // Quotation: an approved quote is the final price; without any quote the
+    // price agreed at booking stands (fixed-price service).
+    var isQuoteApproved = base.isQuoteApproved;
+    num? approvedQuoteAmount = base.approvedQuoteAmount;
+    final quoteStatus = quote?['status']?.toString();
+    if (quoteStatus == 'Approved') {
+      isQuoteApproved = true;
+      approvedQuoteAmount = quote?['customerTotalLkr'] as num?;
+      changes['quotationApprovedAt'] = _iso(quote?['decidedAtUtc']);
+    } else if (quoteStatus == 'AwaitingApproval' || quoteStatus == 'Rejected') {
+      isQuoteApproved = false;
+    } else if (bookingStatus == 'Accepted') {
+      isQuoteApproved = true;
+      approvedQuoteAmount ??= labour + transport;
+    }
+
+    var paymentStatus = base.paymentStatus;
+    var paymentMethod = base.selectedPaymentMethod;
+    final payStatus = payment?['status']?.toString();
+    if (payStatus != null) {
+      paymentMethod = payment?['method']?.toString() == 'Card'
+          ? 'Online Payment'
+          : 'Cash Payment';
+      paymentStatus = switch (payStatus) {
+        'Paid' => 'Paid',
+        'Failed' => 'Failed',
+        'Pending' => 'Payment Pending',
+        _ => 'Unpaid',
+      };
+    }
+
+    changes.removeWhere((key, value) => value == null);
+    if (changes.isNotEmpty) lifecycle = lifecycle.withChanges(changes);
+
+    return base.copyWith(
+      providerName: row['providerName']?.toString() ?? base.providerName,
+      customerName: row['customerName']?.toString() ?? base.customerName,
+      serviceNames: [serviceName],
+      status: status,
+      requestStatus: requestStatus,
+      acceptanceTimestamp: acceptedAt?.toLocal() ?? base.acceptanceTimestamp,
+      providerResponseTimestamp:
+          (acceptedAt ?? _time(row['rejectedAtUtc']))?.toLocal() ??
+          base.providerResponseTimestamp,
+      isWorkFinished: isWorkFinished,
+      isQuoteApproved: isQuoteApproved,
+      approvedQuoteAmount: approvedQuoteAmount,
+      arrivalConfirmationStatus: arrivalStatus,
+      arrivalRequestedAt: arrivalRequestedAt,
+      jobStartTimestamp: jobStart,
+      completionConfirmationStatus: completionStatus,
+      completionRequestedAt: completionRequestedAt,
+      completionDateTime: completionAt,
+      serviceProgress: progress,
+      paymentStatus: paymentStatus,
+      selectedPaymentMethod: paymentMethod,
+      isSimulated: false,
+      customerLifecycle: lifecycle,
+    );
+  }
+}
