@@ -6,6 +6,7 @@ import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../home/screens/aran_home_screen.dart';
 import '../widgets/aran_logo.dart';
+import '../widgets/field_error_text.dart';
 import '../widgets/guest_auth_button.dart';
 
 /// Screen 03: Phone OTP Login Screen
@@ -59,6 +60,20 @@ class PhoneLoginScreen extends StatefulWidget {
 
 class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   final _formKey = GlobalKey<FormState>();
+
+  /// Inline error shown below the phone number box.
+  String? _phoneError;
+
+  static String? _validatePhone(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter your phone number';
+    }
+    final normalized = PhoneLoginScreen.normalizePhoneNumber(value);
+    if (!RegExp(r'^\+947[0-9]{8}$').hasMatch(normalized)) {
+      return 'Please enter a valid 9 or 10-digit mobile number';
+    }
+    return null;
+  }
   final _phoneController = TextEditingController();
   String _selectedCountryCode = '+94';
 
@@ -106,8 +121,9 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   }
 
   void _handleSendOtp() {
-    final isValid = _formKey.currentState?.validate() ?? false;
-    if (!isValid) return;
+    final phoneError = _validatePhone(_phoneController.text);
+    setState(() => _phoneError = phoneError);
+    if (phoneError != null) return;
 
     final normalized =
         PhoneLoginScreen.normalizePhoneNumber(_phoneController.text);
@@ -413,11 +429,28 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
   /// Phone number input container with Sri Lanka flag, +94 country code,
   /// vertical separator, and editable mobile number field.
   Widget _buildPhoneNumberField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildPhoneNumberBox(),
+        FieldErrorText(
+          _phoneError,
+          fieldKey: const Key('phone_login_phone_error'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPhoneNumberBox() {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(color: AppColors.border, width: 1.2),
+        border: Border.all(
+          color: _phoneError != null ? AppColors.error : AppColors.border,
+          width: 1.2,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0A173B60),
@@ -545,18 +578,8 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                 focusedErrorBorder: InputBorder.none,
                 contentPadding: EdgeInsets.symmetric(vertical: 14.0),
               ),
-              validator: (value) {
-                if (value == null || value.trim().isEmpty) {
-                  return 'Please enter your phone number';
-                }
-                final normalized =
-                    PhoneLoginScreen.normalizePhoneNumber(value);
-                final isValid =
-                    RegExp(r'^\+947[0-9]{8}$').hasMatch(normalized);
-                if (!isValid) {
-                  return 'Please enter a valid 9 or 10-digit mobile number';
-                }
-                return null;
+              onChanged: (_) {
+                if (_phoneError != null) setState(() => _phoneError = null);
               },
             ),
           ),

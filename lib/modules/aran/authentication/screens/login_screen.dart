@@ -10,6 +10,8 @@ import '../../../../core/errors/app_exception.dart';
 import '../../../../core/utils/validators.dart';
 import '../../home/screens/aran_home_screen.dart';
 import '../controllers/login_controller.dart';
+import '../controllers/login_state.dart';
+import '../widgets/field_error_text.dart';
 import '../widgets/aran_logo.dart';
 import '../widgets/guest_auth_button.dart';
 
@@ -50,6 +52,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
+
+  /// Inline errors shown below each input box (validation or server replies).
+  String? _emailError;
+  String? _passwordError;
   ProviderSubscription<LoginController>? _controllerSub;
 
   @override
@@ -87,8 +93,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _handleLogin() async {
     if (_isSubmitting) return;
-    final isValid = _formKey.currentState?.validate() ?? false;
-    if (!isValid) return;
+    final emailError = AppValidators.email(_emailController.text);
+    final passwordError = _passwordController.text.isEmpty
+        ? 'Please enter your password'
+        : null;
+    setState(() {
+      _emailError = emailError;
+      _passwordError = passwordError;
+    });
+    if (emailError != null || passwordError != null) return;
 
     final trimmedEmail = _emailController.text.trim();
     if (widget.onLoginSubmit != null) {
@@ -214,6 +227,23 @@ class _LoginScreenState extends State<LoginScreen> {
     final errorMessage =
         controller.state.errorMessage ??
         'Login could not be completed. Please try again.';
+
+    // Wrong email/password or a rejected field: show it under the boxes.
+    // Only connection/server problems (not caused by a field) use a snackbar.
+    switch (controller.state.status) {
+      case LoginStatus.authenticationFailure:
+        setState(() {
+          _emailError = '';
+          _passwordError = errorMessage;
+        });
+        return;
+      case LoginStatus.validationFailure:
+        setState(() => _emailError = errorMessage);
+        return;
+      default:
+        break;
+    }
+
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -534,11 +564,28 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// White, rounded, subtle-shadowed input field for Email Address.
   Widget _buildEmailField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildEmailBox(),
+        FieldErrorText(
+          _emailError,
+          fieldKey: const Key('login_email_error'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmailBox() {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(color: AppColors.border, width: 1.2),
+        border: Border.all(
+          color: _emailError != null ? AppColors.error : AppColors.border,
+          width: 1.2,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0A173B60),
@@ -575,18 +622,42 @@ class _LoginScreenState extends State<LoginScreen> {
             vertical: 16.0,
           ),
         ),
-        validator: AppValidators.email,
+        onChanged: (_) {
+          if (_emailError == null) return;
+          setState(() {
+            // Wrong-credentials marks both boxes; editing either clears both.
+            if (_emailError == '') _passwordError = null;
+            _emailError = null;
+          });
+        },
       ),
     );
   }
 
   /// White, rounded, subtle-shadowed password input field with visibility toggle.
   Widget _buildPasswordField() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildPasswordBox(),
+        FieldErrorText(
+          _passwordError,
+          fieldKey: const Key('login_password_error'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPasswordBox() {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16.0),
-        border: Border.all(color: AppColors.border, width: 1.2),
+        border: Border.all(
+          color: _passwordError != null ? AppColors.error : AppColors.border,
+          width: 1.2,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x0A173B60),
@@ -637,11 +708,14 @@ class _LoginScreenState extends State<LoginScreen> {
             vertical: 16.0,
           ),
         ),
-        validator: (value) {
-          if (value == null || value.isEmpty) {
-            return 'Please enter your password';
+        onChanged: (_) {
+          // A wrong-credentials error marks both boxes; editing clears both.
+          if (_passwordError != null || _emailError == '') {
+            setState(() {
+              _passwordError = null;
+              if (_emailError == '') _emailError = null;
+            });
           }
-          return null;
         },
       ),
     );

@@ -639,9 +639,73 @@ void main() {
           expect(find.byType(LoginScreen), findsOneWidget);
           expect(find.byType(AranHomeScreen), findsNothing);
           expect(find.text('Invalid email or password.'), findsOneWidget);
+          // Shown inline under the password box, not as a snackbar.
+          expect(
+            find.byKey(const Key('login_password_error')),
+            findsOneWidget,
+          );
+          expect(find.byType(SnackBar), findsNothing);
           expect(sessionService.state.isAuthenticated, isFalse);
+
+          // Typing again clears the inline error.
+          await tester.enterText(
+            find.byKey(const Key('login_password_field')),
+            'AnotherTry1',
+          );
+          await tester.pump();
+          expect(find.text('Invalid email or password.'), findsNothing);
         },
       );
+    });
+  });
+
+  group('LoginScreen inline field errors', () {
+    testWidgets('empty submit shows named errors below each box', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+      await tester.pumpAndSettle();
+
+      final submitBtn = find.byKey(const Key('login_submit_button'));
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('login_email_error'))).data,
+        'Please enter your email address',
+      );
+      expect(
+        tester.widget<Text>(find.byKey(const Key('login_password_error'))).data,
+        'Please enter your password',
+      );
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('invalid email format shows error under the email box', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: LoginScreen()));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const Key('login_email_field')),
+        'not-an-email',
+      );
+      await tester.enterText(
+        find.byKey(const Key('login_password_field')),
+        'secret123',
+      );
+      final submitBtn = find.byKey(const Key('login_submit_button'));
+      await tester.ensureVisible(submitBtn);
+      await tester.tap(submitBtn);
+      await tester.pumpAndSettle();
+
+      expect(
+        tester.widget<Text>(find.byKey(const Key('login_email_error'))).data,
+        'Please enter a valid email address',
+      );
+      expect(find.byKey(const Key('login_password_error')), findsNothing);
     });
   });
 }

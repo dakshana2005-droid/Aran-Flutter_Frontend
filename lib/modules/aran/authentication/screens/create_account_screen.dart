@@ -15,6 +15,7 @@ import '../controllers/registration_controller.dart';
 import '../controllers/registration_state.dart';
 import '../models/registration_draft.dart';
 import '../widgets/aran_logo.dart';
+import '../widgets/field_error_text.dart';
 import 'registration_otp_screen.dart';
 import 'terms_privacy_screen.dart';
 
@@ -651,7 +652,18 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
 
   Future<void> _handleNext() async {
     if (_isSubmitting) return;
-    final isFormValid = _formKey.currentState?.validate() ?? false;
+    // Field errors are shown below each box, so validate directly instead of
+    // through the Form (which would draw the message inside the box).
+    final isFormValid =
+        AppValidators.name(_nameController.text) == null &&
+        AppValidators.phone(_phoneController.text) == null &&
+        AppValidators.email(_emailController.text) == null &&
+        AppValidators.registrationPassword(_passwordController.text) == null &&
+        AppValidators.confirmPassword(
+              _confirmPasswordController.text,
+              _passwordController.text,
+            ) ==
+            null;
 
     // Validate provider-specific fields if Service Provider is selected
     bool isProviderValid = true;
@@ -2157,6 +2169,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     required Widget child,
     bool isFocused = false,
     bool hasError = false,
+    String? errorText,
     EdgeInsetsGeometry padding =
         const EdgeInsets.symmetric(horizontal: 14.0, vertical: 2.0),
   }) {
@@ -2171,7 +2184,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       borderWidth = 1.8;
     }
 
-    return Container(
+    final box = Container(
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16.0),
@@ -2187,6 +2200,13 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       padding: padding,
       child: child,
     );
+
+    // The message sits below the box (the field's own inline text is hidden).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [box, FieldErrorText(errorText)],
+    );
   }
 
   /// Full Name field with person icon and separator.
@@ -2194,6 +2214,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     return _buildFieldContainer(
       isFocused: _nameFocus.hasFocus,
       hasError: _hasNameError,
+      errorText:
+          _hasNameError ? AppValidators.name(_nameController.text) : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -2239,7 +2261,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 14.0),
               ),
-              validator: AppValidators.name,
               onChanged: (val) {
                 if (_hasNameError) {
                   setState(() {
@@ -2260,6 +2281,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     return _buildFieldContainer(
       isFocused: _phoneFocus.hasFocus,
       hasError: _hasPhoneError,
+      errorText:
+          _hasPhoneError ? AppValidators.phone(_phoneController.text) : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -2388,7 +2411,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 14.0),
               ),
-              validator: AppValidators.phone,
               onChanged: (val) {
                 if (_hasPhoneError) {
                   setState(() {
@@ -2409,6 +2431,8 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     return _buildFieldContainer(
       isFocused: _emailFocus.hasFocus,
       hasError: _hasEmailError,
+      errorText:
+          _hasEmailError ? AppValidators.email(_emailController.text) : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -2453,7 +2477,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 14.0),
               ),
-              validator: AppValidators.email,
               onChanged: (val) {
                 if (_hasEmailError) {
                   setState(() {
@@ -2474,6 +2497,9 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     return _buildFieldContainer(
       isFocused: _passwordFocus.hasFocus,
       hasError: _hasPasswordError,
+      errorText: _hasPasswordError
+          ? AppValidators.registrationPassword(_passwordController.text)
+          : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -2518,7 +2544,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 14.0),
               ),
-              validator: AppValidators.registrationPassword,
               onChanged: (val) {
                 if (_hasPasswordError) {
                   setState(() {
@@ -2555,6 +2580,12 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     return _buildFieldContainer(
       isFocused: _confirmPasswordFocus.hasFocus,
       hasError: _hasConfirmPasswordError,
+      errorText: _hasConfirmPasswordError
+          ? AppValidators.confirmPassword(
+              _confirmPasswordController.text,
+              _passwordController.text,
+            )
+          : null,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
@@ -2598,10 +2629,6 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
                 fillColor: Colors.transparent,
                 isDense: true,
                 contentPadding: EdgeInsets.symmetric(vertical: 14.0),
-              ),
-              validator: (val) => AppValidators.confirmPassword(
-                val,
-                _passwordController.text,
               ),
               onChanged: (val) {
                 if (_hasConfirmPasswordError) {
