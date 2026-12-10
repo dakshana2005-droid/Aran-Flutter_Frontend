@@ -30,7 +30,8 @@ class LiveBookingSync {
       final model = await _syncRow(
         api,
         row,
-        jobs[row['bookingId']?.toString()],
+        jobs?[row['bookingId']?.toString()],
+        jobsKnown: jobs != null,
         quotations: quotations,
         asCustomer: true,
       );
@@ -87,13 +88,15 @@ class LiveBookingSync {
     return _syncRow(
       api,
       row,
-      jobs[bookingId],
+      jobs?[bookingId],
+      jobsKnown: jobs != null,
       quotations: quotations,
       asCustomer: asCustomer,
     );
   }
 
-  static Future<Map<String, Map<String, dynamic>>> _jobsByBooking(
+  /// Null when the job list could not be read (a failed or cancelled request).
+  static Future<Map<String, Map<String, dynamic>>?> _jobsByBooking(
     NearFixBookingApiRepository api,
   ) async {
     try {
@@ -103,7 +106,7 @@ class LiveBookingSync {
           if (job['bookingId'] != null) job['bookingId'].toString(): job,
       };
     } catch (_) {
-      return const {};
+      return null;
     }
   }
 
@@ -125,12 +128,22 @@ class LiveBookingSync {
     Map<String, dynamic>? job, {
     NearFixQuotationApiRepository? quotations,
     required bool asCustomer,
+    bool jobsKnown = true,
   }) async {
     final id = row['bookingId']?.toString() ?? '';
     if (id.isEmpty) return null;
     // Anything the backend returns is live, even if a screen created a local
     // placeholder for it earlier (those are marked simulated); the server wins.
     final existing = BookingRepository.getBookingById(id);
+    // An accepted booking's progress lives on its job. If the job list could
+    // not be read this time, keep the last known state instead of mapping it
+    // as "not started", which made the summary flip between states.
+    if (!jobsKnown &&
+        row['status']?.toString() == 'Accepted' &&
+        existing != null &&
+        !existing.isSimulated) {
+      return existing;
+    }
 
     final jobId = job?['jobId']?.toString();
     final jobStatus = job?['status']?.toString();
