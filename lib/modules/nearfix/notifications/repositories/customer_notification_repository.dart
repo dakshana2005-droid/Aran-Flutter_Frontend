@@ -69,7 +69,30 @@ class CustomerNotificationRepository {
             : lowerType.contains('booking')
                 ? NotificationFilter.bookings
                 : NotificationFilter.updates;
+    // Booking notifications reference the booking itself; job notifications
+    // (arrival/start, completion, payment, rating) reference the job, so they
+    // open the customer's active bookings where the next action is shown.
+    final type = dto.notificationType;
+    final isBookingRef = type.startsWith('NearFixBooking') &&
+        (dto.referenceId?.isNotEmpty ?? false);
+    final tab = switch (type) {
+      'NearFixBookingRequested' ||
+      'NearFixBookingResponseReminder' ||
+      'NearFixBookingNoResponse' => 'pending',
+      'NearFixBookingRejected' ||
+      'NearFixBookingExpired' ||
+      'NearFixBookingCancelled' ||
+      'NearFixCancellationApproved' => 'cancelled',
+      'NearFixCompletionConfirmed' ||
+      'NearFixPaymentRecorded' ||
+      'NearFixRatingAvailable' ||
+      'NearFixRatingPublished' => 'completed',
+      _ => 'active',
+    };
+    final route = '/nearfix/bookings?tab=$tab'
+        '${isBookingRef ? '&highlight=${dto.referenceId}' : ''}';
     return CustomerNotification(
+      targetRoute: route,
       id: '$_apiNotificationPrefix${dto.notificationId}',
       title: dto.title,
       description: dto.message,
