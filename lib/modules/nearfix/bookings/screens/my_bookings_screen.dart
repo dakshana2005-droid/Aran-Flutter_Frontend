@@ -16,11 +16,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../home/widgets/nearfix_bottom_nav_bar.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
+import '../repositories/live_booking_meta.dart';
 import '../repositories/live_booking_sync.dart';
 import '../widgets/booking_response_dialogs.dart';
 import 'cancellation_details_screen.dart';
@@ -265,6 +267,40 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
           .then((_) {
             if (mounted) _loadBookings();
           });
+    }
+  }
+
+  /// The provider did not reply: send the same request again (once). The
+  /// customer can close it instead with Cancel Booking.
+  Future<void> _resendRequest(BookingModel booking) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final api = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(nearFixBookingApiRepositoryProvider);
+      await api.resendBooking(booking.id);
+      await _loadBookings();
+      messenger.showSnackBar(
+        const SnackBar(
+          content: NearFixCustomerText(
+            'Request sent to the provider again. They have 90 minutes to reply.',
+          ),
+        ),
+      );
+    } on AppException catch (error) {
+      await _loadBookings();
+      messenger.showSnackBar(
+        SnackBar(content: NearFixCustomerText(error.message)),
+      );
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: NearFixCustomerText(
+            'The request could not be resent. Please try again.',
+          ),
+        ),
+      );
     }
   }
 
@@ -1579,6 +1615,10 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         _expandedPendingBookingId == booking.id;
     final isScheduled = booking.isScheduled;
     final hasBill = booking.hasSavedBill || booking.billReference != null;
+    // Provider did not reply to a next-day request: the customer may resend once.
+    final canResend = !booking.isSimulated &&
+        booking.isAwaitingAcceptance &&
+        (LiveBookingMeta.of(booking.id)?.canResend ?? false);
     final primaryService = booking.serviceNames.isNotEmpty
         ? booking.serviceNames.first
         : booking.category;
@@ -2203,7 +2243,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                                 : 'view_summary_button_${booking.id}',
                           ),
                           onPressed: () {
-                            if (isScheduled && hasBill) {
+                            if (canResend) {
+                              _resendRequest(booking);
+                            } else if (isScheduled && hasBill) {
                               _openBill(booking, fromTab: 'pending');
                             } else {
                               _openSummary(booking, fromTab: 'pending');
@@ -2228,14 +2270,18 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(
-                                    isScheduled && hasBill
+                                    canResend
+                                        ? Icons.refresh_rounded
+                                        : isScheduled && hasBill
                                         ? Icons.receipt_long_rounded
                                         : Icons.description_outlined,
                                     size: 16,
                                   ),
                                   const SizedBox(width: 5),
                                   Text(
-                                    isScheduled && hasBill
+                                    canResend
+                                        ? 'Resend Request'
+                                        : isScheduled && hasBill
                                         ? 'View Bill'
                                         : (booking.isAwaitingAcceptance
                                               ? booking.customerLifecycle !=

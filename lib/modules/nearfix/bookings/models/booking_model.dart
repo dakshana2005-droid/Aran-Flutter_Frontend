@@ -1,3 +1,4 @@
+import '../repositories/live_booking_meta.dart';
 import 'customer_booking_lifecycle.dart';
 import '../../feedback/models/booking_review.dart';
 import '../utils/booking_schedule_utils.dart';
@@ -205,8 +206,10 @@ class BookingModel {
   DateTime? get effectiveAcceptanceTimestamp =>
       acceptanceTimestamp ?? providerResponseTimestamp;
 
-  /// Direct 2-hour cancellation deadline measured from acceptance timestamp.
+  /// Free cancellation deadline: the server's (it depends on the booking
+  /// type) for live bookings, otherwise 2 hours from acceptance.
   DateTime? get directCancellationDeadline =>
+      (isSimulated ? null : LiveBookingMeta.of(id)?.cancellationDeadline) ??
       effectiveAcceptanceTimestamp?.add(const Duration(hours: 2));
 
   bool get isCancellationPending =>

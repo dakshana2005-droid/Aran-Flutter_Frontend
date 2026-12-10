@@ -3,6 +3,7 @@ import '../../quotations/repositories/nearfix_quotation_api_repository.dart';
 import '../models/booking_model.dart';
 import '../models/customer_booking_lifecycle.dart';
 import 'booking_repository.dart';
+import 'live_booking_meta.dart';
 import 'nearfix_booking_api_repository.dart';
 
 /// Brings live NearFix bookings from the backend into [BookingRepository].
@@ -144,7 +145,15 @@ class LiveBookingSync {
     final payment = asCustomer && jobId != null && jobStatus == 'Completed'
         ? await _optional(() => api.getPayment(jobId))
         : null;
+    // Latest Admin-reviewed cancellation request, if any.
+    final cancellation = asCustomer && accepted
+        ? await _optional(() async {
+            final rows = await api.getCancellationRequests(id);
+            return rows.isEmpty ? const <String, dynamic>{} : rows.first;
+          })
+        : null;
 
+    LiveBookingMeta.record(id, row);
     final model = apply(
       existing,
       row,
@@ -152,6 +161,7 @@ class LiveBookingSync {
       arrival: arrival,
       quote: quote,
       payment: payment,
+      cancellation: cancellation,
       asCustomer: asCustomer,
     );
     BookingRepository.updateBooking(model);
@@ -171,6 +181,7 @@ class LiveBookingSync {
     Map<String, dynamic>? arrival,
     Map<String, dynamic>? quote,
     Map<String, dynamic>? payment,
+    Map<String, dynamic>? cancellation,
     required bool asCustomer,
   }) {
     final id = row['bookingId'].toString();
@@ -358,6 +369,20 @@ class LiveBookingSync {
         'Pending' => 'Payment Pending',
         _ => 'Unpaid',
       };
+    }
+
+    final cancellationStatus = cancellation?['status']?.toString();
+    if (cancellationStatus != null) {
+      changes['cancellationRequestedAt'] = _iso(cancellation?['createdAtUtc']);
+      changes['cancellationReason'] = cancellation?['reason']?.toString();
+      changes['cancellationState'] = switch (cancellationStatus) {
+        'Approved' => CustomerCancellationState.approved.name,
+        'Rejected' => CustomerCancellationState.rejected.name,
+        _ => CustomerCancellationState.requested.name,
+      };
+      changes['cancellationDecidedAt'] = _iso(cancellation?['decidedAtUtc']);
+      changes['cancellationDecisionReason'] = cancellation?['adminNote']
+          ?.toString();
     }
 
     changes.removeWhere((key, value) => value == null);

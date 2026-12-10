@@ -603,20 +603,42 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     DateTime selectedDate = _draft.scheduledDate;
     String selectedSlot = _draft.timeSlot;
 
-    // Available next 14 days (excluding past dates)
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final availableDates = List.generate(
-      14,
-      (i) => today.add(Duration(days: i)),
-    );
-
     const slots = [
       '09:00 AM – 11:00 AM',
       '11:00 AM – 01:00 PM',
       '02:00 PM – 04:00 PM',
       '04:00 PM – 06:00 PM',
     ];
+
+    // Bookings may start only within the next 48 hours (rolling window, the
+    // backend enforces the same rule). Show only dates with a slot in range.
+    final now = DateTime.now();
+    final latest = now.add(const Duration(hours: 48));
+    bool slotAllowed(DateTime date, String slot) {
+      final start = BookingScheduleUtils.parseScheduledStartTime(date, slot);
+      return start.isAfter(now) && !start.isAfter(latest);
+    }
+
+    final today = DateTime(now.year, now.month, now.day);
+    final availableDates = List.generate(
+      3,
+      (i) => today.add(Duration(days: i)),
+    ).where((d) => slots.any((s) => slotAllowed(d, s))).toList();
+    if (availableDates.isNotEmpty &&
+        !availableDates.any(
+          (d) =>
+              d.year == selectedDate.year &&
+              d.month == selectedDate.month &&
+              d.day == selectedDate.day,
+        )) {
+      selectedDate = availableDates.first;
+    }
+    if (!slotAllowed(selectedDate, selectedSlot)) {
+      selectedSlot = slots.firstWhere(
+        (s) => slotAllowed(selectedDate, s),
+        orElse: () => selectedSlot,
+      );
+    }
 
     showModalBottomSheet<void>(
       context: context,
@@ -712,6 +734,12 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                           onTap: () {
                             setSheetState(() {
                               selectedDate = d;
+                              if (!slotAllowed(d, selectedSlot)) {
+                                selectedSlot = slots.firstWhere(
+                                  (s) => slotAllowed(d, s),
+                                  orElse: () => selectedSlot,
+                                );
+                              }
                             });
                           },
                           borderRadius: BorderRadius.circular(14),
@@ -775,57 +803,63 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   Column(
                     children: slots.map((slot) {
                       final isSel = selectedSlot == slot;
+                      final allowed = slotAllowed(selectedDate, slot);
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 8),
-                        child: InkWell(
-                          key: ValueKey('slot_chip_$slot'),
-                          onTap: () {
-                            setSheetState(() {
-                              selectedSlot = slot;
-                            });
-                          },
-                          borderRadius: BorderRadius.circular(12),
-                          child: Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isSel
-                                  ? const Color(0xFFFFF7ED)
-                                  : const Color(0xFFF8FAFC),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: isSel
-                                    ? AppTheme.primaryOrange
-                                    : const Color(0xFFE2E8F0),
-                                width: isSel ? 1.6 : 1.0,
+                        child: Opacity(
+                          opacity: allowed ? 1 : 0.4,
+                          child: InkWell(
+                            key: ValueKey('slot_chip_$slot'),
+                            onTap: allowed
+                                ? () {
+                                    setSheetState(() {
+                                      selectedSlot = slot;
+                                    });
+                                  }
+                                : null,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 11,
                               ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.access_time_rounded,
-                                  size: 16,
+                              decoration: BoxDecoration(
+                                color: isSel
+                                    ? const Color(0xFFFFF7ED)
+                                    : const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
                                   color: isSel
                                       ? AppTheme.primaryOrange
-                                      : const Color(0xFF64748B),
+                                      : const Color(0xFFE2E8F0),
+                                  width: isSel ? 1.6 : 1.0,
                                 ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  slot,
-                                  style: TextStyle(
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.access_time_rounded,
+                                    size: 16,
                                     color: isSel
                                         ? AppTheme.primaryOrange
-                                        : AppTheme.darkNavy,
-                                    fontSize: 13.5,
-                                    fontWeight: isSel
-                                        ? FontWeight.w700
-                                        : FontWeight.w600,
+                                        : const Color(0xFF64748B),
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 10),
+                                  Text(
+                                    slot,
+                                    style: TextStyle(
+                                      color: isSel
+                                          ? AppTheme.primaryOrange
+                                          : AppTheme.darkNavy,
+                                      fontSize: 13.5,
+                                      fontWeight: isSel
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

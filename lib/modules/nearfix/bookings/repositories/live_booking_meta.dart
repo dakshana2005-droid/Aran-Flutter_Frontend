@@ -1,0 +1,42 @@
+/// Server-only booking facts that the local [BookingModel] has no field for.
+///
+/// [LiveBookingSync] records them on every sync so screens can follow the
+/// backend rules (type-based cancellation deadline, provider response window,
+/// resend after no reply) instead of local defaults.
+class LiveBookingMeta {
+  const LiveBookingMeta({
+    this.cancellationDeadline,
+    this.responseDeadline,
+    this.noResponseNoticeAt,
+    this.canResend = false,
+  });
+
+  /// End of the free cancellation period (server, by booking type).
+  final DateTime? cancellationDeadline;
+
+  /// When a pending request closes if the provider does not reply.
+  final DateTime? responseDeadline;
+
+  /// Set once the customer was told the provider has not replied (75 min).
+  final DateTime? noResponseNoticeAt;
+
+  /// The customer may resend the request once after the no-reply notice.
+  final bool canResend;
+
+  static final Map<String, LiveBookingMeta> _byId = {};
+
+  static LiveBookingMeta? of(String bookingId) => _byId[bookingId];
+
+  static void record(String bookingId, Map<String, dynamic> row) {
+    DateTime? time(Object? value) =>
+        value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
+    _byId[bookingId] = LiveBookingMeta(
+      cancellationDeadline: time(row['cancellationDeadlineAtUtc']),
+      responseDeadline: time(row['responseDeadlineAtUtc']),
+      noResponseNoticeAt: time(row['noResponseNoticeSentAtUtc']),
+      canResend: row['canResend'] == true,
+    );
+  }
+
+  static void clear() => _byId.clear();
+}
