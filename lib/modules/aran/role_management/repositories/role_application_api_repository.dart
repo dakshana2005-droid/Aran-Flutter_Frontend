@@ -151,7 +151,7 @@ class RoleApplicationApiRepository {
     String side,
     Uint8List bytes,
   ) async {
-    if (side != 'front' && side != 'back') {
+    if (side != 'front' && side != 'back' && side != 'face') {
       throw ArgumentError.value(side, 'side');
     }
     final extension = bytes.length >= 8 && bytes[0] == 0x89 && bytes[1] == 0x50

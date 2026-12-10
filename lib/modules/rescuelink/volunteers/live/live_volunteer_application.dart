@@ -29,11 +29,62 @@ class VolunteerApplicationApi {
     VolunteerSkillsAvailabilityData skills,
     VolunteerIdentityVerificationData identity,
   ) async {
+    photoUploadFailed = false;
     final dto = await _roles.submitApplication(
       roleCode: roleCode,
       reason: reasonOf(personal, skills, identity),
     );
+    await _uploadPhotos(dto.applicationId, identity);
     return recordOf(dto, applicantName: personal.account.fullName);
+  }
+
+  /// Sends the ID document and face photos for the admin to check. The
+  /// application itself is already saved, so a failed photo does not lose it.
+  Future<void> _uploadPhotos(
+    String applicationId,
+    VolunteerIdentityVerificationData identity,
+  ) async {
+    final front = identity.frontDocument;
+    final back = identity.backDocument;
+    final face = identity.facePhoto;
+    try {
+      if (front != null && !front.isSimulated) {
+        await _roles.uploadIdentity(applicationId, 'front', front.bytes);
+      }
+      if (back != null && !back.isSimulated) {
+        await _roles.uploadIdentity(applicationId, 'back', back.bytes);
+      }
+      if (face != null && !face.isSimulated) {
+        await _roles.uploadIdentity(applicationId, 'face', face.bytes);
+      }
+      // The admin can open the photos once front and back are submitted.
+      if (front != null &&
+          back != null &&
+          !front.isSimulated &&
+          !back.isSimulated) {
+        await _roles.submitIdentity(applicationId);
+      }
+    } catch (_) {
+      photoUploadFailed = true;
+    }
+  }
+
+  /// True when the last [submit] saved the application but a photo upload
+  /// failed (the admin can still review the written details).
+  bool photoUploadFailed = false;
+
+  /// The signed-in user's own sign-in email, or '' if it cannot be read.
+  Future<String> signInEmail() async {
+    try {
+      final r = await _api.get<String>(
+        '/profiles/me/contact',
+        requiresAuth: true,
+        decoder: (json) => json is Map ? '${json['email'] ?? ''}' : '',
+      );
+      return r.data ?? '';
+    } catch (_) {
+      return '';
+    }
   }
 
   Future<bool> withdraw(String applicationId) async {

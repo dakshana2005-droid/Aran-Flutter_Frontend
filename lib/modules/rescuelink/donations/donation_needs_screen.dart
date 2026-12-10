@@ -208,10 +208,14 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   ];
 
   static List<_Need> _getHomeNeedsForDistrict(String district) {
+    final live = _liveNeedsForDistrict(district);
+    if (live != null) return live.take(3).toList();
     return _buildCategoryNeedsForDistrict(district, _homeCategories);
   }
 
   static List<_Need> _getNeedsForDistrict(String district) {
+    final live = _liveNeedsForDistrict(district);
+    if (live != null) return live.skip(3).toList();
     if (district == 'Mannar') {
       return _needs;
     }
@@ -1451,6 +1455,76 @@ class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
 
 // ============================================================================
 
+/// Catalog card title for a relief item, so live needs reuse the existing
+/// card images. Unknown items keep their own name.
+String _liveCatalogTitle(String name, String category) {
+  final t = '$name $category'.toLowerCase();
+  if (t.contains('water')) return 'Drinking water';
+  if (t.contains('first aid') || t.contains('medic')) {
+    return 'First Aid Kits & Medical Supplies';
+  }
+  if (t.contains('baby')) return 'Baby Care Supplies';
+  if (t.contains('sanitary')) return 'Sanitary Care Packs';
+  if (t.contains('hygiene') || t.contains('soap')) return 'Hygiene Equipment';
+  if (t.contains('mosquito') || t.contains('net')) return 'Mosquito Nets';
+  if (t.contains('shelter') || t.contains('tent') || t.contains('tarp')) {
+    return 'Temporary Shelter Kits';
+  }
+  if (t.contains('blanket') || t.contains('sleep') || t.contains('mat')) {
+    return 'Sleeping Supplies';
+  }
+  if (t.contains('cloth')) return 'Clothing Supplies';
+  if (t.contains('food') || t.contains('rice') || t.contains('ration')) {
+    return 'Food packs';
+  }
+  return name.trim();
+}
+
+/// Needs built from approved relief requests on the server, for the selected
+/// district (most needed first). Null outside live donor mode, so previews keep
+/// their sample needs.
+List<DonationNeedItem>? _liveNeedsForDistrict(String district) {
+  if (!DonorModeSession.isLive) return null;
+  final needs = DonorModeSession.liveNeeds;
+  if (needs == null) return const [];
+  final d = district.trim().toLowerCase();
+  final totals = <String, double>{};
+  final units = <String, String>{};
+  final places = <String, String>{};
+  for (final need in needs) {
+    if (d.isEmpty || !need.area.toLowerCase().contains(d)) continue;
+    for (final item in need.items) {
+      final title = _liveCatalogTitle(item.name, item.category);
+      totals[title] = (totals[title] ?? 0) + item.quantity;
+      units.putIfAbsent(title, () => item.unit);
+      places.putIfAbsent(title, () => need.area);
+    }
+  }
+  final ordered = totals.keys.toList()
+    ..sort((a, b) => totals[b]!.compareTo(totals[a]!));
+  return [
+    for (final title in ordered)
+      () {
+        final base = _DonationItemCatalog.find(title);
+        final q = totals[title]!;
+        final qty = q == q.roundToDouble()
+            ? q.toInt().toString()
+            : q.toStringAsFixed(1);
+        return DonationNeedItem(
+          title: base.title,
+          quantity: '$qty ${units[title]} needed',
+          asset: base.asset,
+          fallback: base.fallback,
+          unit: base.unit,
+          defaultQuantity: base.defaultQuantity,
+          location: places[title]!,
+          badgeBg: base.badgeBg,
+          badgeFg: base.badgeFg,
+        );
+      }(),
+  ];
+}
+
 class _DistrictNeedSeed {
   const _DistrictNeedSeed(this.title, this.quantity, this.defaultQuantity);
   final String title;
@@ -1873,14 +1947,20 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
       }
     }
 
+    final live = _liveNeedsForDistrict(widget.area) ?? const [];
     _items = titles.map((title) {
       final info = _DonationItemCatalog.find(title);
+      final liveNeed = live.where(
+        (n) => n.title.toLowerCase() == info.title.toLowerCase(),
+      );
       return DonationItemPledge(
         title: info.title,
         asset: info.asset,
         fallback: info.fallback,
         unit: info.unit,
-        targetQuantity: info.quantity,
+        targetQuantity: liveNeed.isNotEmpty
+            ? liveNeed.first.quantity
+            : info.quantity,
         quantity: 0,
         condition: '',
       );
@@ -2942,12 +3022,28 @@ class DonationReviewScreen extends StatelessWidget {
         );
       }
       final district = pledge.area.trim().toLowerCase();
-      final matching = needs.where(
-        (n) =>
-            district.isNotEmpty &&
-            n.area.toLowerCase().contains(district),
+      final matching = needs
+          .where(
+            (n) =>
+                district.isNotEmpty &&
+                n.area.toLowerCase().contains(district),
+          )
+          .toList();
+      final pledged = {
+        for (final item in pledge.items) item.title.toLowerCase(),
+      };
+      // Prefer a need in the donor's district that asks for these items.
+      final wanted = matching.where(
+        (n) => n.items.any(
+          (i) => pledged.contains(
+            _liveCatalogTitle(i.name, i.category).toLowerCase(),
+          ),
+        ),
       );
-      needId = (matching.isNotEmpty ? matching.first : needs.first).id;
+      needId = (wanted.isNotEmpty
+              ? wanted.first
+              : (matching.isNotEmpty ? matching.first : needs.first))
+          .id;
       try {
         final fix = await DeviceLocationService().getCurrent();
         latitude = fix.latitude;
@@ -6480,6 +6576,25 @@ class DonorModeSession {
   DonorModeSession._();
 
   static VoidCallback? onSwitchToUser;
+
+  /// True while a signed-in donor uses the real (server-backed) donor screens.
+  static bool get isLive => onSwitchToUser != null;
+
+  /// Approved relief needs from the server; null until loaded.
+  static List<ReliefNeedModel>? liveNeeds;
+
+  /// Loads the approved relief needs (live donor mode only).
+  static Future<void> loadNeeds(BuildContext context) async {
+    if (!isLive) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      liveNeeds = await container
+          .read(donationBackendApiRepositoryProvider)
+          .reliefNeeds();
+    } catch (_) {
+      liveNeeds ??= const [];
+    }
+  }
 }
 
 class DonorProfileData {

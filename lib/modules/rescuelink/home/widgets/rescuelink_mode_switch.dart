@@ -6,6 +6,7 @@ import '../../../../core/errors/app_exception.dart';
 import '../../../aran/role_management/repositories/role_application_api_repository.dart';
 import '../../donations/donation_needs_screen.dart';
 import '../../donations/donor_home_screen.dart';
+import '../../donations/donor_notifications_screen.dart';
 import '../../volunteers/l10n/volunteer_registration_l10n.dart';
 import '../../volunteers/live/live_volunteer_application.dart';
 import '../../volunteers/live/live_volunteer_dashboard.dart';
@@ -175,6 +176,8 @@ class _RescueLinkModeSwitchButtonsState
   Future<void> _openDonorMode() async {
     _prepareDonorProfile();
     DonorModeSession.onSwitchToUser = _backToProfile();
+    DonorModeSession.liveNeeds = null;
+    DonorNotificationsStore.instance.enterLiveMode();
     await Navigator.of(context).push(
       RescueLinkPhoneFrame.route<void>(
         (_) => DonorHomeScreen(area: DonorProfileData.current.district),
@@ -182,6 +185,8 @@ class _RescueLinkModeSwitchButtonsState
       ),
     );
     DonorModeSession.onSwitchToUser = null;
+    DonorModeSession.liveNeeds = null;
+    DonorNotificationsStore.instance.exitLiveMode();
     if (mounted) setState(() {});
   }
 
@@ -214,10 +219,17 @@ class _RescueLinkModeSwitchButtonsState
         ),
       );
     } else {
+      setState(() => _busy = true);
+      final email = await ref
+          .read(volunteerApplicationApiProvider)
+          .signInEmail();
+      if (!mounted) return;
+      setState(() => _busy = false);
+      final account = _account(email);
       await Navigator.of(context).push(
         RescueLinkPhoneFrame.route<void>(
           (_) => VolunteerRegistrationScreen(
-            account: _account(),
+            account: account,
             onBackPressed: back,
             onSubmitApplication: _submit,
             onApplicationCompletedGoHome: back,
@@ -238,14 +250,14 @@ class _RescueLinkModeSwitchButtonsState
 
   /// The signed-in account: its email was already verified at sign-up, so the
   /// form does not ask for another email code.
-  VolunteerAccountSummary _account() {
+  VolunteerAccountSummary _account(String email) {
     final session = ref.read(authSessionServiceProvider).state;
     final profile = RescueProfileRepository.instance.currentProfile;
     final name = (session.profile?.displayName ?? profile.name).trim();
     return VolunteerAccountSummary(
       fullName: name,
       phoneNumber: profile.contactNumber.trim(),
-      email: '',
+      email: email,
       isEmailVerified: true,
     );
   }
@@ -256,9 +268,14 @@ class _RescueLinkModeSwitchButtonsState
     VolunteerIdentityVerificationData identity,
   ) async {
     try {
-      final record = await ref
-          .read(volunteerApplicationApiProvider)
-          .submit(personal, skills, identity);
+      final api = ref.read(volunteerApplicationApiProvider);
+      final record = await api.submit(personal, skills, identity);
+      if (api.photoUploadFailed && mounted) {
+        _message(
+          'Application sent, but a photo could not be uploaded. '
+          'The admin will review your details.',
+        );
+      }
       return record;
     } catch (error) {
       if (mounted) {
