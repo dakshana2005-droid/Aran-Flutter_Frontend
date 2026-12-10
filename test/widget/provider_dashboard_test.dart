@@ -3749,9 +3749,9 @@ void main() {
         expect(find.text('Language'), findsOneWidget);
         expect(find.text('English / සිංහල / தமிழ்'), findsOneWidget);
 
-        // Logout Card
-        expect(find.text('Logout'), findsOneWidget);
-        expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+        // Logout moved to the Provider Profile screen
+        expect(find.text('Logout'), findsNothing);
+        expect(find.byIcon(Icons.logout_rounded), findsNothing);
       },
     );
 
@@ -3871,18 +3871,23 @@ void main() {
     );
 
     testWidgets(
-      'Logout card shows confirmation dialog, Cancel dismisses, and Logout shows preview message',
+      'Provider Profile Logout card shows confirmation dialog, Cancel dismisses, and Logout shows preview message',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(() => tester.view.resetPhysicalSize());
 
         await tester.pumpWidget(
-          const MaterialApp(home: AccountSettingsScreen()),
+          const MaterialApp(home: ProviderProfileScreen()),
         );
         await tester.pumpAndSettle();
 
+        // Logout sits below the menu card on the profile screen
+        expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+
         // Tap Logout
+        await tester.ensureVisible(find.text('Logout'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Logout'));
         await tester.pumpAndSettle();
 
@@ -3893,7 +3898,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('Are you sure you want to log out?'), findsNothing);
-        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+        expect(find.byType(ProviderProfileScreen), findsOneWidget);
 
         // Tap Logout again and confirm
         await tester.tap(find.text('Logout'));
@@ -3905,7 +3910,7 @@ void main() {
 
         // Verify preview message
         expect(find.text('Logout is not available in this preview.'), findsOneWidget);
-        expect(find.byType(AccountSettingsScreen), findsOneWidget);
+        expect(find.byType(ProviderProfileScreen), findsOneWidget);
       },
     );
   });

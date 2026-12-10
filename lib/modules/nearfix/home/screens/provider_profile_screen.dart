@@ -6,6 +6,7 @@ import '../widgets/nearfix_assets.dart';
 import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
+import '../widgets/provider_logout_card.dart';
 import 'edit_provider_profile_screen.dart';
 import 'my_services_screen.dart';
 import 'service_area_screen.dart';
@@ -325,6 +326,10 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
 
                               // 2. Menu Navigation Card
                               _buildMenuCard(context, l10n),
+                              const SizedBox(height: 18),
+
+                              // 3. Logout
+                              const ProviderLogoutCard(),
                             ],
                           ),
                         ),
