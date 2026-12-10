@@ -12,6 +12,19 @@ enum AuthStatus {
 }
 
 /// Request payload for `POST /api/auth/login`.
+/// Request body for `POST /api/auth/external` (Google / Facebook sign-in).
+class ExternalLoginRequest {
+  /// `google` or `facebook`.
+  final String provider;
+
+  /// Google ID token / access token, or a Facebook access token.
+  final String token;
+
+  const ExternalLoginRequest({required this.provider, required this.token});
+
+  Map<String, dynamic> toJson() => {'provider': provider, 'token': token};
+}
+
 class LoginRequest {
   final String email;
   final String password;

@@ -11,6 +11,8 @@ import '../../../../core/utils/validators.dart';
 import '../../home/screens/aran_home_screen.dart';
 import '../controllers/login_controller.dart';
 import '../controllers/login_state.dart';
+import '../services/social_credential_source.dart';
+import '../services/social_sign_in_flow.dart';
 import '../widgets/field_error_text.dart';
 import '../widgets/aran_logo.dart';
 import '../widgets/guest_auth_button.dart';
@@ -254,12 +256,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _handleSocialLogin(String provider) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$provider sign-in is pending backend integration.'),
-        duration: const Duration(seconds: 2),
-      ),
+    final selected = SocialSignInProvider.values.firstWhere(
+      (item) => item.label == provider,
     );
+    signInWithSocialProvider(context, selected);
   }
 
   Future<void> _handleGuest() async {
@@ -828,9 +828,9 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: _buildSocialButton(
-            label: 'Apple',
-            iconAsset: AppAssets.loginAppleIcon,
-            onTap: () => _handleSocialLogin('Apple'),
+            label: 'Facebook',
+            iconAsset: AppAssets.loginFacebookIcon,
+            onTap: () => _handleSocialLogin('Facebook'),
           ),
         ),
       ],
@@ -871,12 +871,16 @@ class _LoginScreenState extends State<LoginScreen> {
                 fit: BoxFit.contain,
               ),
               const SizedBox(width: 8.0),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: AppColors.primaryText,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.primaryText,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

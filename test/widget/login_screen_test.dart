@@ -114,7 +114,7 @@ void main() {
         // 6. Social Providers & Continue as Guest
         expect(find.text('or continue with'), findsOneWidget);
         expect(find.text('Google'), findsOneWidget);
-        expect(find.text('Apple'), findsOneWidget);
+        expect(find.text('Facebook'), findsOneWidget);
         expect(find.text('Continue as Guest'), findsOneWidget);
         expect(find.text("Don't have an account? "), findsOneWidget);
         expect(find.text('Register'), findsOneWidget);
@@ -414,7 +414,7 @@ void main() {
 
     group('Continue as Guest Tests', () {
       testWidgets(
-        'renders Continue as Guest button below Google/Apple',
+        'renders Continue as Guest button below Google/Facebook',
         (tester) async {
           await tester.pumpWidget(buildTestableLoginScreen());
           await tester.pumpAndSettle();
@@ -426,11 +426,11 @@ void main() {
           expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
 
           final googleRect = tester.getRect(find.text('Google'));
-          final appleRect = tester.getRect(find.text('Apple'));
+          final facebookRect = tester.getRect(find.text('Facebook'));
           final guestRect = tester.getRect(guestFinder);
 
           expect(guestRect.top, greaterThan(googleRect.bottom));
-          expect(guestRect.top, greaterThan(appleRect.bottom));
+          expect(guestRect.top, greaterThan(facebookRect.bottom));
         },
       );
 

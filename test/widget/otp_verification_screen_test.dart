@@ -88,10 +88,10 @@ void main() {
         expect(find.textContaining('Resend in '), findsOneWidget);
         expect(find.text('Change Number'), findsOneWidget);
 
-        // 8. Social divider & Google/Apple options
+        // 8. Social divider & Google/Facebook options
         expect(find.text('or continue with'), findsOneWidget);
         expect(find.text('Google'), findsOneWidget);
-        expect(find.text('Apple'), findsOneWidget);
+        expect(find.text('Facebook'), findsOneWidget);
       },
     );
 
@@ -279,28 +279,23 @@ void main() {
       expect(emailPhoneTapped, isTrue);
     });
 
-    testWidgets('handles social login buttons with pending feedback', (
+    testWidgets('social buttons offer Google and Facebook and report the tapped one', (
       tester,
     ) async {
-      await tester.pumpWidget(buildTestableOtpVerificationScreen());
+      final taps = <String>[];
+      await tester.pumpWidget(buildTestableOtpVerificationScreen(onSocialLogin: taps.add));
+
+      expect(find.text('Apple'), findsNothing);
 
       await tester.ensureVisible(find.text('Google'));
       await tester.tap(find.text('Google'));
       await tester.pump();
 
-      expect(
-        find.text('Google sign-in is pending backend integration.'),
-        findsOneWidget,
-      );
-
-      await tester.ensureVisible(find.text('Apple'));
-      await tester.tap(find.text('Apple'));
+      await tester.ensureVisible(find.text('Facebook'));
+      await tester.tap(find.text('Facebook'));
       await tester.pump();
 
-      expect(
-        find.text('Apple sign-in is pending backend integration.'),
-        findsOneWidget,
-      );
+      expect(taps, ['Google', 'Facebook']);
     });
 
     testWidgets('obsolete AppRoutes.otpVerification redirects to LoginScreen', (tester) async {
