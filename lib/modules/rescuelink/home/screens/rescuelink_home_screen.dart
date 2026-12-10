@@ -253,17 +253,24 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
-                child: _buildCurrentTab(context, l10n),
+                child: Stack(
+                  children: [
+                    _buildCurrentTab(context, l10n),
+
+                    // Olympus RescueLink LK assistant chatbot, inside the app frame
+                    const Positioned(
+                      right: 16,
+                      bottom: 16,
+                      child: RescueLinkAssistantButton(),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
 
           // Fixed bottom navigation restricted to the 3 main destinations
           bottomNavigationBar: _buildBottomNavigation(context, l10n),
-
-          // Olympus RescueLink LK assistant chatbot
-          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-          floatingActionButton: const RescueLinkAssistantButton(),
         );
       },
     );

@@ -19,6 +19,7 @@ import 'provider_jobs_screen.dart';
 import 'provider_schedule_jobs_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
 import '../../earnings/services/demo_earnings_store.dart';
+import '../../../olympus_assistant/nearfix/nearfix_assistant_button.dart';
 
 /// Screen 01: NearFix Provider Dashboard
 ///
@@ -406,6 +407,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
           ),
         ],
       ),
+      // Olympus NearFix assistant chatbot
+      floatingActionButton: const NearFixAssistantButton(),
       bottomNavigationBar: ProviderBottomNavBar(
         selectedIndex: _selectedNavIndex,
         onTabSelected: _onBottomNavTapped,

@@ -33,6 +33,7 @@ import '../widgets/hero_service_banner.dart';
 import '../widgets/home_header.dart';
 import '../widgets/location_and_search_bar.dart';
 import '../widgets/nearfix_bottom_nav_bar.dart';
+import '../../../olympus_assistant/nearfix/nearfix_assistant_button.dart';
 import '../widgets/service_grid_card.dart';
 
 /// Screen 1: NearFix Customer Home Dashboard
@@ -896,7 +897,9 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 430),
-          child: Container(
+          child: Stack(
+            children: [
+          Container(
             decoration: const BoxDecoration(
               color: AppTheme.scaffoldBg,
               boxShadow: [
@@ -1173,6 +1176,15 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                 ],
               ),
             ),
+          ),
+
+              // Olympus NearFix assistant chatbot, floating above the nav bar
+              Positioned(
+                right: 16,
+                bottom: 66 + MediaQuery.paddingOf(context).bottom + 16,
+                child: const NearFixAssistantButton(),
+              ),
+            ],
           ),
         ),
       ),
