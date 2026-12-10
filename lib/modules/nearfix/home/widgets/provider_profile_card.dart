@@ -34,7 +34,8 @@ class ProviderProfileCard extends StatelessWidget {
         DemoAvailabilityStore.notifier,
       ]),
       builder: (context, _) {
-        final hasActive =
+        // Demo seed data only; live availability is decided by the backend.
+        final hasActive = BookingRepository.isDemoMode &&
             BookingRepository.hasActiveBookingForProvider('ravi_ac_01');
         final isManuallyUnavailable =
             DemoAvailabilityStore.vacationMode ||
