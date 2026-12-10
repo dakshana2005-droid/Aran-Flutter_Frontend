@@ -1687,6 +1687,70 @@ class DonationPledge {
   final DateTime? expectedReadyDate;
   final String? foodPackType;
   final String? expectedFoodReadyTime;
+
+  DonationPledge copyWithStatus(String status) => DonationPledge(
+    area: area,
+    reliefCentre: reliefCentre,
+    items: items,
+    fulfillmentType: fulfillmentType,
+    scheduledSlot: scheduledSlot,
+    donorName: donorName,
+    contactPhone: contactPhone,
+    pickupAddress: pickupAddress,
+    isAnonymous: isAnonymous,
+    specialNotes: specialNotes,
+    createdAt: createdAt,
+    referenceId: referenceId,
+    deliveryId: deliveryId,
+    donationId: donationId,
+    deliveryItemIds: deliveryItemIds,
+    isSubmittedToBackend: isSubmittedToBackend,
+    submissionStatus: status,
+    supplyReadiness: supplyReadiness,
+    expectedReadyDate: expectedReadyDate,
+    foodPackType: foodPackType,
+    expectedFoodReadyTime: expectedFoodReadyTime,
+  );
+
+  /// A pledge rebuilt from a donation saved on the server (e.g. after the app
+  /// was reopened and the in-memory list is empty).
+  factory DonationPledge.fromServer(DonationRecord record, {String area = ''}) {
+    final profile = DonorProfileData.current;
+    return DonationPledge(
+      area: area,
+      reliefCentre: record.volunteerCollection
+          ? 'Volunteer pickup'
+          : 'Relief centre drop-off',
+      items: [
+        for (final item in record.items)
+          () {
+            final need = _DonationItemCatalog.find(item.name);
+            return DonationItemPledge(
+              title: item.name,
+              asset: need.asset,
+              fallback: need.fallback,
+              unit: item.unit,
+              targetQuantity: need.quantity,
+              quantity: item.quantity,
+            );
+          }(),
+      ],
+      fulfillmentType: record.volunteerCollection
+          ? DonationFulfillmentType.pickup
+          : DonationFulfillmentType.dropOff,
+      scheduledSlot: '',
+      donorName: profile.displayName,
+      contactPhone: profile.contactPhone,
+      pickupAddress: null,
+      isAnonymous: false,
+      specialNotes: '',
+      createdAt: record.createdAt,
+      referenceId: DonationBackendApiRepository.referenceOf(record.id),
+      donationId: record.id,
+      isSubmittedToBackend: true,
+      submissionStatus: record.label,
+    );
+  }
 }
 
 /// In-memory repository for demonstration pledges created during the current app session.
@@ -2935,7 +2999,7 @@ class DonationReviewScreen extends StatelessWidget {
       isAnonymous: pledge.isAnonymous,
       specialNotes: pledge.specialNotes,
       createdAt: pledge.createdAt,
-      referenceId: pledge.referenceId,
+      referenceId: DonationBackendApiRepository.referenceOf(donationId),
       deliveryId: deliveryId,
       donationId: donationId,
       deliveryItemIds: itemIds,
@@ -5397,6 +5461,45 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
   void initState() {
     super.initState();
     _selectedTab = widget.initialTabIndex.clamp(0, 2);
+    if (widget.customPledges == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncFromServer());
+    }
+  }
+
+  /// Merges the donor's saved donations from the server into the list, so it
+  /// survives an app restart and shows server-side progress (e.g. Delivered).
+  Future<void> _syncFromServer() async {
+    if (!mounted) return;
+    final ProviderContainer container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return; // isolated preview without an app session
+    }
+    final List<DonationRecord> records;
+    try {
+      records = await container
+          .read(donationBackendApiRepositoryProvider)
+          .myDonations();
+    } catch (_) {
+      return; // keep showing the local list when offline
+    }
+    final store = DemonstrationDonationStore.instance;
+    for (final record in records.reversed) {
+      DonationPledge? local;
+      for (final p in store.pledges) {
+        if (p.donationId == record.id) {
+          local = p;
+          break;
+        }
+      }
+      if (local == null) {
+        store.upsertPledge(DonationPledge.fromServer(record, area: widget.area));
+      } else if (record.isFinal || local.submissionStatus == 'Submitted') {
+        store.upsertPledge(local.copyWithStatus(record.label));
+      }
+    }
+    if (mounted) setState(() {});
   }
 
   List<DonationPledge> get _pledges {
@@ -6371,6 +6474,14 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
 // PHASE 4A: DONOR PROFILE & AUTHENTICATION UI
 // ============================================================================
 
+/// Set while the donor screens are opened from the RescueLink profile, so the
+/// donor profile can offer "Switch to User" (like switching accounts).
+class DonorModeSession {
+  DonorModeSession._();
+
+  static VoidCallback? onSwitchToUser;
+}
+
 class DonorProfileData {
   static const String defaultPhotoAsset =
       'assets/images/rescuelink/rescuelink_icon_donors.png';
@@ -6695,6 +6806,36 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                       showChevron: true,
                       onTap: _openNotificationPreferences,
                     ),
+                    if (DonorModeSession.onSwitchToUser != null) ...[
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        height: 50,
+                        child: OutlinedButton.icon(
+                          onPressed: () =>
+                              DonorModeSession.onSwitchToUser?.call(),
+                          icon: const Icon(
+                            Icons.swap_horiz_rounded,
+                            size: 20,
+                            color: Color(0xFF009B89),
+                          ),
+                          label: const Text(
+                            'Switch to User',
+                            style: TextStyle(
+                              color: _navy,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            backgroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF009B89)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

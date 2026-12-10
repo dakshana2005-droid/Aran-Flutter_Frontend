@@ -8,7 +8,7 @@ import '../models/rescue_user_profile_model.dart';
 import '../repositories/rescue_profile_repository.dart';
 import 'edit_rescue_profile_screen.dart';
 import 'emergency_contacts_screen.dart';
-import '../../volunteers/live/live_volunteer_dashboard.dart';
+import '../widgets/rescuelink_mode_switch.dart';
 import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 
 /// Full implementation of My Profile screen matching the simplified reference design.
@@ -143,15 +143,9 @@ class MyProfileScreen extends ConsumerWidget {
                       .isAuthenticated) ...[
                     _buildEmergencyContactsButton(context, l10n),
                     const SizedBox(height: 12),
-                    // Only approved volunteers see the mode switch.
-                    if (ref
-                        .read(rolePermissionServiceProvider)
-                        .canAccessRescueLinkVolunteer(
-                          ref.read(authSessionServiceProvider).state,
-                        )) ...[
-                      _buildSwitchToVolunteerButton(context),
-                      const SizedBox(height: 12),
-                    ],
+                    // Donor / Volunteer mode switch (volunteer needs admin approval).
+                    const RescueLinkModeSwitchButtons(),
+                    const SizedBox(height: 12),
                   ],
                   _buildLogoutButton(context, ref, l10n),
                 ],
@@ -516,48 +510,6 @@ class MyProfileScreen extends ConsumerWidget {
         label: Text(
           l10n.emergencyContacts,
           style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: RescueLinkColors.navy,
-          ),
-        ),
-        style: OutlinedButton.styleFrom(
-          side: const BorderSide(color: RescueLinkColors.darkTeal),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          backgroundColor: Colors.white,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwitchToVolunteerButton(BuildContext context) {
-    return SizedBox(
-      height: 50,
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: () {
-          final navigator = Navigator.of(context);
-          final base = ModalRoute.of(context);
-          navigator.push(
-            MaterialPageRoute<void>(
-              settings: const RouteSettings(name: '/volunteer-live'),
-              builder: (_) => LiveVolunteerDashboard(
-                onSwitchedToUserMode: () =>
-                    navigator.popUntil((route) => route == base),
-              ),
-            ),
-          );
-        },
-        icon: const Icon(
-          Icons.volunteer_activism_outlined,
-          size: 20,
-          color: RescueLinkColors.darkTeal,
-        ),
-        label: const Text(
-          'Switch to Volunteer',
-          style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w800,
             color: RescueLinkColors.navy,

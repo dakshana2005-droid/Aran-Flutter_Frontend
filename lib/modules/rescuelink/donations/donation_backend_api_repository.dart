@@ -53,6 +53,92 @@ class DonationTaskStatus {
   }
 }
 
+/// One item of a saved donation.
+class DonationRecordItem {
+  final String name;
+  final int quantity;
+  final String unit;
+
+  const DonationRecordItem({
+    required this.name,
+    required this.quantity,
+    required this.unit,
+  });
+}
+
+/// A donation as saved on the server (`GET /rescuelink/donations/me`).
+class DonationRecord {
+  final String id;
+  final String status;
+  final bool volunteerCollection;
+  final List<DonationRecordItem> items;
+  final DateTime createdAt;
+
+  const DonationRecord({
+    required this.id,
+    required this.status,
+    required this.volunteerCollection,
+    required this.items,
+    required this.createdAt,
+  });
+
+  static const _statuses = [
+    'Pending',
+    'Accepted',
+    'Rejected',
+    'Withdrawn',
+    'AwaitingReceipt',
+    'PartiallyReceived',
+    'Received',
+  ];
+
+  /// Final states the server decides; these always win over local progress.
+  bool get isFinal => const {
+    'Rejected',
+    'Withdrawn',
+    'PartiallyReceived',
+    'Received',
+  }.contains(status);
+
+  /// Status text for "My Donations" (its tabs look for deliver/cancel words).
+  String get label => switch (status) {
+    'Accepted' => 'Accepted',
+    'Rejected' => 'Cancelled (Rejected)',
+    'Withdrawn' => 'Cancelled',
+    'AwaitingReceipt' => 'Awaiting receipt',
+    'PartiallyReceived' => 'Partially delivered',
+    'Received' => 'Delivered',
+    _ => 'Submitted',
+  };
+
+  factory DonationRecord.fromJson(Map<String, dynamic> json) {
+    final rawStatus = json['status'];
+    final status = rawStatus is num
+        ? (rawStatus >= 0 && rawStatus < _statuses.length
+              ? _statuses[rawStatus.toInt()]
+              : 'Pending')
+        : rawStatus?.toString() ?? 'Pending';
+    final method = json['deliveryMethod'];
+    final items = json['items'] is List ? json['items'] as List : const [];
+    return DonationRecord(
+      id: json['id']?.toString() ?? '',
+      status: status,
+      volunteerCollection: method == 1 || method == 'VolunteerCollection',
+      items: [
+        for (final i in items.whereType<Map>())
+          DonationRecordItem(
+            name: i['name']?.toString() ?? 'Item',
+            quantity: (i['quantity'] as num?)?.round() ?? 1,
+            unit: i['unitOfMeasurement']?.toString() ?? 'items',
+          ),
+      ],
+      createdAt:
+          DateTime.tryParse(json['createdAtUtc']?.toString() ?? '')?.toLocal() ??
+          DateTime.now(),
+    );
+  }
+}
+
 /// Donor-side backend calls: donations, relief needs and the volunteer task status.
 class DonationBackendApiRepository {
   final ApiClient _api;
@@ -119,6 +205,29 @@ class DonationBackendApiRepository {
     );
     final data = r.data;
     return data == null ? null : DonationTaskStatus.fromJson(data);
+  }
+
+  /// The signed-in donor's donations, newest first.
+  Future<List<DonationRecord>> myDonations() async {
+    final r = await _api.get<List<DonationRecord>>(
+      '/rescuelink/donations/me',
+      requiresAuth: true,
+      decoder: (json) => json is List
+          ? json
+                .whereType<Map>()
+                .map((e) => DonationRecord.fromJson(Map<String, dynamic>.from(e)))
+                .toList()
+          : const <DonationRecord>[],
+    );
+    final list = [...?r.data]
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
+
+  /// Short donor-facing reference for a backend donation id, e.g. `DN-1A2B3C`.
+  static String referenceOf(String donationId) {
+    final compact = donationId.replaceAll('-', '').toUpperCase();
+    return 'DN-${compact.length >= 6 ? compact.substring(0, 6) : compact}';
   }
 
   /// Backend donation category numbers (Food = 0 … Other = 7) from an item title.
