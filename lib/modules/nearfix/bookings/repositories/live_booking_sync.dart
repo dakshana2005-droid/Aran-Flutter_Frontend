@@ -169,7 +169,8 @@ class LiveBookingSync {
   }
 
   static DateTime? _time(Object? value) =>
-      value == null ? null : DateTime.tryParse(value.toString());
+      // Server times are UTC; screens show the device's local time.
+      value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
 
   static String? _iso(Object? value) => _time(value)?.toIso8601String();
 
