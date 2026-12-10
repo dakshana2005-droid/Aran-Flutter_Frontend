@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/errors/app_exception.dart';
+import '../../../../core/location/device_location_service.dart';
 import '../../providers/models/provider_model.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
@@ -1001,9 +1002,19 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
       }
       if (container != null) {
         if (_draft.latitude == null || _draft.longitude == null) {
-          throw StateError(
-            'An authorized live location is required for booking.',
-          );
+          // The route did not carry coordinates (e.g. the customer came from
+          // a typed/saved address): capture the device location now.
+          try {
+            final fix = await DeviceLocationService().getCurrent();
+            _draft = _draft.copyWith(
+              latitude: fix.latitude,
+              longitude: fix.longitude,
+            );
+          } catch (_) {
+            throw StateError(
+              'Please allow location access in your browser or phone to book this service.',
+            );
+          }
         }
         final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
         final bookingApi = container.read(nearFixBookingApiRepositoryProvider);
