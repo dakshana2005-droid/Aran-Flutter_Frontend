@@ -367,7 +367,7 @@ class LiveBookingSync {
       paymentStatus = switch (payStatus) {
         'Paid' => 'Paid',
         'Failed' => 'Failed',
-        'Pending' => 'Payment Pending',
+        'Pending' || 'AwaitingCashConfirmation' => 'Payment Pending',
         _ => 'Unpaid',
       };
     }

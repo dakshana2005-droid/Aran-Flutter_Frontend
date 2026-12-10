@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/routes/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../core/location/device_location_service.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../earnings/screens/earning_screen.dart';
@@ -64,6 +65,8 @@ class JobDetailsScreen extends StatefulWidget {
 class _JobDetailsScreenState extends State<JobDetailsScreen> {
   bool _isStartingJob = false;
   bool _isCompletingJob = false;
+  bool _isConfirmingCash = false;
+  bool _cashConfirmed = false;
   Timer? _liveSyncTimer;
 
   @override
@@ -290,6 +293,48 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     } finally {
       if (mounted) setState(() => _isStartingJob = false);
     }
+  }
+
+  Future<void> _confirmCashReceived(
+    BuildContext context,
+    BookingModel? booking,
+  ) async {
+    if (booking == null || _isConfirmingCash) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      container = null;
+    }
+    if (container == null) return;
+    setState(() => _isConfirmingCash = true);
+    String message;
+    try {
+      final jobId = await _resolveLiveJobId(container, booking.id);
+      if (jobId == null) {
+        throw StateError('Live job record not found for this booking.');
+      }
+      await container
+          .read(nearFixProviderApiRepositoryProvider)
+          .confirmCashPayment(jobId);
+      _cashConfirmed = true;
+      message = 'Cash payment confirmed. The customer bill is now Paid.';
+    } on AppException catch (error) {
+      if (error.statusCode == 404) {
+        message =
+            'The customer has not chosen cash payment yet. Ask them to select Cash on the bill.';
+      } else if (error.statusCode == 409) {
+        _cashConfirmed = true;
+        message = 'This cash payment is already confirmed.';
+      } else {
+        message = 'Unable to confirm the cash payment. Please try again.';
+      }
+    } catch (_) {
+      message = 'Unable to confirm the cash payment. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() => _isConfirmingCash = false);
+    _showFeedback(this.context, message);
   }
 
   Future<String?> _resolveLiveJobId(
@@ -2620,6 +2665,43 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
             onTap: () => _handleDone(context),
           ),
           const SizedBox(height: 10),
+          // Live cash jobs: the provider confirms the cash was received, which
+          // marks the customer's bill as Paid.
+          if (!BookingRepository.isDemoMode && !_cashConfirmed) ...[
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                key: const Key('completed_confirm_cash_button'),
+                onPressed: _isConfirmingCash
+                    ? null
+                    : () => _confirmCashReceived(context, latestBooking),
+                icon: const Icon(
+                  Icons.payments_outlined,
+                  color: NearFixPalette.vividOrange,
+                  size: 20,
+                ),
+                label: Text(
+                  _isConfirmingCash ? 'Confirming…' : 'Confirm Cash Received',
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: NearFixPalette.navy,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(
+                    color: NearFixPalette.vividOrange,
+                    width: 1.5,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
           SizedBox(
             width: double.infinity,
             height: 48,
