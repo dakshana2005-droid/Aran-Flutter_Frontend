@@ -1127,7 +1127,17 @@ class ProviderRepository {
   /// Returns the provider for the specified [id].
   /// If not found in static table, builds a dynamic provider model for that ID
   /// to ensure consistent data and avoid showing Ravi's reviews for other providers.
+  static final Map<String, NearFixProvider> _liveProviders = {};
+
+  /// Remembers a provider loaded from the backend so later screens
+  /// (booking confirmation) show the real name and services.
+  static void cacheLiveProvider(NearFixProvider provider) {
+    _liveProviders[provider.id] = provider;
+  }
+
   static NearFixProvider getProviderById(String id) {
+    final live = _liveProviders[id];
+    if (live != null) return live;
     if (_providers.containsKey(id)) {
       return _providers[id]!;
     }

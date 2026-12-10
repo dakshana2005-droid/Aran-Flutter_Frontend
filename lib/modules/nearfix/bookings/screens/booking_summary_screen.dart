@@ -1,4 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../../app/routes/app_router.dart';
+import '../repositories/live_booking_sync.dart';
 import '../../payments/screens/customer_payment_method_sheet.dart';
 import '../repositories/customer_booking_workflow.dart';
 import '../../providers/repositories/provider_repository.dart';
@@ -32,6 +37,7 @@ class BookingSummaryScreen extends StatefulWidget {
 
 class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   String _selectedPaymentMethod = '';
+  Timer? _liveSyncTimer;
 
   @override
   void initState() {
@@ -41,6 +47,28 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         _effectiveBooking.selectedPaymentMethod;
     if (initialMethod != null) {
       _selectedPaymentMethod = initialMethod;
+    }
+    _syncLive();
+    // Keeps the summary in step with the provider's actions on the backend.
+    _liveSyncTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _syncLive(),
+    );
+  }
+
+  Future<void> _syncLive() async {
+    final id = widget.booking?.id ?? widget.bookingId;
+    if (id == null || BookingRepository.isDemoMode) return;
+    if (BookingRepository.getBookingById(id)?.isSimulated == true) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      await LiveBookingSync.syncBooking(
+        container.read(nearFixBookingApiRepositoryProvider),
+        id,
+        quotations: container.read(nearFixQuotationApiRepositoryProvider),
+      );
+    } catch (_) {
+      // Offline or signed out: keep showing the last known state.
     }
   }
 
@@ -59,6 +87,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
 
   @override
   void dispose() {
+    _liveSyncTimer?.cancel();
     BookingRepository.repositoryRevision.removeListener(_onRepositoryUpdated);
     super.dispose();
   }

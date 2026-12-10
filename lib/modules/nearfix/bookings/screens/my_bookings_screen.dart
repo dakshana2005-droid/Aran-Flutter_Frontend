@@ -20,8 +20,8 @@ import '../../../../app/routes/app_router.dart';
 import '../../home/widgets/nearfix_bottom_nav_bar.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_model.dart';
-import '../models/customer_booking_lifecycle.dart';
 import '../repositories/booking_repository.dart';
+import '../repositories/live_booking_sync.dart';
 import '../widgets/booking_response_dialogs.dart';
 import 'cancellation_details_screen.dart';
 
@@ -158,52 +158,12 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     }
     try {
       final api = container.read(nearFixBookingApiRepositoryProvider);
-      final rows = await api.getBookings();
-      final live = rows
-          .map((row) {
-            final status = row['status']?.toString() ?? 'Pending';
-            final bookingStatus = switch (status) {
-              'Accepted' => BookingStatus.confirmed,
-              'Rejected' => BookingStatus.cancelled,
-              'Cancelled' => BookingStatus.cancelled,
-              'Expired' => BookingStatus.cancelled,
-              'Terminated' => BookingStatus.cancelled,
-              _ => BookingStatus.pendingConfirmation,
-            };
-            final preferred =
-                DateTime.tryParse(row['preferredAtUtc']?.toString() ?? '') ??
-                DateTime.now();
-            final requestStatus = switch (status) {
-              'Rejected' => BookingRequestStatus.declined,
-              'Expired' => BookingRequestStatus.expired,
-              'Cancelled' => BookingRequestStatus.cancelled,
-              'Accepted' => BookingRequestStatus.accepted,
-              _ => BookingRequestStatus.pendingAcceptance,
-            };
-            return BookingModel(
-              id: row['bookingId']?.toString() ?? '',
-              providerId: row['providerId']?.toString() ?? '',
-              providerName: 'Assigned provider',
-              providerAvatar: 'assets/images/nearfix/provider_avatar.png',
-              serviceNames: const ['Live NearFix service'],
-              category: 'NearFix',
-              location: 'Authorized customer location',
-              locationLabel: 'Customer location',
-              scheduledDate: preferred,
-              timeSlot: '${preferred.hour.toString().padLeft(2, '0')}:00',
-              status: bookingStatus,
-              createdAt:
-                  DateTime.tryParse(row['createdAtUtc']?.toString() ?? '') ??
-                  DateTime.now(),
-              estimatedTotal:
-                  (row['agreedLabourChargeLkr'] as num?)?.toDouble() ?? 0,
-              isSimulated: false,
-              requestStatus: requestStatus,
-              customerLifecycle: const CustomerBookingLifecycle(),
-            );
-          })
-          .where((item) => item.id.isNotEmpty)
-          .toList();
+      // Writes each live booking (with job, quotation and payment state) into the
+      // local repository so the tracking, completion and payment screens match it.
+      final live = await LiveBookingSync.syncCustomer(
+        api,
+        quotations: container.read(nearFixQuotationApiRepositoryProvider),
+      );
       if (!mounted) return;
       setState(() => _bookings = live);
     } catch (_) {

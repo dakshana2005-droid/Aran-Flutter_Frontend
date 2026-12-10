@@ -352,7 +352,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
               id: row['bookingId']?.toString() ?? '',
               title:
                   row['workDescription']?.toString() ?? 'Live service request',
-              service: 'NearFix service',
+              service: row['serviceName']?.toString() ?? 'NearFix service',
               badge: 'Pending',
               badgeBg: const Color(0xFFFFF6E5),
               badgeColor: const Color(0xFFD9780A),

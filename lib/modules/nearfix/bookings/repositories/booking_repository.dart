@@ -86,7 +86,7 @@ class BookingRepository {
   static Timer? _expiryTimer;
   static const _demoMode = bool.fromEnvironment(
     'NEARFIX_DEMO_MODE',
-    defaultValue: true,
+    defaultValue: false,
   );
   static bool get isDemoMode => _demoMode;
 

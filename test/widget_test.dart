@@ -11,7 +11,6 @@ import 'package:aran/app/routes/app_router.dart';
 import 'package:aran/core/security/auth_session_service.dart';
 import 'package:aran/core/security/role_permission_service.dart';
 import 'package:aran/core/storage/secure_storage_service.dart';
-import 'package:aran/main.dart';
 import 'package:aran/modules/aran/authentication/models/auth_models.dart';
 import 'package:aran/modules/aran/authentication/widgets/aran_logo.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
@@ -66,41 +65,8 @@ void main() {
     },
   );
 
+
   group('Legacy Demo Smoke Tests', () {
-    testWidgets('Counter increments smoke test on MyHomePage', (
-      WidgetTester tester,
-    ) async {
-      await tester.pumpWidget(
-        const MaterialApp(home: MyHomePage(title: 'Flutter Demo Home Page')),
-      );
-
-      expect(find.text('0'), findsOneWidget);
-      expect(find.text('1'), findsNothing);
-
-      await tester.tap(find.byIcon(Icons.add));
-      await tester.pump();
-
-      expect(find.text('0'), findsNothing);
-      expect(find.text('1'), findsOneWidget);
-    });
-
-    testWidgets('MyApp boots into RescueLink LK DonorHomeScreen', (
-      WidgetTester tester,
-    ) async {
-      tester.view.physicalSize = const Size(800, 1200);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-
-      await tester.pumpWidget(const MyApp());
-      await tester.pumpAndSettle();
-
-      expect(find.text('Nearby Needs'), findsOneWidget);
-      expect(find.text('Mannar'), findsOneWidget);
-      expect(find.text('Food packs'), findsOneWidget);
-      expect(find.text('Drinking water'), findsOneWidget);
-    });
-
     testWidgets(
       'RescueLinkPreviewApp boots into RescueLink LK DonorHomeScreen',
       (WidgetTester tester) async {

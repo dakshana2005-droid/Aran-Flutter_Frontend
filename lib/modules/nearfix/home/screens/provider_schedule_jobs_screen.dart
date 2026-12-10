@@ -81,7 +81,11 @@ class _ProviderScheduleJobsScreenState
     }
     try {
       final api = container.read(nearFixBookingApiRepositoryProvider);
-      final live = await loadLiveProviderJobs(api);
+      final live = await loadLiveProviderJobs(
+        api,
+        container.read(nearFixProviderApiRepositoryProvider),
+        quotations: container.read(nearFixQuotationApiRepositoryProvider),
+      );
       if (!mounted) return;
       setState(() => _liveBookings = live);
     } catch (_) {

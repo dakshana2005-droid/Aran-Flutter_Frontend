@@ -23,6 +23,7 @@ import '../models/booking_model.dart';
 import '../models/customer_booking_lifecycle.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customer_booking_workflow.dart';
+import '../repositories/live_booking_sync.dart';
 import '../utils/booking_schedule_utils.dart';
 
 String bookingWorkflowRoute(String id, String stage) => Uri(
@@ -67,6 +68,7 @@ class _CustomerBookingWorkflowScreenState
   bool _picking = false;
   String? _stage;
   DateTime? _requestAt;
+  Timer? _liveSyncTimer;
   Timer? _timer;
 
   static const _reasons = [
@@ -136,6 +138,40 @@ class _CustomerBookingWorkflowScreenState
       );
     }
     _loadLiveQuotation();
+    _syncLive();
+    // Provider steps (arrival, quotation, completion) arrive from the backend.
+    _liveSyncTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _syncLive(),
+    );
+  }
+
+  Future<void> _syncLive() async {
+    if (BookingRepository.isDemoMode) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return;
+    }
+    try {
+      await LiveBookingSync.syncBooking(
+        container.read(nearFixBookingApiRepositoryProvider),
+        widget.bookingId,
+        quotations: container.read(nearFixQuotationApiRepositoryProvider),
+      );
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    final lifecycle = BookingRepository.getBookingById(
+      widget.bookingId,
+    )?.customerLifecycle;
+    setState(() {
+      _requestAt = widget.stage == 'arrival'
+          ? lifecycle?.startRequestedAt
+          : lifecycle?.completionRequestedAt;
+    });
   }
 
   Future<void> _loadLiveQuotation() async {
@@ -188,6 +224,7 @@ class _CustomerBookingWorkflowScreenState
   @override
   void dispose() {
     _timer?.cancel();
+    _liveSyncTimer?.cancel();
     _detail.dispose();
     super.dispose();
   }

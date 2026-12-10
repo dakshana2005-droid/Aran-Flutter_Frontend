@@ -159,8 +159,16 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         sampleReviews: reviews,
       );
 
+      if (services.isNotEmpty) {
+        ProviderRepository.cacheLiveProvider(liveProvider);
+      }
       setState(() {
         _provider = liveProvider;
+        if (services.isNotEmpty) {
+          // Drop placeholder selections the live provider does not offer.
+          final liveNames = services.map((s) => s.name).toSet();
+          _selectedServiceNames.removeWhere((n) => !liveNames.contains(n));
+        }
         if (_selectedServiceNames.isEmpty && liveProvider.services.isNotEmpty) {
           _selectedServiceNames.add(liveProvider.services.first.name);
         }

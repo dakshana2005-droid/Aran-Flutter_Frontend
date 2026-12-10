@@ -62,8 +62,14 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     if (displayName != null && displayName.trim().isNotEmpty && mounted) {
       setState(() => _liveProviderName = displayName.trim());
     }
+    final api = container.read(nearFixProviderApiRepositoryProvider);
+    // The design has no online toggle: an active provider on the dashboard is
+    // available for bookings, so mark them Available (best effort; a busy or
+    // unavailable job state is simply left to the backend).
     try {
-      final api = container.read(nearFixProviderApiRepositoryProvider);
+      await api.setMyAvailability('Available');
+    } catch (_) {}
+    try {
       final dashboard = await api.getDashboard();
       final earnings = await api.getEarnings();
       if (!mounted) return;

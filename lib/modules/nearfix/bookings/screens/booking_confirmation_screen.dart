@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/routes/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../providers/models/provider_model.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
@@ -982,7 +983,9 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
               (item) =>
                   item['name']?.toString().trim().toLowerCase() ==
                   selectedName?.trim().toLowerCase(),
-              orElse: () => const <String, dynamic>{},
+              orElse: () => providerServices.length == 1
+                  ? Map<String, dynamic>.from(providerServices.first)
+                  : const <String, dynamic>{},
             );
         final serviceId = service['serviceId']?.toString();
         final labour = service['fixedLabourChargeLkr'] as num?;
@@ -1066,6 +1069,10 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             content: Text(
               e is ArgumentError
                   ? e.message.toString()
+                  : e is AppException && e.message.isNotEmpty
+                  ? e.message
+                  : e is StateError
+                  ? e.message
                   : 'Failed to submit booking. Please try again.',
             ),
             behavior: SnackBarBehavior.floating,

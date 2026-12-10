@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +19,7 @@ import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../quotations/models/demo_quote.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
+import '../repositories/live_booking_sync.dart';
 import '../utils/booking_schedule_utils.dart';
 import 'new_requests_screen.dart';
 
@@ -61,6 +64,7 @@ class JobDetailsScreen extends StatefulWidget {
 class _JobDetailsScreenState extends State<JobDetailsScreen> {
   bool _isStartingJob = false;
   bool _isCompletingJob = false;
+  Timer? _liveSyncTimer;
 
   @override
   void initState() {
@@ -77,6 +81,36 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       } on StateError catch (_) {
         // Provider already has a different active booking; do not crash on open.
       }
+    }
+    _syncLive();
+    // Customer steps (arrival confirmation, quotation approval, completion
+    // confirmation, payment) reach the provider through the backend.
+    _liveSyncTimer = Timer.periodic(
+      const Duration(seconds: 8),
+      (_) => _syncLive(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _liveSyncTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _syncLive() async {
+    final id = widget.booking?.id ?? widget.request.effectiveId;
+    if (BookingRepository.isDemoMode) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      await LiveBookingSync.syncBooking(
+        container.read(nearFixBookingApiRepositoryProvider),
+        id,
+        quotations: container.read(nearFixQuotationApiRepositoryProvider),
+        providerApi: container.read(nearFixProviderApiRepositoryProvider),
+      );
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Keep the last known state when the backend is unreachable.
     }
   }
 
@@ -224,10 +258,16 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           longitude: location.longitude,
         );
       }
-      final success = BookingRepository.requestArrivalConfirmation(
+      var success = BookingRepository.requestArrivalConfirmation(
         booking.id,
         providerId: booking.providerId,
       );
+      if (providerApi != null) {
+        // The backend recorded the arrival; show its state rather than the
+        // local placeholder's answer.
+        await _syncLive();
+        success = true;
+      }
       if (!mounted) return;
       if (success) {
         setState(() {});
@@ -457,10 +497,14 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         }
         await providerApi.completeJob(jobId);
       }
-      final success = BookingRepository.requestCompletionConfirmation(
+      var success = BookingRepository.requestCompletionConfirmation(
         booking.id,
         providerId: booking.providerId,
       );
+      if (providerApi != null) {
+        await _syncLive();
+        success = true;
+      }
       if (!mounted) return;
       if (success) {
         setState(() {});
