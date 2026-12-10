@@ -1167,6 +1167,77 @@ class RescueLinkLocalizations {
             ? 'සබැඳිය විවෘත කළ නොහැක: $url'
             : 'Unable to open link: $url');
 
+  String get refreshUpdates => isTamil
+      ? 'தகவல்களைப் புதுப்பி'
+      : (isSinhala ? 'යාවත්කාලීන නැවුම් කරන්න' : 'Refresh updates');
+
+  String get disasterInfoUnavailableTitle => isTamil
+      ? 'தகவல் கிடைக்கவில்லை'
+      : (isSinhala ? 'තොරතුරු නොමැත' : 'Information unavailable');
+
+  String get disasterInfoLoadError => isTamil
+      ? 'தற்போதைய பேரிடர் தகவல்களைப் பெற முடியவில்லை. முன்பு சேமித்த எச்சரிக்கைகள் கிடைக்கவில்லை.'
+      : (isSinhala
+            ? 'වත්මන් ආපදා තොරතුරු ලබා ගත නොහැකි විය. කලින් සුරකින ලද අනතුරු ඇඟවීම් නොමැත.'
+            : 'Current disaster information could not be retrieved. Previously saved warnings are not available.');
+
+  String get retryButton =>
+      isTamil ? 'மீண்டும் முயல்க' : (isSinhala ? 'නැවත උත්සාහ කරන්න' : 'Retry');
+
+  String get noDisasterInfo => isTamil
+      ? 'தற்போது சரிபார்க்கப்பட்டு வெளியிடப்பட்ட பேரிடர் தகவல்கள் எதுவும் இல்லை.'
+      : (isSinhala
+            ? 'දැනට තහවුරු කළ, ප්‍රකාශිත ආපදා තොරතුරු නොමැත.'
+            : 'No verified published disaster information is currently available.');
+
+  String get disasterInfoFallbackTitle => isTamil
+      ? 'பேரிடர் தகவல்'
+      : (isSinhala ? 'ආපදා තොරතුරු' : 'Disaster information');
+
+  String disasterSource(String? source) {
+    final value = source == null || source.isEmpty
+        ? (isTamil ? 'குறிப்பிடப்படவில்லை' : (isSinhala ? 'සඳහන් කර නැත' : 'Not provided'))
+        : source;
+    return isTamil
+        ? 'மூலம்: $value'
+        : (isSinhala ? 'මූලාශ්‍රය: $value' : 'Source: $value');
+  }
+
+  String disasterPublished(String? when) {
+    final value = when ??
+        (isTamil
+            ? 'வெளியிட்ட நேரம் கிடைக்கவில்லை'
+            : (isSinhala ? 'ප්‍රකාශිත වේලාව නොමැත' : 'Publication time unavailable'));
+    return isTamil
+        ? 'வெளியிடப்பட்டது: $value'
+        : (isSinhala ? 'ප්‍රකාශිතයි: $value' : 'Published: $value');
+  }
+
+  String disasterValidUntil(String when) => isTamil
+      ? '$when வரை செல்லுபடியாகும்'
+      : (isSinhala ? '$when දක්වා වලංගුයි' : 'Valid until $when');
+
+  String disasterContactNote(String index, String defaultNote) {
+    if (index == '1.') {
+      return isTamil
+          ? '24/7 தேசிய பேரிடர் அவசர அழைப்பு எண்'
+          : (isSinhala ? 'පැය 24 ජාතික ආපදා හදිසි ඇමතුම් අංකය' : defaultNote);
+    }
+    if (index == '2.') {
+      return isTamil
+          ? '24/7 தேசிய வானிலை முன்னறிவிப்பு மைய அழைப்பு எண்'
+          : (isSinhala ? 'පැය 24 ජාතික කාලගුණ අනාවැකි මධ්‍යස්ථාන ඇමතුම් අංකය' : defaultNote);
+    }
+    if (index == '3.') {
+      return isTamil
+          ? 'நீர்ப்பாசனப் பணிப்பாளர் நாயகம் / வெள்ளக் கண்காணிப்புப் பிரிவு'
+          : (isSinhala
+                ? 'වාරිමාර්ග අධ්‍යක්ෂ ජනරාල් / ගංවතුර නිරීක්ෂණ අංශය'
+                : defaultNote);
+    }
+    return defaultNote;
+  }
+
   // ==========================================================================
   // NOTIFICATIONS SCREEN
   // ==========================================================================

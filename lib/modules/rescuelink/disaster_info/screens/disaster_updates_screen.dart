@@ -30,7 +30,7 @@ class DisasterUpdatesScreen extends StatefulWidget {
 class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
   List<Map<String, dynamic>> _records = const <Map<String, dynamic>>[];
   bool _loading = true;
-  String? _loadError;
+  bool _loadFailed = false;
 
   @override
   void initState() {
@@ -38,11 +38,13 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadDisasters());
   }
 
-  Future<void> _loadDisasters() async {
+  /// Loads published disasters. With [showSpinner] false (pull-to-refresh),
+  /// the current list stays visible while the request runs.
+  Future<void> _loadDisasters({bool showSpinner = true}) async {
     if (!mounted) return;
     setState(() {
-      _loading = true;
-      _loadError = null;
+      if (showSpinner) _loading = true;
+      _loadFailed = false;
     });
     try {
       final container = ProviderScope.containerOf(context, listen: false);
@@ -58,7 +60,7 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _loadError = 'Current disaster information could not be retrieved. Previously saved warnings are not available.';
+        _loadFailed = true;
       });
     }
   }
@@ -123,7 +125,8 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
     );
   }
 
-  Widget _disasterRecords(String language) {
+  Widget _disasterRecords(RescueLinkLocalizations l10n) {
+    final language = l10n.language;
     if (_loading) {
       return const Center(
         child: Padding(
@@ -132,7 +135,7 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
         ),
       );
     }
-    if (_loadError != null) {
+    if (_loadFailed) {
       return Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
@@ -143,34 +146,44 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Information unavailable',
-              style: TextStyle(
-                color: RescueLinkColors.navy,
-                fontWeight: FontWeight.w800,
+            Text(
+              l10n.disasterInfoUnavailableTitle,
+              style: l10n.applyLocalizedStyle(
+                const TextStyle(
+                  color: RescueLinkColors.navy,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
             const SizedBox(height: 6),
             Text(
-              _loadError!,
-              style: const TextStyle(color: Color(0xFF5A6B82), height: 1.35),
+              l10n.disasterInfoLoadError,
+              style: l10n.applyLocalizedStyle(
+                const TextStyle(color: Color(0xFF5A6B82), height: 1.35),
+              ),
             ),
             const SizedBox(height: 8),
             TextButton.icon(
+              key: const Key('disaster_updates_retry'),
               onPressed: _loadDisasters,
               icon: const Icon(Icons.refresh_rounded),
-              label: const Text('Retry'),
+              label: Text(
+                l10n.retryButton,
+                style: l10n.applyLocalizedStyle(const TextStyle()),
+              ),
             ),
           ],
         ),
       );
     }
     if (_records.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(
-          'No verified published disaster information is currently available.',
-          style: TextStyle(color: Color(0xFF5A6B82), height: 1.35),
+          l10n.noDisasterInfo,
+          style: l10n.applyLocalizedStyle(
+            const TextStyle(color: Color(0xFF5A6B82), height: 1.35),
+          ),
         ),
       );
     }
@@ -195,12 +208,16 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
         final expiresAt = DateTime.tryParse(
           record['expiresAt']?.toString() ?? '',
         );
-        final publishedLabel = publishedAt == null
-            ? 'Publication time unavailable'
-            : DateFormat('d MMM yyyy, hh:mm a').format(publishedAt.toLocal());
+        final publishedLabel = l10n.disasterPublished(
+          publishedAt == null
+              ? null
+              : DateFormat('d MMM yyyy, hh:mm a').format(publishedAt.toLocal()),
+        );
         final expiryLabel = expiresAt == null
             ? null
-            : 'Valid until ${DateFormat('d MMM yyyy, hh:mm a').format(expiresAt.toLocal())}';
+            : l10n.disasterValidUntil(
+                DateFormat('d MMM yyyy, hh:mm a').format(expiresAt.toLocal()),
+              );
         final title = field(record, 'title');
         final content = field(record, 'content');
         final source = record['sourceAttribution']?.toString();
@@ -218,11 +235,13 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title.isEmpty ? 'Disaster information' : title,
-                style: const TextStyle(
-                  color: RescueLinkColors.navy,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                title.isEmpty ? l10n.disasterInfoFallbackTitle : title,
+                style: l10n.applyLocalizedStyle(
+                  const TextStyle(
+                    color: RescueLinkColors.navy,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
               if (category != null && category.isNotEmpty) ...[
@@ -239,33 +258,35 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                 const SizedBox(height: 8),
                 Text(
                   content,
-                  style: const TextStyle(
-                    color: Color(0xFF5A6B82),
-                    height: 1.35,
+                  style: l10n.applyLocalizedStyle(
+                    const TextStyle(color: Color(0xFF5A6B82), height: 1.35),
                   ),
                 ),
               ],
               const SizedBox(height: 8),
               Text(
-                'Source: ${source == null || source.isEmpty ? 'Not provided' : source}',
-                style: const TextStyle(
-                  color: RescueLinkColors.navy,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
+                l10n.disasterSource(source),
+                style: l10n.applyLocalizedStyle(
+                  const TextStyle(
+                    color: RescueLinkColors.navy,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
               const SizedBox(height: 3),
               Text(
-                'Published: $publishedLabel',
-                style: const TextStyle(color: Color(0xFF5A6B82), fontSize: 12),
+                publishedLabel,
+                style: l10n.applyLocalizedStyle(
+                  const TextStyle(color: Color(0xFF5A6B82), fontSize: 12),
+                ),
               ),
               if (expiryLabel != null) ...[
                 const SizedBox(height: 3),
                 Text(
                   expiryLabel,
-                  style: const TextStyle(
-                    color: Color(0xFF5A6B82),
-                    fontSize: 12,
+                  style: l10n.applyLocalizedStyle(
+                    const TextStyle(color: Color(0xFF5A6B82), fontSize: 12),
                   ),
                 ),
               ],
@@ -300,25 +321,31 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                   children: [
                     _topHeader(l10n),
                     Expanded(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            _disasterBanner(l10n),
-                            const SizedBox(height: 22),
-                            _disasterRecords(profile.preferredLanguage),
-                            const SizedBox(height: 18),
-                            _sectionHeader(l10n),
-                            const SizedBox(height: 14),
-                            ...DisasterContact.defaultContacts.map(
-                              (contact) => Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: _contactCard(contact, l10n),
+                      child: RefreshIndicator(
+                        color: RescueLinkColors.teal,
+                        onRefresh: () => _loadDisasters(showSpinner: false),
+                        child: SingleChildScrollView(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _disasterBanner(l10n),
+                              const SizedBox(height: 22),
+                              _disasterRecords(l10n),
+                              const SizedBox(height: 18),
+                              _sectionHeader(l10n),
+                              const SizedBox(height: 14),
+                              ...DisasterContact.defaultContacts.map(
+                                (contact) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 14),
+                                  child: _contactCard(contact, l10n),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -384,6 +411,36 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
             ),
           ),
 
+          // Refresh button (mirrors the back button) for reloading updates
+          Align(
+            alignment: Alignment.centerRight,
+            child: Tooltip(
+              message: l10n.refreshUpdates,
+              child: Material(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  key: const Key('disaster_updates_refresh'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _loading ? null : _loadDisasters,
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E9F0)),
+                    ),
+                    child: const Icon(
+                      Icons.refresh_rounded,
+                      color: RescueLinkColors.teal,
+                      size: 24,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
           // Centered RescueLink LK branding
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -403,26 +460,30 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                 },
               ),
               const SizedBox(width: 8),
-              const Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: 'RescueLink ',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.navy,
+              const Flexible(
+                child: Text.rich(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: 'RescueLink ',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: RescueLinkColors.navy,
+                        ),
                       ),
-                    ),
-                    TextSpan(
-                      text: 'LK',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        color: RescueLinkColors.teal,
+                      TextSpan(
+                        text: 'LK',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: RescueLinkColors.teal,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -654,6 +715,20 @@ class _DisasterUpdatesScreenState extends State<DisasterUpdatesScreen> {
                         ),
                       ],
                     ),
+                    if (contact.note != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        l10n.disasterContactNote(contact.index, contact.note!),
+                        style: l10n.applyLocalizedStyle(
+                          const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: RescueLinkColors.teal,
+                            height: 1.3,
+                          ),
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
