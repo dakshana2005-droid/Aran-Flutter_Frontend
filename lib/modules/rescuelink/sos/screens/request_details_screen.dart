@@ -12,6 +12,7 @@ import '../../home/repositories/rescue_profile_repository.dart';
 import '../../home/screens/rescuelink_home_screen.dart'
     show RescueLinkColors, RescueLinkAssets, RescueLinkHomeScreen;
 import '../../relief/models/relief_request_model.dart';
+import '../../relief/widgets/relief_delivery_card.dart';
 import '../models/rescue_request_model.dart';
 import '../repositories/rescue_request_repository.dart';
 import '../widgets/request_confirmation_sheet.dart';
@@ -88,6 +89,7 @@ Widget _buildReliefScaffold(
                       ),
                       const SizedBox(height: 14),
                       _buildReliefSummary(relief, l10n),
+                      ReliefDeliveryCard(reliefRequestId: relief.id),
                       const SizedBox(height: 12),
                       Text(
                         l10n.reliefWorkflowDisclaimer,

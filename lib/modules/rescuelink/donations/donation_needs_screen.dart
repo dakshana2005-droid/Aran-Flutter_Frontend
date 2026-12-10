@@ -2,8 +2,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
+import '../../../core/errors/app_exception.dart';
+import '../../../core/location/device_location_service.dart';
+import 'donation_backend_api_repository.dart';
 import '../widgets/rescuelink_background.dart';
 import '../widgets/rescuelink_donor_bottom_nav.dart';
 import 'donation_summary_pdf.dart';
@@ -1650,6 +1654,7 @@ class DonationPledge {
     required this.createdAt,
     required this.referenceId,
     this.deliveryId,
+    this.donationId,
     this.deliveryItemIds = const {},
     this.isSubmittedToBackend = false,
     this.submissionStatus = 'Not Submitted (Backend Unavailable)',
@@ -1672,6 +1677,9 @@ class DonationPledge {
   final DateTime createdAt;
   final String referenceId;
   final String? deliveryId;
+
+  /// Backend donation id once the donation was saved on the server.
+  final String? donationId;
   final Map<String, String> deliveryItemIds;
   final bool isSubmittedToBackend;
   final String submissionStatus;
@@ -2779,26 +2787,164 @@ class DonationReviewScreen extends StatelessWidget {
 
   final DonationPledge pledge;
 
-  void _submitPledge(BuildContext context) {
-    // Instruction 10, 12, 13:
-    // Backend API is not operational in this environment.
-    // We explicitly stage the donation as "Not Submitted" to avoid false claims of server success.
-    DemonstrationDonationStore.instance.addPledge(pledge);
+  static bool _submitting = false;
 
-    if (pledge.fulfillmentType == DonationFulfillmentType.pickup) {
-      PickupWorkflowStore.instance.stateFor(pledge);
+  /// Saves the donation on the server (when a live session exists) so a volunteer
+  /// task is created for pickups. Falls back to the local demo store only when
+  /// there is no app session at all (isolated previews).
+  Future<void> _submitPledge(BuildContext context) async {
+    if (_submitting) return;
+    _submitting = true;
+    try {
+      var current = pledge;
+      final container = _liveContainer(context);
+      if (container != null) {
+        try {
+          current = await _saveOnServer(container, pledge);
+        } catch (error) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(_submitErrorMessage(error))),
+          );
+          return;
+        }
+      }
+      if (!context.mounted) return;
+      DemonstrationDonationStore.instance.addPledge(current);
+
+      if (current.fulfillmentType == DonationFulfillmentType.pickup) {
+        PickupWorkflowStore.instance.stateFor(current);
+        Navigator.of(context).push(
+          instantDonorRoute(
+            (context) => PickupRequestStatusScreen(pledge: current),
+          ),
+        );
+        return;
+      }
+
       Navigator.of(context).push(
         instantDonorRoute(
-          (context) => PickupRequestStatusScreen(pledge: pledge),
+          (context) => DonationConfirmationScreen(pledge: current),
         ),
       );
-      return;
+    } finally {
+      _submitting = false;
+    }
+  }
+
+  static ProviderContainer? _liveContainer(BuildContext context) {
+    try {
+      return ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _submitErrorMessage(Object error) {
+    if (error is StateError) return error.message;
+    if (error is AppException && error.message.trim().isNotEmpty) {
+      return error.message;
+    }
+    return 'Could not save your donation. Please try again.';
+  }
+
+  static final RegExp _phonePattern = RegExp(r'^\+?[0-9 ()\-]{7,20}$');
+
+  Future<DonationPledge> _saveOnServer(
+    ProviderContainer container,
+    DonationPledge pledge,
+  ) async {
+    final api = container.read(donationBackendApiRepositoryProvider);
+    final isPickup = pledge.fulfillmentType == DonationFulfillmentType.pickup;
+
+    final profilePhone = DonorProfileData.current.contactPhone.trim();
+    final phone = _phonePattern.hasMatch(profilePhone)
+        ? profilePhone
+        : (_phonePattern.hasMatch(pledge.contactPhone.trim())
+              ? pledge.contactPhone.trim()
+              : '');
+    if (phone.isEmpty) {
+      throw StateError('Add your phone number in your donor profile first.');
     }
 
-    Navigator.of(context).push(
-      instantDonorRoute(
-        (context) => DonationConfirmationScreen(pledge: pledge),
-      ),
+    String? needId;
+    double? latitude;
+    double? longitude;
+    if (isPickup) {
+      final needs = await api.reliefNeeds();
+      if (needs.isEmpty) {
+        throw StateError(
+          'There are no approved relief requests to deliver to right now.',
+        );
+      }
+      final district = pledge.area.trim().toLowerCase();
+      final matching = needs.where(
+        (n) =>
+            district.isNotEmpty &&
+            n.area.toLowerCase().contains(district),
+      );
+      needId = (matching.isNotEmpty ? matching.first : needs.first).id;
+      try {
+        final fix = await DeviceLocationService().getCurrent();
+        latitude = fix.latitude;
+        longitude = fix.longitude;
+      } catch (_) {
+        throw StateError(
+          'Turn on location so a volunteer can find your pickup point.',
+        );
+      }
+    }
+
+    final donationId = await api.createDonation(
+      donorName: pledge.isAnonymous ? 'Donor' : pledge.donorName,
+      donorPhone: phone,
+      collectionAddress: (pledge.pickupAddress ?? '').trim().isNotEmpty
+          ? pledge.pickupAddress!.trim()
+          : pledge.reliefCentre,
+      latitude: latitude,
+      longitude: longitude,
+      volunteerCollection: isPickup,
+      reliefRequestId: needId,
+      items: [
+        for (final item in pledge.items)
+          {
+            'category': DonationBackendApiRepository.categoryOf(item.title),
+            'name': item.title,
+            'quantity': item.quantity,
+            'unitOfMeasurement': item.unit.trim().isEmpty ? 'items' : item.unit,
+          },
+      ],
+    );
+
+    String? deliveryId;
+    var itemIds = const <String, String>{};
+    if (isPickup) {
+      final task = await api.donationTask(donationId);
+      deliveryId = task?.taskId;
+      itemIds = task?.itemIdsByName ?? itemIds;
+    }
+    return DonationPledge(
+      area: pledge.area,
+      reliefCentre: pledge.reliefCentre,
+      items: pledge.items,
+      fulfillmentType: pledge.fulfillmentType,
+      scheduledSlot: pledge.scheduledSlot,
+      donorName: pledge.donorName,
+      contactPhone: phone,
+      pickupAddress: pledge.pickupAddress,
+      isAnonymous: pledge.isAnonymous,
+      specialNotes: pledge.specialNotes,
+      createdAt: pledge.createdAt,
+      referenceId: pledge.referenceId,
+      deliveryId: deliveryId,
+      donationId: donationId,
+      deliveryItemIds: itemIds,
+      isSubmittedToBackend: true,
+      submissionStatus: 'Submitted',
+      supplyReadiness: pledge.supplyReadiness,
+      expectedReadyDate: pledge.expectedReadyDate,
+      foodPackType: pledge.foodPackType,
+      expectedFoodReadyTime: pledge.expectedFoodReadyTime,
     );
   }
 

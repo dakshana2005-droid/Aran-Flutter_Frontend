@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/routes/app_router.dart';
 import '../widgets/rescuelink_background.dart';
 import '../widgets/rescuelink_donor_bottom_nav.dart';
+import 'donation_backend_api_repository.dart';
 import 'donation_needs_screen.dart';
 import 'pickup_verification_screen.dart';
 
@@ -49,7 +51,7 @@ class PickupWorkflowState {
   });
 
   final String referenceId;
-  final PickupVolunteerProfile volunteer;
+  PickupVolunteerProfile volunteer;
   final String? deliveryId;
 
   PickupStage stage = PickupStage.pendingConfirmation;
@@ -152,6 +154,52 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
   void initState() {
     super.initState();
     _workflow = PickupWorkflowStore.instance.stateFor(widget.pledge);
+    if ((widget.pledge.donationId ?? '').isNotEmpty) {
+      _poll = Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => _checkVolunteerAccepted(),
+      );
+      _checkVolunteerAccepted();
+    }
+  }
+
+  Timer? _poll;
+  bool _checking = false;
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  /// A real volunteer accepting the task issues the donor's pickup code automatically.
+  Future<void> _checkVolunteerAccepted() async {
+    if (_checking || !mounted) return;
+    if (_workflow.stage != PickupStage.pendingConfirmation) return;
+    _checking = true;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final task = await container
+          .read(donationBackendApiRepositoryProvider)
+          .donationTask(widget.pledge.donationId!);
+      if (!mounted || task == null || task.isOpen) return;
+      _poll?.cancel();
+      _workflow.volunteer = PickupVolunteerProfile(
+        id: 'live-volunteer',
+        name: (task.volunteerFirstName ?? '').isEmpty
+            ? 'Your volunteer'
+            : task.volunteerFirstName!,
+        district: widget.pledge.area,
+        maskedPhone: 'Protected',
+        isDemoAssignment: false,
+        vehicleLabel: 'Volunteer pickup',
+      );
+      await _simulateVolunteerAcceptance();
+    } catch (_) {
+      // Keep waiting; the next tick retries.
+    } finally {
+      _checking = false;
+    }
   }
 
   Future<void> _simulateVolunteerAcceptance() async {
