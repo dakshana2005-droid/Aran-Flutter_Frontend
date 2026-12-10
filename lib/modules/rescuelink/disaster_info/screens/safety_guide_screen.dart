@@ -55,6 +55,8 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
       instruction.detail,
     );
     final l10n = RescueLinkLocalizations.fromLanguage(currentLang);
+    // Shown inside the sheet: a SnackBar would render behind the modal sheet.
+    final voiceUnavailable = ValueNotifier<bool>(false);
 
     showModalBottomSheet<void>(
       context: context,
@@ -161,22 +163,8 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                                     preferredLanguage: currentLang,
                                     instructionId: instruction.id,
                                   );
-                                  if (!success && sheetBuilderContext.mounted) {
-                                    ScaffoldMessenger.of(
-                                      sheetBuilderContext,
-                                    ).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          l10n.voiceUnavailableMessage,
-                                          style: l10n.applyLocalizedStyle(
-                                            const TextStyle(),
-                                          ),
-                                        ),
-                                        backgroundColor: RescueLinkColors.navy,
-                                        behavior: SnackBarBehavior.floating,
-                                        duration: const Duration(seconds: 4),
-                                      ),
-                                    );
+                                  if (sheetBuilderContext.mounted) {
+                                    voiceUnavailable.value = !success;
                                   }
                                 }
                               },
@@ -195,6 +183,49 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: voiceUnavailable,
+                    builder: (context, unavailable, _) {
+                      if (!unavailable) return const SizedBox.shrink();
+                      return Container(
+                        key: const Key('safety_voice_unavailable'),
+                        margin: const EdgeInsets.only(top: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF7ED),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFFEDD5)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.volume_off_rounded,
+                              size: 18,
+                              color: Color(0xFFC2410C),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l10n.voiceUnavailableMessage,
+                                style: l10n.applyLocalizedStyle(
+                                  const TextStyle(
+                                    fontSize: 12.5,
+                                    height: 1.35,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF9A3412),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
                   Container(
@@ -250,6 +281,8 @@ class _SafetyGuideScreenState extends State<SafetyGuideScreen> {
         );
       },
     ).whenComplete(() {
+      // voiceUnavailable is not disposed here: the sheet's exit animation
+      // still listens to it. It holds no resources and is garbage-collected.
       _ttsService.stop();
     });
   }
