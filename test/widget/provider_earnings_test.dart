@@ -159,6 +159,8 @@ void main() {
         final outstandingCard = find.byKey(const Key('commission_outstanding_card'));
         expect(outstandingCard, findsOneWidget);
         expect(find.text('Commission Outstanding'), findsWidgets);
+        await tester.ensureVisible(outstandingCard);
+        await tester.pumpAndSettle();
         await tester.tap(outstandingCard);
         await tester.pumpAndSettle();
 
@@ -175,6 +177,8 @@ void main() {
           find.descendant(of: collectedCard, matching: find.text('LKR 0.00')),
           findsOneWidget,
         );
+        await tester.ensureVisible(collectedCard);
+        await tester.pumpAndSettle();
         await tester.tap(collectedCard);
         await tester.pumpAndSettle();
 

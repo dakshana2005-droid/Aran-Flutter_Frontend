@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/nearfix_phone_frame.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 
@@ -604,7 +605,10 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      NearFixPhoneFrame(child: Builder(builder: _buildScreen));
+
+  Widget _buildScreen(BuildContext context) {
     final l10n = NearFixLocalizations.of(context);
 
     return Scaffold(

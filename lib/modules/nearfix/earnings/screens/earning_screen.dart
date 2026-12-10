@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../home/widgets/nearfix_phone_frame.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
@@ -55,7 +56,10 @@ class _EarningScreenState extends State<EarningScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      NearFixPhoneFrame(child: Builder(builder: _buildScreen));
+
+  Widget _buildScreen(BuildContext context) {
     final l10n = NearFixLocalizations.of(context);
 
     return AnimatedBuilder(
@@ -789,7 +793,7 @@ class _EarningScreenState extends State<EarningScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
+              Flexible(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -809,9 +813,9 @@ class _EarningScreenState extends State<EarningScreen> {
                     ),
                   ),
                 ],
-              ),
+              )),
               if (record.materialsCharge > 0)
-                Column(
+                Flexible(child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
@@ -831,12 +835,13 @@ class _EarningScreenState extends State<EarningScreen> {
                       ),
                     ),
                   ],
-                ),
-              Column(
+                )),
+              Flexible(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
                     l10n.netLaborEarnings,
+                    textAlign: TextAlign.end,
                     style: const TextStyle(
                       fontSize: 11.5,
                       color: NearFixPalette.slate,
@@ -852,7 +857,7 @@ class _EarningScreenState extends State<EarningScreen> {
                     ),
                   ),
                 ],
-              ),
+              )),
             ],
           ),
           const SizedBox(height: 14),

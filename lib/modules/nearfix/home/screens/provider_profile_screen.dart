@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/nearfix_phone_frame.dart';
 
 import '../../../../l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_assets.dart';
@@ -227,7 +228,10 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      NearFixPhoneFrame(child: Builder(builder: _buildScreen));
+
+  Widget _buildScreen(BuildContext context) {
     final l10n = NearFixLocalizations.of(context);
     return NearFixTapSpotlight(
       child: Scaffold(
