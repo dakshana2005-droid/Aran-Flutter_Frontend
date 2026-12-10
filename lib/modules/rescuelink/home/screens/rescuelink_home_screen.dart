@@ -14,6 +14,7 @@ import '../repositories/rescue_profile_repository.dart';
 import 'my_profile_screen.dart';
 import 'my_requests_screen.dart';
 import 'notifications_screen.dart';
+import '../../assistant/rescuelink_assistant_button.dart';
 
 // ======================================
 // RESCUELINK LK COLOURS
@@ -259,6 +260,10 @@ class _RescueLinkHomeScreenState extends State<RescueLinkHomeScreen> {
 
           // Fixed bottom navigation restricted to the 3 main destinations
           bottomNavigationBar: _buildBottomNavigation(context, l10n),
+
+          // Olympus RescueLink LK assistant chatbot
+          floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+          floatingActionButton: const RescueLinkAssistantButton(),
         );
       },
     );
