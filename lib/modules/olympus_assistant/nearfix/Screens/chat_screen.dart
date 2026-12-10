@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../nearfix/home/widgets/nearfix_phone_frame.dart';
 import '../services/nearfix_chatbot_engine.dart';
 
 /// NearFix brand colour palette.
@@ -274,6 +275,19 @@ class _ChatScreenState extends State<ChatScreen> {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Row(
         children: [
+          IconButton(
+            key: const Key('nearfix_assistant_back_button'),
+            tooltip: isTamil ? 'பின்செல்' : 'Back',
+            icon: const Icon(
+              Icons.arrow_back_rounded,
+              color: NearFixColors.pureWhite,
+            ),
+            visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 40),
+            onPressed: () => Navigator.of(context).maybePop(),
+          ),
+          const SizedBox(width: 4),
           Container(
             width: 44,
             height: 44,
@@ -934,30 +948,14 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       backgroundColor: NearFixColors.softCream,
       resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final isDesktopLayout = constraints.maxWidth >= 720;
-            final panelWidth =
-                isDesktopLayout ? 760.0 : constraints.maxWidth;
-
-            if (!isDesktopLayout) {
-              return _buildChatPanel(panelWidth, false);
-            }
-
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 16,
-                ),
-                child: SizedBox(
-                  width: panelWidth,
-                  child: _buildChatPanel(panelWidth, true),
-                ),
-              ),
-            );
-          },
+      // Same 430px phone frame as the rest of the app: on a wide browser the
+      // chat looks like it does on a phone; on a phone it fills the screen.
+      body: NearFixPhoneFrame(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) =>
+                _buildChatPanel(constraints.maxWidth, false),
+          ),
         ),
       ),
     );

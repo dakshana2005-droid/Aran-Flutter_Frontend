@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../nearfix/home/widgets/nearfix_phone_frame.dart';
 import '../services/rescuelink_ai.dart';
 import '../services/rescuelink_faq.dart';
 
@@ -192,12 +193,14 @@ class _AssistantScreenState extends State<AssistantScreen> {
             children: [
               Icon(icon, color: kTeal, size: 19),
               const SizedBox(width: 8),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: kNavyText,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
+              Flexible(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: kNavyText,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
@@ -226,7 +229,8 @@ class _AssistantScreenState extends State<AssistantScreen> {
   Widget build(BuildContext context) {
     final content = RescueLinkFaq.getContent(_currentLanguage);
 
-    return Scaffold(
+    // Same 430px phone frame as the rest of the app on wide browsers.
+    return NearFixPhoneFrame(child: Scaffold(
       backgroundColor: kLightBg,
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
@@ -510,7 +514,7 @@ class _AssistantScreenState extends State<AssistantScreen> {
           ],
         ),
       ),
-    );
+    ));
   }
 }
 
