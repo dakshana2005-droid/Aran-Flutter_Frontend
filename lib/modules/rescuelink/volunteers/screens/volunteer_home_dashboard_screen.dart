@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../disaster_info/screens/disaster_updates_screen.dart';
-import '../../sos/screens/request_help_screen.dart';
 import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../widgets/volunteer_availability_card.dart';
@@ -24,6 +23,11 @@ import 'volunteer_hub_handover_screen.dart'
     show
         VolunteerRequestCoordinatorRecoveryCallback,
         VolunteerVerifyHubHandoverCallback;
+import 'volunteer_incident_report_screen.dart';
+import 'volunteer_live_map_screen.dart';
+import 'volunteer_my_tasks_screen.dart';
+import 'volunteer_notifications_screen.dart';
+import 'volunteer_profile_screen.dart';
 import 'volunteer_emergency_sos_screen.dart' show VolunteerSosGpsDetector;
 import 'volunteer_offline_sos_screen.dart' show VolunteerSmsComposerCallback;
 import 'volunteer_sos_sent_screen.dart';
@@ -103,6 +107,20 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
   final ValueChanged<VolunteerNavTab>? onTabSelected;
   final VoidCallback? onExitUnauthorized;
   final DateTime Function()? nowProvider;
+  final VolunteerDetectIncidentLocationCallback? onDetectIncidentLocation;
+  final VolunteerPickIncidentPhotoCallback? onPickIncidentPhoto;
+  final VolunteerSubmitIncidentReportCallback? onSubmitIncidentReport;
+  final VolunteerLiveMapSnapshot? liveMapSnapshot;
+  final List<VolunteerTaskItem> completedTasks;
+  final List<VolunteerCancelledTaskRecord> cancelledTasks;
+  final VolunteerNotificationFeedState? notificationFeedState;
+  final VolunteerProfileStats? profileStats;
+  final int emergencyContactsCount;
+  final VolunteerCheckModeSwitchCallback? onCheckModeSwitchEligibility;
+  final VolunteerConfirmModeSwitchCallback? onConfirmSwitchToUser;
+  final VoidCallback? onSwitchedToUserMode;
+  final VolunteerMarkNotificationReadCallback? onMarkNotificationAsRead;
+  final VolunteerMarkAllNotificationsReadCallback? onMarkAllNotificationsAsRead;
 
   const VolunteerHomeDashboardScreen({
     super.key,
@@ -155,6 +173,20 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
     this.onTabSelected,
     this.onExitUnauthorized,
     this.nowProvider,
+    this.onDetectIncidentLocation,
+    this.onPickIncidentPhoto,
+    this.onSubmitIncidentReport,
+    this.liveMapSnapshot,
+    this.completedTasks = const [],
+    this.cancelledTasks = const [],
+    this.notificationFeedState,
+    this.profileStats,
+    this.emergencyContactsCount = 0,
+    this.onCheckModeSwitchEligibility,
+    this.onConfirmSwitchToUser,
+    this.onSwitchedToUserMode,
+    this.onMarkNotificationAsRead,
+    this.onMarkAllNotificationsAsRead,
   });
 
   @override
@@ -399,9 +431,94 @@ class _VolunteerHomeDashboardScreenState
     }
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => const RequestHelpScreen(),
+        settings: const RouteSettings(name: '/volunteer-incident-report'),
+        builder: (_) => VolunteerIncidentReportScreen(
+          applicationRecord: widget.applicationRecord,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          hasDurableOfflineSync: widget.hasDurableOfflineSync,
+          onDetectIncidentLocation: widget.onDetectIncidentLocation,
+          onPickIncidentPhoto: widget.onPickIncidentPhoto,
+          onSubmitIncidentReport: widget.onSubmitIncidentReport,
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: (tab) {
+            if (tab == VolunteerNavTab.map) {
+              _openLiveMapScreen();
+              return;
+            }
+            widget.onTabSelected?.call(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+          nowProvider: widget.nowProvider,
+        ),
       ),
     );
+  }
+
+  VolunteerLiveMapSnapshot _buildDefaultMapSnapshot() {
+    final items = <VolunteerLiveMapItem>[
+      for (final task in _dashboardState.nearbyTasks)
+        if (task.hasPickupCoordinates)
+          VolunteerLiveMapItem(
+            id: task.id,
+            kind: VolunteerMapLocationKind.donation,
+            title: task.title,
+            approximateArea: task.generalArea,
+            subtitle:
+                '${task.quantityAndWeightLabel} · ${task.generalArea}',
+            latitude: task.pickupLatitude!,
+            longitude: task.pickupLongitude!,
+            isUrgent: task.priority == VolunteerTaskPriority.urgent,
+            taskItem: task,
+            isSimulated: task.isSimulatedPreviewData,
+          ),
+    ];
+    return VolunteerLiveMapSnapshot(
+      items: items,
+      isFromCache: !_dashboardState.hasInternetConnection,
+      isSimulated: widget.applicationRecord.isSimulatedPreview,
+    );
+  }
+
+  void _openLiveMapScreen() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-live-map'),
+        builder: (_) => VolunteerLiveMapScreen(
+          applicationRecord: widget.applicationRecord,
+          snapshot: widget.liveMapSnapshot ?? _buildDefaultMapSnapshot(),
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          showBackButton: true,
+          onOpenDonationDetails: (item) {
+            if (item.taskItem != null) {
+              _handleViewTask(_l10n, item.taskItem!);
+            }
+          },
+          onNotificationsPressed: widget.onNotificationsPressed,
+          onTabSelected: (tab) {
+            if (tab == VolunteerNavTab.home) {
+              Navigator.of(context).maybePop();
+              return;
+            }
+            widget.onTabSelected?.call(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() {
+          _activeTab = VolunteerNavTab.home;
+        });
+      }
+    });
   }
 
   void _handleAlertTap(VolunteerAlertSummary alert) {
@@ -421,68 +538,129 @@ class _VolunteerHomeDashboardScreenState
       widget.onNotificationsPressed!();
       return;
     }
-    final l10n = _l10n;
-    final alert = _dashboardState.verifiedAlert;
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: Text(
-            l10n.notificationsHeading,
-            style: l10n.applyStyle(
-              const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: VolunteerRegPalette.navy,
-              ),
-            ),
-          ),
-          content: (alert != null && alert.isVerified)
-              ? ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(
-                    Icons.warning_amber_rounded,
-                    color: Color(0xFFB91C1C),
-                  ),
-                  title: Text(
-                    alert.title,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: VolunteerRegPalette.navy,
-                    ),
-                  ),
-                  subtitle: Text(alert.subtitle),
-                )
-              : Text(
-                  l10n.noNotificationsMessage,
-                  style: l10n.applyStyle(
-                    const TextStyle(
-                      fontSize: 14,
-                      color: VolunteerRegPalette.mutedSlate,
-                    ),
-                  ),
-                ),
-          actions: [
-            TextButton(
-              onPressed: () {
-                if (_dashboardState.unreadNotificationCount > 0 && mounted) {
-                  setState(() {
-                    _dashboardState = _dashboardState.copyWith(
-                      unreadNotificationCount: 0,
-                    );
-                  });
-                }
-                Navigator.of(dialogContext).pop();
-              },
-              child: Text(l10n.closeTooltip),
-            ),
-          ],
+    final feed = widget.notificationFeedState ??
+        VolunteerNotificationFeedState(
+          items: const [],
+          lastUpdated: widget.nowProvider?.call(),
+          isSavedOnPhone: widget.hasDurableOfflineSync,
         );
-      },
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-notifications'),
+        builder: (_) => VolunteerNotificationsScreen(
+          applicationRecord: widget.applicationRecord,
+          initialFeedState: feed,
+          initialLanguage: widget.initialLanguage,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          onMarkAsRead: widget.onMarkNotificationAsRead,
+          onMarkAllAsRead: widget.onMarkAllNotificationsAsRead,
+          onViewAffectedArea: (_) => _openLiveMapScreen(),
+          onViewTask: (task) => _handleViewTask(_l10n, task),
+          onUnreadCountChanged: (newCount) {
+            if (!mounted) return;
+            setState(() {
+              _dashboardState = _dashboardState.copyWith(
+                unreadNotificationCount: newCount,
+              );
+            });
+          },
+          onTabSelected: (tab) {
+            Navigator.of(context).pop();
+            _handleTabSelected(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+        ),
+      ),
     );
+  }
+
+  void _openMyTasksScreen() {
+    final activeList = <VolunteerTaskItem>[
+      if (_dashboardState.activeTask != null) _dashboardState.activeTask!,
+    ];
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-my-tasks'),
+        builder: (_) => VolunteerMyTasksScreen(
+          applicationRecord: widget.applicationRecord,
+          activeTasks: activeList,
+          completedTasks: widget.completedTasks,
+          cancelledTasks: widget.cancelledTasks,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          onContinueTask: (task) {
+            Navigator.of(context).pop();
+            if (task.pickupStage == VolunteerPickupStage.collected ||
+                task.collectionConfirmation != null) {
+              _openActiveDeliveryScreen(task);
+            } else {
+              _openDonorPickupScreen(task);
+            }
+          },
+          onFindNewTasks: () => Navigator.of(context).maybePop(),
+          onNotificationsPressed: _handleNotificationsTap,
+          onTabSelected: (tab) {
+            Navigator.of(context).pop();
+            _handleTabSelected(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() => _activeTab = VolunteerNavTab.home);
+      }
+    });
+  }
+
+  void _openProfileScreen() {
+    final activeList = <VolunteerTaskItem>[
+      if (_dashboardState.activeTask != null) _dashboardState.activeTask!,
+    ];
+    final stats = widget.profileStats ??
+        VolunteerProfileStats(
+          completedCount: widget.completedTasks.length,
+          activeCount: activeList.length,
+        );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: const RouteSettings(name: '/volunteer-profile'),
+        builder: (_) => VolunteerProfileScreen(
+          applicationRecord: widget.applicationRecord,
+          stats: stats,
+          emergencyContactsCount: widget.emergencyContactsCount,
+          activeTasks: activeList,
+          volunteerPhotoBytes: widget.volunteerPhotoBytes,
+          initialLanguage: widget.initialLanguage,
+          unreadNotificationCount: _dashboardState.unreadNotificationCount,
+          hasInternetConnection: _dashboardState.hasInternetConnection,
+          onCheckModeSwitchEligibility: widget.onCheckModeSwitchEligibility,
+          onConfirmSwitchToUser: widget.onConfirmSwitchToUser,
+          onSwitchedToUserMode: widget.onSwitchedToUserMode,
+          onGoToMyTasks: () {
+            Navigator.of(context).pop();
+            _openMyTasksScreen();
+          },
+          onNotificationsPressed: _handleNotificationsTap,
+          onTabSelected: (tab) {
+            Navigator.of(context).pop();
+            _handleTabSelected(tab);
+          },
+          onSosTriggered: widget.onSosTriggered != null
+              ? () async => widget.onSosTriggered!()
+              : null,
+        ),
+      ),
+    ).then((_) {
+      if (mounted) {
+        setState(() => _activeTab = VolunteerNavTab.home);
+      }
+    });
   }
 
   void _applyAcceptedTask(VolunteerTaskItem assignedTask) {
@@ -564,6 +742,18 @@ class _VolunteerHomeDashboardScreenState
     });
     if (widget.onTabSelected != null) {
       widget.onTabSelected!(tab);
+      return;
+    }
+    if (tab == VolunteerNavTab.map) {
+      _openLiveMapScreen();
+      return;
+    }
+    if (tab == VolunteerNavTab.myTasks) {
+      _openMyTasksScreen();
+      return;
+    }
+    if (tab == VolunteerNavTab.profile) {
+      _openProfileScreen();
       return;
     }
     if (tab != VolunteerNavTab.home) {

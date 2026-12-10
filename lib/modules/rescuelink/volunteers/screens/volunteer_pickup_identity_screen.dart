@@ -415,12 +415,6 @@ class _VolunteerPickupIdentityScreenState
       return;
     }
 
-    final verifyQrCallback = widget.onVerifyDonorQr;
-    if (verifyQrCallback == null) {
-      _showSnackBar(l10n.qrVerificationServiceUnavailableError, isError: true);
-      return;
-    }
-
     String? scannedPayload;
     if (widget.onScanDonorQr != null) {
       scannedPayload = await widget.onScanDonorQr!(context, _task);
@@ -436,6 +430,12 @@ class _VolunteerPickupIdentityScreenState
       return;
     }
     if (scannedPayload.trim().isEmpty) {
+      return;
+    }
+
+    final verifyQrCallback = widget.onVerifyDonorQr;
+    if (verifyQrCallback == null) {
+      _showSnackBar(l10n.qrVerificationServiceUnavailableError, isError: true);
       return;
     }
 
@@ -1151,12 +1151,14 @@ class _VolunteerPickupIdentityScreenState
       key: const Key('volunteer_pickup_identity_card'),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
           colors: [
-            Color(0xFF0E6463),
-            Color(0xFF074548),
+            Color(0xFF00566F),
+            Color(0xFF007E8A),
+            Color(0xFF009FA0),
           ],
+          stops: [0.0, 0.5, 1.0],
         ),
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
@@ -1698,22 +1700,29 @@ class _VolunteerDonorQrScannerScreenState
                   MobileScanner(
                     controller: _controller!,
                     onDetect: _handleBarcodeCapture,
-                    errorBuilder: (_, _) => Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(
-                          l10n.qrScannerUnavailableError,
-                          textAlign: TextAlign.center,
-                          style: l10n.applyStyle(
-                            const TextStyle(
-                              fontSize: 14.5,
-                              color: Colors.white,
-                              height: 1.4,
+                    errorBuilder: (_, error) {
+                      final message =
+                          error.errorCode ==
+                              MobileScannerErrorCode.permissionDenied
+                          ? l10n.qrScannerPermissionDeniedError
+                          : l10n.qrScannerUnavailableError;
+                      return Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            message,
+                            textAlign: TextAlign.center,
+                            style: l10n.applyStyle(
+                              const TextStyle(
+                                fontSize: 14.5,
+                                color: Colors.white,
+                                height: 1.4,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 const IgnorePointer(
                   child: CustomPaint(

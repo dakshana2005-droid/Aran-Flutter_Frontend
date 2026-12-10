@@ -946,7 +946,9 @@ void main() {
 
         final now = DateTime(2026, 12, 7, 12, 0);
 
-        // 1. Missing backend QR verification service -> shows unavailable message, never fabricates
+        // 1. Missing backend QR verification service -> still opens scanner first,
+        //    then shows unavailable message after scanning and never fabricates verification
+        var scannerOpenedWithoutBackend = false;
         await tester.pumpWidget(
           MaterialApp(
             home: VolunteerPickupIdentityScreen(
@@ -962,6 +964,10 @@ void main() {
                 issuedAt: now,
                 expiresAt: now.add(const Duration(seconds: 42)),
               ),
+              onScanDonorQr: (_, _) async {
+                scannerOpenedWithoutBackend = true;
+                return 'RESCUELINK:PICKUP:DN-4082:123456';
+              },
             ),
           ),
         );
@@ -973,6 +979,7 @@ void main() {
         await tester.ensureVisible(scanBtn);
         await tester.tap(scanBtn);
         await tester.pumpAndSettle();
+        expect(scannerOpenedWithoutBackend, isTrue);
         expect(
           find.text(
             VolunteerRegistrationL10n(VolunteerLanguage.en)

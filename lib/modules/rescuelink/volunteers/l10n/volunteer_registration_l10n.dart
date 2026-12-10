@@ -3119,6 +3119,24 @@ class VolunteerRegistrationL10n {
         'අයිතමවල ඡායාරූපයක් එක් කරන්න',
       );
 
+  String get photoAttachedTitle => _pick(
+        'Photo attached',
+        'புகைப்படம் இணைக்கப்பட்டது',
+        'ඡායාරූපය අමුණා ඇත',
+      );
+
+  String get deliveryPhotoAddedStatus => _pick(
+        'Delivery photo added',
+        'வழங்கல் புகைப்படம் சேர்க்கப்பட்டது',
+        'භාරදීමේ ඡායාරූපය එක් කරන ලදී',
+      );
+
+  String get photoOfDeliveredItemsSubtitle => _pick(
+        'Photo of the delivered items',
+        'வழங்கப்பட்ட பொருட்களின் புகைப்படம்',
+        'භාරදුන් අයිතමවල ඡායාරූපය',
+      );
+
   String get optionalPhotoSubtitle => _pick(
         'Optional',
         'விருப்பத்தேர்வு',
@@ -3442,5 +3460,726 @@ class VolunteerRegistrationL10n {
         'This hub handover has already been completed.',
         'இந்த மைய ஒப்படைப்பு ஏற்கனவே முடிக்கப்பட்டுவிட்டது.',
         'මෙම මධ්‍යස්ථාන භාරදීම දැනටමත් සම්පූර්ණ කර ඇත.',
+      );
+
+  // Screens 35–39: Incident Reporting & Live Map
+  String get reportIncidentTitle => _pick(
+        'Report an incident',
+        'சம்பவத்தைப் புகாரளி',
+        'සිදුවීමක් වාර්තා කරන්න',
+      );
+
+  String get reportIncidentSubtitle => _pick(
+        'Ground report · not for emergencies',
+        'கள அறிக்கை · அவசரநிலைகளுக்கு அல்ல',
+        'බිම් වාර්තාව · හදිසි අවස්ථා සඳහා නොවේ',
+      );
+
+  String get incidentEmergencyBannerPrefix => _pick(
+        'Someone in danger? Don\'t fill this form.',
+        'யாரேனும் ஆபத்தில் உள்ளார்களா? இந்தப் படிவத்தை நிரப்ப வேண்டாம்.',
+        'කවුරුන් හෝ අනතුරේද? මෙම පෝරමය පුරවන්න එපා.',
+      );
+
+  String get incidentUseSosLink => _pick(
+        'Use SOS',
+        'SOS ஐப் பயன்படுத்து',
+        'SOS භාවිතා කරන්න',
+      );
+
+  String get incidentTypeEyebrow => _pick(
+        'INCIDENT TYPE',
+        'சம்பவ வகை',
+        'සිදුවීම් වර්ගය',
+      );
+
+  String get incidentTypeFlood => _pick(
+        'Flood',
+        'வெள்ளம்',
+        'ගංවතුර',
+      );
+
+  String get incidentTypeLandslide => _pick(
+        'Landslide',
+        'மண்சரிவு',
+        'නායයෑම',
+      );
+
+  String get incidentTypeFire => _pick(
+        'Fire',
+        'தீ',
+        'ගින්න',
+      );
+
+  String get incidentTypeRoadBlocked => _pick(
+        'Road blocked',
+        'சாலை அடைப்பு',
+        'මාර්ගය අවහිරයි',
+      );
+
+  String get incidentTypeOther => _pick(
+        'Other',
+        'மற்றவை',
+        'වෙනත්',
+      );
+
+  String get incidentLocationEyebrow => _pick(
+        'LOCATION',
+        'இடம்',
+        'ස්ථානය',
+      );
+
+  String get adjustPinAction => _pick(
+        'Adjust pin',
+        'பின் சரிசெய்',
+        'පින් සකසන්න',
+      );
+
+  String get adjustPinDialogTitle => _pick(
+        'Adjust incident pin',
+        'சம்பவ இடத்தைச் சரிசெய்',
+        'සිදුවීම් ස්ථානය සකසන්න',
+      );
+
+  String get adjustPinInstruction => _pick(
+        'Tap on the map to move the incident pin.',
+        'சம்பவ பின்னை நகர்த்த வரைபடத்தில் தட்டவும்.',
+        'සිදුවීම් පින් එක ගෙනයාමට සිතියම මත තට්ටු කරන්න.',
+      );
+
+  String get confirmPinButton => _pick(
+        'Use this location',
+        'இந்த இடத்தைப் பயன்படுத்து',
+        'මෙම ස්ථානය භාවිතා කරන්න',
+      );
+
+  String get locatingGpsLabel => _pick(
+        'Detecting GPS location…',
+        'GPS இடம் கண்டறியப்படுகிறது…',
+        'GPS ස්ථානය හඳුනාගනිමින්…',
+      );
+
+  String get incidentLocationUnavailable => _pick(
+        'Location unavailable',
+        'இடம் கிடைக்கவில்லை',
+        'ස්ථානය ලබාගත නොහැක',
+      );
+
+  String get incidentLocationPermissionDenied => _pick(
+        'Location permission denied. Allow GPS or adjust pin.',
+        'இருப்பிட அனுமதி மறுக்கப்பட்டது. GPS அனுமதி அளிக்கவும் அல்லது பின்னை சரிசெய்யவும்.',
+        'ස්ථාන අවසරය ප්‍රතික්ෂේප විය. GPS අවසර දෙන්න හෝ පින් සකසන්න.',
+      );
+
+  String get incidentManualPinLabel => _pick(
+        'Adjusted pin (manual)',
+        'சரிசெய்யப்பட்ட பின் (கைமுறை)',
+        'සකස් කළ පින් (අතින්)',
+      );
+
+  String incidentGpsAccuracyLabel(int meters) => _pick(
+        'GPS accuracy ± $meters m',
+        'GPS துல்லியம் ± $meters மீ',
+        'GPS නිරවද්‍යතාව ± $meters m',
+      );
+
+  String get retryLocationButton => _pick(
+        'Retry GPS',
+        'GPS மீண்டும் முயற்சி',
+        'GPS නැවත උත්සාහ කරන්න',
+      );
+
+  String get severityEyebrow => _pick(
+        'SEVERITY',
+        'தீவிரம்',
+        'බරපතලකම',
+      );
+
+  String get severityLowTitle => _pick(
+        'Low',
+        'குறைவு',
+        'අඩු',
+      );
+
+  String get severityLowSubtitle => _pick(
+        'Just watching',
+        'கண்காணிப்பு மட்டும்',
+        'නිරීක්ෂණය පමණි',
+      );
+
+  String get severityMediumTitle => _pick(
+        'Medium',
+        'நடுத்தரம்',
+        'මධ්‍යම',
+      );
+
+  String get severityMediumSubtitle => _pick(
+        'Help needed soon',
+        'விரைவில் உதவி தேவை',
+        'ඉක්මනින් උදව් අවශ්‍යයි',
+      );
+
+  String get severityHighTitle => _pick(
+        'High',
+        'அதிகம்',
+        'ඉහළ',
+      );
+
+  String get severityHighSubtitle => _pick(
+        'People at risk',
+        'மக்கள் ஆபத்தில்',
+        'මිනිසුන් අවදානමේ',
+      );
+
+  String get severityHighSosReminder => _pick(
+        'If people are in immediate danger, use SOS instead of this form.',
+        'மக்கள் உடனடி ஆபத்தில் இருந்தால், இந்தப் படிவத்திற்குப் பதிலாக SOS ஐப் பயன்படுத்தவும்.',
+        'මිනිසුන් ක්ෂණික අනතුරේ සිටී නම්, මෙම පෝරමය වෙනුවට SOS භාවිතා කරන්න.',
+      );
+
+  String get descriptionEyebrow => _pick(
+        'DESCRIPTION',
+        'விளக்கம்',
+        'විස්තරය',
+      );
+
+  String get descriptionPlaceholder => _pick(
+        'Tell us what you see...',
+        'நீங்கள் பார்ப்பதை விவரிக்கவும்...',
+        'ඔබ දකින දේ අපට කියන්න...',
+      );
+
+  String get addPhotosOptionalTitle => _pick(
+        'Add photos (optional)',
+        'புகைப்படங்களைச் சேர்க்கவும் (விருப்பம்)',
+        'ඡායාරූප එක් කරන්න (විකල්පයි)',
+      );
+
+  String get cantTakeOneSkipSubtitle => _pick(
+        'Can\'t take one? You can skip.',
+        'எடுக்க முடியவில்லையா? தவிர்க்கலாம்.',
+        'ගැනීමට නොහැකිද? ඔබට මඟ හැරිය හැක.',
+      );
+
+  String get incidentPhotoCameraTitle => _pick(
+        'Incident photo',
+        'சம்பவப் புகைப்படம்',
+        'සිදුවීම් ඡායාරූපය',
+      );
+
+  String get incidentPhotoAttachedTitle => _pick(
+        'Photo attached',
+        'புகைப்படம் இணைக்கப்பட்டது',
+        'ඡායාරූපය අමුණා ඇත',
+      );
+
+  String get incidentOfflineDurableNote => _pick(
+        'No internet? We save it on your phone as Pending sync.',
+        'இணையம் இல்லையா? உங்கள் தொலைபேசியில் ஒத்திசைவு நிலுவையில் என சேமிக்கிறோம்.',
+        'අන්තර්ජාලය නැද්ද? ඔබේ දුරකථනයේ පොරොත්තු සමමුහුර්ත කිරීම ලෙස සුරකිමු.',
+      );
+
+  String get incidentOfflineMemoryOnlyNote => _pick(
+        'Offline: reports cannot be sent without internet and are not saved permanently on this device.',
+        'ஆஃப்லைன்: இணையம் இல்லாமல் புகாரை அனுப்ப முடியாது; இந்தச் சாதனத்தில் நிரந்தரமாகச் சேமிக்கப்படாது.',
+        'නොබැඳි: අන්තර්ජාලය නොමැතිව වාර්තා යැවිය නොහැකි අතර මෙම උපාංගයේ ස්ථිරව සුරැකෙන්නේ නැත.',
+      );
+
+  String get incidentSubmitReportButton => _pick(
+        'Submit report',
+        'புகாரைச் சமர்ப்பி',
+        'වාර්තාව ඉදිරිපත් කරන්න',
+      );
+
+  String incidentStillNeededPrefix(String missingList) => _pick(
+        'Still needed: $missingList',
+        'இன்னும் தேவை: $missingList',
+        'තවමත් අවශ්‍යයි: $missingList',
+      );
+
+  String get missingFieldType => _pick('type', 'வகை', 'වර්ගය');
+  String get missingFieldLocation => _pick('location', 'இடம்', 'ස්ථානය');
+  String get missingFieldSeverity => _pick('severity', 'தீவிரம்', 'බරපතලකම');
+  String get missingFieldDescription => _pick('description', 'விளக்கம்', 'විස්තරය');
+
+  String get incidentServiceUnavailableError => _pick(
+        'Incident reporting service is currently unavailable.',
+        'சம்பவ அறிக்கை சேவை இப்போது கிடைக்கவில்லை.',
+        'සිදුවීම් වාර්තා කිරීමේ සේවාව දැනට ලබාගත නොහැක.',
+      );
+
+  String get incidentCameraPermissionDeniedError => _pick(
+        'Camera permission denied. Allow camera access or skip the photo.',
+        'கேமரா அனுமதி மறுக்கப்பட்டது. கேமராவை அனுமதிக்கவும் அல்லது புகைப்படத்தைத் தவிர்க்கவும்.',
+        'කැමරා අවසරය ප්‍රතික්ෂේප විය. කැමරා ප්‍රවේශය ලබා දෙන්න හෝ ඡායාරූපය මඟ හරින්න.',
+      );
+
+  String get incidentPendingSyncTitle => _pick(
+        'Saved locally · Pending sync',
+        'உள்ளூரில் சேமிக்கப்பட்டது · ஒத்திசைவு நிலுவையில்',
+        'දේශීයව සුරැකුණි · සමමුහුර්ත කිරීම පොරොත්තුයි',
+      );
+
+  String incidentPendingSyncBody(String localId) => _pick(
+        'Report $localId is queued on this phone and has not been acknowledged by the server yet. Retry when online.',
+        'புகார் $localId இந்தத் தொலைபேசியில் வரிசையில் உள்ளது; சேவையகம் இன்னும் உறுதிப்படுத்தவில்லை. இணையம் வந்ததும் மீண்டும் முயற்சிக்கவும்.',
+        'වාර්තාව $localId මෙම දුරකථනයේ පෝලිම්ගත කර ඇති අතර සේවාදායකයෙන් තවමත් තහවුරු කර නොමැත. අන්තර්ජාලය ඇති විට නැවත උත්සාහ කරන්න.',
+      );
+
+  String get retrySyncButton => _pick(
+        'Retry sync',
+        'மீண்டும் ஒத்திசை',
+        'නැවත සමමුහුර්ත කරන්න',
+      );
+
+  String get reportSentTitle => _pick(
+        'Report sent',
+        'புகார் அனுப்பப்பட்டது',
+        'වාර්තාව යවන ලදී',
+      );
+
+  String reportReferenceSubtitle(String ref) => _pick(
+        'Reference $ref',
+        'குறிப்பு $ref',
+        'යොමුව $ref',
+      );
+
+  String get reportSentAdminReviewBody => _pick(
+        'An admin will review it. You will get a notification.',
+        'நிர்வாகி இதை மதிப்பாய்வு செய்வார். உங்களுக்கு அறிவிப்பு வரும்.',
+        'පරිපාලකයෙකු එය සමාලෝචනය කරනු ඇත. ඔබට දැනුම්දීමක් ලැබෙනු ඇත.',
+      );
+
+  String get reportSentAcknowledgedBody => _pick(
+        'The server received your ground report.',
+        'சேவையகம் உங்கள் கள அறிக்கையைப் பெற்றுக்கொண்டது.',
+        'සේවාදායකය ඔබගේ බිම් වාර්තාව ලබා ගත්තේය.',
+      );
+
+  String get referenceFieldLabel => _pick('Reference', 'குறிப்பு', 'යොමුව');
+  String get typeFieldLabel => _pick('Type', 'வகை', 'වර්ගය');
+  String get severityFieldLabel => _pick('Severity', 'தீவிரம்', 'බරපතලකම');
+
+  String get statusSentUnderReview => _pick(
+        'Sent · under review',
+        'அனுப்பப்பட்டது · மதிப்பாய்வில்',
+        'යවන ලදී · සමාලෝචනය යටතේ',
+      );
+
+  String get statusAcknowledged => _pick(
+        'Sent · received',
+        'அனுப்பப்பட்டது · பெறப்பட்டது',
+        'යවන ලදී · ලැබුණි',
+      );
+
+  String get reportAnotherLink => _pick(
+        'Report another',
+        'மற்றொன்றைப் புகாரளி',
+        'තවත් එකක් වාර්තා කරන්න',
+      );
+
+  String get mapUrgentBadge => _pick('Urgent', 'அவசரம்', 'හදිසි');
+
+  // Screens 38–39: Live Map
+  String get liveMapTitle => _pick(
+        'Live map',
+        'நேரலை வரைபடம்',
+        'සජීවී සිතියම',
+      );
+
+  String mapUpdatedAtLabel(String timeText) => _pick(
+        'Updated $timeText',
+        'புதுப்பிப்பு $timeText',
+        'යාවත්කාලීන කළේ $timeText',
+      );
+
+  String get mapCachedWarningLabel => _pick(
+        'Offline · showing cached map data (may be outdated)',
+        'ஆஃப்லைன் · சேமித்த வரைபடத் தரவு (பழையதாக இருக்கலாம்)',
+        'නොබැඳි · හැඹිලිගත සිතියම් දත්ත (යල්පැන තිබිය හැක)',
+      );
+
+  String get mapOfflineUnavailableLabel => _pick(
+        'Offline · live map data unavailable',
+        'ஆஃப்லைன் · நேரலை வரைபடத் தரவு கிடைக்கவில்லை',
+        'නොබැඳි · සජීවී සිතියම් දත්ත නොමැත',
+      );
+
+  String mapFilterAll(int count) => _pick('All $count', 'அனைத்தும் $count', 'සියල්ල $count');
+  String mapFilterDonations(int count) =>
+      _pick('Donations $count', 'நன்கொடைகள் $count', 'පරිත්‍යාග $count');
+  String mapFilterHubs(int count) =>
+      _pick('Hubs $count', 'மையங்கள் $count', 'මධ්‍යස්ථාන $count');
+  String mapFilterIncidents(int count) =>
+      _pick('Incidents $count', 'சம்பவங்கள் $count', 'සිදුවීම් $count');
+
+  String get legendYou => _pick('You', 'நீங்கள்', 'ඔබ');
+  String get legendDonationApprox =>
+      _pick('Donation (approx. area)', 'நன்கொடை (தோராய இடம்)', 'පරිත්‍යාගය (ආසන්න ප්‍රදේශය)');
+  String get legendHub => _pick('Hub', 'மையம்', 'මධ්‍යස්ථානය');
+  String get legendIncident => _pick('Incident', 'சம்பவம்', 'සිදුවීම');
+
+  String mapNearbyHeading(int count) => _pick(
+        'NEARBY · $count',
+        'அருகில் · $count',
+        'ආසන්නයේ · $count',
+      );
+
+  String get mapViewDetailsButton => _pick(
+        'View details',
+        'விவரங்களைப் பார்',
+        'විස්තර බලන්න',
+      );
+
+  String get mapNoNearbyItems => _pick(
+        'No nearby items match this filter.',
+        'இந்த வடிகட்டிக்கு அருகிலுள்ள உருப்படிகள் இல்லை.',
+        'මෙම පෙරහනට ගැලපෙන ආසන්න අයිතම නොමැත.',
+      );
+
+  String get mapVerifiedIncidentBadge => _pick(
+        'Verified incident',
+        'உறுதிப்படுத்தப்பட்ட சம்பவம்',
+        'තහවුරු කළ සිදුවීම',
+      );
+
+  String get mapUnverifiedIncidentBadge => _pick(
+        'Unverified report',
+        'உறுதிப்படுத்தப்படாத புகார்',
+        'තහවුරු නොකළ වාර්තාව',
+      );
+
+  String get mapSimulatedBanner => _pick(
+        'DEV PREVIEW · Simulated map fixtures (not live disaster conditions)',
+        'DEV PREVIEW · மாதிரி வரைபடத் தரவு',
+        'DEV PREVIEW · අනුකරණය කළ සිතියම් දත්ත',
+      );
+
+  String get mapHubDetailsUnavailable => _pick(
+        'Hub details service is not connected yet.',
+        'மைய விவர சேவை இன்னும் இணைக்கப்படவில்லை.',
+        'මධ්‍යස්ථාන විස්තර සේවාව තවම සම්බන්ධ කර නොමැත.',
+      );
+
+  String get mapIncidentDetailsUnavailable => _pick(
+        'Incident details service is not connected yet.',
+        'சம்பவ விவர சேவை இன்னும் இணைக்கப்படவில்லை.',
+        'සිදුවීම් විස්තර සේවාව තවම සම්බන්ධ කර නොමැත.',
+      );
+
+  // Screens 40–49: Offline Map, My Tasks, Profile, Switch Mode, Notifications
+  String get mapNotDownloadedHeading => _pick(
+        'MAP NOT DOWNLOADED',
+        'வரைபடம் பதிவிறக்கப்படவில்லை',
+        'සිතියම බාගත කර නොමැත',
+      );
+
+  String get mapNotDownloadedBody => _pick(
+        'You are offline. Nearby items are listed below. Your GPS may still work when location services are available.',
+        'நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். அருகிலுள்ள உருப்படிகள் கீழே உள்ளன. இருப்பிடச் சேவை இருந்தால் GPS இயங்கலாம்.',
+        'ඔබ නොබැඳිය. ආසන්න අයිතම පහත දක්වා ඇත. ස්ථාන සේවා තිබේ නම් GPS තවමත් ක්‍රියා කළ හැක.',
+      );
+
+  String mapDownloadRegionAction(String region, String? sizeLabel) =>
+      sizeLabel != null && sizeLabel.isNotEmpty
+          ? _pick(
+              'Download $region map · $sizeLabel',
+              '$region வரைபடத்தைப் பதிவிறக்கு · $sizeLabel',
+              '$region සිතියම බාගන්න · $sizeLabel',
+            )
+          : _pick(
+              'Download $region map',
+              '$region வரைபடத்தைப் பதிவிறக்கு',
+              '$region සිතියම බාගන්න',
+            );
+
+  String get mapDownloadRequiresInternet => _pick(
+        'Internet connection is required to download offline maps.',
+        'ஆஃப்லைன் வரைபடங்களைப் பதிவிறக்க இணைய இணைப்பு தேவை.',
+        'නොබැඳි සිතියම් බාගත කිරීමට අන්තර්ජාල සම්බන්ධතාව අවශ්‍ය වේ.',
+      );
+
+  String get mapOfflineNearbySavedHeading => _pick(
+        'NEARBY · SAVED LIST',
+        'அருகில் · சேமித்த பட்டியல்',
+        'ආසන්නයේ · සුරැකි ලැයිස්තුව',
+      );
+
+  String get mapOfflineNoSavedItems => _pick(
+        'No saved locations available offline.',
+        'ஆஃப்லைனில் சேமித்த இடங்கள் இல்லை.',
+        'නොබැඳිව සුරැකි ස්ථාන නොමැත.',
+      );
+
+  String get myTasksTitle => _pick(
+        'My Tasks',
+        'எனது பணிகள்',
+        'මගේ කාර්යයන්',
+      );
+
+  String myTasksSummary(int inProgress, int syncing) => syncing > 0
+      ? _pick(
+          '$inProgress in progress · $syncing syncing',
+          '$inProgress செயலில் · $syncing ஒத்திசைவு',
+          '$inProgress ක්‍රියාත්මකයි · $syncing සමමුහුර්ත වෙමින්',
+        )
+      : _pick(
+          '$inProgress in progress',
+          '$inProgress செயலில்',
+          '$inProgress ක්‍රියාත්මකයි',
+        );
+
+  String get myTasksNothingCancelled => _pick(
+        'Nothing cancelled',
+        'ரத்து செய்யப்பட்டவை இல்லை',
+        'අවලංගු කළ කිසිවක් නැත',
+      );
+
+  String myTasksTabActive(int count) =>
+      _pick('Active ($count)', 'செயலில் ($count)', 'සක්‍රීය ($count)');
+  String myTasksTabCompleted(int count) =>
+      _pick('Completed ($count)', 'முடிந்தது ($count)', 'සම්පූර්ණ ($count)');
+  String myTasksTabCancelled(int count) =>
+      _pick('Cancelled ($count)', 'ரத்து ($count)', 'අවලංගු ($count)');
+
+  String get taskStatusAccepted => _pick('Accepted', 'ஏற்கப்பட்டது', 'පිළිගත්තා');
+  String get taskStatusArrivedPickup =>
+      _pick('Arrived at pickup', 'எடுக்கும் இடத்தில்', 'ලබාගැනීමේ ස්ථානයට පැමිණියා');
+  String get taskStatusCollected => _pick('Collected', 'சேகரிக்கப்பட்டது', 'එකතු කළා');
+  String get taskStatusOnTheWay => _pick('On the way', 'வழியில்', 'මගෙහි');
+  String get taskStatusArrived => _pick('Arrived', 'வந்துவிட்டது', 'පැමිණියා');
+  String get taskStatusSavedSyncing =>
+      _pick('Saved · syncing', 'சேமிக்கப்பட்டது · ஒத்திசைவு', 'සුරැකුණි · සමමුහුර්ත වෙමින්');
+  String get taskStatusPendingSync =>
+      _pick('Pending sync', 'ஒத்திசைவு நிலுவை', 'සමමුහුර්ත කිරීම පොරොත්තුයි');
+
+  String get continuePickupButton =>
+      _pick('Continue pickup', 'எடுத்தலைத் தொடர்', 'ලබාගැනීම දිගටම කරන්න');
+  String get continueVerificationButton =>
+      _pick('Continue verification', 'சரிபார்ப்பைத் தொடர்', 'තහවුරු කිරීම දිගටම කරන්න');
+  String get continueDeliveryButton =>
+      _pick('Continue delivery', 'வழங்கலைத் தொடர்', 'භාරදීම දිගටම කරන්න');
+  String get continueHandoverButton =>
+      _pick('Continue handover', 'ஒப்படைப்பைத் தொடர்', 'භාරදීම දිගටම කරන්න');
+
+  String get savedOnPhoneSyncBody => _pick(
+        'Handover saved on your phone. It stays here until the server confirms it.',
+        'ஒப்படைப்பு உங்கள் தொலைபேசியில் சேமிக்கப்பட்டது. சேவையகம் உறுதிப்படுத்தும் வரை இங்கே இருக்கும்.',
+        'භාරදීම ඔබේ දුරකථනයේ සුරැකුණි. සේවාදායකය තහවුරු කරන තෙක් මෙහි පවතී.',
+      );
+
+  String get myIncidentReportsTitle => _pick(
+        'My incident reports',
+        'எனது சம்பவ அறிக்கைகள்',
+        'මගේ සිදුවීම් වාර්තා',
+      );
+
+  String myIncidentReportsCounts(int sentCount, int pendingCount) => _pick(
+        '$sentCount sent · $pendingCount pending sync',
+        '$sentCount அனுப்பப்பட்டது · $pendingCount நிலுவையில்',
+        '$sentCount යවන ලදී · $pendingCount පොරොත්තුයි',
+      );
+
+  String get incidentHistoryUnavailableNotice => _pick(
+        'Incident report history service is not connected yet.',
+        'சம்பவ அறிக்கை வரலாறு சேவை இன்னும் இணைக்கப்படவில்லை.',
+        'සිදුවීම් වාර්තා ඉතිහාස සේවාව තවම සම්බන්ධ කර නොමැත.',
+      );
+
+  String get noActiveTasksTitle => _pick(
+        'No active tasks',
+        'செயலில் பணிகள் இல்லை',
+        'සක්‍රීය කාර්යයන් නොමැත',
+      );
+
+  String get noCompletedTasksTitle => _pick(
+        'No completed tasks yet',
+        'முடிந்த பணிகள் இன்னும் இல்லை',
+        'තවමත් සම්පූර්ණ කළ කාර්යයන් නොමැත',
+      );
+
+  String get noCancelledTasksTitle => _pick(
+        'No cancelled tasks',
+        'ரத்து செய்யப்பட்ட பணிகள் இல்லை',
+        'අවලංගු කළ කාර්යයන් නොමැත',
+      );
+
+  String get noCancelledTasksBody => _pick(
+        'Tasks cancelled by an admin will show here with the reason.',
+        'நிர்வாகியால் ரத்து செய்யப்பட்ட பணிகள் காரணத்துடன் இங்கே தோன்றும்.',
+        'පරිපාලකයෙකු විසින් අවලංගු කළ කාර්යයන් හේතුව සමඟ මෙහි දිස්වනු ඇත.',
+      );
+
+  String get findNewTasksButton => _pick(
+        'Find new tasks',
+        'புதிய பணிகளைக் கண்டறி',
+        'නව කාර්යයන් සොයන්න',
+      );
+
+  // Screens 43–45: Profile & Mode Switching
+  String get profileTitle => _pick('Profile', 'சுயவிவரம்', 'පැතිකඩ');
+  String volunteerSinceLabel(String dateText) => _pick(
+        'Volunteer since $dateText',
+        'தன்னார்வலர் முதல் $dateText',
+        'ස්වේච්ඡා සේවකයෙකි $dateText සිට',
+      );
+  String get statsCompletedLabel =>
+      _pick('Completed', 'முடிந்தது', 'සම්පූර්ණ');
+  String get statsActiveLabel => _pick('Active', 'செயலில்', 'සක්‍රීය');
+  String get statsVolunteeredLabel =>
+      _pick('Volunteered', 'சேவை நேரம்', 'සේවා කාලය');
+  String get statsUnavailableLabel => _pick('N/A', 'இல்லை', 'නොමැත');
+
+  String get profilePersonalInfoTitle =>
+      _pick('Personal information', 'தனிப்பட்ட தகவல்', 'පුද්ගලික තොරතුරු');
+  String get profilePersonalInfoSubtitle => _pick(
+        'Name and NIC locked after verification',
+        'சரிபார்ப்பிற்குப் பின் பெயர் & NIC பூட்டப்பட்டது',
+        'තහවුරු කිරීමෙන් පසු නම සහ NIC අගුළු දමා ඇත',
+      );
+  String get profileEmergencyContactsTitle =>
+      _pick('Emergency contacts', 'அவசர தொடர்புகள்', 'හදිසි සම්බන්ධතා');
+  String profileContactsCount(int count) => _pick(
+        '$count added',
+        '$count சேர்க்கப்பட்டது',
+        '$count ක් එක් කළා',
+      );
+  String get profileSkillsTitle => _pick(
+        'Skills & availability',
+        'திறன்கள் & கிடைக்கும் நேரம்',
+        'කුසලතා සහ ලබා ගත හැකි බව',
+      );
+  String get profileDigitalIdTitle => _pick(
+        'Digital volunteer ID',
+        'டிஜிட்டல் தன்னார்வலர் அடையாளம்',
+        'ඩිජිටල් ස්වේච්ඡා හැඳුනුම්පත',
+      );
+  String profileDigitalIdActive(String volunteerId) => _pick(
+        'Active · $volunteerId',
+        'செயலில் · $volunteerId',
+        'සක්‍රීය · $volunteerId',
+      );
+  String get profileLanguageTitle =>
+      _pick('Language', 'மொழி', 'භාෂාව');
+  String get switchToUserModeTitle => _pick(
+        'Switch to User mode',
+        'பயனர் பயன்முறைக்கு மாறு',
+        'පරිශීලක ප්‍රකාරයට මාරු වන්න',
+      );
+
+  String get switchModeConfirmTitle => _pick(
+        'Switch to User mode?',
+        'பயனர் பயன்முறைக்கு மாறவா?',
+        'පරිශීලක ප්‍රකාරයට මාරු වන්නද?',
+      );
+  String get switchModeConfirmBody => _pick(
+        'You will go offline as a volunteer and stop getting task alerts. You can switch back anytime.',
+        'நீங்கள் தன்னார்வலராக ஆஃப்லைனுக்குச் செல்வீர்கள்; பணி அறிவிப்புகள் வராது. எப்போது வேண்டுமானாலும் திரும்பலாம்.',
+        'ඔබ ස්වේච්ඡා සේවකයෙකු ලෙස නොබැඳි වී කාර්ය ඇඟවීම් නවතනු ඇත. ඕනෑම වේලාවක ආපසු මාරු විය හැක.',
+      );
+  String get switchToUserButton => _pick(
+        'Switch to User',
+        'பயனருக்கு மாறு',
+        'පරිශීලක වෙත මාරු වන්න',
+      );
+  String get stayAsVolunteerButton => _pick(
+        'Stay as volunteer',
+        'தன்னார்வலராகத் தொடர்',
+        'ස්වේච්ඡා සේවකයෙකු ලෙස රැඳෙන්න',
+      );
+  String get cantSwitchRightNowTitle => _pick(
+        'Can\'t switch right now',
+        'இப்போது மாற முடியாது',
+        'දැන් මාරු විය නොහැක',
+      );
+  String cantSwitchActiveTasksBody(int count, String taskRefs) => _pick(
+        'You have $count active tasks ($taskRefs). Finish or hand them over first.',
+        'உங்களிடம் $count செயலில் பணிகள் உள்ளன ($taskRefs). முதலில் அவற்றை முடிக்கவும் அல்லது ஒப்படைக்கவும்.',
+        'ඔබට සක්‍රීය කාර්යයන් $count ක් ඇත ($taskRefs). පළමුව ඒවා අවසන් කරන්න හෝ භාර දෙන්න.',
+      );
+  String get goToMyTasksButton => _pick(
+        'Go to My Tasks',
+        'எனது பணிகளுக்குச் செல்',
+        'මගේ කාර්යයන් වෙත යන්න',
+      );
+  String get modeSwitchServiceUnavailableError => _pick(
+        'Cannot verify active tasks right now. Try again when connected.',
+        'செயலில் உள்ள பணிகளை இப்போது சரிபார்க்க முடியவில்லை. இணைப்பில் இருக்கும்போது மீண்டும் முயற்சிக்கவும்.',
+        'දැනට සක්‍රීය කාර්යයන් තහවුරු කළ නොහැක. සම්බන්ධ වූ විට නැවත උත්සාහ කරන්න.',
+      );
+
+  // Screens 46–49: Notifications
+  String get notificationsTitle =>
+      _pick('Notifications', 'அறிவிப்புகள்', 'දැනුම්දීම්');
+  String get notificationsAllTab => _pick('All', 'அனைத்தும்', 'සියල්ල');
+  String notificationsUnreadTab(int count) =>
+      _pick('Unread ($count)', 'படிக்காதவை ($count)', 'නොකියවූ ($count)');
+  String get notificationsCatAll => _pick('All', 'அனைத்தும்', 'සියල්ල');
+  String get notificationsCatTasks => _pick('Tasks', 'பணிகள்', 'කාර්යයන්');
+  String get notificationsCatAlerts => _pick('Alerts', 'எச்சரிக்கைகள்', 'ඇඟවීම්');
+  String get notificationsCatSystem => _pick('System', 'அமைப்பு', 'පද්ධතිය');
+  String notificationsUnreadCount(int count) => _pick(
+        '$count unread',
+        '$count படிக்காதவை',
+        '$count නොකියවූ',
+      );
+  String get markAllAsReadAction => _pick(
+        'Mark all as read',
+        'அனைத்தையும் படித்ததாகக் குறி',
+        'සියල්ල කියවූ ලෙස සලකුණු කරන්න',
+      );
+  String get disasterAlertEyebrow => _pick(
+        'DISASTER ALERT',
+        'பேரிடர் எச்சரிக்கை',
+        'ආපදා ඇඟවීම',
+      );
+  String get viewAffectedAreaAction => _pick(
+        'View affected area',
+        'பாதிக்கப்பட்ட பகுதியைப் பார்',
+        'බලපෑමට ලක්වූ ප්‍රදේශය බලන්න',
+      );
+  String get itsNotMeAction => _pick(
+        'It\'s not me',
+        'இது நான் அல்ல',
+        'ඒ මම නොවේ',
+      );
+  String get profileNameField => _pick('Name', 'பெயர்', 'නම');
+  String get profilePhoneField => _pick('Phone', 'தொலைபேசி', 'දුරකථනය');
+  String get profileIdField => _pick('ID number', 'அடையாள எண்', 'හැඳුනුම්පත් අංකය');
+  String get taskUnavailableNotice => _pick(
+        'This task is no longer available.',
+        'இந்தப் பணி இனி கிடைக்காது.',
+        'මෙම කාර්යය තවදුරටත් නොමැත.',
+      );
+  String get notificationsSavedOnPhone => _pick(
+        'Saved on this phone',
+        'இந்தத் தொலைபேசியில் சேமிக்கப்பட்டது',
+        'මෙම දුරකථනයේ සුරැකුණි',
+      );
+  String get notificationsInMemoryOffline => _pick(
+        'Offline · showing cached notifications in memory',
+        'ஆஃப்லைன் · நினைவகத்தில் உள்ள அறிவிப்புகள்',
+        'නොබැඳි · මතකයේ ඇති දැනුම්දීම්',
+      );
+  String notificationsOfflineBanner(String? timeText) => timeText != null
+      ? _pick(
+          'You are offline. Showing saved notifications. Last updated $timeText.',
+          'நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். சேமித்த அறிவிப்புகள் காட்டப்படுகின்றன. கடைசி புதுப்பிப்பு $timeText.',
+          'ඔබ නොබැඳිය. සුරැකි දැනුම්දීම් පෙන්වයි. අවසන් යාවත්කාලීනය $timeText.',
+        )
+      : _pick(
+          'You are offline. New updates may not be available.',
+          'நீங்கள் ஆஃப்லைனில் உள்ளீர்கள். புதிய புதுப்பிப்புகள் கிடைக்காமல் போகலாம்.',
+          'ඔබ නොබැඳිය. නව යාවත්කාලීන ලබා ගත නොහැකි විය හැක.',
+        );
+  String get allCaughtUpTitle => _pick(
+        'You\'re all caught up',
+        'அனைத்தும் பார்த்துவிட்டீர்கள்',
+        'ඔබ සියල්ල කියවා ඇත',
+      );
+  String get allCaughtUpSubtitle => _pick(
+        'New tasks and alerts will show here.',
+        'புதிய பணிகள் மற்றும் எச்சரிக்கைகள் இங்கே தோன்றும்.',
+        'නව කාර්යයන් සහ ඇඟවීම් මෙහි දිස්වනු ඇත.',
       );
 }

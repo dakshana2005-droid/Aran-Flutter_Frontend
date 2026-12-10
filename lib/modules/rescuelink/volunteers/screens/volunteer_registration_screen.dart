@@ -128,7 +128,6 @@ class _EmergencyContactDraft {
 
 class _VolunteerRegistrationScreenState
     extends State<VolunteerRegistrationScreen> {
-  static const Color _cardDarkStart = Color(0xFF0B585B);
   static const Color _cardDarkEnd = Color(0xFF073E44);
   static const Color _avatarMint = Color(0xFFD8ECE9);
   static const Color _avatarInk = Color(0xFF09474C);
@@ -552,9 +551,14 @@ class _VolunteerRegistrationScreenState
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_cardDarkStart, _cardDarkEnd],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [
+            Color(0xFF00566F),
+            Color(0xFF007E8A),
+            Color(0xFF009FA0),
+          ],
+          stops: [0.0, 0.5, 1.0],
         ),
         boxShadow: [
           BoxShadow(

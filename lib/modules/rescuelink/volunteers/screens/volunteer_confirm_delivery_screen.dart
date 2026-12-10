@@ -1484,136 +1484,270 @@ class _VolunteerConfirmDeliveryScreenState
           ),
         ],
       ),
-      child: InkWell(
-        key: const Key('volunteer_confirm_delivery_add_photo_button'),
-        borderRadius: BorderRadius.circular(18),
-        onTap: _isCapturingPhoto ? null : _handleCaptureOrReplacePhoto,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              if (photo != null)
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    key: const Key('volunteer_confirm_delivery_photo_preview'),
-                    width: 48,
-                    height: 48,
-                    color: const Color(0xFFE5F6F4),
-                    child: Image.memory(
-                      photo.bytes,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => const Icon(
+      child: photo == null
+          ? InkWell(
+              key: const Key('volunteer_confirm_delivery_add_photo_button'),
+              borderRadius: BorderRadius.circular(18),
+              onTap: _isCapturingPhoto ? null : _handleCaptureOrReplacePhoto,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE5F6F4),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
                         Icons.photo_camera_outlined,
                         color: VolunteerRegPalette.accentTeal,
                         size: 22,
                       ),
                     ),
-                  ),
-                )
-              else
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE5F6F4),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.photo_camera_outlined,
-                    color: VolunteerRegPalette.accentTeal,
-                    size: 22,
-                  ),
-                ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.addPhotoOfItemsTitle,
-                      style: l10n.applyStyle(
-                        const TextStyle(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: VolunteerRegPalette.navy,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      photo != null
-                          ? l10n.photoAttachedSubtitle
-                          : l10n.optionalPhotoSubtitle,
-                      key: const Key('volunteer_confirm_delivery_photo_subtitle'),
-                      style: l10n.applyStyle(
-                        TextStyle(
-                          fontSize: 12.5,
-                          color: photo != null
-                              ? const Color(0xFF157347)
-                              : VolunteerRegPalette.mutedSlate,
-                          fontWeight:
-                              photo != null ? FontWeight.w600 : FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                    if (photo != null) ...[
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 4,
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          InkWell(
-                            key: const Key(
-                              'volunteer_confirm_delivery_replace_photo',
-                            ),
-                            onTap: _isCapturingPhoto
-                                ? null
-                                : _handleCaptureOrReplacePhoto,
-                            child: Text(
-                              l10n.replacePhotoButton,
-                              style: l10n.applyStyle(
-                                const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: VolunteerRegPalette.accentTeal,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor:
-                                      VolunteerRegPalette.accentTeal,
-                                ),
+                          Text(
+                            l10n.addPhotoOfItemsTitle,
+                            style: l10n.applyStyle(
+                              const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: VolunteerRegPalette.navy,
                               ),
                             ),
                           ),
-                          InkWell(
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.optionalPhotoSubtitle,
                             key: const Key(
-                              'volunteer_confirm_delivery_remove_photo',
+                              'volunteer_confirm_delivery_photo_subtitle',
                             ),
-                            onTap: _handleRemovePhoto,
-                            child: Text(
-                              l10n.removePhotoButton,
-                              style: l10n.applyStyle(
-                                const TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: VolunteerRegPalette.requiredRed,
-                                  decoration: TextDecoration.underline,
-                                  decorationColor:
-                                      VolunteerRegPalette.requiredRed,
-                                ),
+                            style: l10n.applyStyle(
+                              const TextStyle(
+                                fontSize: 12.5,
+                                color: VolunteerRegPalette.mutedSlate,
+                                fontWeight: FontWeight.w400,
                               ),
                             ),
                           ),
                         ],
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
-        ),
-      ),
+            )
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.photoAttachedTitle,
+                    key: const Key('volunteer_confirm_delivery_photo_heading'),
+                    style: l10n.applyStyle(
+                      const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                        color: VolunteerRegPalette.navy,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          key: const Key(
+                            'volunteer_confirm_delivery_photo_preview',
+                          ),
+                          width: 56,
+                          height: 56,
+                          color: const Color(0xFFE5F6F4),
+                          child: Image.memory(
+                            photo.bytes,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const Icon(
+                              Icons.photo_camera_outlined,
+                              color: VolunteerRegPalette.accentTeal,
+                              size: 24,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                const Icon(
+                                  Icons.check_circle,
+                                  color: Color(0xFF157347),
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    l10n.deliveryPhotoAddedStatus,
+                                    key: const Key(
+                                      'volunteer_confirm_delivery_photo_status',
+                                    ),
+                                    style: l10n.applyStyle(
+                                      const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF157347),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              l10n.photoOfDeliveredItemsSubtitle,
+                              key: const Key(
+                                'volunteer_confirm_delivery_photo_subtitle',
+                              ),
+                              style: l10n.applyStyle(
+                                const TextStyle(
+                                  fontSize: 12.5,
+                                  color: VolunteerRegPalette.mutedSlate,
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Material(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            key: const Key(
+                              'volunteer_confirm_delivery_replace_photo',
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _isCapturingPhoto
+                                ? null
+                                : _handleCaptureOrReplacePhoto,
+                            child: Container(
+                              height: 44,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: VolunteerRegPalette.accentTeal,
+                                  width: 1.4,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.photo_camera_outlined,
+                                    color: VolunteerRegPalette.accentTeal,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      l10n.replacePhotoButton,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: l10n.applyStyle(
+                                        const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: VolunteerRegPalette.accentTeal,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Material(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(12),
+                          child: InkWell(
+                            key: const Key(
+                              'volunteer_confirm_delivery_remove_photo',
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            onTap: _handleRemovePhoto,
+                            child: Container(
+                              height: 44,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: const Color(0xFFFECACA),
+                                  width: 1.2,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.delete_outline,
+                                    color: VolunteerRegPalette.requiredRed,
+                                    size: 18,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      l10n.removePhotoButton,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: l10n.applyStyle(
+                                        const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: VolunteerRegPalette.requiredRed,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
     );
   }
 

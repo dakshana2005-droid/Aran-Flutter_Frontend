@@ -1378,5 +1378,144 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+
+    testWidgets(
+      'Screen 24C attached-photo card renders Photo attached UI, equal Replace/Remove buttons, restores empty card on remove, and fits TA/SI at 320px',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(320, 812);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        int pickCount = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerConfirmDeliveryScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDeliveryTask(
+                deliveryStage: VolunteerDeliveryStage.arrived,
+              ),
+              onPickDeliveryPhoto: () async {
+                pickCount += 1;
+                return VolunteerPickedImage(
+                  bytes: _kSamplePngBytes,
+                  fileName: 'delivered_$pickCount.png',
+                  mimeType: 'image/png',
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // 1. Empty card state
+        expect(find.text('Add a photo of the items'), findsOneWidget);
+        expect(find.text('Optional'), findsOneWidget);
+        expect(find.text('Photo attached'), findsNothing);
+
+        // 2. Capture photo -> attached card UI
+        final addPhotoBtn = find.byKey(
+          const Key('volunteer_confirm_delivery_add_photo_button'),
+        );
+        await tester.ensureVisible(addPhotoBtn);
+        await tester.tap(addPhotoBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.text('Add a photo of the items'), findsNothing);
+        expect(find.text('Photo attached'), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_confirm_delivery_photo_preview')),
+          findsOneWidget,
+        );
+        expect(find.byIcon(Icons.check_circle), findsOneWidget);
+        expect(find.text('Delivery photo added'), findsOneWidget);
+        expect(find.text('Photo of the delivered items'), findsOneWidget);
+
+        // Equal-width Replace and Remove buttons
+        final replaceFinder = find.byKey(
+          const Key('volunteer_confirm_delivery_replace_photo'),
+        );
+        final removeFinder = find.byKey(
+          const Key('volunteer_confirm_delivery_remove_photo'),
+        );
+        expect(replaceFinder, findsOneWidget);
+        expect(removeFinder, findsOneWidget);
+        expect(
+          find.descendant(
+            of: replaceFinder,
+            matching: find.byIcon(Icons.photo_camera_outlined),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: removeFinder,
+            matching: find.byIcon(Icons.delete_outline),
+          ),
+          findsOneWidget,
+        );
+        final replaceRect = tester.getRect(replaceFinder);
+        final removeRect = tester.getRect(removeFinder);
+        expect((replaceRect.width - removeRect.width).abs(), lessThan(1.0));
+        expect(replaceRect.height, equals(removeRect.height));
+
+        // 3. Replace updates photo
+        await tester.ensureVisible(replaceFinder);
+        await tester.tap(replaceFinder);
+        await tester.pumpAndSettle();
+        expect(pickCount, 2);
+        expect(find.text('Photo attached'), findsOneWidget);
+
+        // 4. Remove restores original empty card
+        await tester.ensureVisible(removeFinder);
+        await tester.tap(removeFinder);
+        await tester.pumpAndSettle();
+        expect(find.text('Add a photo of the items'), findsOneWidget);
+        expect(find.text('Optional'), findsOneWidget);
+        expect(find.text('Photo attached'), findsNothing);
+        expect(
+          find.byKey(const Key('volunteer_confirm_delivery_photo_preview')),
+          findsNothing,
+        );
+
+        // 5. Tamil & Sinhala at 320px width without overflow
+        for (final lang in [
+          VolunteerLanguage.ta,
+          VolunteerLanguage.si,
+        ]) {
+          await tester.pumpWidget(
+            MaterialApp(
+              key: ValueKey(lang),
+              home: VolunteerConfirmDeliveryScreen(
+                applicationRecord: buildApprovedVolunteer(),
+                task: buildDeliveryTask(
+                  deliveryStage: VolunteerDeliveryStage.arrived,
+                ),
+                initialLanguage: lang,
+                onPickDeliveryPhoto: () async => VolunteerPickedImage(
+                  bytes: _kSamplePngBytes,
+                  fileName: 'delivered_${lang.name}.png',
+                  mimeType: 'image/png',
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          final addBtn = find.byKey(
+            const Key('volunteer_confirm_delivery_add_photo_button'),
+          );
+          await tester.ensureVisible(addBtn);
+          await tester.tap(addBtn);
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const Key('volunteer_confirm_delivery_photo_preview')),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
   });
 }
