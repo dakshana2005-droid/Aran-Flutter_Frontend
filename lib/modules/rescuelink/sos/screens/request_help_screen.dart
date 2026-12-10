@@ -61,6 +61,19 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   String? _emergencyError;
   String? _requestTypeError;
   String? _reliefError;
+
+  /// Per-field relief messages shown under each box (category, urgency, item,
+  /// people, unit, qty).
+  Map<String, String> _reliefFieldErrors = const {};
+
+  /// Clears one field's message (and the summary once none are left).
+  void _clearReliefField(String field) {
+    if (!_reliefFieldErrors.containsKey(field) && _reliefError == null) return;
+    setState(() {
+      _reliefFieldErrors = Map.of(_reliefFieldErrors)..remove(field);
+      if (_reliefFieldErrors.isEmpty) _reliefError = null;
+    });
+  }
   String? _locationError;
   String? _phoneError;
 
@@ -178,6 +191,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _isSubmitting = true;
       _requestTypeError = null;
       _reliefError = null;
+      _reliefFieldErrors = const {};
       _emergencyError = null;
       _locationError = null;
       _phoneError = null;
@@ -225,19 +239,33 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     }
 
     if (isRelief) {
-      if (_selectedReliefCategory == null ||
-          _selectedReliefUrgency == null ||
-          reliefItemName.isEmpty ||
-          reliefItemName.length > 200 ||
-          affectedPeople == null ||
-          affectedPeople < 1 ||
-          affectedPeople > 100000 ||
-          _reliefUnitController.text.trim().isEmpty ||
-          _reliefUnitController.text.trim().length > 30 ||
-          reliefQuantity == null ||
-          !reliefQuantity.isFinite ||
-          reliefQuantity < 1 ||
-          reliefQuantity > 1000000) {
+      // One message under each box that needs fixing.
+      final unit = _reliefUnitController.text.trim();
+      final peopleText = _affectedPeopleController.text.trim();
+      final qtyText = _reliefQuantityController.text.trim();
+      _reliefFieldErrors = {
+        if (_selectedReliefCategory == null) 'category': 'Choose a category.',
+        if (_selectedReliefUrgency == null) 'urgency': 'Choose how urgent it is.',
+        if (reliefItemName.isEmpty)
+          'item': 'Enter what you need.'
+        else if (reliefItemName.length < 2)
+          'item': 'Item name is too short.',
+        if (peopleText.isEmpty)
+          'people': 'Enter how many people are affected.'
+        else if (affectedPeople == null ||
+            affectedPeople < 1 ||
+            affectedPeople > 100000)
+          'people': 'Enter a number from 1 to 100,000.',
+        if (unit.isEmpty) 'unit': 'Enter a unit, e.g. packs.',
+        if (qtyText.isEmpty)
+          'qty': 'Enter a quantity.'
+        else if (reliefQuantity == null ||
+            !reliefQuantity.isFinite ||
+            reliefQuantity < 1 ||
+            reliefQuantity > 1000000)
+          'qty': 'Enter a number from 1 to 1,000,000.',
+      };
+      if (_reliefFieldErrors.isNotEmpty) {
         _reliefError = l10n.reliefFieldRequired;
         hasError = true;
       }
@@ -385,6 +413,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _emergencyError = null;
       _requestTypeError = null;
       _reliefError = null;
+      _reliefFieldErrors = const {};
       _locationError = null;
       _phoneError = null;
 
@@ -874,6 +903,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             _selectedRequestType = value;
             _requestTypeError = null;
             _reliefError = null;
+            _reliefFieldErrors = const {};
             _invalidateReliefIdempotencyKey();
           });
         },
@@ -941,7 +971,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           key: const Key('relief-category'),
           initialValue: _selectedReliefCategory,
           isExpanded: true,
-          decoration: _fieldStyle(l10n.reliefCategoryLabel),
+          decoration: _fieldStyle(l10n.reliefCategoryLabel).copyWith(
+            errorText: _reliefFieldErrors['category'],
+          ),
           items: categories
               .map(
                 (category) => DropdownMenuItem(
@@ -957,9 +989,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           onChanged: (value) {
             setState(() {
               _selectedReliefCategory = value;
-              _reliefError = null;
               _invalidateReliefIdempotencyKey();
             });
+            _clearReliefField('category');
           },
         ),
         const SizedBox(height: 14),
@@ -972,10 +1004,11 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           textCapitalization: TextCapitalization.sentences,
           onChanged: (_) {
             _invalidateReliefIdempotencyKey();
-            if (_reliefError != null) setState(() => _reliefError = null);
+            _clearReliefField('item');
           },
           decoration: _fieldStyle(l10n.reliefItemNameHint).copyWith(
             counterText: '',
+            errorText: _reliefFieldErrors['item'],
             prefixIcon: const Icon(Icons.inventory_2_outlined),
           ),
         ),
@@ -992,9 +1025,11 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           onChanged: (_) {
             _invalidateReliefIdempotencyKey();
-            if (_reliefError != null) setState(() => _reliefError = null);
+            _clearReliefField('people');
           },
-          decoration: _fieldStyle(l10n.affectedPeopleCountLabel),
+          decoration: _fieldStyle(l10n.affectedPeopleCountLabel).copyWith(
+            errorText: _reliefFieldErrors['people'],
+          ),
         ),
         const SizedBox(height: 12),
         _sectionTitle(l10n.reliefUrgencyLabel, Icons.priority_high_rounded),
@@ -1003,7 +1038,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           key: const Key('relief-urgency'),
           initialValue: _selectedReliefUrgency,
           isExpanded: true,
-          decoration: _fieldStyle(l10n.reliefUrgencyLabel),
+          decoration: _fieldStyle(l10n.reliefUrgencyLabel).copyWith(
+            errorText: _reliefFieldErrors['urgency'],
+          ),
           items: urgencies
               .map(
                 (urgency) => DropdownMenuItem(
@@ -1015,9 +1052,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           onChanged: (value) {
             setState(() {
               _selectedReliefUrgency = value;
-              _reliefError = null;
               _invalidateReliefIdempotencyKey();
             });
+            _clearReliefField('urgency');
           },
         ),
         const SizedBox(height: 12),
@@ -1030,10 +1067,12 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                 maxLength: 30,
                 onChanged: (_) {
                   _invalidateReliefIdempotencyKey();
-                  if (_reliefError != null) setState(() => _reliefError = null);
+                  _clearReliefField('unit');
                 },
                 decoration: _fieldStyle(l10n.reliefUnitLabel).copyWith(
                   counterText: '',
+                  errorText: _reliefFieldErrors['unit'],
+                  errorMaxLines: 2,
                 ),
               ),
             ),
@@ -1050,9 +1089,12 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                 ],
                 onChanged: (_) {
                   _invalidateReliefIdempotencyKey();
-                  if (_reliefError != null) setState(() => _reliefError = null);
+                  _clearReliefField('qty');
                 },
-                decoration: _fieldStyle(l10n.reliefQuantityLabel),
+                decoration: _fieldStyle(l10n.reliefQuantityLabel).copyWith(
+                  errorText: _reliefFieldErrors['qty'],
+                  errorMaxLines: 2,
+                ),
               ),
             ),
           ],
