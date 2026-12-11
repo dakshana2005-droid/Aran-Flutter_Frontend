@@ -50,13 +50,20 @@ final socialCredentialSourceProvider = Provider<SocialCredentialSource>(
 /// --dart-define=FACEBOOK_APP_ID=1234567890
 /// ```
 class PlatformSocialCredentialSource implements SocialCredentialSource {
+  // Public client IDs (not secrets) default to the team's ARAN project so a
+  // plain `flutter run` shows working social buttons.
   static const _googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
+    defaultValue:
+        '1028324413381-fftbfjen4fs9q9ha437s5jl88jnh469g.apps.googleusercontent.com',
   );
   static const _googleIosClientId = String.fromEnvironment(
     'GOOGLE_IOS_CLIENT_ID',
   );
-  static const _facebookAppId = String.fromEnvironment('FACEBOOK_APP_ID');
+  static const _facebookAppId = String.fromEnvironment(
+    'FACEBOOK_APP_ID',
+    defaultValue: '1167946508954962',
+  );
 
   static Future<void>? _googleReady;
   static Future<void>? _facebookReady;
