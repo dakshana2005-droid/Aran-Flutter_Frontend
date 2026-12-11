@@ -15,6 +15,11 @@ enum RescueAccountSaveResult {
   failed,
 }
 
+/// The app accepts a mobile typed without the leading 0 (7XXXXXXXX), but the
+/// account API needs 07XXXXXXXX / 947XXXXXXXX / +947XXXXXXXX, so add the 0.
+String accountMobileNumber(String mobile) =>
+    RegExp(r'^7[0-9]{8}$').hasMatch(mobile) ? '0$mobile' : mobile;
+
 /// Saves [name] and [mobile] to the signed-in user's ARAN account, so the
 /// RescueLink, Donor and Volunteer profiles all show the account's details.
 ///
@@ -33,11 +38,14 @@ Future<RescueAccountSaveResult> saveRescueDetailsToAccount(
   final session = container.read(authSessionServiceProvider);
   if (!session.state.isAuthenticated) return RescueAccountSaveResult.notSignedIn;
   try {
+    final trimmedMobile = mobile.trim();
     await container
         .read(authRepositoryProvider)
         .updateMyProfile(
           displayName: name,
-          mobileNumber: mobile.trim().isEmpty ? null : mobile.trim(),
+          mobileNumber: trimmedMobile.isEmpty
+              ? null
+              : accountMobileNumber(trimmedMobile),
         );
     await session.refreshProfile();
     return RescueAccountSaveResult.saved;
