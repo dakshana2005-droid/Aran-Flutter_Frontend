@@ -1143,6 +1143,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
+                          if (BookingRepository.isDemoMode)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -1470,7 +1471,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           onPressed: () => openBookingWorkflow(context, booking.id, 'arrival'),
           child: const NearFixCustomerText('Confirm Provider Arrival'),
         ),
-      if (booking.isActive && !booking.isQuoteApproved && !booking.isCancellationPending)
+      if (BookingRepository.isDemoMode && booking.isActive && !booking.isQuoteApproved && !booking.isCancellationPending)
         OutlinedButton(
           onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
           child: const NearFixCustomerText('Review Quotation'),

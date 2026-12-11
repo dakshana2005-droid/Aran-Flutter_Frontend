@@ -165,9 +165,8 @@ class _CustomerBookingWorkflowScreenState
       return;
     }
     if (!mounted) return;
-    final lifecycle = BookingRepository.getBookingById(
-      widget.bookingId,
-    )?.customerLifecycle;
+    final lifecycle = BookingRepository.getBookingById(widget.bookingId)
+        ?.customerLifecycle;
     setState(() {
       _requestAt = widget.stage == 'arrival'
           ? lifecycle?.startRequestedAt
@@ -518,9 +517,8 @@ class _CustomerBookingWorkflowScreenState
 
   void _notice(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: NearFixCustomerText(text)),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: NearFixCustomerText(text)));
   }
 
   /// Free cancellation: the backend decides whether the period is still open.
@@ -1380,7 +1378,8 @@ class _CustomerBookingWorkflowScreenState
                 'Confirm Provider Arrival',
                 () => openBookingWorkflow(context, id, 'arrival'),
               ),
-            if (booking.isActive &&
+            if (BookingRepository.isDemoMode &&
+                booking.isActive &&
                 !booking.isQuoteApproved &&
                 !booking.isCancellationPending)
               _action('Review Quotation', () => _show('quote')),

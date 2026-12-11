@@ -18,8 +18,6 @@ import '../../home/screens/provider_schedule_jobs_screen.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../quotations/models/demo_quote.dart';
-import '../../quotations/screens/prepare_quote_screen.dart';
-import '../repositories/live_booking_meta.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/live_booking_sync.dart';
@@ -295,24 +293,6 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     } finally {
       if (mounted) setState(() => _isStartingJob = false);
     }
-  }
-
-  /// Opens the itemized quotation form for a live booking. The quote goes to
-  /// the customer for approval; Start Job appears once it is approved.
-  Future<void> _openPrepareQuote(
-    BuildContext context,
-    BookingModel booking,
-  ) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => PrepareQuoteScreen(
-          requestId: booking.id,
-          request: widget.request.copyWith(id: booking.id),
-          providerId: booking.providerId,
-        ),
-      ),
-    );
-    if (mounted) await _syncLive();
   }
 
   Future<void> _confirmCashReceived(
@@ -1613,7 +1593,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       ]),
       builder: (context, _) {
         final draft = DemoQuoteStore.getDraft(widget.request.effectiveId);
-        final bool isQuoteSent = draft != null && draft.isSent;
+        final bool isQuoteSent =
+            BookingRepository.isDemoMode && draft != null && draft.isSent;
         final liveBooking = BookingRepository.getBookingById(
           widget.request.effectiveId,
         );
@@ -2520,85 +2501,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     // Screen 08: Confirmed active booking (opened from Active Jobs / Schedule)
     if ((widget.isAuthorizedProvider ?? true) &&
         latestStatus == BookingStatus.confirmed) {
-      final isQuoteApproved = latestBooking?.isQuoteApproved ?? false;
-      // Live bookings: work may only start on a customer-approved quotation.
-      final quoteAwaitingCustomer = latestBooking != null &&
-          LiveBookingMeta.of(latestBooking.id)?.quotationStatus ==
-              'AwaitingApproval';
-      final canPrepareQuote = !BookingRepository.isDemoMode &&
-          latestBooking != null &&
-          !isQuoteApproved;
+      // Live bookings: no quotation step; Start Job is available directly.
+      final isQuoteApproved = !BookingRepository.isDemoMode ||
+          (latestBooking?.isQuoteApproved ?? false);
       return Column(
         children: [
-          if (canPrepareQuote) ...[
-            NearFixTapSpotlightTarget(
-              borderRadius: 16,
-              isNavigation: true,
-              onTap: quoteAwaitingCustomer
-                  ? null
-                  : () => _openPrepareQuote(context, latestBooking),
-              child: Container(
-                key: const Key('prepare_quote_button'),
-                width: double.infinity,
-                height: 52,
-                decoration: BoxDecoration(
-                  gradient: quoteAwaitingCustomer
-                      ? null
-                      : const LinearGradient(
-                          colors: [Color(0xFFFE5800), Color(0xFFF59E0B)],
-                        ),
-                  color: quoteAwaitingCustomer
-                      ? const Color(0xFFE2E8F0)
-                      : null,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: quoteAwaitingCustomer
-                      ? null
-                      : [
-                          BoxShadow(
-                            color: const Color(
-                              0xFFFE5800,
-                            ).withValues(alpha: 0.30),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                ),
-                child: Center(
-                  child: quoteAwaitingCustomer
-                      ? const Text(
-                          'Quote Sent – Awaiting Customer Approval',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Color(0xFF64748B),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      : Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.request_quote_outlined,
-                              color: Colors.white,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              l10n.prepareQuote,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
           if (isQuoteApproved && latestBooking != null) ...[
             NearFixTapSpotlightTarget(
               borderRadius: 16,

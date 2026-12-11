@@ -148,8 +148,8 @@ class LiveBookingSync {
     final jobId = job?['jobId']?.toString();
     final jobStatus = job?['status']?.toString();
     final accepted = row['status']?.toString() == 'Accepted';
-    final arrival = asCustomer && accepted && jobId != null &&
-            jobStatus == 'Pending'
+    final arrival =
+        asCustomer && accepted && jobId != null && jobStatus == 'Pending'
         ? await _optional(() => api.getArrival(jobId))
         : null;
     final quote = accepted && quotations != null
@@ -301,9 +301,7 @@ class LiveBookingSync {
             isWorkFinished = true;
             markStarted();
             completionRequestedAt = workDoneAt ?? completionRequestedAt;
-            changes['completionRequestedAt'] = _iso(
-              job?['workCompletedAtUtc'],
-            );
+            changes['completionRequestedAt'] = _iso(job?['workCompletedAtUtc']);
             completionStatus = CompletionConfirmationStatus.awaitingCustomer;
             progress = 'Awaiting Completion Confirmation';
           case 'Disputed':
@@ -321,7 +319,8 @@ class LiveBookingSync {
             markStarted();
             completionRequestedAt = workDoneAt ?? completionRequestedAt;
             changes['completionRequestedAt'] =
-                _iso(job?['workCompletedAtUtc']) ?? _iso(job?['confirmedAtUtc']);
+                _iso(job?['workCompletedAtUtc']) ??
+                _iso(job?['confirmedAtUtc']);
             changes['completionConfirmedAt'] =
                 confirmedAt?.toIso8601String() ??
                 lifecycle.completionConfirmedAt?.toIso8601String();
@@ -358,11 +357,10 @@ class LiveBookingSync {
         }
     }
 
-    // Quotation: work may only start on a customer-approved quote, so a job
-    // that has not started needs one. A job the backend already started
-    // without a quote (older bookings) keeps the price agreed at booking.
-    final jobStarted = job != null &&
-        (job['status']?.toString() ?? 'Pending') != 'Pending';
+    // No quotation step: a started job is charged the price agreed at
+    // booking. An already-approved quote (older bookings) still applies.
+    final jobStarted =
+        job != null && (job['status']?.toString() ?? 'Pending') != 'Pending';
     var isQuoteApproved = base.isQuoteApproved;
     num? approvedQuoteAmount = base.approvedQuoteAmount;
     final quoteStatus = quote?['status']?.toString();
@@ -370,11 +368,9 @@ class LiveBookingSync {
       isQuoteApproved = true;
       approvedQuoteAmount = quote?['customerTotalLkr'] as num?;
       changes['quotationApprovedAt'] = _iso(quote?['decidedAtUtc']);
-    } else if (quoteStatus == 'AwaitingApproval' || quoteStatus == 'Rejected') {
-      isQuoteApproved = false;
     } else if (bookingStatus == 'Accepted' && jobStarted) {
       isQuoteApproved = true;
-      approvedQuoteAmount ??= labour + transport;
+      if (labour > 0) approvedQuoteAmount = labour + transport;
     } else if (bookingStatus == 'Accepted') {
       isQuoteApproved = false;
     }
