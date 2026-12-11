@@ -137,4 +137,13 @@ class NotificationApiRepository {
       cancelToken: cancelToken,
     );
   }
+
+  /// Deletes every notification of the signed-in user (DELETE /api/notifications).
+  Future<void> clearAll({CancelToken? cancelToken}) async {
+    await _apiClient.delete<void>(
+      notificationsPath,
+      requiresAuth: true,
+      cancelToken: cancelToken,
+    );
+  }
 }

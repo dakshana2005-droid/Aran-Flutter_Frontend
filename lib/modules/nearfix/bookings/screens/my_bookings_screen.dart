@@ -577,22 +577,18 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                         }
                       } else if (index == 2) {
                         // Already on Bookings tab
-                      } else {
-                        final labels = [
-                          'Home',
-                          'Services',
-                          'Bookings',
-                          'Chat',
-                          'Profile',
-                        ];
-                        ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text('${labels[index]} coming soon'),
-                            duration: const Duration(milliseconds: 800),
-                            behavior: SnackBarBehavior.floating,
-                          ),
-                        );
+                      } else if (index == 1) {
+                        context.push('/nearfix/services/choose');
+                      } else if (index == 3) {
+                        context.push('/nearfix/chats');
+                      } else if (index == 4) {
+                        // Home owns the signed-in profile: return there and
+                        // let it open the Profile tab.
+                        if (context.canPop()) {
+                          context.pop('profile');
+                        } else {
+                          context.go('/nearfix/home');
+                        }
                       }
                     },
                   ),

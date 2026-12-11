@@ -60,6 +60,8 @@ class NearFixDiscoveryApiRepository {
   Future<List<Map<String, dynamic>>> searchServices({
     String? query,
     String? categoryId,
+    double? latitude,
+    double? longitude,
     CancelToken? cancelToken,
   }) async {
     final response = await _apiClient.get<List<Map<String, dynamic>>>(
@@ -68,6 +70,10 @@ class NearFixDiscoveryApiRepository {
         if (query != null && query.trim().isNotEmpty) 'keyword': query.trim(),
         if (categoryId != null && categoryId.trim().isNotEmpty)
           'categoryId': categoryId.trim(),
+        if (latitude != null && longitude != null) ...{
+          'latitude': latitude,
+          'longitude': longitude,
+        },
       },
       requiresAuth: false,
       cancelToken: cancelToken,
@@ -167,7 +173,10 @@ class NearFixDiscoveryApiRepository {
       '/nearfix/providers/$providerId/reviews',
       requiresAuth: false,
       cancelToken: cancelToken,
-      decoder: _decodeList,
+      decoder: (json) =>
+          json is Map && json['reviews'] != null
+              ? _decodeList(json['reviews'])
+              : _decodeList(json),
     );
     return response.data ?? const <Map<String, dynamic>>[];
   }

@@ -1,3 +1,8 @@
+import 'package:flutter/foundation.dart';
+
+import '../../bookings/repositories/booking_repository.dart';
+import '../repositories/nearfix_provider_api_repository.dart';
+
 /// Model representing a customer review for a NearFix provider.
 class ProviderCustomerReview {
   final String id;
@@ -60,7 +65,66 @@ class DemoReviewsStore {
   static List<ProviderCustomerReview> _reviews = _generateInitialDataset();
 
   /// Returns unmodifiable list of eligible completed customer reviews for the current provider.
-  static List<ProviderCustomerReview> get reviews => List.unmodifiable(
+  /// Live (backend) reviews and summary. When set, they replace the demo
+  /// dataset so the dashboard and Ratings & Reviews screen show the same
+  /// real numbers.
+  static List<ProviderCustomerReview>? _liveReviews;
+  static double? _liveAverage;
+  static int? _liveTotal;
+  static Map<int, int>? _liveStarCounts;
+
+  /// Notifies listeners when live reviews are loaded.
+  static final ValueNotifier<int> notifier = ValueNotifier<int>(0);
+
+  /// Loads the signed-in provider's published reviews and rating summary
+  /// from the backend.
+  static Future<void> syncFromBackend(NearFixProviderApiRepository api) async {
+    final coverage = await api.getMyServiceCoverage();
+    final providerId = coverage['providerId']?.toString() ?? '';
+    if (providerId.isEmpty) return;
+    final data = await api.getProviderReviews(providerId);
+    final summary = data['summary'] is Map
+        ? Map<String, dynamic>.from(data['summary'] as Map)
+        : const <String, dynamic>{};
+    final page = data['reviews'] is Map
+        ? Map<String, dynamic>.from(data['reviews'] as Map)
+        : const <String, dynamic>{};
+    final items = page['items'] is List ? page['items'] as List : const [];
+    _liveReviews = items.whereType<Map>().map((raw) {
+      final row = Map<String, dynamic>.from(raw);
+      final date = DateTime.tryParse(
+            (row['publishedAtUtc'] ?? row['submittedAtUtc'])?.toString() ?? '',
+          )?.toLocal() ??
+          DateTime.now();
+      return ProviderCustomerReview(
+        id: row['ratingId']?.toString() ?? '',
+        completedJobId: row['jobId']?.toString() ?? '',
+        providerId: providerId,
+        customerName: 'Customer',
+        initials: 'C',
+        rating: (row['stars'] as num?)?.toInt() ?? 0,
+        date: date,
+        serviceName: 'NearFix Service',
+        feedback: row['reviewText']?.toString() ?? '',
+      );
+    }).toList();
+    _liveAverage = (summary['averageRating'] as num?)?.toDouble() ?? 0.0;
+    _liveTotal = (summary['publishedCount'] as num?)?.toInt() ?? 0;
+    _liveStarCounts = {
+      1: (summary['oneStar'] as num?)?.toInt() ?? 0,
+      2: (summary['twoStars'] as num?)?.toInt() ?? 0,
+      3: (summary['threeStars'] as num?)?.toInt() ?? 0,
+      4: (summary['fourStars'] as num?)?.toInt() ?? 0,
+      5: (summary['fiveStars'] as num?)?.toInt() ?? 0,
+    };
+    notifier.value++;
+  }
+
+  static List<ProviderCustomerReview> get reviews => _liveReviews != null
+      ? List.unmodifiable(_liveReviews!)
+      : !BookingRepository.isDemoMode
+      ? const <ProviderCustomerReview>[]
+      : List.unmodifiable(
         _reviews.where(
           (r) =>
               r.providerId == currentProviderId &&
@@ -70,10 +134,11 @@ class DemoReviewsStore {
       );
 
   /// Total count of eligible reviews.
-  static int get totalReviews => reviews.length;
+  static int get totalReviews => _liveTotal ?? reviews.length;
 
   /// Overall average rating calculated from the dataset, rounded to 1 decimal place.
   static double get averageRating {
+    if (_liveAverage != null) return _liveAverage!;
     final list = reviews;
     if (list.isEmpty) return 0.0;
     final sum = list.fold<int>(0, (prev, r) => prev + r.rating);
@@ -82,6 +147,8 @@ class DemoReviewsStore {
 
   /// Count of reviews for a given star tier (1 to 5).
   static int countForStar(int star) {
+    final live = _liveStarCounts;
+    if (live != null) return live[star] ?? 0;
     return reviews.where((r) => r.rating == star).length;
   }
 
@@ -103,6 +170,10 @@ class DemoReviewsStore {
 
   /// Resets demo reviews back to initial 120 reviews.
   static void reset() {
+    _liveReviews = null;
+    _liveAverage = null;
+    _liveTotal = null;
+    _liveStarCounts = null;
     _reviews = _generateInitialDataset();
   }
 

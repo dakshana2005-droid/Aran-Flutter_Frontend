@@ -283,7 +283,40 @@ class _CustomerNotificationsScreenState
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        IconButton(
+          key: const ValueKey('customer_notifications_clear_all'),
+          tooltip: 'Clear all',
+          icon: const Icon(Icons.delete_sweep_outlined, color: AppTheme.darkNavy),
+          onPressed: () async {
+            final confirm = await showDialog<bool>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const NearFixCustomerText('Clear all notifications?'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: const NearFixCustomerText('Cancel'),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    child: const NearFixCustomerText('Clear'),
+                  ),
+                ],
+              ),
+            );
+            if (confirm != true) return;
+            try {
+              await CustomerNotificationRepository.instance.clearAll();
+            } catch (_) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('Notifications could not be cleared. Please try again.'),
+                ));
+              }
+            }
+          },
+        ),
+        const SizedBox(width: 4),
       ],
     );
   }

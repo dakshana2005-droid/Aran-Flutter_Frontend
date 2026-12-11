@@ -1,7 +1,6 @@
 import '../../provider_application/provider_application_screen.dart';
 import '../../provider_application/provider_application_repository.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -69,7 +68,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     );
     if (updated == null || !mounted) return;
     _updateProfile(updated);
-    _showNotice('Changes saved locally for this preview.');
+    _showNotice('Profile updated.');
   }
 
   /// Shows the personal details read-only; editing is only via "Edit Profile".
@@ -181,29 +180,6 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!kDebugMode || !widget.isDebugPreview) {
-      return Scaffold(
-        backgroundColor: AppTheme.scaffoldBg,
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: context.customerLabel('Back'),
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_rounded),
-          ),
-          title: const NearFixCustomerText('My Account'),
-        ),
-        body: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: NearFixCustomerText(
-              'Customer account details are unavailable outside the local debug preview.',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
       key: const ValueKey('customer_my_account_screen'),
       backgroundColor: const Color(0xFFF8F9FA),
@@ -279,7 +255,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           ),
                           icon: Icons.lock_outline_rounded,
                           title: 'Change Password',
-                          subtitle: context.customerLabel('Password updates require connected authentication.'),
+                          subtitle: context.customerLabel('Update your account password.'),
                           onTap: () => Navigator.of(context).push<void>(
                             MaterialPageRoute<void>(
                               builder: (_) => const CustomerChangePasswordScreen(),
@@ -302,7 +278,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           icon: Icons.location_on_outlined,
                           title: 'Saved Addresses',
                           subtitle: context.customerLabel(
-                            'Manage your locally saved addresses.',
+                            'Manage your saved addresses.',
                           ),
                           onTap: _openSavedAddresses,
                         ),
@@ -320,25 +296,6 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         ),
                         ProviderApplicationAccountCard(profile: _profile),
                         const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF7ED),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const NearFixCustomerText(
-                            'Local demo profile · changes stay in this preview',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFF8A5A10),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
                         const SizedBox(height: 20),
                         _logoutButton(),
                       ],

@@ -67,7 +67,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   void initState() {
     super.initState();
     final liveSession = _signedInContainer();
-    if (kDebugMode) _demoCustomerProfile = _fallbackProfile;
+    _demoCustomerProfile = _fallbackProfile;
     if (liveSession != null) _loadLiveCustomerProfile(liveSession);
     _searchFocusNode.addListener(_onSearchFocusChanged);
   }
@@ -80,10 +80,10 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     photoRemoved: true,
   );
 
-  /// The demo (Stefani) profile is only for the local debug preview route
-  /// without an account session; everyone else gets only their own details.
+  /// The live app only ever shows the signed-in user's own registered
+  /// details; the sample profile exists only in the demo build.
   CustomerDemoProfile get _fallbackProfile =>
-      widget.isDebugPreview && _signedInContainer() == null
+      BookingRepository.isDemoMode && _signedInContainer() == null
           ? CustomerDemoProfile.localPreview
           : _emptyProfile;
 
@@ -369,11 +369,6 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   void _openCustomerAccount() {
-    if (!kDebugMode) {
-      _showDrawerComingSoon('Customer account details');
-      return;
-    }
-
     final profile = _demoCustomerProfile ?? _fallbackProfile;
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -381,7 +376,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
           initialProfile: profile,
           isDebugPreview: kDebugMode,
           onProfileChanged: (updatedProfile) {
-            if (mounted && kDebugMode) {
+            if (mounted) {
               setState(() => _demoCustomerProfile = updatedProfile);
             }
           },
@@ -392,10 +387,6 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   Future<void> _editProfileFromSettings(BuildContext settingsContext) async {
-    if (!kDebugMode) {
-      _showDrawerComingSoon('Customer account details');
-      return;
-    }
     final updated = await openCustomerPage<CustomerDemoProfile>(
       settingsContext,
       CustomerPersonalInformationScreen(
@@ -405,9 +396,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     if (!mounted || updated == null) return;
     setState(() => _demoCustomerProfile = updated);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: NearFixCustomerText('Changes saved locally for this preview.'),
-      ),
+      const SnackBar(content: NearFixCustomerText('Profile updated.')),
     );
   }
 
@@ -423,10 +412,11 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
 
   void _openBottomNavRoute(int index, String route) {
     setState(() => _currentNavIndex = index);
-    context.push<void>(route).then((_) {
-      if (mounted) {
-        setState(() => _currentNavIndex = 0);
-      }
+    context.push<Object?>(route).then((result) {
+      if (!mounted) return;
+      setState(() => _currentNavIndex = 0);
+      // Another tab's bottom bar asked for the Profile tab.
+      if (result == 'profile') _openCustomerAccount();
     });
   }
 
@@ -472,21 +462,17 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
           extra: {'location': _selectedLocation},
         );
       case CustomerDrawerAction.myBookings:
-        context.push('/nearfix/bookings');
+        _openBottomNavRoute(2, '/nearfix/bookings');
       case CustomerDrawerAction.messages:
         _navigateToNotifications(initialFilter: NotificationFilter.messages);
       case CustomerDrawerAction.notifications:
         _navigateToNotifications();
       case CustomerDrawerAction.savedAddresses:
-        if (kDebugMode) {
-          Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => const CustomerSavedAddressesScreen(),
-            ),
-          );
-        } else {
-          _openChooseLocationSheet();
-        }
+        Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const CustomerSavedAddressesScreen(),
+          ),
+        );
       case CustomerDrawerAction.language:
         Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
@@ -529,23 +515,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   CustomerDemoProfile? get _supportPreviewProfile =>
-      kDebugMode ? (_demoCustomerProfile ?? _fallbackProfile) : null;
-
-  void _showDrawerComingSoon(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.isDebugPreview
-                ? '$feature is not available in this preview yet.'
-                : '$feature is coming soon.',
-          ),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-  }
+      _demoCustomerProfile ?? _fallbackProfile;
 
   Future<void> _confirmPreviewLogout() async {
     final isLocalPreview = widget.isDebugPreview;
@@ -949,9 +919,9 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       drawer: CustomerNavigationDrawer(
         isDebugPreview: showPreviewProfile,
         selectedItem: 'home',
-        customerName: showPreviewProfile
-            ? (_demoCustomerProfile?.name ?? 'Stefani')
-            : (customerName ?? ''),
+        customerName: (customerName?.trim().isNotEmpty ?? false)
+            ? customerName!.trim()
+            : (_demoCustomerProfile?.name ?? ''),
         // A signed-in user never sees the demo photo: only their own photo,
         // otherwise the person icon.
         profileImageBytes: _demoCustomerProfile?.photoBytes,
@@ -1217,7 +1187,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                     onTap: (index) {
                       if (index == 0) {
                         setState(() => _currentNavIndex = 0);
-                      } else if (widget.isDebugPreview && index == 1) {
+                      } else if (index == 1) {
                         _openBottomNavRoute(index, '/nearfix/services/choose');
                       } else if (index == 2) {
                         _openBottomNavRoute(index, '/nearfix/bookings');

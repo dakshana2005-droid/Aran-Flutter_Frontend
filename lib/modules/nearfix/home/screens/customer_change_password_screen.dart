@@ -1,7 +1,10 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../shared/widgets/app_button.dart';
 
 class CustomerChangePasswordScreen extends StatefulWidget {
@@ -20,10 +23,13 @@ class _CustomerChangePasswordScreenState
   final _newFocus = FocusNode();
   final _confirmFocus = FocusNode();
   final _edited = <TextEditingController>{};
-  bool _showPreviewNotice = false;
+  bool _isSaving = false;
+  String? _currentServerError;
   bool _confirmingExit = false;
 
-  static final _numberOrSymbol = RegExp(r'[\p{N}\p{P}\p{S}]', unicode: true);
+  static final _letter = RegExp(r'\p{L}', unicode: true);
+  static final _number = RegExp(r'\p{N}', unicode: true);
+  static final _symbol = RegExp(r'[^\p{L}\p{N}]', unicode: true);
 
   bool get _hasInput =>
       _current.text.isNotEmpty ||
@@ -34,7 +40,11 @@ class _CustomerChangePasswordScreenState
       _new.text.trim().isNotEmpty &&
       _confirm.text.trim().isNotEmpty;
   bool get _longEnough => _new.text.characters.length >= 8;
-  bool get _hasNumberOrSymbol => _numberOrSymbol.hasMatch(_new.text);
+  // Same rule the server enforces: letters, numbers and a special symbol.
+  bool get _hasNumberOrSymbol =>
+      _letter.hasMatch(_new.text) &&
+      _number.hasMatch(_new.text) &&
+      _symbol.hasMatch(_new.text);
   bool get _isDifferent =>
       _current.text.trim().isNotEmpty &&
       _new.text.trim().isNotEmpty &&
@@ -52,7 +62,9 @@ class _CustomerChangePasswordScreenState
     if (!_edited.contains(_new)) return null;
     if (_new.text.trim().isEmpty) return 'Enter your new password.';
     if (!_longEnough) return 'Use at least 8 characters.';
-    if (!_hasNumberOrSymbol) return 'Include a number or special symbol.';
+    if (!_hasNumberOrSymbol) {
+      return 'Use letters, a number and a special symbol.';
+    }
     if (_new.text == _current.text) return 'Use a different password.';
     return null;
   }
@@ -67,8 +79,53 @@ class _CustomerChangePasswordScreenState
   void _onChanged(TextEditingController controller) {
     setState(() {
       _edited.add(controller);
-      _showPreviewNotice = false;
+      if (controller == _current) _currentServerError = null;
     });
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _isSaving = true);
+    String message;
+    var saved = false;
+    try {
+      await ProviderScope.containerOf(context, listen: false)
+          .read(apiClientProvider)
+          .put<void>(
+            '/profiles/me/password',
+            requiresAuth: true,
+            data: {'currentPassword': _current.text, 'newPassword': _new.text},
+          );
+      saved = true;
+      message = 'Password updated successfully.';
+    } on AppException catch (e) {
+      message = e.message.isNotEmpty
+          ? e.message
+          : 'Unable to update password. Please try again.';
+    } catch (_) {
+      message = 'Unable to update password. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _isSaving = false;
+      if (saved) {
+        _current.clear();
+        _new.clear();
+        _confirm.clear();
+        _edited.clear();
+      } else if (message.toLowerCase().contains('current password')) {
+        _currentServerError = message;
+      }
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          content: NearFixCustomerText(message),
+        ),
+      );
+    if (saved) Navigator.of(context).maybePop();
   }
 
   @override
@@ -168,13 +225,6 @@ class _CustomerChangePasswordScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const NearFixCustomerText(
-                      'Local demo preview',
-                      style: TextStyle(
-                        color: AppTheme.darkNavy,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
                     const SizedBox(height: 14),
                     _PasswordField(
                       label: 'Current Password',
@@ -185,7 +235,7 @@ class _CustomerChangePasswordScreenState
                           _edited.contains(_current) &&
                               _current.text.trim().isEmpty
                           ? 'Enter your current password.'
-                          : null,
+                          : _currentServerError,
                       onChanged: (_) => _onChanged(_current),
                     ),
                     const SizedBox(height: 14),
@@ -211,26 +261,11 @@ class _CustomerChangePasswordScreenState
                     const SizedBox(height: 18),
                     _buildRequirements(),
                     const SizedBox(height: 20),
-                    if (_showPreviewNotice) ...[
-                      Semantics(
-                        liveRegion: true,
-                        child: const NearFixCustomerText(
-                          'Password update requires backend authentication. No password has been changed.',
-                          style: TextStyle(color: AppTheme.darkNavy),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                    ],
                     AppButton.gradient(
                       key: const ValueKey('customer_update_password'),
                       text: context.customerLabel('Update Password'),
                       fitText: true,
-                      onPressed: _canUpdate
-                          ? () {
-                              FocusScope.of(context).unfocus();
-                              setState(() => _showPreviewNotice = true);
-                            }
-                          : null,
+                      onPressed: _canUpdate && !_isSaving ? _submit : null,
                     ),
                     const SizedBox(height: 8),
                     TextButton(
@@ -254,7 +289,7 @@ class _CustomerChangePasswordScreenState
     final requirements = [
       ('All three fields are required', _allRequired),
       ('At least 8 characters', _longEnough),
-      ('At least one number or special symbol', _hasNumberOrSymbol),
+      ('Letters, a number and a special symbol', _hasNumberOrSymbol),
       ('Different from the current password', _isDifferent),
       ('Matches the confirmation password', _matches),
     ];
@@ -345,6 +380,9 @@ class _PasswordFieldState extends State<_PasswordField> {
       controller: widget.controller,
       focusNode: widget.focusNode,
       obscureText: _obscure,
+      // Stops the browser from filling in the saved (current) password:
+      // every field here must be typed by the user.
+      autofillHints: const [AutofillHints.newPassword],
       autocorrect: false,
       enableSuggestions: false,
       enableIMEPersonalizedLearning: false,
