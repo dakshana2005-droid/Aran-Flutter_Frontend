@@ -41,9 +41,12 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   final _reliefUnitController = TextEditingController();
   final _reliefQuantityController = TextEditingController();
 
+  /// Emergency Type card that opens the relief support form.
+  static const String _reliefCardKey = 'Relief';
+
   String _selectedEmergency = 'Disaster';
-  // Relief support option removed from this screen: every request here is
-  // an emergency request (Food & Water uses the relief workflow).
+  // 'emergency' for Disaster / Medical / Other; 'relief' when the
+  // "Relief support" card is chosen (sends to the relief workflow).
   String? _selectedRequestType = 'emergency';
   String? _selectedReliefCategory;
   String? _selectedReliefUrgency;
@@ -412,6 +415,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _reliefUnitController.clear();
       _reliefQuantityController.clear();
       _selectedRequestType = 'emergency';
+      if (_selectedEmergency == _reliefCardKey) _selectedEmergency = 'Disaster';
       _selectedReliefCategory = null;
       _selectedReliefUrgency = null;
       _reliefIdempotencyKey = null;
@@ -488,6 +492,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         _reliefUnitController.clear();
         _reliefQuantityController.clear();
         _selectedRequestType = 'emergency';
+        if (_selectedEmergency == _reliefCardKey) {
+          _selectedEmergency = 'Disaster';
+        }
         _selectedReliefCategory = null;
         _selectedReliefUrgency = null;
         _reliefIdempotencyKey = null;
@@ -568,7 +575,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                             children: [
                               _heroBanner(l10n),
 
-                              if (_selectedRequestType == 'emergency') ...[
+                              if (_selectedRequestType != null) ...[
                                 const SizedBox(height: 16),
                                 _sectionTitle(
                                   l10n.emergencyTypeLabel,
@@ -1111,7 +1118,12 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         onTap: () {
           setState(() {
             _selectedEmergency = categoryKey;
+            _selectedRequestType =
+                categoryKey == _reliefCardKey ? 'relief' : 'emergency';
             _emergencyError = null;
+            _requestTypeError = null;
+            _reliefError = null;
+            _reliefFieldErrors = const {};
             _invalidateReliefIdempotencyKey();
           });
         },
@@ -1198,6 +1210,11 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             key: 'Other',
             title: l10n.emergencyCategory('Other'),
             icon: Icons.more_horiz_rounded,
+          ),
+          _EmergencyTypeItem(
+            key: _reliefCardKey,
+            title: l10n.reliefOption,
+            icon: Icons.volunteer_activism_rounded,
           ),
         ];
 
