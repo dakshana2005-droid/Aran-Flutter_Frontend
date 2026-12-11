@@ -67,19 +67,25 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   void initState() {
     super.initState();
     final liveSession = _signedInContainer();
-    if (kDebugMode) {
-      _demoCustomerProfile = liveSession == null
-          ? CustomerDemoProfile.localPreview
-          : const CustomerDemoProfile(
-              name: '',
-              email: '',
-              phoneNumber: '',
-              photoRemoved: true,
-            );
-    }
+    if (kDebugMode) _demoCustomerProfile = _fallbackProfile;
     if (liveSession != null) _loadLiveCustomerProfile(liveSession);
     _searchFocusNode.addListener(_onSearchFocusChanged);
   }
+
+  /// Empty details until the signed-in account's profile loads.
+  static const CustomerDemoProfile _emptyProfile = CustomerDemoProfile(
+    name: '',
+    email: '',
+    phoneNumber: '',
+    photoRemoved: true,
+  );
+
+  /// The demo (Stefani) profile is only for the local debug preview route
+  /// without an account session; everyone else gets only their own details.
+  CustomerDemoProfile get _fallbackProfile =>
+      widget.isDebugPreview && _signedInContainer() == null
+          ? CustomerDemoProfile.localPreview
+          : _emptyProfile;
 
   /// The provider container when a real user is signed in (live mode only);
   /// otherwise null and the local preview profile is used.
@@ -368,7 +374,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       return;
     }
 
-    final profile = _demoCustomerProfile ?? CustomerDemoProfile.localPreview;
+    final profile = _demoCustomerProfile ?? _fallbackProfile;
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CustomerAccountScreen(
@@ -393,7 +399,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     final updated = await openCustomerPage<CustomerDemoProfile>(
       settingsContext,
       CustomerPersonalInformationScreen(
-        profile: _demoCustomerProfile ?? CustomerDemoProfile.localPreview,
+        profile: _demoCustomerProfile ?? _fallbackProfile,
       ),
     );
     if (!mounted || updated == null) return;
@@ -523,7 +529,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   CustomerDemoProfile? get _supportPreviewProfile =>
-      kDebugMode ? (_demoCustomerProfile ?? CustomerDemoProfile.localPreview) : null;
+      kDebugMode ? (_demoCustomerProfile ?? _fallbackProfile) : null;
 
   void _showDrawerComingSoon(String feature) {
     ScaffoldMessenger.of(context)
@@ -941,14 +947,17 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     return Scaffold(
       key: _scaffoldKey,
       drawer: CustomerNavigationDrawer(
-        isDebugPreview: kDebugMode,
+        isDebugPreview: showPreviewProfile,
         selectedItem: 'home',
         customerName: showPreviewProfile
             ? (_demoCustomerProfile?.name ?? 'Stefani')
             : (customerName ?? ''),
-        profileImageBytes: showPreviewProfile ? _demoCustomerProfile?.photoBytes : null,
-        profilePhotoRemoved:
-            showPreviewProfile && (_demoCustomerProfile?.photoRemoved ?? false),
+        // A signed-in user never sees the demo photo: only their own photo,
+        // otherwise the person icon.
+        profileImageBytes: _demoCustomerProfile?.photoBytes,
+        profilePhotoRemoved: showPreviewProfile
+            ? (_demoCustomerProfile?.photoRemoved ?? false)
+            : _demoCustomerProfile?.photoBytes == null,
         previewEmail: showPreviewProfile ? _demoCustomerProfile?.email : null,
         previewPhone: showPreviewProfile ? _demoCustomerProfile?.phoneNumber : null,
         onActionSelected: _handleCustomerDrawerAction,
