@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../models/rescue_user_profile_model.dart';
 import '../repositories/rescue_profile_repository.dart';
+import '../../widgets/rescuelink_validators.dart';
 import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 
 /// Secondary screen for editing user profile details.
@@ -36,10 +37,43 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
     super.dispose();
   }
 
+  String? _nameError;
+  String? _phoneError;
+
+  static const _errorRed = Color(0xFFDC2626);
+
+  /// Red outline + message under the box while a field has an error.
+  InputDecoration _withError(InputDecoration decoration, String? error) =>
+      decoration.copyWith(
+        errorText: error,
+        errorMaxLines: 2,
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: _errorRed),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: _errorRed, width: 1.5),
+        ),
+      );
+
   void _saveProfile(RescueLinkLocalizations l10n) {
+    final nameError = RescueLinkValidators.name(_nameController.text);
+    // The contact number is optional here, but must be valid when given.
+    final phoneError = RescueLinkValidators.phone(
+      _phoneController.text,
+      required: false,
+    );
+    if (nameError != null || phoneError != null) {
+      setState(() {
+        _nameError = nameError;
+        _phoneError = phoneError;
+      });
+      return;
+    }
     final updated = RescueProfileRepository.instance.currentProfile.copyWith(
       name: _nameController.text.trim(),
-      contactNumber: _phoneController.text.trim(),
+      contactNumber: RescueLinkValidators.compactPhone(_phoneController.text),
       preferredLanguage: _selectedLanguage,
     );
     RescueProfileRepository.instance.updateProfile(updated);
@@ -134,12 +168,17 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
                                   const SizedBox(height: 6),
                                   TextField(
                                     controller: _nameController,
+                                    onChanged: (_) {
+                                      if (_nameError != null) {
+                                        setState(() => _nameError = null);
+                                      }
+                                    },
                                     style: const TextStyle(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w600,
                                       color: RescueLinkColors.navy,
                                     ),
-                                    decoration: InputDecoration(
+                                    decoration: _withError(InputDecoration(
                                       hintText: l10n.enterYourNameHint,
                                       hintStyle: const TextStyle(
                                         color: Color(0xFF94A3B8),
@@ -176,7 +215,7 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
                                           width: 1.5,
                                         ),
                                       ),
-                                    ),
+                                    ), _nameError),
                                   ),
                                   const SizedBox(height: 16),
 
@@ -192,12 +231,17 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
                                   TextField(
                                     controller: _phoneController,
                                     keyboardType: TextInputType.phone,
+                                    onChanged: (_) {
+                                      if (_phoneError != null) {
+                                        setState(() => _phoneError = null);
+                                      }
+                                    },
                                     style: const TextStyle(
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w600,
                                       color: RescueLinkColors.navy,
                                     ),
-                                    decoration: InputDecoration(
+                                    decoration: _withError(InputDecoration(
                                       hintText: 'e.g. 0771234567',
                                       hintStyle: const TextStyle(
                                         color: Color(0xFF94A3B8),
@@ -234,7 +278,7 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
                                           width: 1.5,
                                         ),
                                       ),
-                                    ),
+                                    ), _phoneError),
                                   ),
                                   const SizedBox(height: 18),
 

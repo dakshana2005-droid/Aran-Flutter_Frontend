@@ -80,7 +80,7 @@ void main() {
         // 7. Social Providers
         expect(find.text('or continue with'), findsOneWidget);
         expect(find.text('Google'), findsOneWidget);
-        expect(find.text('Apple'), findsOneWidget);
+        expect(find.text('Facebook'), findsOneWidget);
 
         // 8. Verify Screen 02 excluded elements are NOT present
         expect(find.text('Password'), findsNothing);
@@ -237,28 +237,23 @@ void main() {
       expect(find.byType(PhoneLoginScreen), findsNothing);
     });
 
-    testWidgets('handles social login button taps with pending feedback', (
+    testWidgets('social buttons offer Google and Facebook and report the tapped one', (
       tester,
     ) async {
-      await tester.pumpWidget(buildTestablePhoneLoginScreen());
+      final taps = <String>[];
+      await tester.pumpWidget(buildTestablePhoneLoginScreen(onSocialLogin: taps.add));
+
+      expect(find.text('Apple'), findsNothing);
 
       await tester.ensureVisible(find.text('Google'));
       await tester.tap(find.text('Google'));
       await tester.pump();
 
-      expect(
-        find.text('Google sign-in is pending backend integration.'),
-        findsOneWidget,
-      );
-
-      await tester.ensureVisible(find.text('Apple'));
-      await tester.tap(find.text('Apple'));
+      await tester.ensureVisible(find.text('Facebook'));
+      await tester.tap(find.text('Facebook'));
       await tester.pump();
 
-      expect(
-        find.text('Apple sign-in is pending backend integration.'),
-        findsOneWidget,
-      );
+      expect(taps, ['Google', 'Facebook']);
     });
 
     group('Responsive and Layout Tests', () {
@@ -353,7 +348,7 @@ void main() {
 
     group('Continue as Guest Tests', () {
       testWidgets(
-        'renders Continue as Guest button below Google/Apple',
+        'renders Continue as Guest button below Google/Facebook',
         (tester) async {
           await tester.pumpWidget(buildTestablePhoneLoginScreen());
           await tester.pumpAndSettle();
@@ -365,11 +360,11 @@ void main() {
           expect(find.byIcon(Icons.person_outline_rounded), findsOneWidget);
 
           final googleRect = tester.getRect(find.text('Google'));
-          final appleRect = tester.getRect(find.text('Apple'));
+          final facebookRect = tester.getRect(find.text('Facebook'));
           final guestRect = tester.getRect(guestFinder);
 
           expect(guestRect.top, greaterThan(googleRect.bottom));
-          expect(guestRect.top, greaterThan(appleRect.bottom));
+          expect(guestRect.top, greaterThan(facebookRect.bottom));
         },
       );
 

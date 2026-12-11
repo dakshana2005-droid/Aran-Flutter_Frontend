@@ -1,3 +1,4 @@
+import '../repositories/live_booking_meta.dart';
 import 'customer_booking_lifecycle.dart';
 import '../../feedback/models/booking_review.dart';
 import '../utils/booking_schedule_utils.dart';
@@ -205,8 +206,10 @@ class BookingModel {
   DateTime? get effectiveAcceptanceTimestamp =>
       acceptanceTimestamp ?? providerResponseTimestamp;
 
-  /// Direct 2-hour cancellation deadline measured from acceptance timestamp.
+  /// Free cancellation deadline: the server's (it depends on the booking
+  /// type) for live bookings, otherwise 2 hours from acceptance.
   DateTime? get directCancellationDeadline =>
+      (isSimulated ? null : LiveBookingMeta.of(id)?.cancellationDeadline) ??
       effectiveAcceptanceTimestamp?.add(const Duration(hours: 2));
 
   bool get isCancellationPending =>
@@ -520,12 +523,19 @@ class BookingModel {
 
   /// Calculates the remaining response duration until the request expires.
   /// Never returns negative duration.
+  /// When the pending request closes: the server deadline for live bookings
+  /// (by booking type), else the local simulated expiry.
+  DateTime? get effectiveResponseDeadline =>
+      (isSimulated ? null : LiveBookingMeta.of(id)?.responseDeadline) ??
+      requestExpiryTimestamp;
+
   Duration remainingResponseTime([DateTime? now]) {
-    if (requestExpiryTimestamp == null || !isAwaitingAcceptance) {
+    final deadline = effectiveResponseDeadline;
+    if (deadline == null || !isAwaitingAcceptance) {
       return Duration.zero;
     }
     final current = now ?? BookingClock.now();
-    final diff = requestExpiryTimestamp!.difference(current);
+    final diff = deadline.difference(current);
     if (diff.isNegative) return Duration.zero;
     if (isSimulated && diff > bookingResponseTimeout) {
       return bookingResponseTimeout;
@@ -547,7 +557,7 @@ class BookingModel {
 
   /// Calculates progress fraction (0.0 to 1.0) of remaining response time.
   double responseTimeProgressFraction([DateTime? now]) {
-    final deadline = requestExpiryTimestamp;
+    final deadline = effectiveResponseDeadline;
     if (deadline == null) return 0;
     final duration =
         isSimulated ? bookingResponseTimeout : deadline.difference(createdAt);

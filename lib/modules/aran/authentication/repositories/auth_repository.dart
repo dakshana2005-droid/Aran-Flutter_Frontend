@@ -14,6 +14,7 @@ class AuthRepository {
   static const String registerVerifyOtpPath = '/auth/register/verify-otp';
   static const String registerResendOtpPath = '/auth/register/resend-otp';
   static const String loginPath = '/auth/login';
+  static const String externalLoginPath = '/auth/external';
   static const String refreshPath = '/auth/refresh';
   static const String logoutPath = '/auth/logout';
   static const String profileMePath = '/profiles/me';
@@ -92,6 +93,31 @@ class AuthRepository {
     final request = LoginRequest(email: email, password: password);
     final response = await _apiClient.post<LoginResponse>(
       loginPath,
+      data: request.toJson(),
+      requiresAuth: false,
+      cancelToken: cancelToken,
+      decoder: LoginResponse.fromJson,
+    );
+
+    final data = response.data;
+    if (data == null) {
+      throw const MalformedResponseException();
+    }
+    return data;
+  }
+
+  /// Signs in with a Google or Facebook token via `POST /api/auth/external`.
+  ///
+  /// The server verifies the token with the provider and returns the same
+  /// session tokens as [login].
+  Future<LoginResponse> loginExternal({
+    required String provider,
+    required String token,
+    CancelToken? cancelToken,
+  }) async {
+    final request = ExternalLoginRequest(provider: provider, token: token);
+    final response = await _apiClient.post<LoginResponse>(
+      externalLoginPath,
       data: request.toJson(),
       requiresAuth: false,
       cancelToken: cancelToken,

@@ -136,6 +136,8 @@ class AppAssets {
       'assets/icons/aran_login/login_google_icon.png';
   static const String loginAppleIcon =
       'assets/icons/aran_login/login_apple_icon.png';
+  static const String loginFacebookIcon =
+      'assets/icons/aran_login/login_facebook_icon.png';
   static const String loginTopRight =
       'assets/images/aran_login/login_top_right.png';
   static const String loginBottomLeft =

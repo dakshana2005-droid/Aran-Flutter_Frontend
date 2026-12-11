@@ -14,6 +14,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
@@ -508,6 +509,87 @@ class _CustomerBookingWorkflowScreenState
     trailing: Text(_price(value)),
   );
 
+  bool _isLive(String id) {
+    final booking = BookingRepository.getBookingById(id);
+    return booking != null &&
+        !booking.isSimulated &&
+        !BookingRepository.isDemoMode;
+  }
+
+  void _notice(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: NearFixCustomerText(text)),
+    );
+  }
+
+  /// Free cancellation: the backend decides whether the period is still open.
+  Future<void> _cancelFree(String id) async {
+    if (!_isLive(id)) {
+      _try(CustomerBookingWorkflow.cancelFree(id), 'cancelled');
+      return;
+    }
+    try {
+      final api = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(nearFixBookingApiRepositoryProvider);
+      await api.cancelBooking(id);
+      await _syncLive();
+      if (!mounted) return;
+      _show('cancelled');
+    } on AppException catch (error) {
+      if (error.statusCode == 409) {
+        // The cancellation period ended on the server: ask for Admin review.
+        await _syncLive();
+        if (!mounted) return;
+        _notice(
+          'The free cancellation period has ended. Send a request for Admin review.',
+        );
+        _show('admin');
+      } else {
+        _notice(error.message);
+      }
+    } catch (_) {
+      _notice('The booking could not be cancelled. Please try again.');
+    }
+  }
+
+  /// After the cancellation period an Admin must approve cancelling.
+  Future<void> _requestCancellation(
+    String id,
+    String detail, {
+    String? category,
+  }) async {
+    if (!_isLive(id)) {
+      _try(
+        CustomerBookingWorkflow.requestCancellation(
+          id,
+          detail,
+          category: category,
+          evidence: _encodedEvidence,
+        ),
+        'review',
+      );
+      return;
+    }
+    try {
+      final api = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(nearFixBookingApiRepositoryProvider);
+      final reason = category == null ? detail : '$category: $detail';
+      await api.requestCancellation(id, reason: reason);
+      await _syncLive();
+      if (!mounted) return;
+      _show('review');
+    } on AppException catch (error) {
+      _notice(error.message);
+    } catch (_) {
+      _notice('The cancellation request could not be sent. Please try again.');
+    }
+  }
+
   void _try(bool success, String stage) {
     if (success) {
       _show(stage);
@@ -896,7 +978,7 @@ class _CustomerBookingWorkflowScreenState
             ),
             _action(
               'Confirm Cancellation',
-              () => _try(CustomerBookingWorkflow.cancelFree(id), 'cancelled'),
+              () => _cancelFree(id),
               danger: true,
             ),
             keep,
@@ -963,15 +1045,7 @@ class _CustomerBookingWorkflowScreenState
                   ? 'Request Cancellation'
                   : 'Submit Cancellation Reason',
               valid
-                  ? () => _try(
-                      CustomerBookingWorkflow.requestCancellation(
-                        id,
-                        detail,
-                        category: _reason,
-                        evidence: _encodedEvidence,
-                      ),
-                      'review',
-                    )
+                  ? () => _requestCancellation(id, detail, category: _reason)
                   : null,
             ),
             keep,

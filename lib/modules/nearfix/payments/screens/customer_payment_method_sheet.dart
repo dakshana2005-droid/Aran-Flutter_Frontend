@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../../earnings/services/demo_earnings_store.dart';
@@ -281,13 +284,47 @@ Future<void> resumeCustomerPayment(BuildContext context, String id) async {
       booking.isCancellationPending) {
     return;
   }
+  var paymentStatus = 'Unpaid';
+  if (!booking.isSimulated &&
+      method == 'Cash Payment' &&
+      !booking.hasActualPayment) {
+    // Live booking: record the cash choice on the server; the provider then
+    // confirms receipt, which marks the bill Paid.
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final api = container.read(nearFixBookingApiRepositoryProvider);
+      final job = (await api.getJobs())
+          .where((item) => item['bookingId']?.toString() == id)
+          .firstOrNull;
+      final jobId = job?['jobId']?.toString();
+      if (jobId == null) throw StateError('Live job not found.');
+      try {
+        await api.payCash(jobId);
+      } on AppException catch (error) {
+        // 409: a cash payment was already recorded for this job.
+        if (error.statusCode != 409) rethrow;
+      }
+      paymentStatus = 'Payment Pending';
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cash payment could not be recorded. Please try again.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+      return;
+    }
+    if (!context.mounted) return;
+  }
   if (!booking.hasActualPayment) {
     booking = booking.copyWith(
       selectedPaymentMethod: method,
-      paymentStatus: 'Unpaid',
+      paymentStatus: paymentStatus,
     );
     BookingRepository.updateBooking(booking);
-    if (method == 'Cash Payment') {
+    if (method == 'Cash Payment' && booking.isSimulated) {
       DemoEarningsStore.recordCompletedService(booking);
     }
   }

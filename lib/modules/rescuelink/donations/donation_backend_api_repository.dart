@@ -3,24 +3,55 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/network/api_client.dart';
 
+/// One item a relief request still needs.
+class ReliefNeedItemModel {
+  final String name;
+  final String category;
+  final String unit;
+  final double quantity;
+
+  const ReliefNeedItemModel({
+    required this.name,
+    required this.category,
+    required this.unit,
+    required this.quantity,
+  });
+}
+
 /// An approved relief need a donor can give to.
 class ReliefNeedModel {
   final String id;
   final String area;
   final String urgency;
+  final List<ReliefNeedItemModel> items;
+  final DateTime? createdAt;
 
   const ReliefNeedModel({
     required this.id,
     required this.area,
     required this.urgency,
+    this.items = const [],
+    this.createdAt,
   });
 
-  factory ReliefNeedModel.fromJson(Map<String, dynamic> json) =>
-      ReliefNeedModel(
-        id: json['reliefRequestId']?.toString() ?? '',
-        area: json['area']?.toString() ?? '',
-        urgency: json['urgency']?.toString() ?? 'Normal',
-      );
+  factory ReliefNeedModel.fromJson(Map<String, dynamic> json) {
+    final items = json['items'] is List ? json['items'] as List : const [];
+    return ReliefNeedModel(
+      id: json['reliefRequestId']?.toString() ?? '',
+      area: json['area']?.toString() ?? '',
+      urgency: json['urgency']?.toString() ?? 'Normal',
+      createdAt: DateTime.tryParse(json['createdAt']?.toString() ?? '')?.toLocal(),
+      items: [
+        for (final i in items.whereType<Map>())
+          ReliefNeedItemModel(
+            name: i['itemName']?.toString() ?? 'Item',
+            category: i['category']?.toString() ?? '',
+            unit: i['unit']?.toString() ?? 'items',
+            quantity: (i['quantity'] as num?)?.toDouble() ?? 0,
+          ),
+      ],
+    );
+  }
 }
 
 /// What the donor sees about the volunteer task created for a donation.

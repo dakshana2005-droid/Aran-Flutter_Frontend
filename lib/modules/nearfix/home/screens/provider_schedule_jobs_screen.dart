@@ -168,7 +168,11 @@ class _ProviderScheduleJobsScreenState
     final seen = <String>{};
     final distinct = <BookingModel>[];
     for (final b in all) {
-      if (b.providerId != widget.providerId) continue;
+      // Live rows already belong to the signed-in provider; the id filter
+      // only scopes the shared demo store.
+      if (BookingRepository.isDemoMode && b.providerId != widget.providerId) {
+        continue;
+      }
       final key = b.id.trim().toLowerCase();
       if (!seen.contains(key)) {
         seen.add(key);

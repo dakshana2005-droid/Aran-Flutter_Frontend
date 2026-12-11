@@ -3,6 +3,7 @@ import '../../quotations/repositories/nearfix_quotation_api_repository.dart';
 import '../models/booking_model.dart';
 import '../models/customer_booking_lifecycle.dart';
 import 'booking_repository.dart';
+import 'live_booking_meta.dart';
 import 'nearfix_booking_api_repository.dart';
 
 /// Brings live NearFix bookings from the backend into [BookingRepository].
@@ -29,7 +30,8 @@ class LiveBookingSync {
       final model = await _syncRow(
         api,
         row,
-        jobs[row['bookingId']?.toString()],
+        jobs?[row['bookingId']?.toString()],
+        jobsKnown: jobs != null,
         quotations: quotations,
         asCustomer: true,
       );
@@ -86,13 +88,15 @@ class LiveBookingSync {
     return _syncRow(
       api,
       row,
-      jobs[bookingId],
+      jobs?[bookingId],
+      jobsKnown: jobs != null,
       quotations: quotations,
       asCustomer: asCustomer,
     );
   }
 
-  static Future<Map<String, Map<String, dynamic>>> _jobsByBooking(
+  /// Null when the job list could not be read (a failed or cancelled request).
+  static Future<Map<String, Map<String, dynamic>>?> _jobsByBooking(
     NearFixBookingApiRepository api,
   ) async {
     try {
@@ -102,7 +106,7 @@ class LiveBookingSync {
           if (job['bookingId'] != null) job['bookingId'].toString(): job,
       };
     } catch (_) {
-      return const {};
+      return null;
     }
   }
 
@@ -124,12 +128,22 @@ class LiveBookingSync {
     Map<String, dynamic>? job, {
     NearFixQuotationApiRepository? quotations,
     required bool asCustomer,
+    bool jobsKnown = true,
   }) async {
     final id = row['bookingId']?.toString() ?? '';
     if (id.isEmpty) return null;
     // Anything the backend returns is live, even if a screen created a local
     // placeholder for it earlier (those are marked simulated); the server wins.
     final existing = BookingRepository.getBookingById(id);
+    // An accepted booking's progress lives on its job. If the job list could
+    // not be read this time, keep the last known state instead of mapping it
+    // as "not started", which made the summary flip between states.
+    if (!jobsKnown &&
+        row['status']?.toString() == 'Accepted' &&
+        existing != null &&
+        !existing.isSimulated) {
+      return existing;
+    }
 
     final jobId = job?['jobId']?.toString();
     final jobStatus = job?['status']?.toString();
@@ -144,7 +158,15 @@ class LiveBookingSync {
     final payment = asCustomer && jobId != null && jobStatus == 'Completed'
         ? await _optional(() => api.getPayment(jobId))
         : null;
+    // Latest Admin-reviewed cancellation request, if any.
+    final cancellation = asCustomer && accepted
+        ? await _optional(() async {
+            final rows = await api.getCancellationRequests(id);
+            return rows.isEmpty ? const <String, dynamic>{} : rows.first;
+          })
+        : null;
 
+    LiveBookingMeta.record(id, row);
     final model = apply(
       existing,
       row,
@@ -152,6 +174,7 @@ class LiveBookingSync {
       arrival: arrival,
       quote: quote,
       payment: payment,
+      cancellation: cancellation,
       asCustomer: asCustomer,
     );
     BookingRepository.updateBooking(model);
@@ -159,7 +182,8 @@ class LiveBookingSync {
   }
 
   static DateTime? _time(Object? value) =>
-      value == null ? null : DateTime.tryParse(value.toString());
+      // Server times are UTC; screens show the device's local time.
+      value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
 
   static String? _iso(Object? value) => _time(value)?.toIso8601String();
 
@@ -171,6 +195,7 @@ class LiveBookingSync {
     Map<String, dynamic>? arrival,
     Map<String, dynamic>? quote,
     Map<String, dynamic>? payment,
+    Map<String, dynamic>? cancellation,
     required bool asCustomer,
   }) {
     final id = row['bookingId'].toString();
@@ -355,9 +380,23 @@ class LiveBookingSync {
       paymentStatus = switch (payStatus) {
         'Paid' => 'Paid',
         'Failed' => 'Failed',
-        'Pending' => 'Payment Pending',
+        'Pending' || 'AwaitingCashConfirmation' => 'Payment Pending',
         _ => 'Unpaid',
       };
+    }
+
+    final cancellationStatus = cancellation?['status']?.toString();
+    if (cancellationStatus != null) {
+      changes['cancellationRequestedAt'] = _iso(cancellation?['createdAtUtc']);
+      changes['cancellationReason'] = cancellation?['reason']?.toString();
+      changes['cancellationState'] = switch (cancellationStatus) {
+        'Approved' => CustomerCancellationState.approved.name,
+        'Rejected' => CustomerCancellationState.rejected.name,
+        _ => CustomerCancellationState.requested.name,
+      };
+      changes['cancellationDecidedAt'] = _iso(cancellation?['decidedAtUtc']);
+      changes['cancellationDecisionReason'] = cancellation?['adminNote']
+          ?.toString();
     }
 
     changes.removeWhere((key, value) => value == null);

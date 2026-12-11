@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../home/screens/aran_home_screen.dart';
+import '../services/social_credential_source.dart';
+import '../services/social_sign_in_flow.dart';
 import '../widgets/aran_logo.dart';
 import '../widgets/field_error_text.dart';
 import '../widgets/guest_auth_button.dart';
@@ -156,13 +158,10 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
       widget.onSocialLogin!(provider);
       return;
     }
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('$provider sign-in is pending backend integration.'),
-        duration: const Duration(seconds: 2),
-      ),
+    final selected = SocialSignInProvider.values.firstWhere(
+      (item) => item.label == provider,
     );
+    signInWithSocialProvider(context, selected);
   }
 
   void _handleGuest() {
@@ -714,9 +713,9 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
         const SizedBox(width: AppSpacing.md),
         Expanded(
           child: _buildSocialButton(
-            label: 'Apple',
-            iconAsset: AppAssets.loginAppleIcon,
-            onTap: () => _handleSocialLogin('Apple'),
+            label: 'Facebook',
+            iconAsset: AppAssets.loginFacebookIcon,
+            onTap: () => _handleSocialLogin('Facebook'),
           ),
         ),
       ],
@@ -757,12 +756,16 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
                 fit: BoxFit.contain,
               ),
               const SizedBox(width: 8.0),
-              Text(
-                label,
-                style: const TextStyle(
-                  color: AppColors.primaryText,
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.primaryText,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],

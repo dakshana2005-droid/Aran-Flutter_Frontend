@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/routes/app_router.dart';
 import '../widgets/rescuelink_background.dart';
 import '../widgets/rescuelink_donor_bottom_nav.dart';
 import 'donation_needs_screen.dart';
@@ -62,6 +64,96 @@ class DonorNotificationsStore {
   final Set<String> _readIds = {};
   final ValueNotifier<int> unreadCountNotifier = ValueNotifier<int>(3);
   String _lastArea = 'Mannar';
+
+  /// RescueLink notifications from the server (live donor mode).
+  List<DonorNotificationItem> serverItems = const [];
+
+  /// Called when a signed-in donor opens donor mode: no sample notifications.
+  void enterLiveMode() {
+    _readIds.clear();
+    serverItems = const [];
+    unreadCountNotifier.value = 0;
+  }
+
+  /// Leaving donor mode restores the preview's sample state.
+  void exitLiveMode() {
+    serverItems = const [];
+    resetForTest();
+  }
+
+  /// Loads the donor's RescueLink notifications from the server.
+  Future<void> loadServerItems(BuildContext context) async {
+    if (!DonorModeSession.isLive) return;
+    final ProviderContainer container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return;
+    }
+    try {
+      final response = await container
+          .read(apiClientProvider)
+          .get<List<Map<String, dynamic>>>(
+            '/notifications',
+            queryParameters: const {'Page': 1, 'PageSize': 50},
+            requiresAuth: true,
+            decoder: (json) {
+              final items = json is Map ? json['items'] : null;
+              return items is List
+                  ? items
+                        .whereType<Map>()
+                        .map((e) => Map<String, dynamic>.from(e))
+                        .toList()
+                  : const <Map<String, dynamic>>[];
+            },
+          );
+      final list = <DonorNotificationItem>[];
+      for (final n in response.data ?? const <Map<String, dynamic>>[]) {
+        if (n['module'] != 'RescueLink') continue;
+        final refId = n['referenceId']?.toString();
+        DonationPledge? pledge;
+        for (final p in DemonstrationDonationStore.instance.pledges) {
+          if (refId != null &&
+              (p.deliveryId == refId || p.donationId == refId)) {
+            pledge = p;
+            break;
+          }
+        }
+        final id = 'srv_${n['notificationId']}';
+        if (n['isRead'] == true) _readIds.add(id);
+        list.add(
+          DonorNotificationItem(
+            id: id,
+            title: n['title']?.toString() ?? 'Update',
+            description: n['message']?.toString() ?? '',
+            category: DonorNotificationCategory.pickupRequestUpdate,
+            timestamp:
+                DateTime.tryParse(n['createdAt']?.toString() ?? '')?.toLocal() ??
+                DateTime.now(),
+            area: pledge?.area,
+            referenceId: pledge?.referenceId,
+          ),
+        );
+      }
+      serverItems = list;
+    } catch (_) {
+      // Offline: keep what we have.
+    }
+  }
+
+  /// Marks a server notification read on the server too (best effort).
+  void markServerRead(BuildContext context, String id) {
+    if (!id.startsWith('srv_')) return;
+    try {
+      ProviderScope.containerOf(context, listen: false)
+          .read(apiClientProvider)
+          .patch<void>(
+            '/notifications/${id.substring(4)}/read',
+            requiresAuth: true,
+          )
+          .ignore();
+    } catch (_) {}
+  }
 
   void resetForTest() {
     _readIds.clear();
@@ -142,7 +234,7 @@ class DonorNotificationsStore {
                       'Pickup request $ref is awaiting volunteer confirmation in ${pledge.area}.',
                   category: DonorNotificationCategory.pickupRequestUpdate,
                   timestamp: pledge.createdAt,
-                  isDemo: true,
+                  isDemo: !pledge.isSubmittedToBackend,
                   area: pledge.area,
                   referenceId: ref,
                 ),
@@ -156,7 +248,7 @@ class DonorNotificationsStore {
                       'A volunteer has accepted pickup request $ref in ${pledge.area}.',
                   category: DonorNotificationCategory.volunteerAccepted,
                   timestamp: pledge.createdAt.add(const Duration(minutes: 1)),
-                  isDemo: true,
+                  isDemo: !pledge.isSubmittedToBackend,
                   area: pledge.area,
                   referenceId: ref,
                 ),
@@ -169,7 +261,7 @@ class DonorNotificationsStore {
                       'Your pickup QR code and verification code are available for $ref.',
                   category: DonorNotificationCategory.pickupVerificationReady,
                   timestamp: pledge.createdAt.add(const Duration(minutes: 2)),
-                  isDemo: true,
+                  isDemo: !pledge.isSubmittedToBackend,
                   area: pledge.area,
                   referenceId: ref,
                 ),
@@ -183,7 +275,7 @@ class DonorNotificationsStore {
                       'Items for $ref have been collected and are in transit.',
                   category: DonorNotificationCategory.donationCollected,
                   timestamp: pickupState.collectedAt ?? pledge.createdAt,
-                  isDemo: true,
+                  isDemo: !pledge.isSubmittedToBackend,
                   area: pledge.area,
                   referenceId: ref,
                 ),
@@ -191,6 +283,34 @@ class DonorNotificationsStore {
           }
         }
       }
+    }
+
+    if (DonorModeSession.isLive) {
+      // Real donor: server notifications and live relief needs, no samples.
+      for (final item in serverItems) {
+        addUnique(item);
+      }
+      for (final need in DonorModeSession.liveNeeds ?? const []) {
+        if (!need.area.toLowerCase().contains(effectiveArea.toLowerCase())) {
+          continue;
+        }
+        final names = need.items.map((i) => i.name).take(3).join(', ');
+        addUnique(
+          DonorNotificationItem(
+            id: 'need_${need.id}',
+            title: 'Relief Need in ${need.area}',
+            description: names.isEmpty
+                ? 'People in ${need.area} need help (${need.urgency} urgency).'
+                : '$names needed in ${need.area} (${need.urgency} urgency).',
+            category: DonorNotificationCategory.reliefAlert,
+            timestamp: need.createdAt ?? currentNow,
+            area: need.area,
+          ),
+        );
+      }
+      items.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      unreadCountNotifier.value = items.where((n) => !n.isRead).length;
+      return items;
     }
 
     // Offline demo sample notifications
@@ -335,6 +455,14 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
 
   void _markAllAsRead() {
     final items = _allNotifications;
+    if (DonorModeSession.isLive) {
+      try {
+        ProviderScope.containerOf(context, listen: false)
+            .read(apiClientProvider)
+            .patch<void>('/notifications/read-all', requiresAuth: true)
+            .ignore();
+      } catch (_) {}
+    }
     setState(() {
       DonorNotificationsStore.instance.markAllAsRead(
         items,
@@ -344,7 +472,24 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
     });
   }
 
+  @override
+  void initState() {
+    super.initState();
+    if (DonorModeSession.isLive && widget.customNotifications == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        final store = DonorNotificationsStore.instance;
+        await Future.wait([
+          store.loadServerItems(context),
+          if (DonorModeSession.liveNeeds == null)
+            DonorModeSession.loadNeeds(context),
+        ]);
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
   void _onTapNotification(DonorNotificationItem item) {
+    DonorNotificationsStore.instance.markServerRead(context, item.id);
     setState(() {
       DonorNotificationsStore.instance.markAsRead(
         item.id,
@@ -384,9 +529,11 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
-              const SnackBar(
+              SnackBar(
                 content: Text(
-                  'Demo notification — create a pickup donation to open live verification.',
+                  DonorModeSession.isLive
+                      ? 'Open My Donations to see the latest status.'
+                      : 'Demo notification — create a pickup donation to open live verification.',
                 ),
                 behavior: SnackBarBehavior.floating,
               ),

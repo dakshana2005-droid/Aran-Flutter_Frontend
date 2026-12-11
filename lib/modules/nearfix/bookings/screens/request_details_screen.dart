@@ -918,7 +918,7 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
                           }
                           final providerId =
                               widget.request.providerId ?? 'ravi_ac_01';
-                          final hasActive =
+                          final hasActive = BookingRepository.isDemoMode &&
                               BookingRepository.hasActiveBookingForProvider(
                                 providerId,
                               );

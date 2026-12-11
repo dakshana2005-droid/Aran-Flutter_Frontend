@@ -118,6 +118,52 @@ class NearFixBookingApiRepository {
     );
   }
 
+  /// Resends a pending next-day request after the provider did not reply
+  /// (allowed once, after the 75-minute notice).
+  Future<Map<String, dynamic>> resendBooking(
+    String bookingId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.patch<Map<String, dynamic>>(
+      '$bookingsPath/$bookingId/resend',
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      data: const <String, dynamic>{},
+      decoder: _decodeMap,
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  /// After the cancellation period, asks an Admin to approve cancelling.
+  Future<Map<String, dynamic>> requestCancellation(
+    String bookingId, {
+    required String reason,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.post<Map<String, dynamic>>(
+      '$bookingsPath/$bookingId/cancellation-requests',
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      data: {'reason': reason},
+      decoder: _decodeMap,
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
+  /// Cancellation requests for a booking, newest first.
+  Future<List<Map<String, dynamic>>> getCancellationRequests(
+    String bookingId, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      '$bookingsPath/$bookingId/cancellation-requests',
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
   Future<List<Map<String, dynamic>>> getMessages(
     String bookingId, {
     CancelToken? cancelToken,

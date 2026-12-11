@@ -168,9 +168,14 @@ class _VolunteerSkillsAvailabilityScreenState
     Navigator.of(context).pop(_buildSnapshot());
   }
 
+  /// Set after the first Continue, so empty required text boxes show their
+  /// message under the box.
+  bool _continueAttempted = false;
+
   Future<void> _handleContinue() async {
     final l10n = VolunteerRegistrationL10n(_language);
     final validationError = _firstValidationError(l10n);
+    if (!_continueAttempted) setState(() => _continueAttempted = true);
     if (validationError != null) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -325,6 +330,9 @@ class _VolunteerSkillsAvailabilityScreenState
             fieldKey: const Key('volunteer_skills_vehicle_field'),
             controller: _vehicleController,
             placeholder: l10n.vehicleAvailablePlaceholder,
+            error: _continueAttempted && !_hasValidVehicleDetails
+                ? l10n.vehicleDetailsRequiredValidationError
+                : null,
           ),
         ],
         if (showOther) ...[
@@ -340,6 +348,9 @@ class _VolunteerSkillsAvailabilityScreenState
             fieldKey: const Key('volunteer_skills_other_field'),
             controller: _otherSkillController,
             placeholder: l10n.pleaseSpecifyOtherPlaceholder,
+            error: _continueAttempted && !_hasValidOtherSkillDetails
+                ? l10n.otherSkillDetailsRequiredValidationError
+                : null,
           ),
         ],
       ],
@@ -613,10 +624,16 @@ class _VolunteerSkillsAvailabilityScreenState
     required Key fieldKey,
     required TextEditingController controller,
     required String placeholder,
+    String? error,
   }) {
     return TextField(
       key: fieldKey,
       controller: controller,
+      maxLength: 120,
+      // Rebuild so the message under the box clears once it is filled in.
+      onChanged: (_) {
+        if (_continueAttempted) setState(() {});
+      },
       style: l10n.applyStyle(
         const TextStyle(
           fontSize: 13.5,
@@ -625,6 +642,20 @@ class _VolunteerSkillsAvailabilityScreenState
         ),
       ),
       decoration: InputDecoration(
+        counterText: '',
+        errorText: error,
+        errorMaxLines: 2,
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: VolunteerRegPalette.requiredRed),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(
+            color: VolunteerRegPalette.requiredRed,
+            width: 1.4,
+          ),
+        ),
         hintText: placeholder,
         hintStyle: l10n.applyStyle(
           const TextStyle(

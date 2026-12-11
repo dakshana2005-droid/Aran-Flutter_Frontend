@@ -8,8 +8,10 @@ import 'package:intl/intl.dart';
 import '../../../core/errors/app_exception.dart';
 import '../../../core/location/device_location_service.dart';
 import 'donation_backend_api_repository.dart';
+import '../home/repositories/rescue_profile_repository.dart';
 import '../widgets/rescuelink_background.dart';
 import '../widgets/rescuelink_donor_bottom_nav.dart';
+import '../widgets/rescuelink_validators.dart';
 import 'donation_summary_pdf.dart';
 import 'donor_notifications_screen.dart';
 import 'pdf_downloader.dart';
@@ -208,10 +210,14 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   ];
 
   static List<_Need> _getHomeNeedsForDistrict(String district) {
+    final live = _liveNeedsForDistrict(district);
+    if (live != null) return live.take(3).toList();
     return _buildCategoryNeedsForDistrict(district, _homeCategories);
   }
 
   static List<_Need> _getNeedsForDistrict(String district) {
+    final live = _liveNeedsForDistrict(district);
+    if (live != null) return live.skip(3).toList();
     if (district == 'Mannar') {
       return _needs;
     }
@@ -1451,6 +1457,76 @@ class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
 
 // ============================================================================
 
+/// Catalog card title for a relief item, so live needs reuse the existing
+/// card images. Unknown items keep their own name.
+String _liveCatalogTitle(String name, String category) {
+  final t = '$name $category'.toLowerCase();
+  if (t.contains('water')) return 'Drinking water';
+  if (t.contains('first aid') || t.contains('medic')) {
+    return 'First Aid Kits & Medical Supplies';
+  }
+  if (t.contains('baby')) return 'Baby Care Supplies';
+  if (t.contains('sanitary')) return 'Sanitary Care Packs';
+  if (t.contains('hygiene') || t.contains('soap')) return 'Hygiene Equipment';
+  if (t.contains('mosquito') || t.contains('net')) return 'Mosquito Nets';
+  if (t.contains('shelter') || t.contains('tent') || t.contains('tarp')) {
+    return 'Temporary Shelter Kits';
+  }
+  if (t.contains('blanket') || t.contains('sleep') || t.contains('mat')) {
+    return 'Sleeping Supplies';
+  }
+  if (t.contains('cloth')) return 'Clothing Supplies';
+  if (t.contains('food') || t.contains('rice') || t.contains('ration')) {
+    return 'Food packs';
+  }
+  return name.trim();
+}
+
+/// Needs built from approved relief requests on the server, for the selected
+/// district (most needed first). Null outside live donor mode, so previews keep
+/// their sample needs.
+List<DonationNeedItem>? _liveNeedsForDistrict(String district) {
+  if (!DonorModeSession.isLive) return null;
+  final needs = DonorModeSession.liveNeeds;
+  if (needs == null) return const [];
+  final d = district.trim().toLowerCase();
+  final totals = <String, double>{};
+  final units = <String, String>{};
+  final places = <String, String>{};
+  for (final need in needs) {
+    if (d.isEmpty || !need.area.toLowerCase().contains(d)) continue;
+    for (final item in need.items) {
+      final title = _liveCatalogTitle(item.name, item.category);
+      totals[title] = (totals[title] ?? 0) + item.quantity;
+      units.putIfAbsent(title, () => item.unit);
+      places.putIfAbsent(title, () => need.area);
+    }
+  }
+  final ordered = totals.keys.toList()
+    ..sort((a, b) => totals[b]!.compareTo(totals[a]!));
+  return [
+    for (final title in ordered)
+      () {
+        final base = _DonationItemCatalog.find(title);
+        final q = totals[title]!;
+        final qty = q == q.roundToDouble()
+            ? q.toInt().toString()
+            : q.toStringAsFixed(1);
+        return DonationNeedItem(
+          title: base.title,
+          quantity: '$qty ${units[title]} needed',
+          asset: base.asset,
+          fallback: base.fallback,
+          unit: base.unit,
+          defaultQuantity: base.defaultQuantity,
+          location: places[title]!,
+          badgeBg: base.badgeBg,
+          badgeFg: base.badgeFg,
+        );
+      }(),
+  ];
+}
+
 class _DistrictNeedSeed {
   const _DistrictNeedSeed(this.title, this.quantity, this.defaultQuantity);
   final String title;
@@ -1820,6 +1896,8 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
     text: 'Anonymous Donor',
   );
   final TextEditingController _addressController = TextEditingController();
+  String? _pickupAddressError;
+  String? _pickupPhoneError;
   final TextEditingController _notesController = TextEditingController();
 
   DonationFulfillmentType _fulfillment = DonationFulfillmentType.dropOff;
@@ -1864,7 +1942,12 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
     _selectedDistrict = widget.area.trim().isEmpty
         ? 'Mannar'
         : widget.area.trim();
-    _addressController.text = 'Main Street, $_selectedDistrict';
+    // Start from the donor's saved address (live donor mode); previews keep
+    // their sample address.
+    final savedAddress = DonorProfileData.current.personalAddress.trim();
+    _addressController.text = DonorModeSession.isLive
+        ? (savedAddress == 'Not added yet' ? '' : savedAddress)
+        : 'Main Street, $_selectedDistrict';
 
     final titles = <String>[];
     for (final title in widget.selectedItemTitles) {
@@ -1873,14 +1956,20 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
       }
     }
 
+    final live = _liveNeedsForDistrict(widget.area) ?? const [];
     _items = titles.map((title) {
       final info = _DonationItemCatalog.find(title);
+      final liveNeed = live.where(
+        (n) => n.title.toLowerCase() == info.title.toLowerCase(),
+      );
       return DonationItemPledge(
         title: info.title,
         asset: info.asset,
         fallback: info.fallback,
         unit: info.unit,
-        targetQuantity: info.quantity,
+        targetQuantity: liveNeed.isNotEmpty
+            ? liveNeed.first.quantity
+            : info.quantity,
         quantity: 0,
         condition: '',
       );
@@ -1946,14 +2035,28 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
       _isSubmittedAttempted = true;
     });
 
-    if (_fulfillment == DonationFulfillmentType.pickup &&
-        _addressController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Please enter a pickup address in $_selectedDistrict.'),
-        ),
+    if (_fulfillment == DonationFulfillmentType.pickup) {
+      final addressError = RescueLinkValidators.address(
+        _addressController.text,
+        required: true,
       );
-      return;
+      // The volunteer must be able to call the donor.
+      final phoneError =
+          DonorModeSession.isLive &&
+              RescueLinkValidators.phone(
+                    DonorProfileData.current.contactPhone,
+                  ) !=
+                  null
+          ? 'Add a valid phone number in your donor profile '
+                '(Profile → Edit Profile). The volunteer needs it to reach you.'
+          : null;
+      setState(() {
+        _pickupAddressError = addressError == 'Enter the address.'
+            ? 'Enter a pickup address in $_selectedDistrict.'
+            : addressError;
+        _pickupPhoneError = phoneError;
+      });
+      if (addressError != null || phoneError != null) return;
     }
 
     final formValid = _formKey.currentState?.validate() ?? true;
@@ -2522,7 +2625,9 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
               Expanded(
                 child: _fulfillmentOptionCard(
                   title: 'Request Pick-up',
-                  subtitle: 'Simulated volunteer pick-up',
+                  subtitle: DonorModeSession.isLive
+                      ? 'A volunteer collects it from you'
+                      : 'Simulated volunteer pick-up',
                   icon: Icons.local_shipping_rounded,
                   type: DonationFulfillmentType.pickup,
                 ),
@@ -2533,8 +2638,17 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             const SizedBox(height: 12),
             TextField(
               controller: _addressController,
+              onChanged: (_) {
+                if (_pickupAddressError != null) {
+                  setState(() => _pickupAddressError = null);
+                }
+              },
               decoration: InputDecoration(
-                labelText: 'Pick-up Address (Simulated)',
+                errorText: _pickupAddressError,
+                errorMaxLines: 2,
+                labelText: DonorModeSession.isLive
+                    ? 'Pick-up Address'
+                    : 'Pick-up Address (Simulated)',
                 hintText:
                     'Enter your address or landmark in $_selectedDistrict',
                 prefixIcon: const Icon(Icons.home_rounded, color: _emeraldTeal),
@@ -2550,6 +2664,17 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                 ),
               ),
             ),
+            if (_pickupPhoneError != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _pickupPhoneError!,
+                style: const TextStyle(
+                  color: Color(0xFFC53030),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ],
         ],
       ),
@@ -2912,7 +3037,8 @@ class DonationReviewScreen extends StatelessWidget {
     return 'Could not save your donation. Please try again.';
   }
 
-  static final RegExp _phonePattern = RegExp(r'^\+?[0-9 ()\-]{7,20}$');
+  static bool _validPhone(String raw) =>
+      RescueLinkValidators.phone(raw) == null;
 
   Future<DonationPledge> _saveOnServer(
     ProviderContainer container,
@@ -2922,13 +3048,16 @@ class DonationReviewScreen extends StatelessWidget {
     final isPickup = pledge.fulfillmentType == DonationFulfillmentType.pickup;
 
     final profilePhone = DonorProfileData.current.contactPhone.trim();
-    final phone = _phonePattern.hasMatch(profilePhone)
-        ? profilePhone
-        : (_phonePattern.hasMatch(pledge.contactPhone.trim())
-              ? pledge.contactPhone.trim()
+    final phone = _validPhone(profilePhone)
+        ? RescueLinkValidators.compactPhone(profilePhone)
+        : (_validPhone(pledge.contactPhone)
+              ? RescueLinkValidators.compactPhone(pledge.contactPhone)
               : '');
     if (phone.isEmpty) {
-      throw StateError('Add your phone number in your donor profile first.');
+      throw StateError(
+        'Add a valid mobile number in your donor profile '
+        '(Profile → Edit Profile) first.',
+      );
     }
 
     String? needId;
@@ -2942,12 +3071,28 @@ class DonationReviewScreen extends StatelessWidget {
         );
       }
       final district = pledge.area.trim().toLowerCase();
-      final matching = needs.where(
-        (n) =>
-            district.isNotEmpty &&
-            n.area.toLowerCase().contains(district),
+      final matching = needs
+          .where(
+            (n) =>
+                district.isNotEmpty &&
+                n.area.toLowerCase().contains(district),
+          )
+          .toList();
+      final pledged = {
+        for (final item in pledge.items) item.title.toLowerCase(),
+      };
+      // Prefer a need in the donor's district that asks for these items.
+      final wanted = matching.where(
+        (n) => n.items.any(
+          (i) => pledged.contains(
+            _liveCatalogTitle(i.name, i.category).toLowerCase(),
+          ),
+        ),
       );
-      needId = (matching.isNotEmpty ? matching.first : needs.first).id;
+      needId = (wanted.isNotEmpty
+              ? wanted.first
+              : (matching.isNotEmpty ? matching.first : needs.first))
+          .id;
       try {
         final fix = await DeviceLocationService().getCurrent();
         latitude = fix.latitude;
@@ -4602,8 +4747,11 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
         selectedCondition: '',
       ),
     );
+    final savedAddress = DonorProfileData.current.personalAddress.trim();
     _addressController = TextEditingController(
-      text: 'Main Street, ${widget.area}',
+      text: DonorModeSession.isLive
+          ? (savedAddress == 'Not added yet' ? '' : savedAddress)
+          : 'Main Street, ${widget.area}',
     );
     _notesController = TextEditingController();
   }
@@ -5202,7 +5350,9 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
             TextFormField(
               controller: _addressController,
               decoration: InputDecoration(
-                labelText: 'Pick-up Address (Simulated) *',
+                labelText: DonorModeSession.isLive
+                    ? 'Pick-up Address *'
+                    : 'Pick-up Address (Simulated) *',
                 hintText: 'Enter your address or landmark in ${widget.area}',
                 prefixIcon: const Icon(Icons.home_rounded, color: _teal),
                 filled: true,
@@ -5217,11 +5367,16 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                 ),
               ),
               validator: (val) {
-                if (_fulfillment == DonationFulfillmentType.pickup &&
-                    (val == null || val.trim().isEmpty)) {
-                  return 'Pickup address is required';
+                if (_fulfillment != DonationFulfillmentType.pickup) {
+                  return null;
                 }
-                return null;
+                final error = RescueLinkValidators.address(
+                  val ?? '',
+                  required: true,
+                );
+                return error == 'Enter the address.'
+                    ? 'Pickup address is required'
+                    : error;
               },
             ),
             if (!DonorProfileData.current.isAuthenticated ||
@@ -6480,6 +6635,25 @@ class DonorModeSession {
   DonorModeSession._();
 
   static VoidCallback? onSwitchToUser;
+
+  /// True while a signed-in donor uses the real (server-backed) donor screens.
+  static bool get isLive => onSwitchToUser != null;
+
+  /// Approved relief needs from the server; null until loaded.
+  static List<ReliefNeedModel>? liveNeeds;
+
+  /// Loads the approved relief needs (live donor mode only).
+  static Future<void> loadNeeds(BuildContext context) async {
+    if (!isLive) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      liveNeeds = await container
+          .read(donationBackendApiRepositoryProvider)
+          .reliefNeeds();
+    } catch (_) {
+      liveNeeds ??= const [];
+    }
+  }
 }
 
 class DonorProfileData {
@@ -6780,9 +6954,9 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                     _buildProfileCard(
                       icon: Icons.phone_rounded,
                       title: 'Contact number',
-                      subtitle: DonorProfileData.maskPhone(
-                        profile.contactPhone,
-                      ),
+                      subtitle: profile.contactPhone.trim().isEmpty
+                          ? 'Not added yet'
+                          : DonorProfileData.maskPhone(profile.contactPhone),
                     ),
                     const SizedBox(height: 16),
                     _buildProfileCard(
@@ -7089,7 +7263,11 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
     _phoneController = TextEditingController(
       text: DonorProfileData.maskPhone(profile.contactPhone),
     );
-    _addressController = TextEditingController(text: profile.personalAddress);
+    _addressController = TextEditingController(
+      text: profile.personalAddress == 'Not added yet'
+          ? ''
+          : profile.personalAddress,
+    );
     _selectedDistrict = _allDistricts.contains(profile.district)
         ? profile.district
         : 'Jaffna';
@@ -7103,43 +7281,50 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
     super.dispose();
   }
 
+  String? _nameError;
+  String? _phoneError;
+  String? _addressError;
+
   void _saveProfile() {
     final name = _nameController.text.trim();
-    if (name.length < 2) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Full name must be at least 2 characters.'),
-            backgroundColor: Color(0xFFC53030),
-          ),
-        );
-      return;
-    }
-
     final typedPhone = _phoneController.text.trim();
     final maskedOriginal = DonorProfileData.maskPhone(_originalPhone);
     final phoneChanged = typedPhone != maskedOriginal;
+    final address = _addressController.text.trim();
+
+    // A volunteer pickup needs a reachable phone number, so it is required.
+    final nameError = RescueLinkValidators.name(name);
+    final phoneError = phoneChanged
+        ? RescueLinkValidators.phone(typedPhone)
+        : (_originalPhone.trim().isEmpty
+              ? RescueLinkValidators.phone('')
+              : null);
+    final addressError = address == 'Not added yet'
+        ? null
+        : RescueLinkValidators.address(address);
+    if (nameError != null || phoneError != null || addressError != null) {
+      setState(() {
+        _nameError = nameError;
+        _phoneError = phoneError;
+        _addressError = addressError;
+      });
+      return;
+    }
 
     final profile = DonorProfileData.current;
     profile.displayName = name;
-    if (!phoneChanged) {
-      profile.contactPhone = _originalPhone;
-    }
+    profile.contactPhone = phoneChanged
+        ? RescueLinkValidators.compactPhone(typedPhone)
+        : _originalPhone;
     profile.district = _selectedDistrict;
-    profile.personalAddress = _addressController.text.trim();
+    profile.personalAddress = address.isEmpty ? 'Not added yet' : address;
 
-    if (phoneChanged) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Phone number change requires verification. Contact number was not updated.',
-            ),
-            backgroundColor: Color(0xFFC53030),
-          ),
-        );
+    // Keep the RescueLink profile in step, so the number is there next time.
+    if (DonorModeSession.isLive) {
+      final current = RescueProfileRepository.instance.currentProfile;
+      RescueProfileRepository.instance.updateProfile(
+        current.copyWith(contactNumber: profile.contactPhone),
+      );
     }
 
     Navigator.of(context).pop();
@@ -7328,6 +7513,8 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                           _buildTextField(
                             controller: _nameController,
                             hint: 'Your full name',
+                            error: _nameError,
+                            onChanged: () => _nameError = null,
                           ),
                           const SizedBox(height: 16),
                           // Contact Number
@@ -7338,12 +7525,14 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                           const SizedBox(height: 6),
                           _buildTextField(
                             controller: _phoneController,
-                            hint: '077',
+                            hint: 'e.g. 0771234567',
                             keyboardType: TextInputType.phone,
+                            error: _phoneError,
+                            onChanged: () => _phoneError = null,
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Change requires verification.',
+                            'Shared with the volunteer who collects your donation.',
                             style: TextStyle(
                               color: Color(0xFF7A8899),
                               fontSize: 12,
@@ -7400,12 +7589,32 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                             controller: _addressController,
                             maxLines: 3,
                             minLines: 3,
+                            onChanged: (_) {
+                              if (_addressError != null) {
+                                setState(() => _addressError = null);
+                              }
+                            },
                             style: const TextStyle(
                               color: _navy,
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                             ),
                             decoration: InputDecoration(
+                              errorText: _addressError,
+                              errorMaxLines: 2,
+                              errorBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFC53030),
+                                ),
+                              ),
+                              focusedErrorBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(10),
+                                borderSide: const BorderSide(
+                                  color: Color(0xFFC53030),
+                                  width: 1.5,
+                                ),
+                              ),
                               hintText: 'No. 26, Vaddukoddai, Jaffna 41000',
                               hintStyle: const TextStyle(
                                 color: Color(0xFFAABBC8),
@@ -7529,16 +7738,31 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
     required TextEditingController controller,
     required String hint,
     TextInputType keyboardType = TextInputType.text,
+    String? error,
+    VoidCallback? onChanged,
   }) {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
+      onChanged: (_) {
+        if (error != null && onChanged != null) setState(onChanged);
+      },
       style: const TextStyle(
         color: _navy,
         fontSize: 15,
         fontWeight: FontWeight.w500,
       ),
       decoration: InputDecoration(
+        errorText: error,
+        errorMaxLines: 2,
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFC53030)),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(10),
+          borderSide: const BorderSide(color: Color(0xFFC53030), width: 1.5),
+        ),
         hintText: hint,
         hintStyle: const TextStyle(color: Color(0xFFAABBC8), fontSize: 14),
         filled: true,

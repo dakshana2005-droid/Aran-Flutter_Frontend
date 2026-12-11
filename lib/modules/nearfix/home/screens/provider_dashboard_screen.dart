@@ -74,10 +74,28 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     try {
       final dashboard = await api.getDashboard();
       final earnings = await api.getEarnings();
+      // An accepted booking stays "Accepted" after its job is finished, so
+      // count active jobs from the job states instead.
+      int? activeJobs;
+      try {
+        final jobs = await container
+            .read(nearFixBookingApiRepositoryProvider)
+            .getJobs();
+        const open = {
+          'Pending',
+          'InProgress',
+          'AwaitingConfirmation',
+          'Disputed',
+        };
+        activeJobs = jobs
+            .where((job) => open.contains(job['status']?.toString()))
+            .length;
+      } catch (_) {}
       if (!mounted) return;
       setState(() {
         _livePendingCount = (dashboard['pending'] as num?)?.toInt() ?? 0;
-        _liveActiveCount = (dashboard['accepted'] as num?)?.toInt() ?? 0;
+        _liveActiveCount =
+            activeJobs ?? (dashboard['accepted'] as num?)?.toInt() ?? 0;
         _liveEarningsLkr =
             (earnings['netEarningsLkr'] as num?)?.toDouble() ??
             (earnings['totalLabourEarningsLkr'] as num?)?.toDouble() ??

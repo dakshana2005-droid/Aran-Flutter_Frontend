@@ -924,7 +924,9 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
                 child: AnimatedBuilder(
                   animation: BookingRepository.bookingsNotifier,
                   builder: (context, _) {
-                    final hasActive =
+                    // Demo seed data only; the backend enforces the
+                    // one-active-booking rule for live requests.
+                    final hasActive = BookingRepository.isDemoMode &&
                         BookingRepository.hasActiveBookingForProvider(
                           'ravi_ac_01',
                         );

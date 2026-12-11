@@ -64,6 +64,12 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   void initState() {
     super.initState();
     _currentArea = widget.area;
+    if (DonorModeSession.isLive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await DonorModeSession.loadNeeds(context);
+        if (mounted) setState(() {});
+      });
+    }
   }
 
   @override
@@ -799,7 +805,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   }
 
   List<Widget> _buildNearbyNeedsCards() {
-    if (_currentArea == 'Mannar') {
+    if (_currentArea == 'Mannar' && !DonorModeSession.isLive) {
       return [
         _buildNeedCard(
           title: 'Food packs',
@@ -839,6 +845,26 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
     final itemsToDisplay = DonationNeedsScreen.getHomeNeedsForDistrict(
       _currentArea,
     );
+    final live = DonorModeSession.isLive;
+    if (live && itemsToDisplay.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
+          child: Text(
+            DonorModeSession.liveNeeds == null
+                ? 'Loading relief needs…'
+                : 'No approved relief needs in $_currentArea right now. '
+                      'Try another district.',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: _secondary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ];
+    }
     final List<Widget> widgets = [];
     for (int i = 0; i < itemsToDisplay.length; i++) {
       final item = itemsToDisplay[i];
@@ -846,7 +872,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
       widgets.add(
         _buildNeedCard(
           title: item.title,
-          locationText: '$_currentArea Relief Centre',
+          locationText: live ? item.location : '$_currentArea Relief Centre',
           badgeText: item.quantity == 'Assistance needed'
               ? item.quantity
               : 'Needed: ${item.quantity}',

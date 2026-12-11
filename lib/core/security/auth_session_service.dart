@@ -82,7 +82,18 @@ class AuthSessionService extends ChangeNotifier {
   Future<AuthSessionState> login({
     required String email,
     required String password,
-  }) async {
+  }) => _signIn((repo) => repo.login(email: email, password: password));
+
+  /// Authenticates with a Google or Facebook token (verified by the server)
+  /// and establishes the same session as [login].
+  Future<AuthSessionState> loginExternal({
+    required String provider,
+    required String token,
+  }) => _signIn((repo) => repo.loginExternal(provider: provider, token: token));
+
+  Future<AuthSessionState> _signIn(
+    Future<LoginResponse> Function(AuthRepository repo) authenticate,
+  ) async {
     final repo = _requireRepository();
     final callEpoch = ++_epoch;
     _inFlightRefresh = null;
@@ -97,7 +108,7 @@ class AuthSessionService extends ChangeNotifier {
     );
 
     try {
-      final response = await repo.login(email: email, password: password);
+      final response = await authenticate(repo);
       if (_epoch != callEpoch) {
         return _state;
       }
