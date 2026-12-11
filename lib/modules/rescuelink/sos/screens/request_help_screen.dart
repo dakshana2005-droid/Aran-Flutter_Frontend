@@ -42,7 +42,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   final _reliefQuantityController = TextEditingController();
 
   String _selectedEmergency = 'Disaster';
-  String? _selectedRequestType;
+  // Relief support option removed from this screen: every request here is
+  // an emergency request (Food & Water uses the relief workflow).
+  String? _selectedRequestType = 'emergency';
   String? _selectedReliefCategory;
   String? _selectedReliefUrgency;
   String? _reliefIdempotencyKey;
@@ -59,6 +61,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   }
 
   String? _emergencyError;
+  // ignore: unused_field
   String? _requestTypeError;
   String? _reliefError;
 
@@ -428,7 +431,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _affectedPeopleController.clear();
       _reliefUnitController.clear();
       _reliefQuantityController.clear();
-      _selectedRequestType = null;
+      _selectedRequestType = 'emergency';
       _selectedReliefCategory = null;
       _selectedReliefUrgency = null;
       _reliefIdempotencyKey = null;
@@ -504,7 +507,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         _affectedPeopleController.clear();
         _reliefUnitController.clear();
         _reliefQuantityController.clear();
-        _selectedRequestType = null;
+        _selectedRequestType = 'emergency';
         _selectedReliefCategory = null;
         _selectedReliefUrgency = null;
         _reliefIdempotencyKey = null;
@@ -584,29 +587,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               _heroBanner(l10n),
-
-                              const SizedBox(height: 16),
-
-                              _sectionTitle(
-                                l10n.requestClassificationLabel,
-                                Icons.rule_folder_rounded,
-                              ),
-
-                              const SizedBox(height: 8),
-
-                              _requestTypeSelector(l10n),
-
-                              if (_requestTypeError != null) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  _requestTypeError!,
-                                  style: const TextStyle(
-                                    color: Color(0xFFD32F2F),
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ],
 
                               if (_selectedRequestType == 'emergency') ...[
                                 const SizedBox(height: 16),
@@ -887,6 +867,8 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     );
   }
 
+  // Request type selector is hidden (Relief support removed).
+  // ignore: unused_element
   Widget _requestTypeSelector(RescueLinkLocalizations l10n) {
     return Row(
       children: [

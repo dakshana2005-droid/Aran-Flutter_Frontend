@@ -1272,8 +1272,9 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     if (!mounted) return;
     if (sentDirect) {
       setState(() {
+        _showSmsFallback = false;
         _transmissionMessage =
-            'SOS SMS sent automatically to the rescue team and your emergency contacts.';
+            'SOS SMS sent from your SIM to: ${recipient.replaceAll(',', ', ')}';
       });
       return;
     }

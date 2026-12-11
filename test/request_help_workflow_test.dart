@@ -394,7 +394,6 @@ void main() {
 
       await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('request-kind-emergency')));
       await tester.pumpAndSettle();
 
       // Scroll to submit button and tap with empty fields
@@ -458,7 +457,6 @@ void main() {
 
         await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
 
         // Enter valid fields
@@ -499,7 +497,6 @@ void main() {
         await tester.pumpAndSettle();
 
         // Select Emergency type: Medical
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Medical'));
         await tester.pumpAndSettle();
@@ -550,6 +547,8 @@ void main() {
 
     testWidgets(
       'Relief submission uses the separate API and opens Relief details',
+      // Relief support option was removed from the Request Help screen.
+      skip: true,
       (tester) async {
         tester.view.physicalSize = const Size(393 * 2, 852 * 2);
         tester.view.devicePixelRatio = 2.0;
@@ -831,7 +830,6 @@ void main() {
         await tester.tap(find.text('Request\nHelp'));
         await tester.pumpAndSettle();
         expect(find.byType(RequestHelpScreen), findsOneWidget);
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
 
         // 2. Fill form and submit
@@ -1522,7 +1520,6 @@ void main() {
 
         await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
 
         // Simulate attaching a photo by setting photoBytes via state
@@ -1739,7 +1736,6 @@ void main() {
         // 4. Request Help in Tamil
         await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
         expect(find.text('உதவி கோருக'), findsOneWidget);
         expect(find.text('அவசர வகை'), findsOneWidget);
@@ -1867,7 +1863,6 @@ void main() {
         // 4. Request Help in Sinhala
         await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
         expect(find.text('උදව් ඉල්ලන්න'), findsOneWidget);
         expect(find.text('හදිසි අවස්ථා වර්ගය'), findsOneWidget);
@@ -1953,7 +1948,6 @@ void main() {
 
         await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
 
         // 1. Exactly four emergency type cards are displayed
@@ -2076,7 +2070,6 @@ void main() {
         await tester.tap(find.text('Request\nHelp'));
         await tester.pumpAndSettle();
         expect(find.byType(RequestHelpScreen), findsOneWidget);
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
 
         // Fill unfinished SOS details
@@ -2135,7 +2128,6 @@ void main() {
         await tester.tap(find.text('Request Help'));
         await tester.pumpAndSettle();
         expect(find.byType(RequestHelpScreen), findsOneWidget);
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
 
         await tester.enterText(
@@ -2161,7 +2153,6 @@ void main() {
         // Case 2: Opened as standalone root route -> maybePop replaces with single Home
         await tester.pumpWidget(const MaterialApp(home: RequestHelpScreen()));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('request-kind-emergency')));
         await tester.pumpAndSettle();
 
         await tester.enterText(
