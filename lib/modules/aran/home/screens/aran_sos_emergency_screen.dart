@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import 'dart:math';
@@ -120,6 +121,14 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
   List<EmergencyContactModel> _emergencyContacts = const [];
   final Set<String> _selectedEmergencyContactIds = {};
   bool _showSmsFallback = false;
+
+  /// Rescue-team SMS number used by the device SMS fallback. The server sends its
+  /// configured number with each SOS response; the build-time value covers offline use.
+  static const String _buildRescueTeamSmsNumber = String.fromEnvironment(
+    'RESCUE_TEAM_SMS_NUMBER',
+  );
+  String _rescueTeamSmsNumber = _buildRescueTeamSmsNumber;
+  bool _serverSmsSent = false;
 
   @override
   void initState() {
@@ -458,12 +467,24 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     final serverReceivedAt = DateTime.tryParse(
       response['serverReceivedAtUtc']?.toString() ?? '',
     );
+    final receiverNumber = response['demonstrationReceiverNumber']?.toString();
+    if (receiverNumber != null && receiverNumber.isNotEmpty) {
+      _rescueTeamSmsNumber = receiverNumber;
+    }
+    final rescueSmsSent =
+        response['demonstrationSmsStatus']?.toString() == 'SentByServer';
+    final familySmsSent =
+        response['personalSmsStatus']?.toString() == 'SentByServer';
+    _serverSmsSent = rescueSmsSent || familySmsSent;
+    final smsNote = _serverSmsSent
+        ? ' SMS sent to ${[if (rescueSmsSent) 'rescue team', if (familySmsSent) 'family contact'].join(' and ')}.'
+        : '';
     return SosTransmissionResult(
       outcome: SosTransmissionOutcome.received,
       serverRequestId: serverId,
       acknowledgedAt: serverReceivedAt,
       qrPayload: response['compactSmsPayload']?.toString(),
-      message: 'SOS received by ARAN. Emergency responder dispatch has not been confirmed.',
+      message: 'SOS received by ARAN.$smsNote Emergency responder dispatch has not been confirmed.',
     );
   }
 
@@ -502,6 +523,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
       _latestSavedRequest = initialRequest;
       _transmissionOutcome = SosTransmissionOutcome.sending;
       _transmissionMessage = null;
+      _serverSmsSent = false;
     });
 
     try {
@@ -523,7 +545,12 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
             _transmissionMessage = result.message ?? 'SOS received by ARAN. Emergency responder dispatch has not been confirmed.';
             _submissionClientRequestId = null;
             _pendingSosRequest = null;
+            // Server SMS not sent (gateway missing or failed): use the phone's SMS app on mobile.
+            _showSmsFallback = !_serverSmsSent && !kIsWeb;
           });
+          if (_showSmsFallback && _smsRecipientPhone().isNotEmpty) {
+            await _openSmsComposer();
+          }
         } else {
           setState(() {
             _transmissionOutcome = result.outcome;
@@ -1161,14 +1188,22 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     );
   }
 
+  /// Rescue team number plus the selected family contacts (or the typed number), comma-separated.
   String _smsRecipientPhone() {
-    if (_selectedEmergencyContactIds.isNotEmpty) {
-      final id = _selectedEmergencyContactIds.first;
-      for (final contact in _emergencyContacts) {
-        if (contact.id == id) return contact.phoneNumber;
-      }
+    final recipients = <String>[];
+    if (_rescueTeamSmsNumber.trim().isNotEmpty) {
+      recipients.add(_rescueTeamSmsNumber.trim());
     }
-    return _smsRecipientController.text.trim();
+    if (_selectedEmergencyContactIds.isNotEmpty) {
+      for (final contact in _emergencyContacts) {
+        if (_selectedEmergencyContactIds.contains(contact.id)) {
+          recipients.add(contact.phoneNumber);
+        }
+      }
+    } else if (_smsRecipientController.text.trim().isNotEmpty) {
+      recipients.add(_smsRecipientController.text.trim());
+    }
+    return recipients.toSet().join(',');
   }
 
   String _buildEmergencySmsMessage() {
@@ -1212,7 +1247,11 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     if (request.description.trim().isNotEmpty) {
       lines.add('Details: ${request.description.trim()}');
     }
-    lines.add('ARAN server acknowledgement: Not confirmed.');
+    lines.add(
+      request.serverRequestId != null
+          ? 'ARAN server acknowledgement: Received.'
+          : 'ARAN server acknowledgement: Not confirmed.',
+    );
     return lines.join('\n');
   }
 

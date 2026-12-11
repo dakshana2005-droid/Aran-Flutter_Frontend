@@ -7,7 +7,12 @@ class EmergencySmsFallbackService {
   const EmergencySmsFallbackService();
 
   Uri buildSmsUri({required String recipient, required String message}) {
-    final cleanRecipient = recipient.trim().replaceAll(RegExp(r'[^\d+]'), '');
+    // Several recipients may be given separated by commas (Android SMS apps accept this).
+    final cleanRecipient = recipient
+        .split(',')
+        .map((part) => part.trim().replaceAll(RegExp(r'[^\d+]'), ''))
+        .where((part) => part.isNotEmpty)
+        .join(',');
     if (cleanRecipient.isEmpty) {
       throw ArgumentError('An SMS recipient is required.');
     }
