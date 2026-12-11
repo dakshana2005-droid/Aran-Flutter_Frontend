@@ -33,21 +33,13 @@ class ProviderHeader extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // NearFix Brand Logo + arrow button to the Aran hub (SOS page)
+          // Back arrow to the ARAN Home (SOS page) + NearFix Brand Logo
           Flexible(
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: NearFixBrand(),
-                  ),
-                ),
-                const SizedBox(width: 4),
                 Tooltip(
-                  message: 'SOS',
+                  message: 'Back to ARAN Home',
                   child: NearFixTapSpotlightTarget(
                     key: const Key('provider_header_sos_arrow'),
                     onTap: () => _openSosHub(context),
@@ -56,11 +48,19 @@ class ProviderHeader extends StatelessWidget {
                     child: const Padding(
                       padding: EdgeInsets.all(6.0),
                       child: Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 20,
-                        color: NearFixPalette.vividOrange,
+                        Icons.arrow_back_rounded,
+                        size: 24,
+                        color: NearFixPalette.navy,
                       ),
                     ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: NearFixBrand(),
                   ),
                 ),
               ],

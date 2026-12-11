@@ -510,7 +510,13 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       case CustomerDrawerAction.viewProfile:
         _openCustomerAccount();
       case CustomerDrawerAction.backToAranHome:
-        context.go('/');
+        // ARAN Home holds the SOS control. Without a signed-in session (local
+        // preview) it opens in guest mode instead of the login page.
+        context.go(
+          _signedInContainer() == null
+              ? '${AppRoutes.aranHome}?guest=true'
+              : AppRoutes.aranHome,
+        );
       case CustomerDrawerAction.logout:
         _confirmPreviewLogout();
     }
