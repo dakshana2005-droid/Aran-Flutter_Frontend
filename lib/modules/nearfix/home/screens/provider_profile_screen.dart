@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../widgets/nearfix_phone_frame.dart';
+import '../../../../app/routes/app_router.dart';
+import '../../../../core/security/auth_session_service.dart';
+import '../../bookings/repositories/booking_repository.dart';
 
 import '../../../../l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_assets.dart';
@@ -47,6 +51,8 @@ class ProviderProfileScreen extends StatefulWidget {
 
 class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   late String _displayedName;
+  String? _liveImageUrl;
+  bool _isLive = false;
   bool _isNavigatingToEdit = false;
   bool _isNavigatingToMyServices = false;
   bool _isNavigatingToServiceArea = false;
@@ -60,6 +66,41 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       DemoProfileStore.name = widget.providerName!;
     }
     _displayedName = DemoProfileStore.name;
+    final service = _signedInSession();
+    if (service != null) {
+      // Signed in: never show the preview provider; use the registered name.
+      _isLive = true;
+      _displayedName = widget.providerName ?? '';
+      _loadLiveProfile(service);
+    }
+  }
+
+  /// The session service when a real user is signed in (live mode only).
+  AuthSessionService? _signedInSession() {
+    if (BookingRepository.isDemoMode) return null;
+    try {
+      final service = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(authSessionServiceProvider);
+      return service.state.isAuthenticated ? service : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Name and photo the provider registered with (GET /api/profiles/me).
+  Future<void> _loadLiveProfile(AuthSessionService service) async {
+    final profile = service.state.profile ?? await service.refreshProfile();
+    if (!mounted || profile == null) return;
+    final name = profile.displayName.trim();
+    setState(() {
+      if (name.isNotEmpty) {
+        _displayedName = name;
+        DemoProfileStore.name = name;
+      }
+      _liveImageUrl = profile.profileImageUrl;
+    });
   }
 
   Future<void> _openMyServices() async {
@@ -384,6 +425,17 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                       errorBuilder: (context, error, stackTrace) =>
                           _buildFallbackAvatar(),
                     )
+                  : _isLive
+                  ? (_liveImageUrl != null
+                        ? Image.network(
+                            _liveImageUrl!,
+                            width: 82,
+                            height: 82,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                _buildFallbackAvatar(),
+                          )
+                        : _buildFallbackAvatar())
                   : Image.asset(
                       NearFixAssets.providerAvatar,
                       width: 82,

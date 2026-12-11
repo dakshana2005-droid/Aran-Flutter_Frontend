@@ -285,7 +285,9 @@ class BookingModel {
       case 'refunded':
         return BookingPaymentState.refunded;
       case 'payment pending':
-        return usesOnlinePayment
+        // Live cash: recorded on the backend, waiting for the provider to
+        // confirm receipt.
+        return usesOnlinePayment || !isSimulated
             ? BookingPaymentState.pending
             : BookingPaymentState.unpaid;
       case 'pending':

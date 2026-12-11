@@ -313,12 +313,18 @@ class PaymentDetailsScreen extends StatelessWidget {
               height: 40,
               child: ElevatedButton(
                 key: Key('record_payment_details_btn_${rec.id}'),
-                onPressed: () {
-                  DemoEarningsStore.recordCustomerPayment(rec.id);
-                  ScaffoldMessenger.of(context).showSnackBar(
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final error = await DemoEarningsStore.confirmCustomerPayment(
+                    providerApiOf(context),
+                    rec.id,
+                  );
+                  messenger.showSnackBar(
                     SnackBar(
-                      content: Text(l10n.paymentRecordedSuccessfully),
-                      backgroundColor: const Color(0xFF16A34A),
+                      content: Text(error ?? l10n.paymentRecordedSuccessfully),
+                      backgroundColor: error == null
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFDC2626),
                     ),
                   );
                 },

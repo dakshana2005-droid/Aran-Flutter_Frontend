@@ -61,6 +61,13 @@ class PlatformSocialCredentialSource implements SocialCredentialSource {
   static Future<void>? _googleReady;
   static Future<void>? _facebookReady;
 
+  /// Whether this build has a Google web client id.
+  static bool get isGoogleConfigured => _googleWebClientId.isNotEmpty;
+
+  /// Initializes Google sign-in once (the web button needs this first).
+  static Future<void> ensureGoogleReady() =>
+      PlatformSocialCredentialSource()._initGoogle();
+
   @override
   Future<String> obtainToken(SocialSignInProvider provider) => switch (provider) {
     SocialSignInProvider.google => _google(),
@@ -95,11 +102,12 @@ class PlatformSocialCredentialSource implements SocialCredentialSource {
         }
         return idToken;
       }
-      // Web: Google returns an access token that the server verifies with Google.
-      final authorization = await google.authorizationClient.authorizeScopes(
-        const ['email', 'profile'],
+      // Web: sign-in happens only through Google's official button
+      // (GoogleWebSignInButton), which delivers an ID token.
+      throw const SocialSignInFailed(
+        SocialSignInProvider.google,
+        'use the Sign in with Google button',
       );
-      return authorization.accessToken;
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
         throw const SocialSignInCancelled();

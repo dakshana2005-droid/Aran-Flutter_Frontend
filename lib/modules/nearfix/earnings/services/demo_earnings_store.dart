@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/routes/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/utils/booking_schedule_utils.dart';
@@ -132,10 +135,21 @@ class DemoEarningsStore {
         final materials = (row['materialsLkr'] as num?)?.toDouble() ?? 0.0;
         final deducted = (comm?['deductedLkr'] as num?)?.toDouble() ?? 0.0;
         final outstanding = (comm?['outstandingLkr'] as num?)?.toDouble() ?? 0.0;
-        final paidAt = DateTime.tryParse(row['paidAtUtc']?.toString() ?? '') ??
-            DateTime.now();
-        final statusStr = row['status']?.toString().toLowerCase() ?? 'paid';
-        final isPaid = statusStr.contains('paid') || row['paidAtUtc'] != null;
+        final paidAtUtc = DateTime.tryParse(row['paidAtUtc']?.toString() ?? '');
+        final createdAt =
+            DateTime.tryParse(row['createdAtUtc']?.toString() ?? '')?.toLocal();
+        final paidAt = paidAtUtc?.toLocal() ?? createdAt ?? DateTime.now();
+        // Only a backend "Paid" payment is paid. AwaitingCashConfirmation means
+        // the customer chose cash and the provider has not confirmed receipt.
+        final isPaid = row['status']?.toString() == 'Paid';
+        final commission = (row['commissionLkr'] as num?)?.toDouble();
+        final customerUserId = row['customerUserId']?.toString();
+        final customerName = customerUserId == null
+            ? null
+            : BookingRepository.getAllBookings()
+                .where((b) => b.customerId == customerUserId)
+                .map((b) => b.customerName)
+                .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
         final settlementStatus = outstanding <= 0 && deducted > 0
             ? CommissionSettlementStatus.settled
             : deducted > 0
@@ -160,6 +174,8 @@ class DemoEarningsStore {
             commissionCollected: deducted,
             commissionSettlementStatus: settlementStatus,
             receiptReference: row['paymentId']?.toString(),
+            customerNameOverride: customerName ?? 'NearFix customer',
+            backendCommission: isPaid ? commission : null,
           ),
         );
         if (deducted > 0) {
@@ -399,6 +415,36 @@ class DemoEarningsStore {
 
   static DemoJobEarningsRecord? findRecord(String id) =>
       findById(id);
+
+  /// "Record Customer Payment" from the earnings screens. Live: the provider
+  /// confirms the customer's cash on the backend (which marks the customer's
+  /// bill Paid and books the commission), then the store re-syncs. Demo: the
+  /// local record is marked paid. Returns an error message, or null.
+  static Future<String?> confirmCustomerPayment(
+    NearFixProviderApiRepository? api,
+    String jobId, {
+    dynamic method,
+  }) async {
+    if (BookingRepository.isDemoMode || api == null) {
+      recordCustomerPayment(jobId, method: method);
+      return null;
+    }
+    try {
+      await api.confirmCashPayment(jobId);
+    } on AppException catch (error) {
+      if (error.statusCode == 404) {
+        return 'The customer has not chosen cash payment yet.';
+      }
+      if (error.statusCode != 409) {
+        return 'Unable to confirm the cash payment. Please try again.';
+      }
+      // 409: already confirmed; the re-sync shows it as paid.
+    } catch (_) {
+      return 'Unable to confirm the cash payment. Please try again.';
+    }
+    await syncFromBackend(api);
+    return null;
+  }
 
   /// Records a confirmed customer payment for an existing completed job.
   /// Automatically transitions job from pending to paid
@@ -667,5 +713,15 @@ class DemoEarningsStore {
     filterReferenceDate = null;
 
     notifier.value++;
+  }
+}
+/// The live provider API for [context], or null outside a ProviderScope
+/// (demo previews and widget tests), where the local demo store is used.
+NearFixProviderApiRepository? providerApiOf(BuildContext context) {
+  try {
+    return ProviderScope.containerOf(context, listen: false)
+        .read(nearFixProviderApiRepositoryProvider);
+  } catch (_) {
+    return null;
   }
 }

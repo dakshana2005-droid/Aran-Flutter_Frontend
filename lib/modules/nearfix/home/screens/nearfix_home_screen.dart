@@ -66,10 +66,66 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   @override
   void initState() {
     super.initState();
+    final liveSession = _signedInContainer();
     if (kDebugMode) {
-      _demoCustomerProfile = CustomerDemoProfile.localPreview;
+      _demoCustomerProfile = liveSession == null
+          ? CustomerDemoProfile.localPreview
+          : const CustomerDemoProfile(
+              name: '',
+              email: '',
+              phoneNumber: '',
+              photoRemoved: true,
+            );
     }
+    if (liveSession != null) _loadLiveCustomerProfile(liveSession);
     _searchFocusNode.addListener(_onSearchFocusChanged);
+  }
+
+  /// The provider container when a real user is signed in (live mode only);
+  /// otherwise null and the local preview profile is used.
+  ProviderContainer? _signedInContainer() {
+    if (BookingRepository.isDemoMode) return null;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      return container.read(authSessionServiceProvider).state.isAuthenticated
+          ? container
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Signed-in user: the name and email they registered with
+  /// (GET /api/profiles/me and /api/profiles/me/contact: email and the
+  /// mobile number given at registration).
+  Future<void> _loadLiveCustomerProfile(ProviderContainer container) async {
+    final service = container.read(authSessionServiceProvider);
+    final profile = service.state.profile ?? await service.refreshProfile();
+    var email = '';
+    var mobile = '';
+    try {
+      final response = await container
+          .read(apiClientProvider)
+          .get<Map<String, dynamic>>(
+            '/profiles/me/contact',
+            requiresAuth: true,
+            decoder: (json) =>
+                json is Map ? Map<String, dynamic>.from(json) : const {},
+          );
+      email = '${response.data?['email'] ?? ''}';
+      mobile = '${response.data?['mobileNumber'] ?? ''}';
+    } catch (_) {}
+    if (!mounted) return;
+    final current = _demoCustomerProfile;
+    setState(() {
+      _demoCustomerProfile = CustomerDemoProfile(
+        name: profile?.displayName.trim() ?? '',
+        email: email,
+        phoneNumber: mobile,
+        photoBytes: current?.photoBytes,
+        photoRemoved: current?.photoBytes == null,
+      );
+    });
   }
 
   @override

@@ -1475,10 +1475,18 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
           child: const NearFixCustomerText('Review Quotation'),
         ),
-      if (booking.isFinalAmountConfirmed && booking.isActive)
+      // A completed booking is no longer "active", but its bill stays
+      // reachable: unpaid opens payment, paid opens the bill (Continue leads
+      // to rating).
+      if (booking.isFinalAmountConfirmed &&
+          booking.status != BookingStatus.cancelled &&
+          !booking.isCancellationPending)
         ElevatedButton(
+          key: const ValueKey('booking_summary_choose_payment_button'),
           onPressed: () => resumeCustomerPayment(context, booking.id),
-          child: const NearFixCustomerText('Choose Payment Method'),
+          child: NearFixCustomerText(
+            booking.hasActualPayment ? 'Booking Bill' : 'Choose Payment Method',
+          ),
         ),
     ];
   }

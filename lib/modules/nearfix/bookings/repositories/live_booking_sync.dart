@@ -166,7 +166,11 @@ class LiveBookingSync {
           })
         : null;
 
-    LiveBookingMeta.record(id, row);
+    LiveBookingMeta.record(
+      id,
+      row,
+      quotationStatus: quote?['status']?.toString(),
+    );
     final model = apply(
       existing,
       row,
@@ -354,8 +358,11 @@ class LiveBookingSync {
         }
     }
 
-    // Quotation: an approved quote is the final price; without any quote the
-    // price agreed at booking stands (fixed-price service).
+    // Quotation: work may only start on a customer-approved quote, so a job
+    // that has not started needs one. A job the backend already started
+    // without a quote (older bookings) keeps the price agreed at booking.
+    final jobStarted = job != null &&
+        (job['status']?.toString() ?? 'Pending') != 'Pending';
     var isQuoteApproved = base.isQuoteApproved;
     num? approvedQuoteAmount = base.approvedQuoteAmount;
     final quoteStatus = quote?['status']?.toString();
@@ -365,9 +372,11 @@ class LiveBookingSync {
       changes['quotationApprovedAt'] = _iso(quote?['decidedAtUtc']);
     } else if (quoteStatus == 'AwaitingApproval' || quoteStatus == 'Rejected') {
       isQuoteApproved = false;
-    } else if (bookingStatus == 'Accepted') {
+    } else if (bookingStatus == 'Accepted' && jobStarted) {
       isQuoteApproved = true;
       approvedQuoteAmount ??= labour + transport;
+    } else if (bookingStatus == 'Accepted') {
+      isQuoteApproved = false;
     }
 
     var paymentStatus = base.paymentStatus;

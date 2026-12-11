@@ -61,7 +61,14 @@ class MyBookingsScreen extends StatefulWidget {
 }
 
 class _MyBookingsScreenState extends State<MyBookingsScreen> {
-  late List<BookingModel> _bookings;
+  // Shown at once from the local repository; the live sync in
+  // [_loadBookings] replaces it when the backend answers. (It was `late` and
+  // set only after the network call, so a slow sync crashed the first frame.)
+  List<BookingModel> _bookings = BookingRepository.isDemoMode
+      ? BookingRepository.getAllBookings()
+      : BookingRepository.getAllBookings()
+          .where((b) => !b.isSimulated)
+          .toList();
   late BookingFilterTab _selectedTab;
   String? _expandedPendingBookingId;
   StreamSubscription<BookingResponseEvent>? _responseSubscription;

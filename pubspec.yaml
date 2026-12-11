@@ -47,6 +47,9 @@ dependencies:
   pdf: ^3.13.1
   flutter_tts: ^4.2.5
   google_sign_in: ^7.2.0
+  # Official "Sign in with Google" button for Flutter Web (already resolved
+  # transitively through google_sign_in; listed so it can be imported).
+  google_sign_in_web: ^1.1.3
   flutter_facebook_auth: ^7.3.3
 
 dev_dependencies:

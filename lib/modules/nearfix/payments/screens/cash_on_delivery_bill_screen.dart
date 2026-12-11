@@ -1,3 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/live_booking_sync.dart';
 import '../../feedback/screens/booking_review_screens.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
@@ -54,6 +60,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
   late BookingModel _booking;
   bool _bookingUnavailable = false;
   bool _isDownloading = false;
+  Timer? _liveSyncTimer;
 
   @override
   void initState() {
@@ -65,6 +72,15 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     }
     _booking = booking;
     BookingRepository.repositoryRevision.addListener(_refreshBooking);
+    // A live cash bill turns Paid only when the provider confirms receipt on
+    // the backend, so keep reading it until it is paid.
+    if (!BookingRepository.isDemoMode && !_booking.isSimulated) {
+      _syncLive();
+      _liveSyncTimer = Timer.periodic(
+        const Duration(seconds: 8),
+        (_) => _syncLive(),
+      );
+    }
     final isPreview = _booking.customerLifecycle != null
         ? !_booking.isFinalAmountConfirmed || _booking.selectedPaymentMethod == null
         : !_booking.isWorkFinished && !_isOnlinePaid;
@@ -79,8 +95,26 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     }
   }
 
+  Future<void> _syncLive() async {
+    if (_booking.hasActualPayment) {
+      _liveSyncTimer?.cancel();
+      return;
+    }
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      await LiveBookingSync.syncBooking(
+        container.read(nearFixBookingApiRepositoryProvider),
+        _booking.id,
+        quotations: container.read(nearFixQuotationApiRepositoryProvider),
+      );
+    } catch (_) {
+      // Offline or signed out: keep showing the last known bill.
+    }
+  }
+
   @override
   void dispose() {
+    _liveSyncTimer?.cancel();
     BookingRepository.repositoryRevision.removeListener(_refreshBooking);
     super.dispose();
   }

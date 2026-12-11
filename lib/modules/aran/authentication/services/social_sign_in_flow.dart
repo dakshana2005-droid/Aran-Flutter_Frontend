@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,10 +18,14 @@ import 'social_credential_source.dart';
 ///
 /// Errors appear in a snackbar (they are not tied to one input box).
 /// Returns `true` when the user was signed in.
+///
+/// [token] is a token the caller already has (the ID token from Google's
+/// official web button); otherwise the provider's SDK is asked for one.
 Future<bool> signInWithSocialProvider(
   BuildContext context,
-  SocialSignInProvider provider,
-) async {
+  SocialSignInProvider provider, {
+  String? token,
+}) async {
   ProviderContainer container;
   try {
     container = ProviderScope.containerOf(context, listen: false);
@@ -28,11 +34,54 @@ Future<bool> signInWithSocialProvider(
     return false;
   }
   final messenger = ScaffoldMessenger.maybeOf(context);
-
+  final backdrop = _showSignInBackdrop(context, provider);
   try {
-    final token = await container
-        .read(socialCredentialSourceProvider)
-        .obtainToken(provider);
+    return await _signIn(context, container, messenger, provider, token);
+  } finally {
+    if (backdrop != null && backdrop.mounted) backdrop.remove();
+  }
+}
+
+/// Blurs the app while the Facebook account chooser (drawn by the browser)
+/// is open. Tapping the blur removes it, so a dismissed chooser that never
+/// reports back cannot leave the screen blocked.
+OverlayEntry? _showSignInBackdrop(
+  BuildContext context,
+  SocialSignInProvider provider,
+) {
+  if (provider != SocialSignInProvider.facebook) return null;
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) return null;
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (_) => Positioned.fill(
+      child: GestureDetector(
+        key: const ValueKey('social_sign_in_backdrop'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (entry.mounted) entry.remove();
+        },
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+          child: ColoredBox(color: Colors.black.withValues(alpha: 0.25)),
+        ),
+      ),
+    ),
+  );
+  overlay.insert(entry);
+  return entry;
+}
+
+Future<bool> _signIn(
+  BuildContext context,
+  ProviderContainer container,
+  ScaffoldMessengerState? messenger,
+  SocialSignInProvider provider,
+  String? givenToken,
+) async {
+  try {
+    final token = givenToken ??
+        await container.read(socialCredentialSourceProvider).obtainToken(provider);
     // Attaches the repository to the session service.
     container.read(authRepositoryProvider);
     final session = await container
