@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:http/http.dart' as http;
 
+import '../../../../app/config/app_config.dart';
 import 'nearfix_chatbot_engine.dart';
 
 /// Supported structured intents returned by the NearFix AI assistant.
@@ -114,7 +116,8 @@ abstract class NearFixAiService {
   /// Selection order:
   /// 1. If `NEARFIX_AI_BACKEND_URL` is set and non-empty, returns [HttpNearFixAiService].
   /// 2. If `NEARFIX_AI_USE_MOCK` is true, returns [MockNearFixAiService].
-  /// 3. Otherwise returns `null`, causing the engine to use the deterministic rule-based fallback.
+  /// 3. Otherwise uses the backend Gemini proxy at `<API_BASE_URL>/api/assistant/nearfix/chat`.
+  ///    Any failure there makes the engine use the deterministic rule-based fallback.
   static NearFixAiService? resolveDefault() {
     const backendUrl =
         String.fromEnvironment('NEARFIX_AI_BACKEND_URL', defaultValue: '');
@@ -128,7 +131,17 @@ abstract class NearFixAiService {
       return const MockNearFixAiService();
     }
 
-    return null;
+    // 4. Default: the app's own backend Gemini proxy. When it is unreachable
+    //    or has no GEMINI_API_KEY, the engine falls back to offline rules.
+    try {
+      return HttpNearFixAiService(
+        backendUrl: AppConfig.fromEnvironment()
+            .endpointUri('/assistant/nearfix/chat')
+            .toString(),
+      );
+    } on FormatException {
+      return null;
+    }
   }
 
   /// Processes a customer message and returns a structured intent.
@@ -185,6 +198,18 @@ class HttpNearFixAiService implements NearFixAiService {
   }) async {
     if (!isConfigured) return null;
 
+    // dart:io HttpClient is unavailable on Flutter web; use package:http there.
+    if (kIsWeb && _customClient == null) {
+      return _processMessageWeb(
+        userMessage: userMessage,
+        currentStage: currentStage,
+        currentServiceId: currentServiceId,
+        currentLanguage: currentLanguage,
+        candidateFaqs: candidateFaqs,
+        categories: categories,
+      );
+    }
+
     final client = _customClient ?? HttpClient();
     try {
       final uri = Uri.parse(backendUrl);
@@ -236,6 +261,53 @@ class HttpNearFixAiService implements NearFixAiService {
       if (_customClient == null) {
         client.close(force: true);
       }
+    }
+  }
+
+  Future<NearFixAiResult?> _processMessageWeb({
+    required String userMessage,
+    required String currentStage,
+    required String? currentServiceId,
+    required ChatLanguage currentLanguage,
+    required List<NearFixFaqItem> candidateFaqs,
+    required List<NearFixServiceCategory> categories,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse(backendUrl),
+            headers: const {'content-type': 'application/json'},
+            body: jsonEncode({
+              'message': userMessage,
+              'current_stage': currentStage,
+              'current_service_id': currentServiceId,
+              'language': currentLanguage.name,
+              'candidate_faqs': candidateFaqs.take(8).map((f) => {
+                    'id': f.id,
+                    'topic': f.topic,
+                    'question': f.localizedQuestion(currentLanguage),
+                  }).toList(),
+              'categories': categories.map((c) => {
+                    'id': c.id,
+                    'name': c.localizedName(currentLanguage),
+                  }).toList(),
+            }),
+          )
+          .timeout(timeout);
+      if (response.statusCode != 200) {
+        debugPrint(
+          '[NearFixAI] Backend HTTP error (status=${response.statusCode}); falling back.',
+        );
+        return null;
+      }
+      final decoded =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      return NearFixAiResult.fromJson(decoded);
+    } catch (e) {
+      debugPrint(
+        '[NearFixAI] Backend request failed (${e.runtimeType}); falling back.',
+      );
+      return null;
     }
   }
 }

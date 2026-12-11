@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../../../app/config/app_config.dart';
 import 'rescuelink_faq.dart';
 
 enum RescueLinkIntent { overview, requestHelp }
@@ -47,6 +48,20 @@ class HttpRescueLinkAiService implements RescueLinkAiService {
   final String backendUrl;
   final http.Client? client;
   final Duration timeout;
+
+  /// `RESCUELINK_AI_BACKEND_URL` when given, otherwise the app backend's
+  /// Gemini proxy (`<API_BASE_URL>/api/assistant/rescuelink/classify`).
+  static String defaultBackendUrl() {
+    const defined = String.fromEnvironment('RESCUELINK_AI_BACKEND_URL');
+    if (defined.trim().isNotEmpty) return defined.trim();
+    try {
+      return AppConfig.fromEnvironment()
+          .endpointUri('/assistant/rescuelink/classify')
+          .toString();
+    } on FormatException {
+      return '';
+    }
+  }
 
   @override
   Future<RescueLinkIntent?> classify(
@@ -112,7 +127,10 @@ class RescueLinkAssistant {
   Future<String> reply(String input, AppLanguage language) async {
     final content = RescueLinkFaq.getContent(language);
     final offlineReply = RescueLinkFaq.getReply(input, language: language);
-    final service = aiService ?? const HttpRescueLinkAiService();
+    final service = aiService ??
+        HttpRescueLinkAiService(
+          backendUrl: HttpRescueLinkAiService.defaultBackendUrl(),
+        );
     final question = input.trim().toLowerCase();
     if (offlineReply != content.noMatchReply ||
         !_isApprovedQuestion(question)) {
