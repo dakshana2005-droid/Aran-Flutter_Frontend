@@ -384,10 +384,10 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
 
                             const SizedBox(height: 14),
 
-                            // Section D: QR Code Button & 4-Box Backup Verification Code
-                            _buildQrCodeSection(l10n),
-
-                            const SizedBox(height: 20),
+                            // SOS requests go straight to admin. No QR/backup
+                            // code here: the real delivery code appears on the
+                            // relief request once a volunteer is on the way.
+                            const SizedBox(height: 6),
 
                             // Section E: Full-width Continue Button
                             _buildContinueButton(context, l10n),
@@ -914,6 +914,8 @@ class _RequestDetailsScreenState extends State<RequestDetailsScreen> {
   // SECTION D: QR CODE BUTTON & 4-BOX BACKUP VERIFICATION CODE
   // ==========================================================================
 
+  // Not shown for SOS requests any more (kept for the team's design).
+  // ignore: unused_element
   Widget _buildQrCodeSection(RescueLinkLocalizations l10n) {
     return Container(
       padding: const EdgeInsets.all(16),

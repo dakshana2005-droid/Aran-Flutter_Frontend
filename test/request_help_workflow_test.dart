@@ -645,6 +645,8 @@ void main() {
 
   group('Requirements 2, 3, 4, 5, 7: Request QR Code, 6-Box Backup Verification Code, and Details UI', () {
     testWidgets(
+      // SOS request details no longer show the local QR / backup code.
+      skip: true,
       'Displays visible QR code, 6 separate editable OTP-style boxes, focus movement, backspace, paste, and leading zeros',
       (tester) async {
         tester.view.physicalSize = const Size(393 * 2, 852 * 2);
@@ -1204,6 +1206,8 @@ void main() {
 
     testWidgets(
       'Entering 6-digit verification code in RequestDetailsScreen syncs to RescueRequestRepository and appears in MyRequestsScreen',
+      // SOS request details no longer show the local QR / backup code.
+      skip: true,
       (tester) async {
         final initialReq = createSampleRequest().copyWith(
           localReferenceId: 'RL-20261130-0099',

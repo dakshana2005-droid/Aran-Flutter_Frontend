@@ -285,6 +285,29 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         affectedPeople: affectedPeople!,
         itemName: reliefItemName,
         quantity: reliefQuantity!,
+        category: _selectedReliefCategory!,
+        unit: _reliefUnitController.text.trim(),
+        urgency: _reliefUrgencyValue(_selectedReliefUrgency!),
+      );
+      return;
+    }
+
+    // Food & Water goes through the relief workflow: admin approves it, a
+    // volunteer delivers it, and the delivery code appears only once the
+    // volunteer is on the way. Disaster / Medical / Other stay SOS (admin).
+    if (_selectedEmergency == 'Food & Water') {
+      final need = _descriptionController.text.trim();
+      await _submitReliefRequest(
+        l10n: l10n,
+        locationText: locationText,
+        affectedPeople: 1,
+        itemName: need.length >= 2
+            ? (need.length > 120 ? need.substring(0, 120) : need)
+            : 'Food & Water',
+        quantity: 1,
+        category: 'Food',
+        unit: 'pack',
+        urgency: _reliefUrgencyValue('High'),
       );
       return;
     }
@@ -434,6 +457,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     required int affectedPeople,
     required String itemName,
     required double quantity,
+    required String category,
+    required String unit,
+    required int urgency,
   }) async {
     try {
       final container = ProviderScope.containerOf(context, listen: false);
@@ -453,11 +479,11 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           .submit(
             idempotencyKey: _reliefIdempotencyKey!,
             affectedPersonCount: affectedPeople,
-            urgency: _reliefUrgencyValue(_selectedReliefUrgency!),
+            urgency: urgency,
             locationDescription: locationText,
-            itemCategory: _selectedReliefCategory!,
+            itemCategory: category,
             itemName: itemName,
-            itemUnit: _reliefUnitController.text.trim(),
+            itemUnit: unit,
             itemQuantity: quantity,
             guestToken: guestToken,
           );

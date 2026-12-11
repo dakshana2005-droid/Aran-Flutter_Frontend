@@ -1264,6 +1264,19 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
       });
       return;
     }
+    // Android: send automatically from the SIM. Otherwise (or if denied) open the SMS app.
+    final sentDirect = await const EmergencySmsFallbackService().sendDirect(
+      recipient: recipient,
+      message: _buildEmergencySmsMessage(),
+    );
+    if (!mounted) return;
+    if (sentDirect) {
+      setState(() {
+        _transmissionMessage =
+            'SOS SMS sent automatically to the rescue team and your emergency contacts.';
+      });
+      return;
+    }
     final status = await const EmergencySmsFallbackService().openComposer(
       recipient: recipient,
       message: _buildEmergencySmsMessage(),
