@@ -10,6 +10,7 @@ import '../widgets/nearfix_assets.dart';
 import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
+import '../widgets/provider_dashboard_route.dart';
 import '../widgets/provider_logout_card.dart';
 import 'edit_provider_profile_screen.dart';
 import 'my_services_screen.dart';
@@ -228,7 +229,7 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     if (index == 3) return; // Already on Profile screen
     if (index == 0) {
       // Home tab: return to root dashboard
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      ProviderDashboardRoute.popTo(context);
       return;
     }
     Widget targetScreen;

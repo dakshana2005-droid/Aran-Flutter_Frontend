@@ -916,9 +916,13 @@ GoRouter createRouter({
           String? bookingId;
           num? approvedTotal;
           String? otherServiceDescription;
+          double? latitude;
+          double? longitude;
 
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
+            latitude = (map['latitude'] as num?)?.toDouble();
+            longitude = (map['longitude'] as num?)?.toDouble();
             providerId = map['providerId'] as String? ?? providerId;
             if (map['services'] is List) {
               serviceNames = (map['services'] as List)
@@ -996,6 +1000,8 @@ GoRouter createRouter({
             bookingId: bookingId,
             approvedTotal: approvedTotal,
             otherServiceDescription: otherServiceDescription,
+            latitude: latitude,
+            longitude: longitude,
           );
         },
       ),

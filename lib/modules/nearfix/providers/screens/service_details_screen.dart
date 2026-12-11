@@ -223,6 +223,8 @@ class _ServiceDetailsScreenState extends State<ServiceDetailsScreen> {
           'location': widget.location,
           'otherServiceDescription': widget.otherServiceDescription,
           'estimatedTotal': grandTotal,
+          'latitude': widget.latitude,
+          'longitude': widget.longitude,
         },
       );
     } else {

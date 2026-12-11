@@ -73,8 +73,15 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
     super.dispose();
   }
 
+  // Typed addresses are always within Colombo (see below), so they use the
+  // Colombo centre: provider search and the booking then use the same point.
+  static const double _colomboLatitude = 6.9271;
+  static const double _colomboLongitude = 79.8612;
+
   void _onManualLocationChanged(String value) {
     setState(() {
+      _currentLatitude = null;
+      _currentLongitude = null;
       final trimmed = value.trim();
       _currentAddress = trimmed.isEmpty
           ? 'Colombo 03, Colombo'
@@ -158,8 +165,8 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         extra: {
           'category': widget.selectedCategory,
           'location': _currentAddress,
-          'latitude': _currentLatitude,
-          'longitude': _currentLongitude,
+          'latitude': _currentLatitude ?? _colomboLatitude,
+          'longitude': _currentLongitude ?? _colomboLongitude,
         },
       );
     }

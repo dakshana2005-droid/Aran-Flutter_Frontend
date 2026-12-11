@@ -318,8 +318,14 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
   @override
   void initState() {
     super.initState();
+    // Live mode: never seed demo requests; only real pending requests from
+    // the backend are shown once they load.
+    final seed = widget.initialRequests ??
+        (BookingRepository.isDemoMode
+            ? NewRequestsScreen.mockRequests
+            : const <DemoRequest>[]);
     _requests = List<DemoRequest>.from(
-      (widget.initialRequests ?? NewRequestsScreen.mockRequests).where(
+      seed.where(
         (r) =>
             !NewRequestsScreen.acceptedRequestIds.contains(r.effectiveId) &&
             !NewRequestsScreen.declinedRequestIds.contains(r.effectiveId) &&
@@ -337,7 +343,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
       container = null;
     }
     if (container == null) {
-      if (!kDebugMode && mounted) {
+      if ((!kDebugMode || !BookingRepository.isDemoMode) && mounted) {
         setState(() => _requests = const []);
       }
       return;

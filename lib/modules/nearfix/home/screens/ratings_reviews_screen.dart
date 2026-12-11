@@ -1,5 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/booking_repository.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
 import '../models/demo_review.dart';
@@ -35,6 +39,35 @@ class _RatingsReviewsScreenState extends State<RatingsReviewsScreen> {
   int? _selectedStarFilter; // null means 'All'
   ReviewSortOption _sortOption = ReviewSortOption.mostRecent;
   int _displayedCount = 5;
+
+  @override
+  void initState() {
+    super.initState();
+    DemoReviewsStore.notifier.addListener(_onReviewsChanged);
+    _loadLiveReviews();
+  }
+
+  @override
+  void dispose() {
+    DemoReviewsStore.notifier.removeListener(_onReviewsChanged);
+    super.dispose();
+  }
+
+  void _onReviewsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadLiveReviews() async {
+    if (BookingRepository.isDemoMode) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      await DemoReviewsStore.syncFromBackend(
+        container.read(nearFixProviderApiRepositoryProvider),
+      );
+    } catch (_) {
+      // Keep the screen usable if reviews cannot be loaded.
+    }
+  }
 
   List<ProviderCustomerReview> _getFilteredAndSortedReviews() {
     final all = DemoReviewsStore.reviews;

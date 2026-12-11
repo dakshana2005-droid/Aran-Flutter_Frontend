@@ -1,4 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/booking_repository.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
@@ -38,7 +43,47 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
   final TextEditingController _newPhoneController = TextEditingController();
   String? _phoneError;
 
-  String get _currentPhone => widget.initialPhoneNumber ?? _defaultPhone;
+  String? _livePhone;
+  bool _isSaving = false;
+
+  String get _currentPhone =>
+      _livePhone ??
+      widget.initialPhoneNumber ??
+      (BookingRepository.isDemoMode ? _defaultPhone : '');
+
+  @override
+  void initState() {
+    super.initState();
+    _loadCurrentPhone();
+  }
+
+  /// The mobile number saved on the account (GET /api/profiles/me/contact).
+  Future<void> _loadCurrentPhone() async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final response = await container
+          .read(apiClientProvider)
+          .get<Map<String, dynamic>>(
+            '/profiles/me/contact',
+            requiresAuth: true,
+            decoder: (json) => json is Map
+                ? Map<String, dynamic>.from(json)
+                : const <String, dynamic>{},
+          );
+      final mobile = response.data?['mobileNumber']?.toString() ?? '';
+      if (!mounted) return;
+      setState(() => _livePhone = mobile.isEmpty ? '' : _formatPhone(mobile));
+    } catch (_) {
+      // Keep the screen usable if the number cannot be loaded.
+    }
+  }
+
+  /// "+94771234567" -> "+94 77 123 4567".
+  String _formatPhone(String raw) {
+    final local = _normalizeSriLankanNumber(raw);
+    if (local == null) return raw;
+    return '+94 ${local.substring(0, 2)} ${local.substring(2, 5)} ${local.substring(5)}';
+  }
 
   @override
   void dispose() {
@@ -79,13 +124,16 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
     return null;
   }
 
-  void _handleUpdatePhone() {
+  Future<void> _handleUpdatePhone() async {
+    if (_isSaving) return;
     final l10n = NearFixLocalizations.of(context);
     setState(() {
       _phoneError = null;
     });
 
-    final raw = _newPhoneController.text.trim();
+    // The +94 country code is fixed; the field holds the rest of the number.
+    final typed = _newPhoneController.text.trim();
+    final raw = typed.isEmpty ? '' : '+94$typed';
 
     // 1. Empty check
     if (raw.isEmpty) {
@@ -113,9 +161,44 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
       return;
     }
 
-    // 4. Valid format passed. Since no backend phone-number verification/update
-    // workflow exists in this preview app, show a clear preview notice without
-    // mutating credentials or displaying fake OTP dialogs.
+    // 4. Save on the account (PUT /api/profiles/me keeps the display name).
+    setState(() => _isSaving = true);
+    String message;
+    var saved = false;
+    try {
+      final api = ProviderScope.containerOf(context, listen: false)
+          .read(apiClientProvider);
+      final profile = await api.get<Map<String, dynamic>>(
+        '/profiles/me',
+        requiresAuth: true,
+        decoder: (json) => json is Map
+            ? Map<String, dynamic>.from(json)
+            : const <String, dynamic>{},
+      );
+      await api.put<Map<String, dynamic>>(
+        '/profiles/me',
+        requiresAuth: true,
+        data: {
+          'displayName': profile.data?['displayName']?.toString() ?? '',
+          'mobileNumber': '+94$normalizedNew',
+        },
+        decoder: (json) => json is Map
+            ? Map<String, dynamic>.from(json)
+            : const <String, dynamic>{},
+      );
+      saved = true;
+      message = 'Phone number updated successfully.';
+    } catch (_) {
+      message = 'Unable to update phone number. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _isSaving = false;
+      if (saved) {
+        _livePhone = _formatPhone('+94$normalizedNew');
+        _newPhoneController.clear();
+      }
+    });
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -124,7 +207,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         content: Text(
-          l10n.phonePreviewNotice,
+          message,
           style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w600,
@@ -356,10 +439,23 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
                 size: 20,
               ),
               const SizedBox(width: 10),
+              const Text(
+                '+94',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _darkNavy,
+                ),
+              ),
+              const SizedBox(width: 8),
               Expanded(
                 child: TextField(
                   controller: _newPhoneController,
                   keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(9),
+                  ],
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
@@ -369,7 +465,7 @@ class _UpdatePhoneNumberScreenState extends State<UpdatePhoneNumberScreen> {
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                    hintText: l10n.enterNewPhoneNumber,
+                    hintText: '77 123 4567',
                     hintStyle: const TextStyle(
                       fontSize: 14,
                       color: Color(0xFF94A3B8),

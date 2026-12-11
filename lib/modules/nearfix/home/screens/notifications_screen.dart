@@ -1,5 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/routes/app_router.dart';
+import '../../notifications/repositories/notification_api_repository.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
 import '../../bookings/models/booking_model.dart';
@@ -218,6 +221,70 @@ class ProviderNotificationStore {
 
   static final Set<String> readIds = {};
   static final List<ProviderNotificationItem> _dynamicNotifications = [];
+
+  /// Live mode: only the signed-in provider's real backend notifications.
+  static final List<ProviderNotificationItem> _backendNotifications = [];
+  static NotificationApiRepository? _api;
+  static const String _apiPrefix = 'api:';
+
+  static bool isBackendItem(ProviderNotificationItem item) =>
+      item.id.startsWith(_apiPrefix);
+
+  static Future<void> syncFromBackend(NotificationApiRepository api) async {
+    _api = api;
+    final items = <ProviderNotificationItem>[];
+    var page = 1;
+    while (true) {
+      final result = await api.getNotifications(page: page, pageSize: 100);
+      for (final dto in result.items.where((n) => n.module == 'NearFix')) {
+        final type = dto.notificationType.toLowerCase();
+        final category = type.contains('message') || type.contains('chat')
+            ? ProviderNotificationCategory.messages
+            : type.contains('payment') || type.contains('commission')
+            ? ProviderNotificationCategory.payments
+            : type.contains('booking')
+            ? ProviderNotificationCategory.bookings
+            : ProviderNotificationCategory.admin;
+        final created = dto.createdAt.toLocal();
+        final now = DateTime.now();
+        items.add(
+          ProviderNotificationItem(
+            id: '$_apiPrefix${dto.notificationId}',
+            notificationTitle: dto.title,
+            sender: 'NearFix',
+            message: dto.message,
+            isUnread: !dto.isRead,
+            category: category,
+            timestamp: created,
+            providerId: currentProviderId,
+            adminTitle: dto.title,
+            adminDetails: dto.message,
+            isToday: created.year == now.year &&
+                created.month == now.month &&
+                created.day == now.day,
+          ),
+        );
+      }
+      if (result.items.isEmpty || page * result.pageSize >= result.totalCount) {
+        break;
+      }
+      page++;
+    }
+    _backendNotifications
+      ..clear()
+      ..addAll(items);
+    _updateNotifier();
+  }
+
+  /// Deletes all of the provider's notifications (backend too when signed in).
+  static Future<void> clearAll() async {
+    final api = _api;
+    if (api != null && !BookingRepository.isDemoMode) await api.clearAll();
+    _backendNotifications.clear();
+    _dynamicNotifications.clear();
+    readIds.clear();
+    _updateNotifier();
+  }
 
   static final ValueNotifier<int> unreadCountNotifier =
       ValueNotifier<int>(_calculateUnreadCount());
@@ -517,6 +584,11 @@ class ProviderNotificationStore {
   ];
 
   static List<ProviderNotificationItem> get allNotifications {
+    if (!BookingRepository.isDemoMode) {
+      final live = List<ProviderNotificationItem>.from(_backendNotifications)
+        ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+      return live;
+    }
     final list = [
       ..._dynamicNotifications,
       ..._seedMessages,
@@ -529,10 +601,18 @@ class ProviderNotificationStore {
   }
 
   static List<ProviderNotificationItem> get todayMessages =>
-      _seedMessages.where((item) => item.isToday).toList();
+      (BookingRepository.isDemoMode ? _seedMessages : _backendNotifications)
+          .where((item) =>
+              item.isToday &&
+              item.category == ProviderNotificationCategory.messages)
+          .toList();
 
   static List<ProviderNotificationItem> get earlierMessages =>
-      _seedMessages.where((item) => !item.isToday).toList();
+      (BookingRepository.isDemoMode ? _seedMessages : _backendNotifications)
+          .where((item) =>
+              !item.isToday &&
+              item.category == ProviderNotificationCategory.messages)
+          .toList();
 
   static int _calculateUnreadCount({String providerId = currentProviderId}) {
     return allNotifications.where((item) {
@@ -558,6 +638,11 @@ class ProviderNotificationStore {
 
   static void markAsRead(String id) {
     readIds.add(id);
+    if (id.startsWith(_apiPrefix)) {
+      _api
+          ?.markAsRead(id.substring(_apiPrefix.length))
+          .then((_) {}, onError: (_) {});
+    }
     _updateNotifier();
   }
 
@@ -566,6 +651,9 @@ class ProviderNotificationStore {
       if (item.providerId == providerId) {
         readIds.add(item.id);
       }
+    }
+    if (!BookingRepository.isDemoMode) {
+      _api?.markAllAsRead().then((_) {}, onError: (_) {});
     }
     _updateNotifier();
   }
@@ -723,6 +811,56 @@ class NotificationsScreen extends StatefulWidget {
 class _NotificationsScreenState extends State<NotificationsScreen> {
   ProviderNotificationFilter _selectedFilter = ProviderNotificationFilter.all;
 
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveNotifications();
+  }
+
+  Future<void> _loadLiveNotifications() async {
+    if (BookingRepository.isDemoMode) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      if (!container.read(authSessionServiceProvider).state.isAuthenticated) {
+        return;
+      }
+      await ProviderNotificationStore.syncFromBackend(
+        container.read(notificationApiRepositoryProvider),
+      );
+      if (mounted) setState(() {});
+    } catch (_) {}
+  }
+
+  Future<void> _clearAll() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear all notifications?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await ProviderNotificationStore.clearAll();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Notifications could not be cleared. Please try again.'),
+        ));
+      }
+    }
+    if (mounted) setState(() {});
+  }
+
   void _markAllAsRead() {
     ProviderNotificationStore.markAllAsRead();
     if (mounted) {
@@ -731,6 +869,20 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _handleNotificationTap(ProviderNotificationItem item) async {
+    // Real (backend) notifications never open demo screens.
+    if (ProviderNotificationStore.isBackendItem(item)) {
+      if (item.category == ProviderNotificationCategory.bookings) {
+        NotificationsScreen.markAsRead(item.id);
+        if (mounted) setState(() {});
+        await Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => const NewRequestsScreen()),
+        );
+        if (mounted) setState(() {});
+      } else {
+        await _showAdminDialog(item);
+      }
+      return;
+    }
     switch (item.category) {
       case ProviderNotificationCategory.messages:
         await _openConversation(item);
@@ -1182,6 +1334,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                       : NearFixPalette.slate,
                                 ),
                               ),
+                            ),
+                            IconButton(
+                              key: const ValueKey(
+                                'provider_notifications_clear_all',
+                              ),
+                              tooltip: 'Clear all',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(
+                                Icons.delete_sweep_outlined,
+                                size: 20,
+                                color: NearFixPalette.slate,
+                              ),
+                              onPressed: _clearAll,
                             ),
                           ],
                         ),

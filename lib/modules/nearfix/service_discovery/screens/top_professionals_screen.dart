@@ -1,11 +1,11 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 
@@ -32,7 +32,8 @@ class ProfessionalProvider {
   final String avatarAsset;
   final double rating;
   final int reviewCount;
-  final double distanceKm;
+  /// Null when the provider has not saved a location yet.
+  final double? distanceKm;
   final bool isAvailable;
   final List<String> services;
 }
@@ -75,7 +76,11 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
   @override
   void initState() {
     super.initState();
-    _loadLiveProviders();
+    if (BookingRepository.isDemoMode) {
+      _liveProviders = _getBaseProvidersForCategory(widget.selectedCategory);
+    } else {
+      _loadLiveProviders();
+    }
   }
 
   Future<void> _loadLiveProviders() async {
@@ -86,7 +91,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
       container = null;
     }
     if (container == null) {
-      if (kReleaseMode) return;
+      setState(() => _liveProviders = const []);
       return;
     }
     try {
@@ -94,6 +99,8 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
       final rows = await discovery.searchServices(
         query: widget.selectedCategory,
         categoryId: null,
+        latitude: widget.latitude,
+        longitude: widget.longitude,
       );
       if (!mounted) return;
       final providers = <ProfessionalProvider>[];
@@ -115,11 +122,16 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
             name: name,
             category: widget.selectedCategory,
             avatarAsset: 'assets/images/nearfix/provider_avatar.png',
-            rating: 0,
-            reviewCount: 0,
-            distanceKm:
-                ((row['approximateDistanceMeters'] as num?)?.toDouble() ?? 0) /
-                1000,
+            rating:
+                ((row['rating'] as Map?)?['averageRating'] as num?)
+                    ?.toDouble() ??
+                0,
+            reviewCount:
+                ((row['rating'] as Map?)?['publishedCount'] as num?)?.toInt() ??
+                0,
+            distanceKm: (row['approximateDistanceMeters'] as num?) == null
+                ? null
+                : (row['approximateDistanceMeters'] as num).toDouble() / 1000,
             isAvailable: row['isAvailable'] == true,
             services: services,
           ),
@@ -132,7 +144,8 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
     }
   }
 
-  /// Returns category-appropriate demo provider data.
+  /// Category-appropriate sample providers, used only by the demo build
+  /// (NEARFIX_DEMO_MODE); the live app shows real providers only.
   List<ProfessionalProvider> _getBaseProvidersForCategory(String category) {
     final catLower = category.toLowerCase().trim();
 
@@ -246,7 +259,6 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
       ];
     } else {
       final slug = catLower.replaceAll(' ', '_');
-      // Dynamic fallback for any other chosen category
       return [
         ProfessionalProvider(
           id: '${slug}_pro_01',
@@ -286,17 +298,13 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
   }
 
   List<ProfessionalProvider> _getFilteredProviders() {
-    final base =
-        _liveProviders ??
-        (kReleaseMode
-            ? const <ProfessionalProvider>[]
-            : _getBaseProvidersForCategory(widget.selectedCategory));
+    final base = _liveProviders ?? const <ProfessionalProvider>[];
 
     switch (_activeFilter) {
       case ProviderFilterType.all:
         return base;
       case ProviderFilterType.within5km:
-        return base.where((p) => p.distanceKm <= 5.0).toList();
+        return base.where((p) => p.distanceKm != null && p.distanceKm! <= 5.0).toList();
       case ProviderFilterType.topRated:
         final list = List<ProfessionalProvider>.from(base);
         list.sort((a, b) => b.rating.compareTo(a.rating));
@@ -391,15 +399,20 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
 
                           const SizedBox(height: 18),
 
-                          // Demo Map Preview Card with Blue Dot, Orange Pins & Pill
-                          _buildMapPreviewCard(count),
-
-                          const SizedBox(height: 18),
-
-                          // Providers List
-                          if (filteredList.isEmpty)
+                          // Providers List (nothing is shown until the live
+                          // search finishes, so no demo data flashes first).
+                          if (_liveProviders == null)
+                            const Padding(
+                              padding: EdgeInsets.only(top: 80),
+                              child: CircularProgressIndicator(
+                                color: AppTheme.primaryOrange,
+                              ),
+                            )
+                          else if (filteredList.isEmpty)
                             _buildEmptyState()
-                          else
+                          else ...[
+                            _buildMapPreviewCard(count),
+                            const SizedBox(height: 18),
                             ListView.separated(
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
@@ -410,6 +423,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
                                 return _buildProviderCard(filteredList[index]);
                               },
                             ),
+                          ],
 
                           const SizedBox(height: 24),
                         ],
@@ -1128,6 +1142,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
                           ),
                         ],
                       ),
+                      if (provider.distanceKm != null)
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1138,7 +1153,7 @@ class _TopProfessionalsScreenState extends State<TopProfessionalsScreen> {
                           ),
                           const SizedBox(width: 2),
                           Text(
-                            '${provider.distanceKm.toStringAsFixed(1)} km',
+                            '${provider.distanceKm!.toStringAsFixed(1)} km',
                             style: const TextStyle(
                               color: Color(0xFF64748B),
                               fontSize: 11.5,

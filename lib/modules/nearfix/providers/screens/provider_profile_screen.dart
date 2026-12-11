@@ -40,7 +40,15 @@ class ProviderProfileScreen extends StatefulWidget {
 }
 
 class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
-  late final NearFixProvider _provider;
+  late NearFixProvider _provider;
+
+  /// True while a real (backend) provider is still being fetched, so the
+  /// placeholder profile is never shown for a live provider id.
+  bool _awaitingLive = false;
+
+  static final RegExp _guidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
   final Set<String> _selectedServiceNames = <String>{};
   bool _isOthersSelected = false;
   late final TextEditingController _otherDescriptionController;
@@ -50,6 +58,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   void initState() {
     super.initState();
     _provider = ProviderRepository.getProviderById(widget.providerId);
+    _awaitingLive =
+        !BookingRepository.isDemoMode &&
+        _guidPattern.hasMatch(widget.providerId.trim());
     _otherDescriptionController = TextEditingController(
       text: widget.initialOtherServiceDescription ?? '',
     );
@@ -82,7 +93,10 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     } catch (_) {
       container = null;
     }
-    if (container == null) return;
+    if (container == null) {
+      if (_awaitingLive) setState(() => _awaitingLive = false);
+      return;
+    }
     try {
       final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
       final details = await discovery.getProviderById(widget.providerId);
@@ -113,19 +127,66 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
           providerId: widget.providerId,
           reviewerName: reviewer,
           initials: initials,
-          rating: (row['stars'] as num?)?.toDouble() ?? 5.0,
-          date: row['createdAtUtc']?.toString().split('T').first ?? 'Recent',
+          rating: (row['stars'] as num?)?.toDouble() ?? 0,
+          date: (row['publishedAtUtc'] ?? row['submittedAtUtc'] ?? row['createdAtUtc'])
+                  ?.toString()
+                  .split('T')
+                  .first ??
+              'Recent',
           isVerifiedCustomer: true,
           comment: row['reviewText']?.toString() ?? '',
         );
       }).toList();
 
-      final avgRating = reviews.isNotEmpty
-          ? reviews.map((r) => r.rating).reduce((a, b) => a + b) / reviews.length
-          : (_provider.rating);
+      // Rating comes from the provider's real published reviews.
+      final summary = details['rating'] is Map
+          ? Map<String, dynamic>.from(details['rating'] as Map)
+          : const <String, dynamic>{};
+      final reviewCount =
+          (summary['publishedCount'] as num?)?.toInt() ?? reviews.length;
+      final avgRating = (summary['averageRating'] as num?)?.toDouble() ??
+          (reviews.isNotEmpty
+              ? reviews.map((r) => r.rating).reduce((a, b) => a + b) /
+                  reviews.length
+              : 0.0);
+      final positive =
+          ((summary['fourStars'] as num?)?.toInt() ?? 0) +
+          ((summary['fiveStars'] as num?)?.toInt() ?? 0);
+      final positivePercent = reviewCount > 0
+          ? '${(positive * 100 / reviewCount).round()}%'
+          : '0%';
+
+      // Real distance from the customer's confirmed location.
+      double distanceKm = 0;
+      if (widget.initialLatitude != null && widget.initialLongitude != null) {
+        try {
+          final rows = await discovery.searchServices(
+            query: details['displayName']?.toString(),
+            latitude: widget.initialLatitude,
+            longitude: widget.initialLongitude,
+          );
+          for (final row in rows) {
+            if (row['providerId']?.toString() == widget.providerId) {
+              final meters = row['approximateDistanceMeters'] as num?;
+              if (meters != null) distanceKm = meters.toDouble() / 1000;
+              break;
+            }
+          }
+        } catch (_) {}
+      }
+      if (!mounted) return;
+
+      final years = (details['experienceYears'] as num?)?.toInt() ?? 0;
       final isAvailable = availability['isAvailable'] == true ||
           details['isAvailable'] == true ||
           availability['status']?.toString().toLowerCase() == 'available';
+      final categories = details['categories'] is List
+          ? (details['categories'] as List)
+              .whereType<Map>()
+              .map((c) => c['name']?.toString() ?? '')
+              .where((c) => c.isNotEmpty)
+              .toList()
+          : const <String>[];
 
       final liveProvider = NearFixProvider(
         id: widget.providerId,
@@ -133,24 +194,23 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             details['name']?.toString() ??
             _provider.name,
         category: widget.initialCategory ??
-            details['primaryCategory']?.toString() ??
-            _provider.category,
+            (categories.isNotEmpty ? categories.first : _provider.category),
         avatarAsset: 'assets/images/nearfix/provider_avatar.png',
         rating: avgRating,
-        reviewCount: reviews.length,
-        distanceKm: _provider.distanceKm,
+        reviewCount: reviewCount,
+        distanceKm: distanceKm,
         isAvailable: isAvailable,
         isVerified: details['verificationStatus']?.toString() == 'Verified' ||
             details['isVerified'] == true,
         completedJobs: '${details['completedJobsCount'] ?? 0}',
-        experienceYears: details['experienceYears'] != null
-            ? '${details['experienceYears']}+ Yrs'
-            : _provider.experienceYears,
-        positiveReviewsPercent: reviews.isEmpty ? '100%' : '100%',
-        about: details['professionalDescription']?.toString() ??
-            details['about']?.toString() ??
-            _provider.about,
-        services: services.isNotEmpty ? services : _provider.services,
+        experienceYears: _experienceLabel(years),
+        positiveReviewsPercent: positivePercent,
+        about: details['description']?.toString().trim().isNotEmpty == true
+            ? details['description'].toString()
+            : (details['professionalDescription']?.toString() ??
+                details['about']?.toString() ??
+                ''),
+        services: services,
         serviceArea: details['serviceArea']?.toString() ?? _provider.serviceArea,
         serviceAreas: details['serviceArea'] != null
             ? [details['serviceArea'].toString()]
@@ -159,22 +219,37 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         sampleReviews: reviews,
       );
 
-      if (services.isNotEmpty) {
-        ProviderRepository.cacheLiveProvider(liveProvider);
-      }
+      ProviderRepository.cacheLiveProvider(liveProvider);
       setState(() {
         _provider = liveProvider;
-        if (services.isNotEmpty) {
-          // Drop placeholder selections the live provider does not offer.
-          final liveNames = services.map((s) => s.name).toSet();
-          _selectedServiceNames.removeWhere((n) => !liveNames.contains(n));
-        }
+        _awaitingLive = false;
+        // Drop placeholder selections the live provider does not offer.
+        final liveNames = services.map((s) => s.name).toSet();
+        _selectedServiceNames.removeWhere((n) => !liveNames.contains(n));
         if (_selectedServiceNames.isEmpty && liveProvider.services.isNotEmpty) {
           _selectedServiceNames.add(liveProvider.services.first.name);
         }
       });
     } catch (_) {
       // Keep screen stable if live lookup fails.
+      if (mounted && _awaitingLive) setState(() => _awaitingLive = false);
+    }
+  }
+
+  /// Shows the same experience the provider chose at registration
+  /// (the backend stores the lower bound of the chosen range).
+  static String _experienceLabel(int years) {
+    switch (years) {
+      case 0:
+        return '< 1 Yr';
+      case 1:
+        return '1–2 Yrs';
+      case 3:
+        return '3–4 Yrs';
+      case 5:
+        return '5–10 Yrs';
+      default:
+        return years > 10 ? '10+ Yrs' : (years == 1 ? '1 Yr' : '$years Yrs');
     }
   }
 
@@ -720,6 +795,14 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_awaitingLive) {
+      return const Scaffold(
+        backgroundColor: AppTheme.scaffoldBg,
+        body: Center(
+          child: CircularProgressIndicator(color: AppTheme.primaryOrange),
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: const Color(0xFFF1F5F9), // Desktop preview frame
       body: Center(
