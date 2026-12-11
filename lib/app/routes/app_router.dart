@@ -433,6 +433,19 @@ bool _isPublicOrAuthPath(String path) {
       path == AppRoutes.forgotPasswordSuccess;
 }
 
+/// Sign-in / sign-up pages a signed-in user reaches only by going back.
+bool isSignInEntryPath(String path) {
+  return path == AppRoutes.welcome ||
+      path == AppRoutes.login ||
+      path == AppRoutes.phoneLogin ||
+      path == AppRoutes.otpVerification ||
+      path == AppRoutes.register ||
+      path == AppRoutes.registrationOtp ||
+      path == AppRoutes.roleSelection ||
+      path == AppRoutes.accountSuccess ||
+      path == AppRoutes.createAccount;
+}
+
 bool _isHumanitarianOrSosPath(String path) {
   return path == AppRoutes.aranSos ||
       path == AppRoutes.rescueLinkHome ||
@@ -462,16 +475,31 @@ GoRouter createRouter({
   final effectiveRecoveryService =
       passwordRecoveryService ?? const PendingPasswordRecoveryService();
 
-  return GoRouter(
+  GoRouter? router;
+  router = GoRouter(
     initialLocation: initialLocation,
     refreshListenable: effectiveSession,
     redirect: (context, state) {
-      return evaluateRouteGuard(
+      final guard = evaluateRouteGuard(
         matchedPath: state.uri.path,
         uri: state.uri,
         sessionState: effectiveSession.state,
         permissions: effectivePermissions,
       );
+      if (guard != null) return guard;
+      // Web: browser back from ARAN Home to a sign-in page keeps the user on
+      // Home and asks whether to log out instead of silently leaving.
+      final session = effectiveSession.state;
+      final from = router?.routerDelegate.currentConfiguration.uri.path;
+      if (kIsWeb &&
+          session.isAuthenticated &&
+          !session.isGuest &&
+          from == AppRoutes.aranHome &&
+          isSignInEntryPath(state.uri.path)) {
+        AranHomeScreen.requestLogoutPrompt();
+        return AppRoutes.aranHome;
+      }
+      return null;
     },
     routes: [
       GoRoute(
@@ -1284,6 +1312,7 @@ GoRouter createRouter({
       body: Center(child: Text('Route not found: ${state.uri.toString()}')),
     ),
   );
+  return router;
 }
 
 /// Fallback screen displaying a clear message for screens pending implementation.

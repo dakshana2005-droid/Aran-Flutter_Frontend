@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -22,9 +24,9 @@ import 'aran_sos_emergency_screen.dart';
 /// 3. Emergency SOS (Horizontal drag-to-activate emergency request).
 ///
 /// Features:
-/// - Exact vertical order: Back button, branding, welcome heading, description,
+/// - Exact vertical order: branding, welcome heading, description,
 ///   orange-to-gold divider, RescueLink LK card (1st), NearFix card (2nd), and SOS control.
-/// - Circular back button that safely navigates without reopening completed registration.
+/// - No on-screen back button; system/browser back exits the app or asks to log out.
 /// - ARAN gear-and-hands emblem (72px) with custom Tamil அரண் wordmark (strictly no English ARAN underneath).
 /// - Role-aware navigation for NearFix (Customer Home vs. Provider Dashboard).
 /// - Reusable SosSwipeControl with white handle and bold red "SOS" text only.
@@ -51,6 +53,12 @@ class AranHomeScreen extends StatefulWidget {
     this.onSosTriggered,
   });
 
+  /// Raised by the router when a signed-in web user presses the browser back
+  /// button on ARAN Home; the screen then asks whether to log out.
+  static final ValueNotifier<int> logoutPromptRequests = ValueNotifier<int>(0);
+
+  static void requestLogoutPrompt() => logoutPromptRequests.value++;
+
   @override
   State<AranHomeScreen> createState() => _AranHomeScreenState();
 }
@@ -58,12 +66,104 @@ class AranHomeScreen extends StatefulWidget {
 class _AranHomeScreenState extends State<AranHomeScreen> {
   final GlobalKey<SosSwipeControlState> _sosKey =
       GlobalKey<SosSwipeControlState>();
+  bool _logoutDialogOpen = false;
 
-  void _handleBack() {
+  @override
+  void initState() {
+    super.initState();
+    AranHomeScreen.logoutPromptRequests.addListener(_onLogoutPromptRequested);
+  }
+
+  @override
+  void dispose() {
+    AranHomeScreen.logoutPromptRequests.removeListener(
+      _onLogoutPromptRequested,
+    );
+    super.dispose();
+  }
+
+  bool get _isSignedInUser {
+    final session = _resolveSessionState();
+    return !widget.isGuest && !session.isGuest && session.isAuthenticated;
+  }
+
+  void _onLogoutPromptRequested() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _confirmLogout();
+    });
+  }
+
+  /// System / browser back on ARAN Home.
+  void _handleSystemBack() {
     if (widget.onBackPressed != null) {
       widget.onBackPressed!();
       return;
     }
+    if (!_isSignedInUser) {
+      _handleBack();
+    } else if (kIsWeb) {
+      _confirmLogout();
+    } else {
+      // Leave the app without logging out.
+      SystemNavigator.pop();
+    }
+  }
+
+  Future<void> _confirmLogout() async {
+    if (_logoutDialogOpen || !_isSignedInUser) return;
+    _logoutDialogOpen = true;
+    final logout = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Log Out',
+          style: TextStyle(
+            color: AppColors.darkNavy,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        content: const Text('Do you want to log out of ARAN?'),
+        actions: [
+          TextButton(
+            key: const Key('aran_home_logout_cancel'),
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('aran_home_logout_confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              'Log Out',
+              style: TextStyle(
+                color: AppColors.error,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    _logoutDialogOpen = false;
+    if (logout != true || !mounted) return;
+    try {
+      await ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(authSessionServiceProvider).logout();
+      if (mounted) GoRouter.maybeOf(context)?.go(AppRoutes.login);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Logout could not be completed. Please try again.'),
+          ),
+        );
+      }
+    }
+  }
+
+  void _handleBack() {
 
     final router = GoRouter.maybeOf(context);
     if (router != null) {
@@ -228,7 +328,12 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleSystemBack();
+      },
+      child: Scaffold(
       backgroundColor: AppColors.background,
       body: Center(
         child: ConstrainedBox(
@@ -300,17 +405,11 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
                     },
                   ),
                 ),
-
-                // 3. Top-left Circular Back Button
-                Positioned(
-                  top: 8,
-                  left: 16,
-                  child: SafeArea(child: _buildCircularBackButton()),
-                ),
               ],
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -437,43 +536,6 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
         colors: [Color(0xFFFF9702), Color(0xFFFF7800)],
       ),
       waveColors: const [Color(0xFFFFDFB0), Color(0xFFFFF2DC)],
-    );
-  }
-
-  Widget _buildCircularBackButton() {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: const Key('aran_home_back_button'),
-        onTap: _handleBack,
-        borderRadius: BorderRadius.circular(22),
-        child: Container(
-          width: 44,
-          height: 44,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x18173B60),
-                blurRadius: 8,
-                offset: Offset(0, 2),
-              ),
-            ],
-            border: Border.all(
-              color: AppColors.border.withValues(alpha: 0.5),
-              width: 1,
-            ),
-          ),
-          child: const Center(
-            child: Icon(
-              Icons.arrow_back_rounded,
-              color: AppColors.darkNavy,
-              size: 20,
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

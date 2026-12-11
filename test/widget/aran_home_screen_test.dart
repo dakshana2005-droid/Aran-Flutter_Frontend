@@ -313,7 +313,7 @@ void main() {
       expect(find.byType(AranHomeScreen), findsOneWidget);
     });
 
-    testWidgets('back button triggers safe navigation callback', (
+    testWidgets('has no on-screen back button; system back uses the callback', (
       tester,
     ) async {
       bool backTapped = false;
@@ -324,11 +324,27 @@ void main() {
         ),
       );
 
-      final backButton = find.byKey(const Key('aran_home_back_button'));
-      await tester.tap(backButton);
+      expect(find.byKey(const Key('aran_home_back_button')), findsNothing);
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 
       expect(backTapped, isTrue);
+      expect(find.byType(AranHomeScreen), findsOneWidget);
+    });
+
+    testWidgets('logout prompt asks before logging out and Cancel keeps the user', (
+      tester,
+    ) async {
+      await tester.pumpWidget(buildTestableAranHomeScreen());
+      AranHomeScreen.requestLogoutPrompt();
+      await tester.pumpAndSettle();
+
+      expect(find.text('Do you want to log out of ARAN?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('aran_home_logout_cancel')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Do you want to log out of ARAN?'), findsNothing);
+      expect(find.byType(AranHomeScreen), findsOneWidget);
     });
 
     testWidgets('navigates to modules via GoRouter integration', (
@@ -471,7 +487,7 @@ void main() {
         final nearfixFinder = find.byKey(const Key('nearfix_service_card'));
         final sosFinder = find.byType(SosSwipeControl);
 
-        expect(backBtnFinder, findsOneWidget);
+        expect(backBtnFinder, findsNothing);
         expect(emblemFinder, findsOneWidget);
         expect(wordmarkFinder, findsOneWidget);
         expect(headingFinder, findsOneWidget);
@@ -482,11 +498,6 @@ void main() {
 
         // 2. Verify all elements are strictly within the 915px height viewport WITHOUT scrolling
         const viewportHeight = 915.0;
-
-        final backTop = tester.getTopLeft(backBtnFinder).dy;
-        final backBottom = tester.getBottomLeft(backBtnFinder).dy;
-        expect(backTop, greaterThanOrEqualTo(0.0));
-        expect(backBottom, lessThanOrEqualTo(viewportHeight));
 
         final emblemTop = tester.getTopLeft(emblemFinder).dy;
         final emblemBottom = tester.getBottomLeft(emblemFinder).dy;
