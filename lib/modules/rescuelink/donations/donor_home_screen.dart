@@ -58,6 +58,9 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   final ScrollController _scrollController = ScrollController();
 
   late String _currentArea;
+  // "All" only changes the needs list; donations keep using [_currentArea].
+  bool _allDistricts = false;
+  String get _needsArea => _allDistricts ? kAllDistrictsOption : _currentArea;
 
   final Set<String> _selected = {};
 
@@ -88,12 +91,19 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   }
 
   void _openDistrictPicker() {
-    showSriLankaDistrictPicker(context, selectedDistrict: _currentArea).then((
-      selected,
-    ) {
-      if (selected != null && selected != _currentArea) {
+    showSriLankaDistrictPicker(
+      context,
+      selectedDistrict: _needsArea,
+      includeAll: true,
+    ).then((selected) {
+      if (selected != null && selected != _needsArea) {
         setState(() {
-          _currentArea = selected;
+          if (selected == kAllDistrictsOption) {
+            _allDistricts = true;
+          } else {
+            _allDistricts = false;
+            _currentArea = selected;
+          }
         });
         widget.onChangeArea?.call();
       }
@@ -128,6 +138,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           onChangeArea: widget.onChangeArea,
           onDonations: widget.onDonations,
           onProfile: widget.onProfile,
+          allDistricts: _allDistricts,
         ),
       ),
     );
@@ -138,6 +149,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
       if (result.area != null && result.area!.isNotEmpty) {
         _currentArea = result.area!;
       }
+      _allDistricts = result.allDistricts;
       _selected
         ..clear()
         ..addAll(result.selectedItems);
@@ -784,7 +796,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                 const Icon(Icons.location_on, size: 18, color: _teal),
                 const SizedBox(width: 4),
                 DText(
-                  _currentArea,
+                  _needsArea,
                   style: const TextStyle(
                     color: _navy,
                     fontSize: 14,
@@ -806,7 +818,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   }
 
   List<Widget> _buildNearbyNeedsCards() {
-    if (_currentArea == 'Mannar' && !DonorModeSession.isLive) {
+    if (!_allDistricts && _currentArea == 'Mannar' && !DonorModeSession.isLive) {
       return [
         _buildNeedCard(
           title: 'Food packs',
@@ -844,7 +856,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
     }
 
     final itemsToDisplay = DonationNeedsScreen.getHomeNeedsForDistrict(
-      _currentArea,
+      _needsArea,
     );
     final live = DonorModeSession.isLive;
     if (live && itemsToDisplay.isEmpty) {
@@ -854,7 +866,9 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           child: DText(
             DonorModeSession.liveNeeds == null
                 ? 'Loading relief needs…'
-                : 'No approved relief needs in $_currentArea right now. '
+                : _allDistricts
+                    ? 'No approved relief needs right now.'
+                    : 'No approved relief needs in $_currentArea right now. '
                       'Try another district.',
             textAlign: TextAlign.center,
             style: const TextStyle(

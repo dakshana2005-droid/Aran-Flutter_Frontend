@@ -36,12 +36,19 @@ class DonationNeedsResult {
     required this.selectedItems,
     this.continueDonation = false,
     this.area,
+    this.allDistricts = false,
   });
 
   final Set<String> selectedItems;
   final bool continueDonation;
   final String? area;
+
+  /// True when the donor chose "All" districts for the needs list.
+  final bool allDistricts;
 }
+
+/// District picker option that lists relief needs from every district.
+const String kAllDistrictsOption = 'All';
 
 const List<String> kSriLankaDistricts = [
   'Ampara',
@@ -80,7 +87,11 @@ class DonationNeedsScreen extends StatefulWidget {
     this.onChangeArea,
     this.onDonations,
     this.onProfile,
+    this.allDistricts = false,
   });
+
+  /// Show needs from every district ("All") instead of [area] only.
+  final bool allDistricts;
 
   static List<DonationNeedItem> getNeedsForDistrict(String district) =>
       _DonationNeedsScreenState._getNeedsForDistrict(district);
@@ -104,6 +115,9 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   Set<String> get _selected =>
       _districtSelections.putIfAbsent(_currentArea, () => {});
   late String _currentArea;
+  // "All" only changes the needs list; donations keep using [_currentArea].
+  bool _allDistricts = false;
+  String get _needsArea => _allDistricts ? kAllDistrictsOption : _currentArea;
   bool _allowPop = false;
   bool _closing = false;
 
@@ -490,6 +504,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   void initState() {
     super.initState();
     _currentArea = widget.area;
+    _allDistricts = widget.allDistricts;
     _districtSelections[_currentArea] = Set<String>.from(
       widget.initialSelected,
     );
@@ -510,12 +525,19 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   }
 
   void _showDistrictPicker() {
-    showSriLankaDistrictPicker(context, selectedDistrict: _currentArea).then((
-      selected,
-    ) {
-      if (selected != null && selected != _currentArea) {
+    showSriLankaDistrictPicker(
+      context,
+      selectedDistrict: _needsArea,
+      includeAll: true,
+    ).then((selected) {
+      if (selected != null && selected != _needsArea) {
         setState(() {
-          _currentArea = selected;
+          if (selected == kAllDistrictsOption) {
+            _allDistricts = true;
+          } else {
+            _allDistricts = false;
+            _currentArea = selected;
+          }
         });
         widget.onChangeArea?.call();
       }
@@ -558,6 +580,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
       selectedItems: Set<String>.from(_selected),
       continueDonation: continueDonation,
       area: _currentArea,
+      allDistricts: _allDistricts,
     );
 
     setState(() {
@@ -617,7 +640,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   for (final need in _getNeedsForDistrict(
-                                    _currentArea,
+                                    _needsArea,
                                   )) ...[
                                     _buildNeedCard(need),
                                     const SizedBox(height: 10),
@@ -903,7 +926,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                 const Icon(Icons.location_on, size: 16, color: _teal),
                 const SizedBox(width: 4),
                 DText(
-                  _currentArea,
+                  _needsArea,
                   style: const TextStyle(
                     color: _navy,
                     fontSize: 14,
@@ -1191,6 +1214,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
 Future<String?> showSriLankaDistrictPicker(
   BuildContext context, {
   required String selectedDistrict,
+  bool includeAll = false,
 }) {
   return showModalBottomSheet<String>(
     context: context,
@@ -1200,7 +1224,9 @@ Future<String?> showSriLankaDistrictPicker(
       return DonorModuleTheme(
         child: DistrictPickerSheet(
           selectedDistrict: selectedDistrict,
-          districts: kSriLankaDistricts,
+          districts: includeAll
+              ? const [kAllDistrictsOption, ...kSriLankaDistricts]
+              : kSriLankaDistricts,
           onSelect: (selected) {
             Navigator.of(context).pop(selected);
           },
@@ -1492,11 +1518,15 @@ List<DonationNeedItem>? _liveNeedsForDistrict(String district) {
   final needs = DonorModeSession.liveNeeds;
   if (needs == null) return const [];
   final d = district.trim().toLowerCase();
+  final allDistricts = district == kAllDistrictsOption;
   final totals = <String, double>{};
   final units = <String, String>{};
   final places = <String, String>{};
   for (final need in needs) {
-    if (d.isEmpty || !need.area.toLowerCase().contains(d)) continue;
+    if (!allDistricts &&
+        (d.isEmpty || !need.area.toLowerCase().contains(d))) {
+      continue;
+    }
     for (final item in need.items) {
       final title = _liveCatalogTitle(item.name, item.category);
       totals[title] = (totals[title] ?? 0) + item.quantity;
