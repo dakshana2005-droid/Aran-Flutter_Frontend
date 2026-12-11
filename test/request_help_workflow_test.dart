@@ -1950,9 +1950,10 @@ void main() {
         await tester.pumpAndSettle();
         await tester.pumpAndSettle();
 
-        // 1. Exactly four emergency type cards are displayed
+        // 1. Exactly three emergency type cards are displayed (Food & Water
+        // is requested through Relief support instead)
         expect(find.text('Disaster'), findsOneWidget);
-        expect(find.text('Food & Water'), findsOneWidget);
+        expect(find.text('Food & Water'), findsNothing);
         expect(find.text('Medical'), findsOneWidget);
         expect(find.text('Other'), findsOneWidget);
 
@@ -2017,7 +2018,7 @@ void main() {
         expect(find.byType(RequestDetailsScreen), findsOneWidget);
         expect(find.text('Water Rescue'), findsOneWidget);
 
-        // 5. Selecting Disaster/Medical/Food & Water hides the Specify field
+        // 5. Selecting Disaster/Medical hides the Specify field
         Navigator.of(tester.element(find.byType(RequestDetailsScreen))).pop();
         await tester.pumpAndSettle();
 

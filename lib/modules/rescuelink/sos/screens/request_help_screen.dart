@@ -295,26 +295,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       return;
     }
 
-    // Food & Water goes through the relief workflow: admin approves it, a
-    // volunteer delivers it, and the delivery code appears only once the
-    // volunteer is on the way. Disaster / Medical / Other stay SOS (admin).
-    if (_selectedEmergency == 'Food & Water') {
-      final need = _descriptionController.text.trim();
-      await _submitReliefRequest(
-        l10n: l10n,
-        locationText: locationText,
-        affectedPeople: 1,
-        itemName: need.length >= 2
-            ? (need.length > 120 ? need.substring(0, 120) : need)
-            : 'Food & Water',
-        quantity: 1,
-        category: 'Food',
-        unit: 'pack',
-        urgency: _reliefUrgencyValue('High'),
-      );
-      return;
-    }
-
     // 3. Construct strongly typed RescueRequestModel with standardized local reference ID (RL-YYYYMMDD-XXXX)
     final now = DateTime.now();
     final localId = RescueRequestRepository.generateLocalReferenceId(now);
@@ -1208,11 +1188,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             key: 'Disaster',
             title: l10n.emergencyCategory('Disaster'),
             icon: Icons.warning_rounded,
-          ),
-          _EmergencyTypeItem(
-            key: 'Food & Water',
-            title: l10n.emergencyCategory('Food & Water'),
-            icon: Icons.restaurant_rounded,
           ),
           _EmergencyTypeItem(
             key: 'Medical',
