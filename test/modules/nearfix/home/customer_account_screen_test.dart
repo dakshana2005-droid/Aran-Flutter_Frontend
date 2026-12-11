@@ -236,7 +236,15 @@ void main() {
         find.byKey(const ValueKey('customer_edit_photo')),
       );
       expect(photo.image, const AssetImage(CustomerDemoProfile.photoAssetPath));
-      expect(find.text('Change Photo'), findsOneWidget);
+      // Read-only: editing opens only from "Edit Profile".
+      expect(find.text('Change Photo'), findsNothing);
+      expect(find.byKey(const ValueKey('customer_edit_save')), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('customer_edit_name')))
+            .readOnly,
+        isTrue,
+      );
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();

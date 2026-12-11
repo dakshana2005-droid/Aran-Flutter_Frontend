@@ -105,8 +105,42 @@ class MyProfileScreen extends ConsumerWidget {
     context.go(AppRoutes.welcome);
   }
 
+  /// Signed-in user (customer or provider): show the name and mobile number
+  /// given at registration (GET /api/profiles/me and /api/profiles/me/contact).
+  static Future<void> _syncRegisteredDetails(WidgetRef ref) async {
+    try {
+      final service = ref.read(authSessionServiceProvider);
+      final state = service.state;
+      final userId = state.userId;
+      if (!state.isAuthenticated || userId == null || userId.isEmpty) return;
+      final repo = RescueProfileRepository.instance;
+      if (!repo.claimSync(userId)) return;
+      final profile = state.profile ?? await service.refreshProfile();
+      var mobile = '';
+      try {
+        final response = await ref
+            .read(apiClientProvider)
+            .get<Map<String, dynamic>>(
+              '/profiles/me/contact',
+              requiresAuth: true,
+              decoder: (json) =>
+                  json is Map ? Map<String, dynamic>.from(json) : const {},
+            );
+        mobile = '${response.data?['mobileNumber'] ?? ''}';
+      } catch (_) {}
+      await repo.applyRegisteredDetails(
+        userId: userId,
+        name: profile?.displayName ?? '',
+        contactNumber: mobile,
+      );
+    } catch (_) {
+      // Offline or no session: keep the locally saved details.
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    _syncRegisteredDetails(ref);
     return ValueListenableBuilder<RescueUserProfileModel>(
       valueListenable: RescueProfileRepository.instance.profileNotifier,
       builder: (context, profile, _) {

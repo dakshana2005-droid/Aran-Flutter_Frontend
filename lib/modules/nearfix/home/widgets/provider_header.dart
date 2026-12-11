@@ -1,6 +1,12 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../app/routes/app_router.dart';
+
 import 'package:aran/l10n/nearfix_localizations.dart';
+
 import '../screens/notifications_screen.dart';
 import 'nearfix_assets.dart';
 import 'nearfix_brand.dart';
@@ -27,8 +33,40 @@ class ProviderHeader extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          // NearFix Brand Logo (Larger, crisp vivid orange and navy)
-          const NearFixBrand(),
+          // NearFix Brand Logo + arrow button to the Aran hub (SOS page)
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: NearFixBrand(),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Tooltip(
+                  message: 'SOS',
+                  child: NearFixTapSpotlightTarget(
+                    key: const Key('provider_header_sos_arrow'),
+                    onTap: () => _openSosHub(context),
+                    isCircle: true,
+                    isNavigation: true,
+                    child: const Padding(
+                      padding: EdgeInsets.all(6.0),
+                      child: Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 20,
+                        color: NearFixPalette.vividOrange,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
 
           // Actions: Larger notification bell + slim divider + circular avatar
           Row(
@@ -99,11 +137,7 @@ class ProviderHeader extends StatelessWidget {
               const SizedBox(width: 8),
 
               // Slim vertical divider
-              Container(
-                width: 1,
-                height: 24,
-                color: const Color(0xFFE2E8F0),
-              ),
+              Container(width: 1, height: 24, color: const Color(0xFFE2E8F0)),
               const SizedBox(width: 10),
 
               // Provider Avatar (Clean photo with circle clip and icon fallback)
@@ -135,16 +169,16 @@ class ProviderHeader extends StatelessWidget {
     );
   }
 
-
+  /// Opens the Aran hub page that holds the SOS swipe button.
+  void _openSosHub(BuildContext context) {
+    GoRouter.maybeOf(context)?.go(AppRoutes.aranHome);
+  }
 
   Widget _buildFallbackAvatar() {
     return Container(
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(
-          color: NearFixPalette.orange,
-          width: 2,
-        ),
+        border: Border.all(color: NearFixPalette.orange, width: 2),
         color: NearFixPalette.cream,
       ),
       child: const Center(

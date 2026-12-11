@@ -3,8 +3,11 @@ import '../../provider_application/provider_application_repository.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../notifications/screens/customer_notifications_screen.dart';
 import '../models/customer_demo_profile.dart';
 import 'customer_change_password_screen.dart';
@@ -33,6 +36,19 @@ class CustomerAccountScreen extends StatefulWidget {
 class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   late CustomerDemoProfile _profile;
 
+  /// A real user is signed in, so the phone is their registered number.
+  late final bool _signedIn = () {
+    if (BookingRepository.isDemoMode) return false;
+    try {
+      return ProviderScope.containerOf(context, listen: false)
+          .read(authSessionServiceProvider)
+          .state
+          .isAuthenticated;
+    } catch (_) {
+      return false;
+    }
+  }();
+
   @override
   void initState() {
     super.initState();
@@ -54,6 +70,18 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     if (updated == null || !mounted) return;
     _updateProfile(updated);
     _showNotice('Changes saved locally for this preview.');
+  }
+
+  /// Shows the personal details read-only; editing is only via "Edit Profile".
+  Future<void> _viewPersonalInformation() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CustomerPersonalInformationScreen(
+          profile: _profile,
+          viewOnly: true,
+        ),
+      ),
+    );
   }
 
   Future<void> _openSavedAddresses() async {
@@ -239,8 +267,10 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           icon: Icons.person_outline_rounded,
                           title: 'Personal Information',
                           subtitle:
-                              '${_profile.name} · ${_profile.phoneNumber}\n${_profile.email}',
-                          onTap: _editProfile,
+                              _profile.phoneNumber.isEmpty
+                                  ? '${_profile.name}\n${_profile.email}'
+                                  : '${_profile.name} · ${_profile.phoneNumber}\n${_profile.email}',
+                          onTap: _viewPersonalInformation,
                         ),
                         const SizedBox(height: 8),
                         _settingRow(
@@ -418,9 +448,12 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                     fontSize: 12,
                   ),
                 ),
-                const SizedBox(height: 3),
+                if (_profile.phoneNumber.isNotEmpty) const SizedBox(height: 3),
+                if (_profile.phoneNumber.isNotEmpty)
                 Text(
-                  '${_profile.phoneNumber} (demo number)',
+                  _signedIn
+                      ? _profile.phoneNumber
+                      : '${_profile.phoneNumber} (demo number)',
                   key: const ValueKey('customer_account_phone'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
