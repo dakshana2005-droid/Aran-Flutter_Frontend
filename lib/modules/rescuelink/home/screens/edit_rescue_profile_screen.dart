@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../models/rescue_user_profile_model.dart';
 import '../repositories/rescue_profile_repository.dart';
+import '../services/rescue_account_profile_sync.dart';
 import '../../widgets/rescuelink_validators.dart';
 import 'rescuelink_home_screen.dart' show RescueLinkColors, RescueLinkAssets;
 
@@ -57,7 +58,10 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
         ),
       );
 
-  void _saveProfile(RescueLinkLocalizations l10n) {
+  bool _saving = false;
+
+  Future<void> _saveProfile(RescueLinkLocalizations l10n) async {
+    if (_saving) return;
     final nameError = RescueLinkValidators.name(_nameController.text);
     // The contact number is optional here, but must be valid when given.
     final phoneError = RescueLinkValidators.phone(
@@ -71,9 +75,32 @@ class _EditRescueProfileScreenState extends State<EditRescueProfileScreen> {
       });
       return;
     }
+    final name = _nameController.text.trim();
+    final phone = RescueLinkValidators.compactPhone(_phoneController.text);
+
+    // Signed in: the account holds the name and mobile number, so save there
+    // first; the profile screens show the account's details.
+    _saving = true;
+    final result = await saveRescueDetailsToAccount(
+      context,
+      name: name,
+      mobile: phone,
+    );
+    _saving = false;
+    if (!mounted) return;
+    if (result == RescueAccountSaveResult.failed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not update your account. Please try again.'),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      return;
+    }
+
     final updated = RescueProfileRepository.instance.currentProfile.copyWith(
-      name: _nameController.text.trim(),
-      contactNumber: RescueLinkValidators.compactPhone(_phoneController.text),
+      name: name,
+      contactNumber: phone,
       preferredLanguage: _selectedLanguage,
     );
     RescueProfileRepository.instance.updateProfile(updated);

@@ -81,9 +81,10 @@ class RescueProfileRepository {
 
   /// Applies the name and mobile number the signed-in user registered with.
   ///
-  /// For a different account than the one stored on this device the stored
-  /// details are replaced; for the same account only empty fields are filled,
-  /// so edits made in RescueLink are kept.
+  /// The account is the source of truth: its name and mobile number replace
+  /// whatever is stored on this device (RescueLink edits are saved to the
+  /// account too). A field the account leaves empty keeps this device's value
+  /// for the same account, and is cleared for a different account.
   Future<void> applyRegisteredDetails({
     required String userId,
     required String name,
@@ -100,11 +101,10 @@ class RescueProfileRepository {
     final sameAccount = owner == userId;
     final current = _profile;
     final updated = current.copyWith(
-      name: name.trim().isNotEmpty && (!sameAccount || !current.hasName)
+      name: name.trim().isNotEmpty
           ? name.trim()
           : (sameAccount ? current.name : ''),
-      contactNumber: contactNumber.trim().isNotEmpty &&
-              (!sameAccount || !current.hasContactNumber)
+      contactNumber: contactNumber.trim().isNotEmpty
           ? contactNumber.trim()
           : (sameAccount ? current.contactNumber : ''),
     );

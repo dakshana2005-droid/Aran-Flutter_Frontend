@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'donor_l10n.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -228,11 +229,11 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: const Text(
+          title: const DText(
             'Authorized Volunteer Contact',
             style: TextStyle(color: _navy, fontWeight: FontWeight.w800),
           ),
-          content: Text(
+          content: DText(
             'Assigned volunteer: ${volunteer.name}\n'
             'Masked contact: ${volunteer.maskedPhone}\n\n'
             'Pickup coordination is free. Direct dialing is disabled in offline demo mode to protect contact privacy.',
@@ -241,7 +242,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Close', style: TextStyle(color: _teal)),
+              child: const DText('Close', style: TextStyle(color: _teal)),
             ),
           ],
         ),
@@ -284,7 +285,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                         title: 'Pickup Verification',
                         onBack: () => Navigator.of(context).pop(),
                       ),
-                      Text(
+                      DText(
                         isCollected
                             ? 'Items collected and handover verified. Delivery status is tracked separately.'
                             : 'Your volunteer has accepted the request. Use the QR code and OTP during collection.',
@@ -297,7 +298,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const DText(
                               'Assigned Volunteer',
                               style: TextStyle(
                                 color: _navy,
@@ -332,7 +333,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
+                                      DText(
                                         volunteer.name
                                             .replaceAll(
                                               RegExp(
@@ -365,7 +366,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                               borderRadius:
                                                   BorderRadius.circular(10),
                                             ),
-                                            child: const Text(
+                                            child: const DText(
                                               'Rescue Volunteer',
                                               style: TextStyle(
                                                 color: _teal,
@@ -386,7 +387,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                                 borderRadius:
                                                     BorderRadius.circular(8),
                                               ),
-                                              child: const Text(
+                                              child: const DText(
                                                 'Offline Demo',
                                                 style: TextStyle(
                                                   color: Color(0xFFD97706),
@@ -418,7 +419,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                             color: _teal,
                                           ),
                                           const SizedBox(width: 6),
-                                          const Text(
+                                          const DText(
                                             'Status: ',
                                             style: TextStyle(
                                               color: _secondary,
@@ -437,7 +438,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                                 borderRadius:
                                                     BorderRadius.circular(8),
                                               ),
-                                              child: Text(
+                                              child: DText(
                                                 isCollected
                                                     ? 'Collected'
                                                     : 'Accepted',
@@ -484,7 +485,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                       color: _teal,
                                     ),
                                     SizedBox(width: 8),
-                                    Text(
+                                    DText(
                                       'Call Volunteer',
                                       style: TextStyle(
                                         color: _teal,
@@ -506,7 +507,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const DText(
                               'Pickup Summary',
                               style: TextStyle(
                                 color: _navy,
@@ -524,7 +525,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                               Row(
                                 children: [
                                   Expanded(
-                                    child: Text(
+                                    child: DText(
                                       pledge.items[i].title,
                                       style: const TextStyle(
                                         color: _navy,
@@ -543,7 +544,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                       color: _mintPill,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
-                                    child: Text(
+                                    child: DText(
                                       _formatQuantityUnit(
                                         pledge.items[i].quantity,
                                         pledge.items[i].unit,
@@ -602,7 +603,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                      Text(
+                                      DText(
                                         'Pickup QR Code',
                                         style: TextStyle(
                                           color: _navy,
@@ -611,7 +612,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                         ),
                                       ),
                                       SizedBox(height: 2),
-                                      Text(
+                                      DText(
                                         'Show this QR code to your assigned volunteer during collection.',
                                         style: TextStyle(
                                           color: _secondary,
@@ -633,7 +634,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                   Icons.qr_code_2_rounded,
                                   size: 18,
                                 ),
-                                label: const Text(
+                                label: const DText(
                                   'QR Code',
                                   style: TextStyle(
                                     fontSize: 14,
@@ -655,7 +656,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                               ),
                             ),
                             const Divider(height: 28, color: Color(0xFFE2E8F0)),
-                            const Text(
+                            const DText(
                               'Backup Verification Code',
                               textAlign: TextAlign.center,
                               style: TextStyle(
@@ -665,7 +666,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(
+                            DText(
                               volunteer.isDemoAssignment
                                   ? 'Enter the 6-digit pickup OTP to verify handover.'
                                   : 'The volunteer can verify this 6-digit code manually.',
@@ -681,7 +682,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                             else
                               _buildReadOnlyOtpBoxes(otp),
                             const SizedBox(height: 8),
-                            Text(
+                            DText(
                               _workflow.otpUsed
                                   ? 'Used (Handover complete)'
                                   : _expiryText(),
@@ -695,7 +696,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                             if (volunteer.isDemoAssignment) ...[
                               if (_otpErrorText != null) ...[
                                 const SizedBox(height: 8),
-                                Text(
+                                DText(
                                   _otpErrorText!,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
@@ -709,7 +710,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                   (_workflow.stage == PickupStage.collected &&
                                       _workflow.otpUsed)) ...[
                                 const SizedBox(height: 8),
-                                Text(
+                                DText(
                                   _otpSuccessText ?? 'Verification Successful',
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
@@ -741,7 +742,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
-                                  child: const Text(
+                                  child: const DText(
                                     'Verify OTP',
                                     style: TextStyle(
                                       fontSize: 14.5,
@@ -765,7 +766,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                     tapTargetSize:
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
-                                  child: Text(
+                                  child: DText(
                                     _showDemoOtp
                                         ? 'Demo OTP (Testing): $otp'
                                         : 'Show Demo OTP (Testing)',
@@ -800,7 +801,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                             ),
                           );
                         },
-                        child: const Text(
+                        child: const DText(
                           'Back to My Donations',
                           style: TextStyle(
                             color: _teal,
@@ -831,7 +832,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(
-            content: Text(
+            content: DText(
               'Please confirm donor consent to capture donation items first.',
             ),
             behavior: SnackBarBehavior.floating,
@@ -923,7 +924,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const DText(
             'Collection Photo',
             style: TextStyle(
               color: _navy,
@@ -932,7 +933,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
             ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          const DText(
             'Add a photo of the donation items during handover.',
             style: TextStyle(color: _secondary, fontSize: 12.5),
           ),
@@ -967,7 +968,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                   ),
                   const SizedBox(width: 8),
                   const Expanded(
-                    child: Text(
+                    child: DText(
                       'Donor consents to capturing donation items (avoid personal faces).',
                       style: TextStyle(color: _secondary, fontSize: 11.5),
                     ),
@@ -1011,7 +1012,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                             size: 32,
                           ),
                           SizedBox(height: 8),
-                          Text(
+                          DText(
                             'Add Collection Photo',
                             style: TextStyle(
                               color: _navy,
@@ -1020,7 +1021,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                             ),
                           ),
                           SizedBox(height: 2),
-                          Text(
+                          DText(
                             'Capture a photo',
                             style: TextStyle(color: _secondary, fontSize: 12),
                           ),
@@ -1031,7 +1032,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
           ),
           if (_cameraErrorMessage != null) ...[
             const SizedBox(height: 8),
-            Text(
+            DText(
               _cameraErrorMessage!,
               style: const TextStyle(
                 color: Color(0xFFC53030),
@@ -1049,7 +1050,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                     ? () => _handlePickPhoto(fromCamera: true)
                     : null,
                 icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                label: const Text(
+                label: const DText(
                   'Take Photo',
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
@@ -1076,7 +1077,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                           ? () => _handlePickPhoto(fromCamera: true)
                           : null,
                       icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                      label: const Text(
+                      label: const DText(
                         'Retake',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1106,7 +1107,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                           ? null
                           : _removeCollectionPhoto,
                       icon: const Icon(Icons.delete_outline_rounded, size: 16),
-                      label: const Text(
+                      label: const DText(
                         'Remove',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -1182,14 +1183,14 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                 borderRadius: BorderRadius.circular(14),
               ),
             ),
-            child: const Text(
+            child: const DText(
               'Confirm Handover',
               style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
             ),
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
+        const DText(
           'Offline demo: Confirm Handover unlocks only after authorized QR or 6-digit OTP verification.',
           textAlign: TextAlign.center,
           style: TextStyle(color: _secondary, fontSize: 11.5),
@@ -1209,7 +1210,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                 setState(() {});
               }
             },
-            child: const Text(
+            child: const DText(
               'Volunteer Verification (Offline Demo)',
               style: TextStyle(
                 color: _teal,
@@ -1253,7 +1254,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
           ),
           const SizedBox(width: 6),
           Expanded(
-            child: Text(
+            child: DText(
               text,
               style: const TextStyle(color: _secondary, fontSize: 12.5),
             ),
@@ -1290,13 +1291,13 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
         children: [
           SizedBox(
             width: 118,
-            child: Text(
+            child: DText(
               label,
               style: const TextStyle(color: _secondary, fontSize: 12.5),
             ),
           ),
           Expanded(
-            child: Text(
+            child: DText(
               value,
               style: const TextStyle(
                 color: _navy,
@@ -1378,7 +1379,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: const Color(0xFF99E2D8)),
               ),
-              child: Text(
+              child: DText(
                 digits[i],
                 style: const TextStyle(
                   color: _navy,
@@ -1431,7 +1432,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                           alignment: Alignment.centerRight,
                           child: IconButton(
                             onPressed: () => Navigator.of(ctx).pop(),
-                            tooltip: 'Close',
+                            tooltip: donorTr('Close'),
                             icon: const Icon(
                               Icons.close_rounded,
                               color: _secondary,
@@ -1453,7 +1454,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
+                        const DText(
                           'Your Pickup QR Code',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -1463,7 +1464,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                           ),
                         ),
                         const SizedBox(height: 6),
-                        const Text(
+                        const DText(
                           'Show this QR code to your assigned volunteer for pickup verification.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -1514,7 +1515,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                 size: 15,
                               ),
                               const SizedBox(width: 6),
-                              Text(
+                              DText(
                                 _workflow.otpUsed
                                     ? 'QR Code verified & used'
                                     : (isExpired
@@ -1547,7 +1548,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                     }
                                   },
                             icon: const Icon(Icons.download_rounded, size: 18),
-                            label: Text(
+                            label: DText(
                               isSaving ? 'Downloading...' : 'Download',
                               style: const TextStyle(
                                 fontSize: 15,
@@ -1577,7 +1578,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
                                 borderRadius: BorderRadius.circular(14),
                               ),
                             ),
-                            child: const Text(
+                            child: const DText(
                               'Close',
                               style: TextStyle(
                                 fontSize: 15.5,
@@ -1618,7 +1619,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Saved $fileName'),
+            content: DText('Saved $fileName'),
             backgroundColor: _teal,
             behavior: SnackBarBehavior.floating,
           ),
@@ -1629,7 +1630,7 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Could not download QR image: $e'),
+            content: DText('Could not download QR image: $e'),
             backgroundColor: const Color(0xFFC53030),
             behavior: SnackBarBehavior.floating,
           ),
@@ -1910,7 +1911,7 @@ class _CollectionCameraDialogState extends State<_CollectionCameraDialog> {
               Row(
                 children: [
                   const Expanded(
-                    child: Text(
+                    child: DText(
                       'Collection Camera',
                       style: TextStyle(
                         color: _navy,
@@ -1920,7 +1921,7 @@ class _CollectionCameraDialogState extends State<_CollectionCameraDialog> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close',
+                    tooltip: donorTr('Close'),
                     onPressed: () => Navigator.of(context).pop(null),
                     icon: const Icon(Icons.close_rounded, color: _navy),
                     padding: EdgeInsets.zero,
@@ -1950,7 +1951,7 @@ class _CollectionCameraDialogState extends State<_CollectionCameraDialog> {
                                 size: 36,
                               ),
                               const SizedBox(height: 10),
-                              Text(
+                              DText(
                                 _errorMessage!,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
@@ -2149,7 +2150,7 @@ class _VolunteerHandoverVerificationScreenState
                         title: 'Volunteer Verification',
                         onBack: () => Navigator.of(context).pop(false),
                       ),
-                      const Text(
+                      const DText(
                         'Authorized volunteer handover verification.',
                         style: TextStyle(color: _secondary, fontSize: 13),
                       ),
@@ -2179,7 +2180,7 @@ class _VolunteerHandoverVerificationScreenState
                                 color: _mintPill,
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Text(
+                              child: DText(
                                 'Reference: ${widget.pledge.referenceId} • Volunteer: ${volunteer.name}',
                                 style: const TextStyle(
                                   color: _teal,
@@ -2197,7 +2198,7 @@ class _VolunteerHandoverVerificationScreenState
                                 LengthLimitingTextInputFormatter(6),
                               ],
                               decoration: InputDecoration(
-                                labelText: 'Enter 6-digit Pickup OTP',
+                                labelText: donorTr('Enter 6-digit Pickup OTP'),
                                 filled: true,
                                 fillColor: const Color(0xFFF7FDFC),
                                 border: OutlineInputBorder(
@@ -2207,7 +2208,7 @@ class _VolunteerHandoverVerificationScreenState
                             ),
                             if (_errorText != null) ...[
                               const SizedBox(height: 8),
-                              Text(
+                              DText(
                                 _errorText!,
                                 style: const TextStyle(
                                   color: Color(0xFFC53030),
@@ -2232,7 +2233,7 @@ class _VolunteerHandoverVerificationScreenState
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
-                                    child: const Text(
+                                    child: const DText(
                                       'Verify QR',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w700,
@@ -2255,7 +2256,7 @@ class _VolunteerHandoverVerificationScreenState
                                         borderRadius: BorderRadius.circular(12),
                                       ),
                                     ),
-                                    child: const Text(
+                                    child: const DText(
                                       'Verify OTP',
                                       style: TextStyle(
                                         fontWeight: FontWeight.w800,
