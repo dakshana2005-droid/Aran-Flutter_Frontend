@@ -24,6 +24,7 @@ import '../models/booking_model.dart';
 import '../models/customer_booking_lifecycle.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customer_booking_workflow.dart';
+import '../repositories/live_booking_meta.dart';
 import '../repositories/live_booking_sync.dart';
 import '../utils/booking_schedule_utils.dart';
 
@@ -165,8 +166,9 @@ class _CustomerBookingWorkflowScreenState
       return;
     }
     if (!mounted) return;
-    final lifecycle = BookingRepository.getBookingById(widget.bookingId)
-        ?.customerLifecycle;
+    final lifecycle = BookingRepository.getBookingById(
+      widget.bookingId,
+    )?.customerLifecycle;
     setState(() {
       _requestAt = widget.stage == 'arrival'
           ? lifecycle?.startRequestedAt
@@ -367,6 +369,11 @@ class _CustomerBookingWorkflowScreenState
         'Has Your Provider Arrived?',
         'Please confirm that the service provider has arrived at your service location.',
       ),
+      'start' => (
+        Icons.play_circle_outline,
+        'Authorize Work Start?',
+        'Your provider has requested to start the work.',
+      ),
       'quote' => (
         Icons.receipt_long_outlined,
         'Review Your Quotation',
@@ -517,8 +524,9 @@ class _CustomerBookingWorkflowScreenState
 
   void _notice(String text) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: NearFixCustomerText(text)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: NearFixCustomerText(text)),
+    );
   }
 
   /// Free cancellation: the backend decides whether the period is still open.
@@ -654,7 +662,7 @@ class _CustomerBookingWorkflowScreenState
           .where((item) => item['bookingId']?.toString() == bookingId)
           .firstOrNull;
       final jobId = job?['jobId']?.toString();
-      if (widget.stage == 'arrival') {
+      if ((_stage ?? widget.stage) == 'arrival') {
         if (jobId == null || jobId.isEmpty) {
           throw StateError('Live job record not found.');
         }
@@ -665,12 +673,9 @@ class _CustomerBookingWorkflowScreenState
         }
         await api.confirmArrival(jobId, reportId: reportId);
         if (!mounted) return;
-        final success = CustomerBookingWorkflow.respondToStart(
-          bookingId,
-          _requestAt!,
-          arrived: true,
-        );
-        if (success) _show('track');
+        // Arrival confirmation does not start work; show the backend state.
+        await _syncLive();
+        if (mounted) _show('track');
         return;
       }
       final requestId = job?['activeStartRequestId']?.toString();
@@ -679,12 +684,9 @@ class _CustomerBookingWorkflowScreenState
       }
       await api.acceptJobStart(jobId, requestId: requestId);
       if (!mounted) return;
-      final success = CustomerBookingWorkflow.respondToStart(
-        bookingId,
-        _requestAt!,
-        arrived: true,
-      );
-      if (success) _show('track');
+      // The backend started the job; show its state.
+      await _syncLive();
+      if (mounted) _show('track');
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -706,7 +708,7 @@ class _CustomerBookingWorkflowScreenState
           .where((item) => item['bookingId']?.toString() == bookingId)
           .firstOrNull;
       final jobId = job?['jobId']?.toString();
-      if (widget.stage == 'arrival') {
+      if ((_stage ?? widget.stage) == 'arrival') {
         if (jobId == null || jobId.isEmpty) {
           throw StateError('Live job record not found.');
         }
@@ -723,12 +725,8 @@ class _CustomerBookingWorkflowScreenState
               : _detail.text.trim(),
         );
         if (!mounted) return;
-        final success = CustomerBookingWorkflow.respondToStart(
-          bookingId,
-          _requestAt!,
-          arrived: false,
-        );
-        if (success) _show('track');
+        await _syncLive();
+        if (mounted) _show('track');
         return;
       }
       final requestId = job?['activeStartRequestId']?.toString();
@@ -739,16 +737,12 @@ class _CustomerBookingWorkflowScreenState
         jobId,
         requestId: requestId,
         reason: _detail.text.trim().isEmpty
-            ? 'Provider has not arrived'
+            ? 'Customer did not authorize the work start'
             : _detail.text.trim(),
       );
       if (!mounted) return;
-      final success = CustomerBookingWorkflow.respondToStart(
-        bookingId,
-        _requestAt!,
-        arrived: false,
-      );
-      if (success) _show('track');
+      await _syncLive();
+      if (mounted) _show('track');
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1170,12 +1164,40 @@ class _CustomerBookingWorkflowScreenState
               'Confirm only if the service provider is present at the correct service location.',
             ),
             _action(
-              'Confirm & Start Job',
+              BookingRepository.isDemoMode
+                  ? 'Confirm & Start Job'
+                  : 'Confirm Arrival',
               canRespond ? () => _acceptJobStart(id) : null,
             ),
             _action(
               'Provider Has Not Arrived',
               canRespond ? () => _rejectJobStart(id) : null,
+              secondary: true,
+              danger: true,
+            ),
+          ],
+        );
+      case 'start':
+        final canAuthorize =
+            !BookingRepository.isDemoMode &&
+            LiveBookingMeta.of(id)?.startRequestId != null &&
+            !booking.isCancellationPending &&
+            booking.isActive;
+        return (
+          'Work Start Authorization',
+          [
+            _info(
+              canAuthorize
+                  ? 'Your provider is ready to start the work. Authorize only if you agree to start now.'
+                  : 'There is no Start Work request awaiting your authorization.',
+            ),
+            _action(
+              'Authorize Work Start',
+              canAuthorize ? () => _acceptJobStart(id) : null,
+            ),
+            _action(
+              'Do Not Start Yet',
+              canAuthorize ? () => _rejectJobStart(id) : null,
               secondary: true,
               danger: true,
             ),
@@ -1378,11 +1400,15 @@ class _CustomerBookingWorkflowScreenState
                 'Confirm Provider Arrival',
                 () => openBookingWorkflow(context, id, 'arrival'),
               ),
-            if (BookingRepository.isDemoMode &&
-                booking.isActive &&
+            if (booking.isActive &&
                 !booking.isQuoteApproved &&
                 !booking.isCancellationPending)
               _action('Review Quotation', () => _show('quote')),
+            if (!BookingRepository.isDemoMode &&
+                LiveBookingMeta.of(id)?.startRequestId != null &&
+                booking.isActive &&
+                !booking.isCancellationPending)
+              _action('Authorize Work Start', () => _show('start')),
             if (booking.canConfirmCustomerCompletion &&
                 GoRouter.maybeOf(context) != null)
               _action(

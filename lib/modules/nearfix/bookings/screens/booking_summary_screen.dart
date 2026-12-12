@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/routes/app_router.dart';
+import '../repositories/live_booking_meta.dart';
 import '../repositories/live_booking_sync.dart';
 import '../../payments/screens/customer_payment_method_sheet.dart';
 import '../repositories/customer_booking_workflow.dart';
@@ -1143,7 +1144,6 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          if (BookingRepository.isDemoMode)
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
@@ -1471,10 +1471,19 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           onPressed: () => openBookingWorkflow(context, booking.id, 'arrival'),
           child: const NearFixCustomerText('Confirm Provider Arrival'),
         ),
-      if (BookingRepository.isDemoMode && booking.isActive && !booking.isQuoteApproved && !booking.isCancellationPending)
+      if (booking.isActive && !booking.isQuoteApproved && !booking.isCancellationPending)
         OutlinedButton(
           onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
           child: const NearFixCustomerText('Review Quotation'),
+        ),
+      if (!BookingRepository.isDemoMode &&
+          LiveBookingMeta.of(booking.id)?.startRequestId != null &&
+          booking.isActive &&
+          !booking.isCancellationPending)
+        ElevatedButton(
+          key: const ValueKey('booking_summary_authorize_start_button'),
+          onPressed: () => openBookingWorkflow(context, booking.id, 'start'),
+          child: const NearFixCustomerText('Authorize Work Start'),
         ),
       // A completed booking is no longer "active", but its bill stays
       // reachable: unpaid opens payment, paid opens the bill (Continue leads
