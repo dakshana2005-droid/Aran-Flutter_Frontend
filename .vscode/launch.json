@@ -1,0 +1,18 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ARAN web (Render backend, port 63575)",
+      "request": "launch",
+      "type": "dart",
+      "deviceId": "chrome",
+      "args": [
+        "--web-port", "63575",
+        "--web-hostname", "localhost",
+        "--dart-define=API_BASE_URL=https://olympus-backend-0vcq.onrender.com/api",
+        "--dart-define=FACEBOOK_APP_ID=1167946508954962",
+        "--dart-define=GOOGLE_WEB_CLIENT_ID=1028324413381-fftbfjen4fs9q9ha437s5jl88jnh469g.apps.googleusercontent.com"
+      ]
+    }
+  ]
+}

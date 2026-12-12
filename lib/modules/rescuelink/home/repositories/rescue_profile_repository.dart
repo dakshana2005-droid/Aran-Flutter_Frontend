@@ -13,8 +13,10 @@ class RescueProfileRepository {
   static const String _prefContactKey = 'rescuelink_user_contact';
 
   RescueProfileRepository._internal() {
-    _loadFromPreferences().catchError((_) {});
+    _loaded = _loadFromPreferences().catchError((_) {});
   }
+
+  late final Future<void> _loaded;
 
   static final RescueProfileRepository instance =
       RescueProfileRepository._internal();
@@ -64,6 +66,57 @@ class RescueProfileRepository {
     } catch (_) {}
   }
 
+  static const String _prefOwnerKey = 'rescuelink_profile_owner';
+
+  /// Account whose registered details were already applied this run.
+  String? _syncedUserId;
+
+  /// Returns false if [userId]'s registered details were already applied
+  /// (or are being applied) this run; otherwise claims the sync.
+  bool claimSync(String userId) {
+    if (_syncedUserId == userId) return false;
+    _syncedUserId = userId;
+    return true;
+  }
+
+  /// Applies the name and mobile number the signed-in user registered with.
+  ///
+  /// The account is the source of truth: its name and mobile number replace
+  /// whatever is stored on this device (RescueLink edits are saved to the
+  /// account too). A field the account leaves empty keeps this device's value
+  /// for the same account, and is cleared for a different account.
+  Future<void> applyRegisteredDetails({
+    required String userId,
+    required String name,
+    required String contactNumber,
+  }) async {
+    _syncedUserId = userId;
+    await _loaded;
+    String? owner;
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+      owner = prefs.getString(_prefOwnerKey);
+    } catch (_) {}
+    final sameAccount = owner == userId;
+    final current = _profile;
+    final updated = current.copyWith(
+      name: name.trim().isNotEmpty
+          ? name.trim()
+          : (sameAccount ? current.name : ''),
+      contactNumber: contactNumber.trim().isNotEmpty
+          ? contactNumber.trim()
+          : (sameAccount ? current.contactNumber : ''),
+    );
+    try {
+      await prefs?.setString(_prefOwnerKey, userId);
+    } catch (_) {}
+    if (updated.name != current.name ||
+        updated.contactNumber != current.contactNumber) {
+      updateProfile(updated);
+    }
+  }
+
   /// Sets preferred language and notifies listeners.
   void setLanguage(String lang) {
     updateProfile(_profile.copyWith(preferredLanguage: lang));
@@ -72,6 +125,7 @@ class RescueProfileRepository {
   /// Resets profile to defaults (e.g. on test teardown or logout).
   void reset({bool clearPrefs = false}) {
     _profile = const RescueUserProfileModel();
+    _syncedUserId = null;
     profileNotifier.value = _profile;
     if (clearPrefs) {
       clearPreferences().catchError((_) {});

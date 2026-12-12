@@ -22,7 +22,10 @@ class RescueTtsService {
   String? currentlySpokenId;
 
   /// Speech-rate value passed to the platform synthesizer.
-  static const double defaultSpeechRate = 1.0;
+  ///
+  /// flutter_tts treats 0.5 as normal speed on Android/iOS; on web the
+  /// browser rate 1.0 sounds fast, so a slightly slower 0.85 is used.
+  static double get defaultSpeechRate => kIsWeb ? 0.85 : 0.5;
 
   /// Whether speech playback is active.
   bool get isSpeaking => isSpeakingNotifier.value;

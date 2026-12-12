@@ -113,6 +113,9 @@ class ProviderApplicationRepository extends ChangeNotifier {
     _apiRepository = repository;
   }
 
+  /// NIC photos are required when the application is sent to the backend.
+  bool get requiresNic => _apiRepository != null;
+
   final bool enabled;
   final String Function() _accountId;
   String? _loadedOwner;
@@ -180,9 +183,19 @@ class ProviderApplicationRepository extends ChangeNotifier {
     required bool acknowledged,
     String? replaces,
     String? expectedOwner,
+    Uint8List? nicFront,
+    Uint8List? nicBack,
   }) async {
     if (!enabled || _writing || !acknowledged || !draft.isValid) {
       throw StateError('Application cannot be submitted');
+    }
+    if (requiresNic &&
+        (nicFront == null ||
+            nicFront.isEmpty ||
+            nicBack == null ||
+            nicBack.isEmpty ||
+            listEquals(nicFront, nicBack))) {
+      throw StateError('NIC front and back photos are required');
     }
     final owner = _accountId();
     if (expectedOwner != null && expectedOwner != owner) {
@@ -207,21 +220,17 @@ class ProviderApplicationRepository extends ChangeNotifier {
         (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
       ).join().toUpperCase();
       String recordId = 'NF-DEMO-$id';
-      if (_apiRepository != null) {
-        final apiResult = await _apiRepository!.submitApplication(
-          roleCode: 'service_provider',
-          reason: draft.text('title').trim(),
-          specialization: draft.choices('categories').join(', '),
-          experienceYears: ProviderRegistrationFlow.experienceLowerBound(
-                draft.text('experience'),
-              ) ?? (throw StateError('Experience is unavailable')),
-          serviceArea: '${draft.text('city').trim()}, ${draft.text('district').trim()}',
-          professionalDescription: draft.text('about').trim(),
-        );
-        if (apiResult.applicationId.isEmpty || apiResult.status != 'Pending') {
-          throw StateError('Application response is invalid');
-        }
-        recordId = apiResult.applicationId;
+      final api = _apiRepository;
+      if (api != null) {
+        // Reuse a pending application whose NIC upload did not finish.
+        final providerStatus = await api.getProviderStatus();
+        final pendingId = providerStatus.applicationStatus == 'Pending'
+            ? providerStatus.applicationId
+            : null;
+        recordId = pendingId != null && pendingId.isNotEmpty
+            ? pendingId
+            : await _createApiApplication(api, draft);
+        await _submitNic(api, recordId, nicFront!, nicBack!);
       }
       final application = ProviderApplication._({
         'id': recordId,
@@ -239,6 +248,54 @@ class ProviderApplicationRepository extends ChangeNotifier {
       return application;
     } finally {
       _writing = false;
+    }
+  }
+
+  Future<String> _createApiApplication(
+    RoleApplicationApiRepository api,
+    ProviderApplicationDraft draft,
+  ) async {
+    final apiResult = await api.submitApplication(
+      roleCode: 'service_provider',
+      reason: draft.text('title').trim(),
+      specialization: draft.choices('categories').join(', '),
+      experienceYears: ProviderRegistrationFlow.experienceLowerBound(
+            draft.text('experience'),
+          ) ?? (throw StateError('Experience is unavailable')),
+      serviceArea: '${draft.text('city').trim()}, ${draft.text('district').trim()}',
+      professionalDescription: draft.text('about').trim(),
+    );
+    if (apiResult.applicationId.isEmpty || apiResult.status != 'Pending') {
+      throw StateError('Application response is invalid');
+    }
+    return apiResult.applicationId;
+  }
+
+  Future<void> _submitNic(
+    RoleApplicationApiRepository api,
+    String applicationId,
+    Uint8List front,
+    Uint8List back,
+  ) async {
+    var identity = await api.getIdentity(applicationId);
+    if (identity.status == 'Submitted' || identity.status == 'Approved') {
+      return;
+    }
+    if (identity.status != 'Draft' && identity.status != 'CorrectionRequired') {
+      throw StateError('Provider identity needs review');
+    }
+    if (!identity.frontUploaded) {
+      identity = await api.uploadIdentity(applicationId, 'front', front);
+    }
+    if (!identity.backUploaded) {
+      identity = await api.uploadIdentity(applicationId, 'back', back);
+    }
+    if (!identity.frontUploaded || !identity.backUploaded) {
+      throw StateError('Both identity images are required');
+    }
+    final submitted = await api.submitIdentity(applicationId);
+    if (submitted.status != 'Submitted' && submitted.status != 'Approved') {
+      throw StateError('Provider identity submission was not confirmed');
     }
   }
 

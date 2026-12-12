@@ -76,7 +76,19 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
     final defaultDate =
         widget.initialScheduledDate ??
         DateTime.now().add(const Duration(days: 1));
-    final defaultSlot = widget.initialTimeSlot ?? '10:00 AM – 12:00 PM';
+    var defaultSlot = widget.initialTimeSlot ?? '09:00 AM – 11:00 AM';
+    // Never start with a time that has already passed.
+    if (!BookingScheduleUtils.isScheduledInFuture(defaultDate, defaultSlot)) {
+      defaultSlot = const [
+        '09:00 AM – 11:00 AM',
+        '11:00 AM – 01:00 PM',
+        '02:00 PM – 04:00 PM',
+        '04:00 PM – 06:00 PM',
+      ].firstWhere(
+        (slot) => BookingScheduleUtils.isScheduledInFuture(defaultDate, slot),
+        orElse: () => defaultSlot,
+      );
+    }
 
     _draft = BookingDraft(
       providerId: widget.initialProviderId,

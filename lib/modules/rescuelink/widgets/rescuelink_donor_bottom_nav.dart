@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../donations/donor_l10n.dart';
 
 import '../donations/donation_needs_screen.dart';
 
@@ -203,7 +204,7 @@ class RescueLinkDonorBottomNav extends StatelessWidget {
                     children: [
                       Icon(effectiveIcon, size: 23, color: itemColor),
                       const SizedBox(height: 3),
-                      Text(
+                      DText(
                         label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,

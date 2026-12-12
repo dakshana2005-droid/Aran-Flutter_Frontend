@@ -1,5 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/routes/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
+import '../../bookings/repositories/booking_repository.dart';
 
 import '../../../../l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_assets.dart';
@@ -71,6 +77,10 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
   String? _nameError;
   Uint8List? _draftAvatarBytes;
   bool _isPhotoRemoved = false;
+  String _email = '';
+  String _phone = '';
+  final TextEditingController _phoneController = TextEditingController();
+  String? _phoneError;
 
   @override
   void initState() {
@@ -78,12 +88,285 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
     _nameController = TextEditingController(text: DemoProfileStore.name);
     _bioController = TextEditingController(text: DemoProfileStore.bio);
     _draftAvatarBytes = DemoProfileStore.avatarBytes;
+    _loadRegisteredContact();
+    _loadProviderDetails();
+  }
+
+  // Provider registration details (live mode): services, experience, about.
+  static const List<String> _experienceChoices = [
+    'Less than 1 year',
+    '1 - 2 years',
+    '3 - 5 years',
+    '5 - 10 years',
+    'More than 10 years',
+  ];
+  int? _experienceYears;
+  String? _initialExperienceChoice;
+  String? _selectedExperience;
+  bool _isSaving = false;
+
+  static String _experienceForYears(int years) {
+    if (years < 1) return 'Less than 1 year';
+    if (years <= 2) return '1 - 2 years';
+    if (years <= 4) return '3 - 5 years';
+    if (years <= 10) return '5 - 10 years';
+    return 'More than 10 years';
+  }
+
+  static int _yearsForExperience(String choice) {
+    switch (choice) {
+      case 'Less than 1 year':
+        return 0;
+      case '1 - 2 years':
+        return 1;
+      case '3 - 5 years':
+        return 3;
+      case '5 - 10 years':
+        return 5;
+      default:
+        return 11;
+    }
+  }
+
+  Future<void> _loadProviderDetails() async {
+    if (BookingRepository.isDemoMode) return;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
+      final coverage = await container
+          .read(nearFixProviderApiRepositoryProvider)
+          .getMyServiceCoverage();
+      final providerId = coverage['providerId']?.toString() ?? '';
+      final provider = providerId.isEmpty
+          ? const <String, dynamic>{}
+          : await discovery.getProviderById(providerId);
+      if (!mounted) return;
+      final years = (provider['experienceYears'] as num?)?.toInt();
+      final description = provider['description']?.toString().trim() ?? '';
+      setState(() {
+        _experienceYears = years;
+        _initialExperienceChoice =
+            years == null ? null : _experienceForYears(years);
+        _selectedExperience = _initialExperienceChoice;
+        _bioController.text = description;
+      });
+    } catch (_) {
+      // Fields stay as they are if the provider details cannot be loaded.
+    }
+  }
+
+  Widget _buildSectionLabel(String text) => Text(
+        text,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: NearFixPalette.navy,
+        ),
+      );
+
+  Widget _buildServicesEditor() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionLabel('Years of Experience'),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+          ),
+          child: DropdownButtonHideUnderline(
+            child: DropdownButton<String>(
+              key: const Key('edit_profile_experience'),
+              value: _selectedExperience,
+              isExpanded: true,
+              hint: const Text('Select experience'),
+              items: _experienceChoices
+                  .map(
+                    (choice) => DropdownMenuItem<String>(
+                      value: choice,
+                      child: Text(
+                        choice,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: NearFixPalette.navy,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) =>
+                  setState(() => _selectedExperience = value),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+      ],
+    );
+  }
+
+  /// Email and mobile number given at registration
+  /// (GET /api/profiles/me/contact).
+  Future<void> _loadRegisteredContact() async {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final response = await container
+          .read(apiClientProvider)
+          .get<Map<String, dynamic>>(
+            '/profiles/me/contact',
+            requiresAuth: true,
+            decoder: (json) => json is Map
+                ? Map<String, dynamic>.from(json)
+                : const <String, dynamic>{},
+          );
+      if (!mounted) return;
+      setState(() {
+        _email = '${response.data?['email'] ?? ''}';
+        _phone = '${response.data?['mobileNumber'] ?? ''}';
+        final digits = _phone.replaceAll(RegExp(r'[^0-9]'), '');
+        _phoneController.text =
+            digits.startsWith('94') ? digits.substring(2) : digits;
+      });
+    } catch (_) {
+      // Fields stay empty if the contact details cannot be loaded.
+    }
+  }
+
+  Widget _buildPhoneField() {
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(12)),
+      borderSide: BorderSide(color: Color(0xFFE2E8F0), width: 1.2),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionLabel('Phone Number'),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('edit_profile_phone'),
+          controller: _phoneController,
+          keyboardType: TextInputType.phone,
+          inputFormatters: [
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(9),
+          ],
+          style: const TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: NearFixPalette.navy,
+          ),
+          decoration: InputDecoration(
+            filled: true,
+            fillColor: const Color(0xFFF8FAFC),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            prefixIcon: const Padding(
+              padding: EdgeInsets.only(left: 16, right: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.phone_outlined,
+                      size: 18, color: NearFixPalette.slate),
+                  SizedBox(width: 10),
+                  Text(
+                    '+94',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: NearFixPalette.navy,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            prefixIconConstraints:
+                const BoxConstraints(minWidth: 0, minHeight: 0),
+            hintText: '77 123 4567',
+            hintStyle: const TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: NearFixPalette.slate,
+            ),
+            errorText: _phoneError,
+            border: border,
+            enabledBorder: border,
+            focusedBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide:
+                  BorderSide(color: NearFixPalette.vividOrange, width: 1.5),
+            ),
+            errorBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: Colors.redAccent, width: 1.5),
+            ),
+            focusedErrorBorder: const OutlineInputBorder(
+              borderRadius: BorderRadius.all(Radius.circular(12)),
+              borderSide: BorderSide(color: Colors.redAccent, width: 1.5),
+            ),
+          ),
+          onChanged: (_) {
+            if (_phoneError != null) setState(() => _phoneError = null);
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildReadOnlyField({
+    required String label,
+    required String value,
+    required IconData icon,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: NearFixPalette.navy,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0), width: 1.2),
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 18, color: NearFixPalette.slate),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  value.isEmpty ? '-' : value,
+                  style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: NearFixPalette.navy,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
   @override
   void dispose() {
     _nameController.dispose();
     _bioController.dispose();
+    _phoneController.dispose();
     super.dispose();
   }
 
@@ -170,13 +453,69 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
     Navigator.of(bottomSheetContext).pop();
   }
 
-  void _handleSave() {
+  Future<void> _handleSave() async {
+    if (_isSaving) return;
     final trimmedName = _nameController.text.trim();
     if (trimmedName.isEmpty) {
       setState(() {
         _nameError = 'Full name cannot be blank';
       });
       return;
+    }
+
+    if (!BookingRepository.isDemoMode) {
+      final phoneDigits = _phoneController.text.trim();
+      if (phoneDigits.length != 9) {
+        setState(() => _phoneError = 'Enter the 9 digits after +94.');
+        return;
+      }
+      setState(() => _isSaving = true);
+      try {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final api = container.read(apiClientProvider);
+        await api.put<Map<String, dynamic>>(
+          '/profiles/me',
+          requiresAuth: true,
+          data: {
+            'displayName': trimmedName,
+            'mobileNumber': '+94$phoneDigits',
+          },
+          decoder: (json) => json is Map
+              ? Map<String, dynamic>.from(json)
+              : const <String, dynamic>{},
+        );
+        final choice = _selectedExperience;
+        final years = choice == null
+            ? _experienceYears
+            : (choice == _initialExperienceChoice && _experienceYears != null
+                ? _experienceYears!
+                : _yearsForExperience(choice));
+        await api.put<Map<String, dynamic>>(
+          '/providers/me/profile',
+          requiresAuth: true,
+          data: {
+            'experienceYears': ?years,
+            'displayName': trimmedName,
+          },
+          decoder: (json) => json is Map
+              ? Map<String, dynamic>.from(json)
+              : const <String, dynamic>{},
+        );
+        // Keep the signed-in session's name in step with the saved profile.
+        await container.read(authSessionServiceProvider).refreshProfile();
+      } on AppException catch (e) {
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        _showNotice(e.message);
+        return;
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _isSaving = false);
+        _showNotice('Unable to save changes. Please try again.');
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _isSaving = false);
     }
 
     DemoProfileStore.update(
@@ -651,6 +990,24 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                 ),
                                 const SizedBox(height: 18),
 
+                                // Phone number: editable in live mode with a
+                                // fixed +94 prefix; email stays read-only.
+                                if (BookingRepository.isDemoMode)
+                                  _buildReadOnlyField(
+                                    label: 'Phone Number',
+                                    value: _phone,
+                                    icon: Icons.phone_outlined,
+                                  )
+                                else
+                                  _buildPhoneField(),
+                                const SizedBox(height: 18),
+                                _buildReadOnlyField(
+                                  label: 'Email',
+                                  value: _email,
+                                  icon: Icons.email_outlined,
+                                ),
+                                const SizedBox(height: 18),
+
                                 // 4. "About Me" Field (Optional)
                                 Row(
                                   children: [
@@ -676,6 +1033,7 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                 const SizedBox(height: 8),
                                 TextField(
                                   controller: _bioController,
+                                  readOnly: !BookingRepository.isDemoMode,
                                   minLines: 3,
                                   maxLines: 5,
                                   keyboardType: TextInputType.multiline,
@@ -686,12 +1044,16 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                   ),
                                   decoration: InputDecoration(
                                     filled: true,
-                                    fillColor: const Color(0xFFF8FAFC),
+                                    fillColor: BookingRepository.isDemoMode
+                                        ? const Color(0xFFF8FAFC)
+                                        : const Color(0xFFF1F5F9),
                                     contentPadding: const EdgeInsets.symmetric(
                                       horizontal: 16,
                                       vertical: 14,
                                     ),
-                                    hintText: l10n.aboutMeHint,
+                                    hintText: BookingRepository.isDemoMode
+                                        ? l10n.aboutMeHint
+                                        : null,
                                     hintStyle: const TextStyle(
                                       fontSize: 13.5,
                                       fontWeight: FontWeight.w500,
@@ -721,6 +1083,11 @@ class _EditProviderProfileScreenState extends State<EditProviderProfileScreen> {
                                   ),
                                 ),
                                 const SizedBox(height: 24),
+
+                                // Years of experience (editable here; My
+                                // Services shows it read-only).
+                                if (!BookingRepository.isDemoMode)
+                                  _buildServicesEditor(),
 
                                 // 5. Full-width orange-to-gold "Save Changes" Button
                                 NearFixTapSpotlightTarget(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -180,7 +181,9 @@ class ProviderApplicationAccountCard extends StatelessWidget {
       listenable: repository,
       builder: (context, _) {
         final application = repository.current;
-        final (icon, title, detail, button) = switch (application?.status) {
+        // The "Become a Service Provider" entry is removed from My Account.
+        if (application == null) return const SizedBox.shrink();
+        final (icon, title, detail, button) = switch (application.status) {
           ProviderApplicationStatus.approved => (
             Icons.swap_horiz,
             'Switch Account Mode',
@@ -198,14 +201,6 @@ class ProviderApplicationAccountCard extends StatelessWidget {
             'Provider Application',
             'Your application is awaiting approval.',
             'Track Application',
-          ),
-          null => (
-            Icons.work_outline,
-            'Become a Service Provider',
-            repository.hasDraft
-                ? 'Application Draft'
-                : 'Turn your skills into earnings with NearFix.',
-            repository.hasDraft ? 'Continue Application' : 'Get Started',
           ),
         };
         return Card(
@@ -227,20 +222,20 @@ class ProviderApplicationAccountCard extends StatelessWidget {
                   ),
                   subtitle: NearFixCustomerText(detail),
                 ),
-                if (application?.status == ProviderApplicationStatus.underReview)
+                if (application.status == ProviderApplicationStatus.underReview)
                   const NearFixCustomerText(
                     'Under Review',
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 _primary(button, () {
-                  if (application?.status ==
+                  if (application.status ==
                       ProviderApplicationStatus.approved) {
                     showCustomerAccountModes(context);
                   } else {
                     openProviderApplication(
                       context,
                       profile: profile,
-                      applicationId: application?.id,
+                      applicationId: application.id,
                     );
                   }
                 }),
@@ -284,6 +279,9 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
   bool _acknowledged = false;
   bool _busy = false;
   String? _error;
+  // NIC photos stay in memory only; they are never saved on the device.
+  Uint8List? _nicFront;
+  Uint8List? _nicBack;
 
   @override
   void initState() {
@@ -483,6 +481,163 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
     }
   }
 
+  bool get _nicReady =>
+      !_repository.requiresNic ||
+      (_nicFront != null &&
+          _nicFront!.isNotEmpty &&
+          _nicBack != null &&
+          _nicBack!.isNotEmpty &&
+          !listEquals(_nicFront, _nicBack));
+
+  static bool _isJpgOrPng(Uint8List bytes) =>
+      (bytes.length >= 8 &&
+          listEquals(bytes.sublist(0, 8), const [
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, //
+          ])) ||
+      (bytes.length >= 3 &&
+          bytes[0] == 0xFF &&
+          bytes[1] == 0xD8 &&
+          bytes[2] == 0xFF);
+
+  Future<void> _pickNic(bool front) async {
+    if (_busy) return;
+    final canCapture =
+        !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    final source = canCapture
+        ? await showModalBottomSheet<ImageSource>(
+            context: context,
+            showDragHandle: true,
+            builder: (sheet) => SafeArea(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.photo_camera_outlined),
+                    title: const NearFixCustomerText('Take Photo'),
+                    onTap: () => Navigator.pop(sheet, ImageSource.camera),
+                  ),
+                  ListTile(
+                    leading: const Icon(Icons.photo_library_outlined),
+                    title: const NearFixCustomerText('Choose from Gallery'),
+                    onTap: () => Navigator.pop(sheet, ImageSource.gallery),
+                  ),
+                ],
+              ),
+            ),
+          )
+        : ImageSource.gallery;
+    if (source == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      const maxBytes = 10 * 1024 * 1024;
+      final file = await ImagePicker().pickImage(
+        source: source,
+        requestFullMetadata: false,
+      );
+      if (file == null) return;
+      if (await file.length() > maxBytes) {
+        throw StateError('Please select an image smaller than 10 MB.');
+      }
+      final bytes = await file.readAsBytes();
+      if (bytes.isEmpty || bytes.length > maxBytes) {
+        throw StateError('Please select an image smaller than 10 MB.');
+      }
+      if (!_isJpgOrPng(bytes)) {
+        throw StateError('Supported formats are JPG, JPEG, or PNG.');
+      }
+      if (listEquals(bytes, front ? _nicBack : _nicFront)) {
+        throw StateError(
+          'Front and back images cannot be identical. Please upload distinct photos.',
+        );
+      }
+      if (mounted) {
+        setState(() {
+          front ? _nicFront = bytes : _nicBack = bytes;
+          _error = null;
+        });
+      }
+    } on StateError catch (error) {
+      if (mounted) setState(() => _error = error.message);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Unable to open camera or image picker.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _nicCard(bool front) {
+    final bytes = front ? _nicFront : _nicBack;
+    final title = front ? 'NIC Front Side' : 'NIC Back Side';
+    final hasImage = bytes != null && bytes.isNotEmpty;
+    return Card(
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: BorderSide(
+          color: hasImage ? AppTheme.primaryOrange : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: InkWell(
+        key: ValueKey('provider_application_nic_${front ? 'front' : 'back'}'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: _busy ? null : () => _pickNic(front),
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    hasImage ? Icons.check_circle : Icons.badge_outlined,
+                    color: hasImage ? Colors.green : AppTheme.primaryOrange,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: NearFixCustomerText(
+                      '$title *',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  NearFixCustomerText(hasImage ? 'Change' : 'Upload'),
+                ],
+              ),
+              if (hasImage) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.memory(
+                    bytes,
+                    height: 120,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => const SizedBox(
+                      height: 120,
+                      child: Icon(Icons.broken_image_outlined),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Widget> _nicSection() => [
+    _section('NIC Verification'),
+    _description(
+      'Upload clear photos of both sides of your National Identity Card. Your ID remains confidential and is reviewed for verification.',
+    ),
+    _nicCard(true),
+    _nicCard(false),
+    const SizedBox(height: 12),
+  ];
+
   Future<void> _pickLocation() async {
     final router = GoRouter.maybeOf(context);
     if (router == null || _draft.text('city').trim().isEmpty) return;
@@ -526,7 +681,7 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
   }
 
   Future<void> _submit() async {
-    if (_busy || !_acknowledged || !_draft.isValid) return;
+    if (_busy || !_acknowledged || !_draft.isValid || !_nicReady) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -537,8 +692,12 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
         acknowledged: _acknowledged,
         replaces: _replaces,
         expectedOwner: _owner,
+        nicFront: _nicFront,
+        nicBack: _nicBack,
       );
       if (!mounted) return;
+      _nicFront = null;
+      _nicBack = null;
       _applicationId = application.id;
       _show(_Page.submitted);
     } catch (_) {
@@ -618,6 +777,11 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
       _line('Email Address', draft.text('email')),
       _line('Phone Number', draft.text('phone')),
       _line('Residential Address', draft.text('address')),
+      if (!_readOnly && _repository.requiresNic)
+        _line(
+          'NIC Photos',
+          _nicReady ? 'Front and back added' : 'Required',
+        ),
     ]),
     _reviewPanel('Professional Details', _Page.professional, [
       _line('Service Categories', _labels(draft, 'categories')),
@@ -658,7 +822,11 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
       ]),
       _primary(
         _busy ? 'Submitting…' : 'Submit Application',
-        !_busy && _acknowledged && _draft.isValid && _repository.enabled
+        !_busy &&
+                _acknowledged &&
+                _draft.isValid &&
+                _nicReady &&
+                _repository.enabled
             ? _submit
             : null,
       ),
@@ -890,9 +1058,10 @@ class _ProviderApplicationScreenState extends State<ProviderApplicationScreen> {
         ),
         _field('address', 'Residential Address', lines: 2),
         _description('Your residential address is private.'),
+        ..._nicSection(),
         _primary(
           'Continue',
-          _draft.personalValid && !_busy
+          _draft.personalValid && _nicReady && !_busy
               ? () => _next(_Page.professional)
               : null,
         ),

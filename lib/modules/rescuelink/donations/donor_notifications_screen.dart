@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'donor_l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/routes/app_router.dart';
@@ -530,7 +531,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
             ..hideCurrentSnackBar()
             ..showSnackBar(
               SnackBar(
-                content: Text(
+                content: DText(
                   DonorModeSession.isLive
                       ? 'Open My Donations to see the latest status.'
                       : 'Demo notification — create a pickup donation to open live verification.',
@@ -692,7 +693,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             const Expanded(
-              child: Text(
+              child: DText(
                 'Notifications',
                 style: TextStyle(
                   color: _navy,
@@ -711,7 +712,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
                 minimumSize: Size.zero,
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
               ),
-              child: const Text(
+              child: const DText(
                 'Mark all as read',
                 style: TextStyle(
                   color: _teal,
@@ -766,7 +767,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-            child: Text(
+            child: DText(
               label,
               textAlign: TextAlign.center,
               maxLines: 1,
@@ -784,7 +785,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
   }
 
   Widget _buildGroupHeading(String title) {
-    return Text(
+    return DText(
       title,
       style: const TextStyle(
         color: _secondary,
@@ -845,7 +846,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
                             runSpacing: 4,
                             crossAxisAlignment: WrapCrossAlignment.center,
                             children: [
-                              Text(
+                              DText(
                                 item.title,
                                 style: const TextStyle(
                                   color: _navy,
@@ -863,7 +864,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
                                     color: const Color(0xFFFEF3C7),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: const Text(
+                                  child: const DText(
                                     'Demo',
                                     style: TextStyle(
                                       color: Color(0xFFD97706),
@@ -889,7 +890,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
                       ],
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    DText(
                       item.description,
                       style: const TextStyle(
                         color: _secondary,
@@ -898,7 +899,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    Text(
+                    DText(
                       _relativeTime(item.timestamp),
                       style: const TextStyle(
                         color: _teal,
@@ -952,7 +953,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              Text(
+              DText(
                 isUnreadTab ? "You're all caught up!" : 'No notifications yet',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
@@ -963,7 +964,7 @@ class _DonorNotificationsScreenState extends State<DonorNotificationsScreen> {
               ),
               if (!isUnreadTab) ...[
                 const SizedBox(height: 6),
-                const Text(
+                const DText(
                   'Your donation updates and relief alerts will appear here.',
                   textAlign: TextAlign.center,
                   style: TextStyle(

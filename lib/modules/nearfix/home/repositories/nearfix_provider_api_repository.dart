@@ -283,6 +283,23 @@ class NearFixProviderApiRepository {
     );
   }
 
+  /// Published customer reviews and rating summary for [providerId]
+  /// (GET /api/nearfix/providers/{id}/reviews).
+  Future<Map<String, dynamic>> getProviderReviews(
+    String providerId, {
+    int pageSize = 100,
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      '/nearfix/providers/$providerId/reviews',
+      queryParameters: {'page': 1, 'pageSize': pageSize},
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      decoder: _decodeMap,
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> getEarnings({CancelToken? cancelToken}) async {
     final response = await _apiClient.get<Map<String, dynamic>>(
       earningsPath,

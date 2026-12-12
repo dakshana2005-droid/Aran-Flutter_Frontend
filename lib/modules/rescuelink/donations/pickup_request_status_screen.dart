@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'donor_l10n.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/routes/app_router.dart';
@@ -207,7 +208,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
     if (deliveryId == null || deliveryId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
+          content: DText(
             'Server-issued pickup credentials are unavailable until an accepted backend delivery exists.',
           ),
         ),
@@ -237,7 +238,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
+          content: DText(
             'Pickup credentials could not be issued. No credential was fabricated.',
           ),
         ),
@@ -278,7 +279,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                         onBack: () =>
                             Navigator.of(context).popUntil((r) => r.isFirst),
                       ),
-                      const Text(
+                      const DText(
                         'Waiting for volunteer confirmation.',
                         style: TextStyle(color: _secondary, fontSize: 13),
                       ),
@@ -289,7 +290,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const DText(
                               'Requested Items',
                               style: TextStyle(
                                 color: _navy,
@@ -326,7 +327,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                                   ),
                                   const SizedBox(width: 12),
                                   Expanded(
-                                    child: Text(
+                                    child: DText(
                                       pledge.items[i].title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
@@ -347,7 +348,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                                       color: _mintPill,
                                       borderRadius: BorderRadius.circular(10),
                                     ),
-                                    child: Text(
+                                    child: DText(
                                       '${pledge.items[i].quantity} ${pledge.items[i].unit}',
                                       style: const TextStyle(
                                         color: _teal,
@@ -369,7 +370,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const DText(
                               'Request Pick-up',
                               style: TextStyle(
                                 color: _navy,
@@ -404,7 +405,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                                   ),
                                   const SizedBox(width: 10),
                                   Expanded(
-                                    child: Text(
+                                    child: DText(
                                       cleanAddress,
                                       style: const TextStyle(
                                         color: _navy,
@@ -426,7 +427,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
+                            const DText(
                               'Volunteer Details',
                               style: TextStyle(
                                 color: _navy,
@@ -471,7 +472,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            Text(
+                            DText(
                               volunteer.name,
                               textAlign: TextAlign.center,
                               style: const TextStyle(
@@ -521,7 +522,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                             ),
                             elevation: 0,
                           ),
-                          child: const Text(
+                          child: const DText(
                             'Waiting for Confirmation',
                             style: TextStyle(
                               fontSize: 16,
@@ -535,7 +536,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                       // Clearly labelled offline demo acceptance trigger
                       TextButton(
                         onPressed: _simulateVolunteerAcceptance,
-                        child: const Text(
+                        child: const DText(
                           'Simulate Volunteer Acceptance',
                           style: TextStyle(
                             color: _teal,
@@ -588,7 +589,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
         ),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(
+          child: DText(
             text,
             style: const TextStyle(color: _secondary, fontSize: 12.5),
           ),

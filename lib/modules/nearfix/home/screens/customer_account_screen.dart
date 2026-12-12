@@ -1,10 +1,12 @@
 import '../../provider_application/provider_application_screen.dart';
 import '../../provider_application/provider_application_repository.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../bookings/repositories/booking_repository.dart';
 import '../../notifications/screens/customer_notifications_screen.dart';
 import '../models/customer_demo_profile.dart';
 import 'customer_change_password_screen.dart';
@@ -33,6 +35,19 @@ class CustomerAccountScreen extends StatefulWidget {
 class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
   late CustomerDemoProfile _profile;
 
+  /// A real user is signed in, so the phone is their registered number.
+  late final bool _signedIn = () {
+    if (BookingRepository.isDemoMode) return false;
+    try {
+      return ProviderScope.containerOf(context, listen: false)
+          .read(authSessionServiceProvider)
+          .state
+          .isAuthenticated;
+    } catch (_) {
+      return false;
+    }
+  }();
+
   @override
   void initState() {
     super.initState();
@@ -53,7 +68,19 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
     );
     if (updated == null || !mounted) return;
     _updateProfile(updated);
-    _showNotice('Changes saved locally for this preview.');
+    _showNotice('Profile updated.');
+  }
+
+  /// Shows the personal details read-only; editing is only via "Edit Profile".
+  Future<void> _viewPersonalInformation() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => CustomerPersonalInformationScreen(
+          profile: _profile,
+          viewOnly: true,
+        ),
+      ),
+    );
   }
 
   Future<void> _openSavedAddresses() async {
@@ -153,29 +180,6 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!kDebugMode || !widget.isDebugPreview) {
-      return Scaffold(
-        backgroundColor: AppTheme.scaffoldBg,
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: context.customerLabel('Back'),
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back_rounded),
-          ),
-          title: const NearFixCustomerText('My Account'),
-        ),
-        body: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: NearFixCustomerText(
-              'Customer account details are unavailable outside the local debug preview.',
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
-      );
-    }
-
     return Scaffold(
       key: const ValueKey('customer_my_account_screen'),
       backgroundColor: const Color(0xFFF8F9FA),
@@ -239,8 +243,10 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           icon: Icons.person_outline_rounded,
                           title: 'Personal Information',
                           subtitle:
-                              '${_profile.name} · ${_profile.phoneNumber}\n${_profile.email}',
-                          onTap: _editProfile,
+                              _profile.phoneNumber.isEmpty
+                                  ? '${_profile.name}\n${_profile.email}'
+                                  : '${_profile.name} · ${_profile.phoneNumber}\n${_profile.email}',
+                          onTap: _viewPersonalInformation,
                         ),
                         const SizedBox(height: 8),
                         _settingRow(
@@ -249,7 +255,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           ),
                           icon: Icons.lock_outline_rounded,
                           title: 'Change Password',
-                          subtitle: context.customerLabel('Password updates require connected authentication.'),
+                          subtitle: context.customerLabel('Update your account password.'),
                           onTap: () => Navigator.of(context).push<void>(
                             MaterialPageRoute<void>(
                               builder: (_) => const CustomerChangePasswordScreen(),
@@ -272,7 +278,7 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                           icon: Icons.location_on_outlined,
                           title: 'Saved Addresses',
                           subtitle: context.customerLabel(
-                            'Manage your locally saved addresses.',
+                            'Manage your saved addresses.',
                           ),
                           onTap: _openSavedAddresses,
                         ),
@@ -290,25 +296,6 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                         ),
                         ProviderApplicationAccountCard(profile: _profile),
                         const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFFF7ED),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const NearFixCustomerText(
-                            'Local demo profile · changes stay in this preview',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Color(0xFF8A5A10),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
                         const SizedBox(height: 20),
                         _logoutButton(),
                       ],
@@ -418,9 +405,12 @@ class _CustomerAccountScreenState extends State<CustomerAccountScreen> {
                     fontSize: 12,
                   ),
                 ),
-                const SizedBox(height: 3),
+                if (_profile.phoneNumber.isNotEmpty) const SizedBox(height: 3),
+                if (_profile.phoneNumber.isNotEmpty)
                 Text(
-                  '${_profile.phoneNumber} (demo number)',
+                  _signedIn
+                      ? _profile.phoneNumber
+                      : '${_profile.phoneNumber} (demo number)',
                   key: const ValueKey('customer_account_phone'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

@@ -42,6 +42,11 @@ class AppConfig {
   /// Default Android emulator host-loopback HTTPS origin.
   static const String androidEmulatorHttpsOrigin = 'https://10.0.2.2:7193';
 
+  /// Deployed team backend on Render. Used whenever no `API_BASE_URL`
+  /// dart-define is given, so a fresh clone works with plain `flutter run`.
+  /// Pass `--dart-define=API_BASE_URL=https://localhost:7193` for a local API.
+  static const String hostedOrigin = 'https://olympus-backend-0vcq.onrender.com';
+
   /// Shared API route prefix used by the ARAN backend.
   static const String apiPrefix = '/api';
 
@@ -89,7 +94,7 @@ class AppConfig {
 
     return AppConfig.resolve(
       environment: env,
-      apiBaseUrlOverride: rawBaseUrl.isEmpty ? null : rawBaseUrl,
+      apiBaseUrlOverride: rawBaseUrl.isEmpty ? hostedOrigin : rawBaseUrl,
       platformOverride: platformOverride,
       isWebOverride: isWebOverride,
     );

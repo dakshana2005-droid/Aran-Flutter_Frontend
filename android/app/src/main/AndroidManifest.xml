@@ -11,6 +11,10 @@
     <!-- Microphone permission for RescueLink LK voice recording -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- SOS: send the emergency SMS to the rescue team and family contacts automatically -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <application
         android:label="aran"
         android:name="${applicationName}"

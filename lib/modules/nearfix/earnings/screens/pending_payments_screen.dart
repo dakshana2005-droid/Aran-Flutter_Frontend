@@ -563,16 +563,23 @@ class PendingPaymentsScreen extends StatelessWidget {
                 ),
                 ElevatedButton(
                   key: const Key('confirm_record_payment_btn'),
-                  onPressed: () {
-                    DemoEarningsStore.recordCustomerPayment(
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final api = providerApiOf(context);
+                    Navigator.of(dialogCtx).pop();
+                    final error =
+                        await DemoEarningsStore.confirmCustomerPayment(
+                      api,
                       record.id,
                       method: selectedMethod,
                     );
-                    Navigator.of(dialogCtx).pop();
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    messenger.showSnackBar(
                       SnackBar(
-                        content: Text(l10n.paymentRecordedSuccessfully),
-                        backgroundColor: const Color(0xFF16A34A),
+                        content:
+                            Text(error ?? l10n.paymentRecordedSuccessfully),
+                        backgroundColor: error == null
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFFDC2626),
                       ),
                     );
                   },

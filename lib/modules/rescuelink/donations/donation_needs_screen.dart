@@ -9,6 +9,8 @@ import '../../../core/errors/app_exception.dart';
 import '../../../core/location/device_location_service.dart';
 import 'donation_backend_api_repository.dart';
 import '../home/repositories/rescue_profile_repository.dart';
+import '../home/services/rescue_account_profile_sync.dart';
+import 'donor_l10n.dart';
 import '../widgets/rescuelink_background.dart';
 import '../widgets/rescuelink_donor_bottom_nav.dart';
 import '../widgets/rescuelink_validators.dart';
@@ -34,12 +36,19 @@ class DonationNeedsResult {
     required this.selectedItems,
     this.continueDonation = false,
     this.area,
+    this.allDistricts = false,
   });
 
   final Set<String> selectedItems;
   final bool continueDonation;
   final String? area;
+
+  /// True when the donor chose "All" districts for the needs list.
+  final bool allDistricts;
 }
+
+/// District picker option that lists relief needs from every district.
+const String kAllDistrictsOption = 'All';
 
 const List<String> kSriLankaDistricts = [
   'Ampara',
@@ -78,7 +87,11 @@ class DonationNeedsScreen extends StatefulWidget {
     this.onChangeArea,
     this.onDonations,
     this.onProfile,
+    this.allDistricts = false,
   });
+
+  /// Show needs from every district ("All") instead of [area] only.
+  final bool allDistricts;
 
   static List<DonationNeedItem> getNeedsForDistrict(String district) =>
       _DonationNeedsScreenState._getNeedsForDistrict(district);
@@ -102,6 +115,9 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   Set<String> get _selected =>
       _districtSelections.putIfAbsent(_currentArea, () => {});
   late String _currentArea;
+  // "All" only changes the needs list; donations keep using [_currentArea].
+  bool _allDistricts = false;
+  String get _needsArea => _allDistricts ? kAllDistrictsOption : _currentArea;
   bool _allowPop = false;
   bool _closing = false;
 
@@ -488,6 +504,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   void initState() {
     super.initState();
     _currentArea = widget.area;
+    _allDistricts = widget.allDistricts;
     _districtSelections[_currentArea] = Set<String>.from(
       widget.initialSelected,
     );
@@ -508,12 +525,19 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
   }
 
   void _showDistrictPicker() {
-    showSriLankaDistrictPicker(context, selectedDistrict: _currentArea).then((
-      selected,
-    ) {
-      if (selected != null && selected != _currentArea) {
+    showSriLankaDistrictPicker(
+      context,
+      selectedDistrict: _needsArea,
+      includeAll: true,
+    ).then((selected) {
+      if (selected != null && selected != _needsArea) {
         setState(() {
-          _currentArea = selected;
+          if (selected == kAllDistrictsOption) {
+            _allDistricts = true;
+          } else {
+            _allDistricts = false;
+            _currentArea = selected;
+          }
         });
         widget.onChangeArea?.call();
       }
@@ -533,7 +557,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(text),
+          content: DText(text),
           backgroundColor: _teal,
           behavior: SnackBarBehavior.floating,
         ),
@@ -556,6 +580,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
       selectedItems: Set<String>.from(_selected),
       continueDonation: continueDonation,
       area: _currentArea,
+      allDistricts: _allDistricts,
     );
 
     setState(() {
@@ -615,7 +640,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
                                   for (final need in _getNeedsForDistrict(
-                                    _currentArea,
+                                    _needsArea,
                                   )) ...[
                                     _buildNeedCard(need),
                                     const SizedBox(height: 10),
@@ -633,7 +658,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                                       child: const Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          Text(
+                                          DText(
                                             'See less ',
                                             style: TextStyle(
                                               color: _teal,
@@ -729,7 +754,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                         minHeight: 16,
                       ),
                       child: Center(
-                        child: Text(
+                        child: DText(
                           '$cartCount',
                           style: const TextStyle(
                             color: Colors.white,
@@ -865,7 +890,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text(
+                  const DText(
                     'Nearby Needs',
                     style: TextStyle(
                       color: _navy,
@@ -900,8 +925,8 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
               children: [
                 const Icon(Icons.location_on, size: 16, color: _teal),
                 const SizedBox(width: 4),
-                Text(
-                  _currentArea,
+                DText(
+                  _needsArea,
                   style: const TextStyle(
                     color: _navy,
                     fontSize: 14,
@@ -985,7 +1010,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
+                        DText(
                           need.title,
                           maxLines: 3,
                           style: const TextStyle(
@@ -1006,7 +1031,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                             ),
                             const SizedBox(width: 4),
                             Expanded(
-                              child: Text(
+                              child: DText(
                                 need.location,
                                 style: const TextStyle(
                                   color: Color(0xFF5A6B82),
@@ -1037,7 +1062,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       alignment: Alignment.center,
-                      child: Text(
+                      child: DText(
                         need.quantity,
                         textAlign: TextAlign.center,
                         style: TextStyle(
@@ -1127,7 +1152,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Flexible(
-              child: Text(
+              child: DText(
                 'Continue donation',
                 textAlign: TextAlign.center,
                 style: TextStyle(
@@ -1189,6 +1214,7 @@ class _DonationNeedsScreenState extends State<DonationNeedsScreen> {
 Future<String?> showSriLankaDistrictPicker(
   BuildContext context, {
   required String selectedDistrict,
+  bool includeAll = false,
 }) {
   return showModalBottomSheet<String>(
     context: context,
@@ -1198,7 +1224,9 @@ Future<String?> showSriLankaDistrictPicker(
       return DonorModuleTheme(
         child: DistrictPickerSheet(
           selectedDistrict: selectedDistrict,
-          districts: kSriLankaDistricts,
+          districts: includeAll
+              ? const [kAllDistrictsOption, ...kSriLankaDistricts]
+              : kSriLankaDistricts,
           onSelect: (selected) {
             Navigator.of(context).pop(selected);
           },
@@ -1286,7 +1314,7 @@ class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Row(
                   children: [
-                    const Text(
+                    const DText(
                       'Select District',
                       style: TextStyle(
                         color: Color(0xFF081344),
@@ -1333,7 +1361,7 @@ class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
                       fontWeight: FontWeight.w600,
                     ),
                     decoration: InputDecoration(
-                      hintText: 'Search 25 Sri Lankan districts...',
+                      hintText: donorTr('Search 25 Sri Lankan districts...'),
                       hintStyle: const TextStyle(
                         fontSize: 13,
                         color: Color(0xFF718096),
@@ -1376,7 +1404,7 @@ class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24.0),
-                          child: Text(
+                          child: DText(
                             'No districts matching "$_searchQuery"',
                             style: const TextStyle(
                               color: Color(0xFF4A5568),
@@ -1421,7 +1449,7 @@ class _DistrictPickerSheetState extends State<DistrictPickerSheet> {
                                       ? const Color(0xFF007C80)
                                       : const Color(0xFF718096),
                                 ),
-                                title: Text(
+                                title: DText(
                                   district,
                                   style: TextStyle(
                                     fontSize: 14.5,
@@ -1490,11 +1518,15 @@ List<DonationNeedItem>? _liveNeedsForDistrict(String district) {
   final needs = DonorModeSession.liveNeeds;
   if (needs == null) return const [];
   final d = district.trim().toLowerCase();
+  final allDistricts = district == kAllDistrictsOption;
   final totals = <String, double>{};
   final units = <String, String>{};
   final places = <String, String>{};
   for (final need in needs) {
-    if (d.isEmpty || !need.area.toLowerCase().contains(d)) continue;
+    if (!allDistricts &&
+        (d.isEmpty || !need.area.toLowerCase().contains(d))) {
+      continue;
+    }
     for (final item in need.items) {
       final title = _liveCatalogTitle(item.name, item.category);
       totals[title] = (totals[title] ?? 0) + item.quantity;
@@ -2140,7 +2172,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
 
     if (available.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('All catalog items are already added.')),
+        const SnackBar(content: DText('All catalog items are already added.')),
       );
       return;
     }
@@ -2160,7 +2192,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  const DText(
                     'Add Donation Item',
                     style: TextStyle(
                       color: _navy,
@@ -2189,14 +2221,14 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                                   Icon(need.fallback, color: _teal),
                             ),
                           ),
-                          title: Text(
+                          title: DText(
                             need.title,
                             style: const TextStyle(
                               color: _navy,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          subtitle: Text(need.quantity),
+                          subtitle: DText(need.quantity),
                           trailing: const Icon(
                             Icons.add_circle,
                             color: _emeraldTeal,
@@ -2312,7 +2344,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
         children: [
           Row(
             children: [
-              const Text(
+              const DText(
                 'Edit Items & Quantities',
                 style: TextStyle(
                   color: _navy,
@@ -2335,7 +2367,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                         size: 18,
                       ),
                       SizedBox(width: 4),
-                      Text(
+                      DText(
                         'Add Item',
                         style: TextStyle(
                           color: _emeraldTeal,
@@ -2391,7 +2423,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
+                child: DText(
                   item.title,
                   style: const TextStyle(
                     color: _navy,
@@ -2481,7 +2513,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
               const SizedBox(width: 10),
               SizedBox(
                 width: 52,
-                child: Text(
+                child: DText(
                   item.unit,
                   style: const TextStyle(
                     fontSize: 14.5,
@@ -2496,7 +2528,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             const SizedBox(height: 4),
             Align(
               alignment: Alignment.centerRight,
-              child: Text(
+              child: DText(
                 quantityError,
                 style: const TextStyle(
                   color: Colors.redAccent,
@@ -2507,7 +2539,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             ),
           ],
           const SizedBox(height: 8),
-          const Text(
+          const DText(
             'Item Condition:',
             style: TextStyle(
               fontSize: 11,
@@ -2535,7 +2567,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                     children: options.map((opt) {
                       final isSel = effectiveCondition == opt;
                       return ChoiceChip(
-                        label: Text(opt),
+                        label: DText(opt),
                         selected: isSel,
                         checkmarkColor: _teal,
                         onSelected: (_) => setState(() => item.condition = opt),
@@ -2560,7 +2592,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                   ),
                   if (showConditionError) ...[
                     const SizedBox(height: 4),
-                    const Text(
+                    const DText(
                       'Please select item condition',
                       style: TextStyle(
                         color: Colors.redAccent,
@@ -2600,7 +2632,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             children: [
               Icon(Icons.local_shipping_rounded, color: _emeraldTeal, size: 20),
               SizedBox(width: 8),
-              Text(
+              DText(
                 'Fulfillment & Handover',
                 style: TextStyle(
                   color: _navy,
@@ -2666,7 +2698,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             ),
             if (_pickupPhoneError != null) ...[
               const SizedBox(height: 8),
-              Text(
+              DText(
                 _pickupPhoneError!,
                 style: const TextStyle(
                   color: Color(0xFFC53030),
@@ -2734,7 +2766,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(
+              DText(
                 title,
                 style: const TextStyle(
                   color: _navy,
@@ -2743,7 +2775,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
+              DText(
                 subtitle,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -2784,7 +2816,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             children: [
               Icon(Icons.add_box_rounded, color: _emeraldTeal, size: 20),
               SizedBox(width: 8),
-              Text(
+              DText(
                 'Supply Readiness',
                 style: TextStyle(
                   color: _navy,
@@ -2848,7 +2880,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
+              child: DText(
                 title,
                 style: const TextStyle(
                   color: _navy,
@@ -2880,7 +2912,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const DText(
             'Special Instructions / Handling Notes (Optional)',
             style: TextStyle(
               color: _navy,
@@ -2893,7 +2925,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             controller: _notesController,
             maxLines: 2,
             decoration: InputDecoration(
-              hintText: 'e.g. Expiry date: Dec 2027, packed in sealed cartons, requires cool dry storage',
+              hintText: donorTr('e.g. Expiry date: Dec 2027, packed in sealed cartons, requires cool dry storage'),
               filled: true,
               fillColor: const Color(0xFFF7FDFC),
               border: OutlineInputBorder(
@@ -2934,7 +2966,7 @@ class _DonationDetailsScreenState extends State<DonationDetailsScreen> {
             borderRadius: BorderRadius.circular(26),
           ),
         ),
-        child: const Text(
+        child: const DText(
           'Review Donation →',
           style: TextStyle(
             fontSize: 18,
@@ -2993,7 +3025,7 @@ class DonationReviewScreen extends StatelessWidget {
         } catch (error) {
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(_submitErrorMessage(error))),
+            SnackBar(content: DText(_submitErrorMessage(error))),
           );
           return;
         }
@@ -3225,7 +3257,7 @@ class DonationReviewScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const DText(
             'Donation Destination',
             style: TextStyle(
               color: _navy,
@@ -3271,7 +3303,7 @@ class DonationReviewScreen extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    DText(
                       displayCentre,
                       style: const TextStyle(
                         fontSize: 14.5,
@@ -3280,7 +3312,7 @@ class DonationReviewScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(
+                    DText(
                       district.isNotEmpty
                           ? '$district District, Sri Lanka'
                           : 'Sri Lanka',
@@ -3320,7 +3352,7 @@ class DonationReviewScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              const DText(
                 'Selected Supplies',
                 style: TextStyle(
                   color: _navy,
@@ -3328,7 +3360,7 @@ class DonationReviewScreen extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              Text(
+              DText(
                 '${pledge.items.length} Selected',
                 style: const TextStyle(
                   color: _teal,
@@ -3364,7 +3396,7 @@ class DonationReviewScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        DText(
                           item.title,
                           style: const TextStyle(
                             color: _navy,
@@ -3372,7 +3404,7 @@ class DonationReviewScreen extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Text(
+                        DText(
                           'Condition: ${item.condition}',
                           style: const TextStyle(
                             color: _secondary,
@@ -3391,7 +3423,7 @@ class DonationReviewScreen extends StatelessWidget {
                       color: const Color(0xFFE3FAF7),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(
+                    child: DText(
                       '${item.quantity} ${item.unit}',
                       style: const TextStyle(
                         color: _teal,
@@ -3428,7 +3460,7 @@ class DonationReviewScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const DText(
             'Handover Details',
             style: TextStyle(
               color: _navy,
@@ -3448,7 +3480,7 @@ class DonationReviewScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  const DText(
                     'Volunteer Pick-up',
                     style: TextStyle(
                       fontSize: 13,
@@ -3457,7 +3489,7 @@ class DonationReviewScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
+                  DText(
                     'Supply Readiness: ${pledge.scheduledSlot}',
                     style: const TextStyle(
                       fontSize: 13,
@@ -3467,7 +3499,7 @@ class DonationReviewScreen extends StatelessWidget {
                   ),
                   if (pledge.pickupAddress != null) ...[
                     const SizedBox(height: 6),
-                    Text(
+                    DText(
                       'Address: ${pledge.pickupAddress}',
                       style: const TextStyle(
                         fontSize: 13,
@@ -3490,7 +3522,7 @@ class DonationReviewScreen extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  const DText(
                     'Drop-off at Relief Centre',
                     style: TextStyle(
                       fontSize: 13,
@@ -3499,7 +3531,7 @@ class DonationReviewScreen extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Text(
+                  DText(
                     'Supply Readiness: ${pledge.scheduledSlot}',
                     style: const TextStyle(
                       fontSize: 13,
@@ -3533,7 +3565,7 @@ class DonationReviewScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const DText(
             'Special Instructions / Handling Notes',
             style: TextStyle(
               color: _navy,
@@ -3542,7 +3574,7 @@ class DonationReviewScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
+          DText(
             pledge.specialNotes.trim(),
             style: const TextStyle(color: _secondary, fontSize: 13),
           ),
@@ -3585,7 +3617,7 @@ class DonationReviewScreen extends StatelessWidget {
                   size: 22,
                 ),
                 SizedBox(width: 8),
-                Text(
+                DText(
                   'Confirm Donation',
                   style: TextStyle(
                     fontSize: 18,
@@ -3604,7 +3636,7 @@ class DonationReviewScreen extends StatelessWidget {
             foregroundColor: _secondary,
             minimumSize: const Size.fromHeight(44),
           ),
-          child: const Text(
+          child: const DText(
             '← Edit Details',
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
           ),
@@ -3653,7 +3685,7 @@ class _DonationConfirmationScreenState
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Saved $fileName'),
+            content: DText('Saved $fileName'),
             backgroundColor: _teal,
             behavior: SnackBarBehavior.floating,
           ),
@@ -3664,7 +3696,7 @@ class _DonationConfirmationScreenState
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Could not generate PDF summary: $e'),
+            content: DText('Could not generate PDF summary: $e'),
             backgroundColor: const Color(0xFFC53030),
             behavior: SnackBarBehavior.floating,
           ),
@@ -3788,7 +3820,7 @@ class _DonationConfirmationScreenState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    DText(
                       'Relief Centres Map',
                       style: TextStyle(
                         color: _navy,
@@ -3797,7 +3829,7 @@ class _DonationConfirmationScreenState
                       ),
                     ),
                     SizedBox(height: 2),
-                    Text(
+                    DText(
                       'Find relief centres and view their location on the map.',
                       style: TextStyle(color: _secondary, fontSize: 12),
                     ),
@@ -3810,7 +3842,7 @@ class _DonationConfirmationScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              const DText(
                 'Relief District:',
                 style: TextStyle(
                   color: _navy,
@@ -3834,7 +3866,7 @@ class _DonationConfirmationScreenState
                       children: [
                         const Icon(Icons.location_on, size: 16, color: _teal),
                         const SizedBox(width: 4),
-                        Text(
+                        DText(
                           cleanDistrict,
                           style: const TextStyle(
                             color: _navy,
@@ -3883,7 +3915,7 @@ class _DonationConfirmationScreenState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      DText(
                         '$cleanDistrict Relief Centre',
                         style: const TextStyle(
                           color: _navy,
@@ -3892,7 +3924,7 @@ class _DonationConfirmationScreenState
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
+                      DText(
                         '$cleanDistrict (Demonstration Centre)',
                         style: const TextStyle(
                           color: _secondary,
@@ -3901,7 +3933,7 @@ class _DonationConfirmationScreenState
                         ),
                       ),
                       const SizedBox(height: 1),
-                      const Text(
+                      const DText(
                         '2.4 km away (Demo) • Example Location Only',
                         style: TextStyle(
                           color: _secondary,
@@ -3955,7 +3987,7 @@ class _DonationConfirmationScreenState
                         children: [
                           Icon(Icons.map_outlined, size: 12, color: _teal),
                           SizedBox(width: 4),
-                          Text(
+                          DText(
                             'Demo Map',
                             style: TextStyle(
                               fontSize: 11,
@@ -3995,7 +4027,7 @@ class _DonationConfirmationScreenState
                           ),
                           const SizedBox(width: 4),
                           Flexible(
-                            child: Text(
+                            child: DText(
                               '$cleanDistrict Relief Centre (Demo Preview)',
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -4017,7 +4049,7 @@ class _DonationConfirmationScreenState
           OutlinedButton.icon(
             onPressed: null,
             icon: const Icon(Icons.directions_rounded, size: 18),
-            label: const Text(
+            label: const DText(
               'Get directions (Disabled for Unverified Centres)',
             ),
             style: OutlinedButton.styleFrom(
@@ -4055,7 +4087,7 @@ class _DonationConfirmationScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
+              const DText(
                 'Demonstration Reference',
                 style: TextStyle(
                   fontSize: 12,
@@ -4069,7 +4101,7 @@ class _DonationConfirmationScreenState
                   color: const Color(0xFFF1F5F9),
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: const Text(
+                child: const DText(
                   'Simulation',
                   style: TextStyle(
                     fontSize: 11,
@@ -4081,7 +4113,7 @@ class _DonationConfirmationScreenState
             ],
           ),
           const SizedBox(height: 4),
-          Text(
+          DText(
             widget.pledge.referenceId,
             style: const TextStyle(
               fontSize: 20,
@@ -4095,7 +4127,7 @@ class _DonationConfirmationScreenState
             children: [
               const Icon(Icons.access_time_rounded, color: _teal, size: 18),
               const SizedBox(width: 8),
-              Text(
+              DText(
                 _formatDate(widget.pledge.createdAt),
                 style: const TextStyle(
                   fontSize: 12,
@@ -4156,7 +4188,7 @@ class _DonationConfirmationScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const DText(
             'Donation Overview',
             style: TextStyle(
               fontSize: 16.5,
@@ -4173,7 +4205,7 @@ class _DonationConfirmationScreenState
           const SizedBox(height: 16),
           const Divider(height: 1, color: Color(0xFFE5E7EB)),
           const SizedBox(height: 16),
-          Text(
+          DText(
             'Donation Items (${widget.pledge.items.length})',
             style: const TextStyle(
               fontSize: 14.5,
@@ -4188,7 +4220,7 @@ class _DonationConfirmationScreenState
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
-                  child: Text(
+                  child: DText(
                     widget.pledge.items[i].title,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -4199,7 +4231,7 @@ class _DonationConfirmationScreenState
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(
+                DText(
                   '${widget.pledge.items[i].quantity} ${widget.pledge.items[i].unit}',
                   style: const TextStyle(
                     fontSize: 13.5,
@@ -4217,7 +4249,7 @@ class _DonationConfirmationScreenState
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Flexible(
-                child: Text(
+                child: DText(
                   'Submission Status:',
                   style: TextStyle(
                     fontSize: 13,
@@ -4227,7 +4259,7 @@ class _DonationConfirmationScreenState
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
+              DText(
                 submissionLabel,
                 style: TextStyle(
                   fontSize: 13,
@@ -4242,7 +4274,7 @@ class _DonationConfirmationScreenState
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Flexible(
-                child: Text(
+                child: DText(
                   'Delivery Status:',
                   style: TextStyle(
                     fontSize: 13,
@@ -4252,7 +4284,7 @@ class _DonationConfirmationScreenState
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
+              DText(
                 deliveryLabel,
                 style: TextStyle(
                   fontSize: 13,
@@ -4264,7 +4296,7 @@ class _DonationConfirmationScreenState
           ),
           if (!widget.pledge.isSubmittedToBackend) ...[
             const SizedBox(height: 16),
-            const Text(
+            const DText(
               'Offline demonstration record',
               style: TextStyle(
                 fontSize: 12.5,
@@ -4284,7 +4316,7 @@ class _DonationConfirmationScreenState
       children: [
         Expanded(
           flex: 5,
-          child: Text(
+          child: DText(
             '$label:',
             style: const TextStyle(
               fontSize: 13,
@@ -4296,7 +4328,7 @@ class _DonationConfirmationScreenState
         const SizedBox(width: 8),
         Expanded(
           flex: 6,
-          child: Text(
+          child: DText(
             value,
             style: const TextStyle(
               fontSize: 13,
@@ -4353,7 +4385,7 @@ class _DonationConfirmationScreenState
                     size: 22,
                   ),
                 const SizedBox(width: 8),
-                const Text(
+                const DText(
                   'Download Donation Summary',
                   style: TextStyle(
                     fontSize: 18,
@@ -4381,7 +4413,7 @@ class _DonationConfirmationScreenState
           child: const Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
+              DText(
                 'View in My Donations',
                 style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
               ),
@@ -4996,7 +5028,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
         minimumSize: const Size.fromHeight(46),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
-      child: const Text(
+      child: const DText(
         '+ Add Item',
         style: TextStyle(
           color: _teal,
@@ -5028,7 +5060,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(
+                child: DText(
                   _itemEntries.length > 1
                       ? 'Item Details & Quantity (${index + 1})'
                       : 'Item Details & Quantity',
@@ -5042,7 +5074,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
               if (_itemEntries.length > 1)
                 IconButton(
                   onPressed: () => _removeItem(index),
-                  tooltip: 'Remove item',
+                  tooltip: donorTr('Remove item'),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(
                     minWidth: 32,
@@ -5074,8 +5106,8 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
               fontSize: 15,
             ),
             decoration: InputDecoration(
-              labelText: 'Item Name / Description *',
-              hintText: 'Enter item name',
+              labelText: donorTr('Item Name / Description *'),
+              hintText: donorTr('Enter item name'),
               filled: true,
               fillColor: const Color(0xFFF7FDFC),
               border: OutlineInputBorder(
@@ -5125,8 +5157,8 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                     color: _navy,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Quantity *',
-                    hintText: 'Enter quantity',
+                    labelText: donorTr('Quantity *'),
+                    hintText: donorTr('Enter quantity'),
                     filled: true,
                     fillColor: const Color(0xFFF7FDFC),
                     border: OutlineInputBorder(
@@ -5172,7 +5204,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                   items: _unitOptions.map((unit) {
                     return DropdownMenuItem<String>(
                       value: unit,
-                      child: Text(
+                      child: DText(
                         unit,
                         style: const TextStyle(fontSize: 14, color: _navy),
                       ),
@@ -5189,7 +5221,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                     }
                   },
                   decoration: InputDecoration(
-                    labelText: 'Unit',
+                    labelText: donorTr('Unit'),
                     filled: true,
                     fillColor: const Color(0xFFF7FDFC),
                     border: OutlineInputBorder(
@@ -5210,8 +5242,8 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
             TextFormField(
               controller: entry.customUnitController,
               decoration: InputDecoration(
-                labelText: 'Enter Unit',
-                hintText: 'e.g. cans, barrels, pallets',
+                labelText: donorTr('Enter Unit'),
+                hintText: donorTr('e.g. cans, barrels, pallets'),
                 filled: true,
                 fillColor: const Color(0xFFF7FDFC),
                 border: OutlineInputBorder(
@@ -5233,7 +5265,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
             ),
           ],
           const SizedBox(height: 14),
-          const Text(
+          const DText(
             'Item Condition:',
             style: TextStyle(
               fontSize: 13,
@@ -5260,7 +5292,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                     children: options.map((opt) {
                       final isSel = effectiveCondition == opt;
                       return ChoiceChip(
-                        label: Text(opt),
+                        label: DText(opt),
                         selected: isSel,
                         checkmarkColor: _teal,
                         backgroundColor: Colors.white,
@@ -5280,7 +5312,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                   ),
                   if (showConditionError) ...[
                     const SizedBox(height: 4),
-                    const Text(
+                    const DText(
                       'Please select item condition',
                       style: TextStyle(
                         color: Colors.redAccent,
@@ -5315,7 +5347,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const DText(
             'Proposed Handover & Relief Hub',
             style: TextStyle(
               color: _navy,
@@ -5382,7 +5414,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
             if (!DonorProfileData.current.isAuthenticated ||
                 DonorProfileData.current.contactPhone.trim().isEmpty) ...[
               const SizedBox(height: 8),
-              const Text(
+              const DText(
                 'Verified contact information in My Profile is required for actual pickup coordination.',
                 style: TextStyle(
                   fontSize: 12,
@@ -5425,7 +5457,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
             children: [
               Icon(icon, color: selected ? _teal : _secondary, size: 24),
               const SizedBox(height: 6),
-              Text(
+              DText(
                 title,
                 style: TextStyle(
                   color: selected ? _navy : _secondary,
@@ -5434,7 +5466,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
+              DText(
                 subtitle,
                 style: const TextStyle(fontSize: 11, color: _secondary),
               ),
@@ -5462,7 +5494,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          const DText(
             'Special Instructions / Handling Notes (Optional)',
             style: TextStyle(
               color: _navy,
@@ -5475,7 +5507,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
             controller: _notesController,
             maxLines: 2,
             decoration: InputDecoration(
-              hintText: 'e.g. Expiry date: Dec 2027, packed in sealed cartons, requires cool dry storage',
+              hintText: donorTr('e.g. Expiry date: Dec 2027, packed in sealed cartons, requires cool dry storage'),
               filled: true,
               fillColor: const Color(0xFFF7FDFC),
               border: OutlineInputBorder(
@@ -5519,7 +5551,7 @@ class _OfferSuppliesScreenState extends State<OfferSuppliesScreen> {
             borderRadius: BorderRadius.circular(19),
           ),
         ),
-        child: const Text(
+        child: const DText(
           'Review Supply Offer →',
           style: TextStyle(
             fontSize: 19,
@@ -5544,7 +5576,7 @@ class MyDonationsScreen extends StatefulWidget {
     this.onOfferSupplies,
     this.onProfile,
     this.customPledges,
-    this.initialTabIndex = 0,
+    this.initialTabIndex = 1,
   });
 
   final String area;
@@ -5559,7 +5591,7 @@ class MyDonationsScreen extends StatefulWidget {
 }
 
 class _MyDonationsScreenState extends State<MyDonationsScreen> {
-  late int _selectedTab; // 0 = Donations, 1 = Active, 2 = History
+  late int _selectedTab; // 1 = Active, 2 = History (the "Donations" tab was removed)
   String? _downloadingRefId;
 
   Future<void> _downloadPickupSummaryPdf(
@@ -5589,7 +5621,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Saved $fileName'),
+            content: DText('Saved $fileName'),
             backgroundColor: _teal,
             behavior: SnackBarBehavior.floating,
           ),
@@ -5600,7 +5632,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
-            content: Text('Could not generate PDF summary: $e'),
+            content: DText('Could not generate PDF summary: $e'),
             backgroundColor: const Color(0xFFC53030),
             behavior: SnackBarBehavior.floating,
           ),
@@ -5615,7 +5647,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.initialTabIndex.clamp(0, 2);
+    _selectedTab = widget.initialTabIndex.clamp(1, 2);
     if (widget.customPledges == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _syncFromServer());
     }
@@ -5758,7 +5790,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          title: Text(
+          title: DText(
             'Collection Photo • $referenceId',
             style: const TextStyle(
               color: _navy,
@@ -5773,7 +5805,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text(
+              child: const DText(
                 'Close',
                 style: TextStyle(color: _teal, fontWeight: FontWeight.w700),
               ),
@@ -5864,12 +5896,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
       ),
       child: Row(
         children: [
-          _buildTabButton(label: 'Donations', index: 0),
-          if (_selectedTab != 0 && _selectedTab != 1)
-            Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
           _buildTabButton(label: 'Active', index: 1),
-          if (_selectedTab != 1 && _selectedTab != 2)
-            Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
           _buildTabButton(label: 'History', index: 2),
         ],
       ),
@@ -5891,7 +5918,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-            child: Text(
+            child: DText(
               label,
               textAlign: TextAlign.center,
               maxLines: 1,
@@ -5960,7 +5987,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
             ],
           ),
           const SizedBox(height: 20),
-          const Text(
+          const DText(
             'My Donations',
             style: TextStyle(
               color: _navy,
@@ -6020,7 +6047,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text(
+                DText(
                   emptyTitle,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -6030,7 +6057,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
+                DText(
                   emptySubtitle,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -6039,16 +6066,19 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                     height: 1.4,
                   ),
                 ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Offline demo mode — drafts are marked "Not Submitted".',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: _secondary,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                // Only an offline (not signed-in) donor sees the demo note.
+                if (!DonorProfileData.current.isAuthenticated) ...[
+                  const SizedBox(height: 8),
+                  const DText(
+                    'Offline demo mode — drafts are marked "Not Submitted".',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: _secondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 20),
                 DecoratedBox(
                   decoration: BoxDecoration(
@@ -6073,7 +6103,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                         borderRadius: BorderRadius.circular(16),
                       ),
                     ),
-                    child: const Text(
+                    child: const DText(
                       'Browse Nearby Needs',
                       style: TextStyle(
                         fontSize: 16,
@@ -6094,7 +6124,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                     children: [
                       Icon(Icons.volunteer_activism_outlined, size: 20),
                       SizedBox(width: 8),
-                      Text(
+                      DText(
                         'Offer Supplies →',
                         style: TextStyle(
                           fontSize: 15,
@@ -6176,7 +6206,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
           Row(
             children: [
               Expanded(
-                child: Text(
+                child: DText(
                   pledge.referenceId,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -6198,7 +6228,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                     color: const Color(0xFFFEF3C7),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: const Text(
+                  child: const DText(
                     'Offline Demo',
                     style: TextStyle(
                       fontSize: 10.5,
@@ -6216,7 +6246,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
               const Icon(Icons.calendar_today_outlined, color: _teal, size: 16),
               const SizedBox(width: 8),
               Expanded(
-                child: Text(
+                child: DText(
                   _formatDate(pledge.createdAt),
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -6234,7 +6264,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
               const Icon(Icons.location_on_outlined, color: _teal, size: 17),
               const SizedBox(width: 7),
               Expanded(
-                child: Text(
+                child: DText(
                   destinationText,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -6341,7 +6371,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                       ),
                       const SizedBox(width: 10),
                       const Expanded(
-                        child: Text(
+                        child: DText(
                           'Collection Photo',
                           style: TextStyle(
                             fontSize: 13,
@@ -6350,7 +6380,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                           ),
                         ),
                       ),
-                      const Text(
+                      const DText(
                         'View Photo',
                         style: TextStyle(
                           fontSize: 12.5,
@@ -6479,7 +6509,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                         ),
                       const SizedBox(width: 8),
                       const Flexible(
-                        child: Text(
+                        child: DText(
                           'Download Donation Summary',
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -6502,7 +6532,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
               child: ElevatedButton.icon(
                 onPressed: () => _trackDonation(pledge),
                 icon: const Icon(Icons.track_changes_rounded, size: 17),
-                label: const Text(
+                label: const DText(
                   'Track Donation',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
                 ),
@@ -6545,7 +6575,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              DText(
                 item.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -6556,7 +6586,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
+              DText(
                 item.condition,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -6572,7 +6602,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
             color: const Color(0xFFCCFBF1),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Text(
+          child: DText(
             '${item.quantity} ${item.unit}',
             style: const TextStyle(
               fontSize: 12.5,
@@ -6599,7 +6629,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
         const SizedBox(width: 8),
         Expanded(
           flex: 5,
-          child: Text(
+          child: DText(
             label,
             style: const TextStyle(
               fontSize: 12.5,
@@ -6611,7 +6641,7 @@ class _MyDonationsScreenState extends State<MyDonationsScreen> {
         const SizedBox(width: 8),
         Expanded(
           flex: 6,
-          child: Text(
+          child: DText(
             value,
             style: TextStyle(
               fontSize: 12.5,
@@ -6789,7 +6819,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
+                  const DText(
                     'Select Language',
                     style: TextStyle(
                       color: _navy,
@@ -6801,7 +6831,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                   for (final lang in _languageOptions)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(
+                      title: DText(
                         lang,
                         style: const TextStyle(
                           color: _navy,
@@ -6809,13 +6839,19 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                           fontSize: 15,
                         ),
                       ),
-                      trailing: profile.preferredLanguage == lang
+                      trailing:
+                          donorProfileLanguage(profile.preferredLanguage) ==
+                              donorProfileLanguage(lang)
                           ? const Icon(Icons.check_circle_rounded, color: _teal)
                           : null,
                       onTap: () {
                         setState(() {
                           profile.preferredLanguage = lang;
                         });
+                        // One language for all of RescueLink (Donor pages too).
+                        RescueProfileRepository.instance.setLanguage(
+                          donorProfileLanguage(lang),
+                        );
                         Navigator.of(sheetContext).pop();
                       },
                     ),
@@ -6847,7 +6883,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      const DText(
                         'Notification Preferences',
                         style: TextStyle(
                           color: _navy,
@@ -6859,7 +6895,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         activeThumbColor: _teal,
-                        title: const Text(
+                        title: const DText(
                           'Donation updates',
                           style: TextStyle(
                             color: _navy,
@@ -6878,7 +6914,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         activeThumbColor: _teal,
-                        title: const Text(
+                        title: const DText(
                           'Need alerts',
                           style: TextStyle(
                             color: _navy,
@@ -6939,7 +6975,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                   children: [
                     const RescueLinkHeaderLogo(),
                     const SizedBox(height: 16),
-                    const Text(
+                    const DText(
                       'My Profile',
                       style: TextStyle(
                         color: _navy,
@@ -6992,7 +7028,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                             size: 20,
                             color: Color(0xFF009B89),
                           ),
-                          label: const Text(
+                          label: const DText(
                             'Switch to User',
                             style: TextStyle(
                               color: _navy,
@@ -7059,7 +7095,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          Text(
+          DText(
             profile.displayName,
             textAlign: TextAlign.center,
             maxLines: 1,
@@ -7083,7 +7119,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
               ),
               const SizedBox(width: 4),
               Flexible(
-                child: Text(
+                child: DText(
                   profile.district,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -7104,7 +7140,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
               size: 17,
               color: Color(0xFF009B89),
             ),
-            label: const Text(
+            label: const DText(
               'Edit Profile',
               style: TextStyle(
                 color: _navy,
@@ -7169,7 +7205,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      DText(
                         title,
                         style: const TextStyle(
                           color: _navy,
@@ -7178,7 +7214,7 @@ class _DonorProfileScreenState extends State<DonorProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      Text(
+                      DText(
                         subtitle,
                         style: const TextStyle(
                           color: _secondary,
@@ -7285,7 +7321,10 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
   String? _phoneError;
   String? _addressError;
 
-  void _saveProfile() {
+  bool _saving = false;
+
+  Future<void> _saveProfile() async {
+    if (_saving) return;
     final name = _nameController.text.trim();
     final typedPhone = _phoneController.text.trim();
     final maskedOriginal = DonorProfileData.maskPhone(_originalPhone);
@@ -7311,19 +7350,44 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
       return;
     }
 
-    final profile = DonorProfileData.current;
-    profile.displayName = name;
-    profile.contactPhone = phoneChanged
+    final newPhone = phoneChanged
         ? RescueLinkValidators.compactPhone(typedPhone)
         : _originalPhone;
+
+    // Live donor mode: the name and mobile belong to the signed-in account.
+    if (DonorModeSession.isLive) {
+      _saving = true;
+      final result = await saveRescueDetailsToAccount(
+        context,
+        name: name,
+        mobile: newPhone,
+      );
+      _saving = false;
+      if (!mounted) return;
+      if (result == RescueAccountSaveResult.failed) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: DText('Could not update your account. Please try again.'),
+          ),
+        );
+        return;
+      }
+    }
+
+    final profile = DonorProfileData.current;
+    profile.displayName = name;
+    profile.contactPhone = newPhone;
     profile.district = _selectedDistrict;
     profile.personalAddress = address.isEmpty ? 'Not added yet' : address;
 
-    // Keep the RescueLink profile in step, so the number is there next time.
+    // Keep the RescueLink profile in step, so the details are there next time.
     if (DonorModeSession.isLive) {
       final current = RescueProfileRepository.instance.currentProfile;
       RescueProfileRepository.instance.updateProfile(
-        current.copyWith(contactNumber: profile.contactPhone),
+        current.copyWith(
+          name: profile.displayName,
+          contactNumber: profile.contactPhone,
+        ),
       );
     }
 
@@ -7335,7 +7399,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text(
+          content: DText(
             'Photo change requires account verification. Not available in offline mode.',
           ),
         ),
@@ -7383,7 +7447,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                     ),
                     const SizedBox(height: 10),
                     // "Edit Profile" heading
-                    const Text(
+                    const DText(
                       'Edit Profile',
                       style: TextStyle(
                         color: _navy,
@@ -7462,7 +7526,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                               size: 18,
                               color: _tealGreen,
                             ),
-                            label: const Text(
+                            label: const DText(
                               'Change Profile Photo',
                               style: TextStyle(
                                 color: _tealGreen,
@@ -7531,7 +7595,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                             onChanged: () => _phoneError = null,
                           ),
                           const SizedBox(height: 4),
-                          const Text(
+                          const DText(
                             'Shared with the volunteer who collects your donation.',
                             style: TextStyle(
                               color: Color(0xFF7A8899),
@@ -7560,7 +7624,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: Text(
+                                    child: DText(
                                       _selectedDistrict,
                                       style: const TextStyle(
                                         color: _navy,
@@ -7661,7 +7725,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
                           size: 22,
                           color: Colors.white,
                         ),
-                        label: const Text(
+                        label: const DText(
                           'Save Changes',
                           style: TextStyle(
                             fontSize: 17,
@@ -7722,7 +7786,7 @@ class _EditDonorProfileScreenState extends State<EditDonorProfileScreen> {
       children: [
         Icon(icon, color: const Color(0xFF0A9396), size: 20),
         const SizedBox(width: 8),
-        Text(
+        DText(
           label,
           style: const TextStyle(
             color: Color(0xFF0A9396),
@@ -7816,7 +7880,7 @@ class _DonorAuthDialogState extends State<DonorAuthDialog> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         const SnackBar(
-          content: Text(
+          content: DText(
             'Authentication service is offline. No fake tokens or sessions were generated.',
           ),
           backgroundColor: _amber,
@@ -7840,7 +7904,7 @@ class _DonorAuthDialogState extends State<DonorAuthDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
+                  DText(
                     _isSignIn ? 'Donor Sign In' : 'Donor Registration',
                     style: const TextStyle(
                       color: _navy,
@@ -7868,7 +7932,7 @@ class _DonorAuthDialogState extends State<DonorAuthDialog> {
                     Icon(Icons.cloud_off_rounded, color: _amber, size: 20),
                     SizedBox(width: 8),
                     Expanded(
-                      child: Text(
+                      child: DText(
                         'Authentication service is not connected. User registration and token issuance are disabled. All humanitarian donor features remain accessible in demo mode.',
                         style: TextStyle(
                           color: Color(0xFF92400E),
@@ -7885,7 +7949,7 @@ class _DonorAuthDialogState extends State<DonorAuthDialog> {
                 children: [
                   Expanded(
                     child: ChoiceChip(
-                      label: const Center(child: Text('Sign In')),
+                      label: const Center(child: DText('Sign In')),
                       selected: _isSignIn,
                       onSelected: (val) => setState(() => _isSignIn = true),
                       selectedColor: _mint,
@@ -7900,7 +7964,7 @@ class _DonorAuthDialogState extends State<DonorAuthDialog> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: ChoiceChip(
-                      label: const Center(child: Text('Register')),
+                      label: const Center(child: DText('Register')),
                       selected: !_isSignIn,
                       onSelected: (val) => setState(() => _isSignIn = false),
                       selectedColor: _mint,
@@ -7940,7 +8004,7 @@ class _DonorAuthDialogState extends State<DonorAuthDialog> {
                 controller: _passwordController,
                 obscureText: true,
                 decoration: InputDecoration(
-                  labelText: 'Password',
+                  labelText: donorTr('Password'),
                   prefixIcon: const Icon(
                     Icons.lock_outline_rounded,
                     color: _teal,
@@ -7968,7 +8032,7 @@ class _DonorAuthDialogState extends State<DonorAuthDialog> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
-                child: Text(
+                child: DText(
                   _isSignIn
                       ? 'Sign In (Disabled in Demo)'
                       : 'Register (Disabled in Demo)',
@@ -7982,7 +8046,7 @@ class _DonorAuthDialogState extends State<DonorAuthDialog> {
                   foregroundColor: _secondary,
                   minimumSize: const Size.fromHeight(40),
                 ),
-                child: const Text(
+                child: const DText(
                   'Continue in Demo Mode (No Sign-In Required)',
                 ),
               ),

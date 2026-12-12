@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aran/modules/rescuelink/donations/donation_needs_screen.dart';
 import 'package:aran/modules/rescuelink/donations/pickup_request_status_screen.dart';
 import 'package:aran/modules/rescuelink/donations/pickup_verification_screen.dart';
+import 'package:aran/modules/rescuelink/home/repositories/rescue_profile_repository.dart';
 
 void main() {
   testWidgets(
@@ -128,16 +129,18 @@ void main() {
       expect(find.text('Profile'), findsOneWidget);
       expect(find.text('Activity'), findsNothing);
 
-      // 2. Donations tab shows all 3 deduplicated records with reference layout
+      // 2. Only the Active and History tabs exist (the "Donations" tab was
+      // removed); Active opens first, with the reference layout.
+      expect(find.text('Donations'), findsOneWidget); // bottom nav only
+      expect(find.text('Active'), findsOneWidget);
+      expect(find.text('History'), findsOneWidget);
       expect(find.text('DEMO-RL-2026-8141'), findsOneWidget);
       expect(find.text('Mannar Relief Centre'), findsOneWidget);
       expect(find.text('Food packs'), findsOneWidget);
       expect(find.text('Brand New / Sealed'), findsOneWidget);
       expect(find.text('4 packs'), findsOneWidget);
-      expect(find.text('DEMO-COLLECTED-002'), findsOneWidget);
-      expect(find.text('RL-HIST-003'), findsOneWidget);
 
-      // Removed UI must not appear on Donations tab
+      // Removed UI must not appear
       expect(find.textContaining('Offline drafts'), findsNothing);
       expect(find.text('Offer More Supplies'), findsNothing);
       expect(find.text('View Pickup Status'), findsNothing);
@@ -197,6 +200,34 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No donation history yet.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Donor pages follow the RescueLink profile language (Tamil / Sinhala)',
+    (WidgetTester tester) async {
+      addTearDown(() => RescueProfileRepository.instance.reset());
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: MyDonationsScreen(area: 'Mannar', customPledges: []),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Active'), findsOneWidget);
+      expect(find.text('No Active Donations'), findsOneWidget);
+
+      RescueProfileRepository.instance.setLanguage('Tamil');
+      await tester.pumpAndSettle();
+      expect(find.text('செயலில்'), findsOneWidget);
+      expect(find.text('வரலாறு'), findsOneWidget);
+      expect(find.text('செயலில் உள்ள நன்கொடைகள் இல்லை'), findsOneWidget);
+      expect(find.text('No Active Donations'), findsNothing);
+
+      RescueProfileRepository.instance.setLanguage('Sinhala');
+      await tester.pumpAndSettle();
+      expect(find.text('සක්‍රිය'), findsOneWidget);
+      expect(find.text('ඉතිහාසය'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

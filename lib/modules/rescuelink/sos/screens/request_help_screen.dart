@@ -20,6 +20,7 @@ import '../repositories/rescue_request_repository.dart';
 import '../widgets/voice_record_card.dart';
 import 'rescue_camera_screen.dart';
 import 'request_details_screen.dart';
+import '../../../aran/authentication/services/guest_usage_limit.dart';
 
 // ========================================
 // REQUEST HELP SCREEN
@@ -42,7 +43,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   final _reliefQuantityController = TextEditingController();
 
   String _selectedEmergency = 'Disaster';
-  String? _selectedRequestType;
+  // Request Type toggle: 'emergency' (Emergency help now) or 'relief'
+  // (Relief support). Emergency is selected by default.
+  String? _selectedRequestType = 'relief';
   String? _selectedReliefCategory;
   String? _selectedReliefUrgency;
   String? _reliefIdempotencyKey;
@@ -278,6 +281,13 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       return;
     }
 
+    // Guests share a limited number of SOS / help requests before registering.
+    if (!await GuestUsageLimit.consumeOrPrompt(context)) {
+      if (mounted) setState(() => _isSubmitting = false);
+      return;
+    }
+    if (!mounted) return;
+
     if (isRelief) {
       await _submitReliefRequest(
         l10n: l10n,
@@ -285,6 +295,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         affectedPeople: affectedPeople!,
         itemName: reliefItemName,
         quantity: reliefQuantity!,
+        category: _selectedReliefCategory!,
+        unit: _reliefUnitController.text.trim(),
+        urgency: _reliefUrgencyValue(_selectedReliefUrgency!),
       );
       return;
     }
@@ -405,7 +418,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _affectedPeopleController.clear();
       _reliefUnitController.clear();
       _reliefQuantityController.clear();
-      _selectedRequestType = null;
+      _selectedRequestType = 'relief';
       _selectedReliefCategory = null;
       _selectedReliefUrgency = null;
       _reliefIdempotencyKey = null;
@@ -434,6 +447,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     required int affectedPeople,
     required String itemName,
     required double quantity,
+    required String category,
+    required String unit,
+    required int urgency,
   }) async {
     try {
       final container = ProviderScope.containerOf(context, listen: false);
@@ -453,11 +469,11 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           .submit(
             idempotencyKey: _reliefIdempotencyKey!,
             affectedPersonCount: affectedPeople,
-            urgency: _reliefUrgencyValue(_selectedReliefUrgency!),
+            urgency: urgency,
             locationDescription: locationText,
-            itemCategory: _selectedReliefCategory!,
+            itemCategory: category,
             itemName: itemName,
-            itemUnit: _reliefUnitController.text.trim(),
+            itemUnit: unit,
             itemQuantity: quantity,
             guestToken: guestToken,
           );
@@ -478,7 +494,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         _affectedPeopleController.clear();
         _reliefUnitController.clear();
         _reliefQuantityController.clear();
-        _selectedRequestType = null;
+        _selectedRequestType = 'relief';
         _selectedReliefCategory = null;
         _selectedReliefUrgency = null;
         _reliefIdempotencyKey = null;
@@ -864,15 +880,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   Widget _requestTypeSelector(RescueLinkLocalizations l10n) {
     return Row(
       children: [
-        Expanded(
-          child: _requestTypeCard(
-            key: const Key('request-kind-emergency'),
-            value: 'emergency',
-            label: l10n.emergencyNowOption,
-            icon: Icons.warning_rounded,
-          ),
-        ),
-        const SizedBox(width: 10),
+        // "Emergency help now" was removed: Request Help is relief-only.
         Expanded(
           child: _requestTypeCard(
             key: const Key('request-kind-relief'),
@@ -1200,11 +1208,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
             key: 'Disaster',
             title: l10n.emergencyCategory('Disaster'),
             icon: Icons.warning_rounded,
-          ),
-          _EmergencyTypeItem(
-            key: 'Food & Water',
-            title: l10n.emergencyCategory('Food & Water'),
-            icon: Icons.restaurant_rounded,
           ),
           _EmergencyTypeItem(
             key: 'Medical',

@@ -53,6 +53,10 @@ class DemoJobEarningsRecord {
   final bool isTransportFeeBreakdown;
   final String providerId;
 
+  /// Commission the backend calculated for a live payment (labour only).
+  /// Demo records leave it null and use the local calculator.
+  final double? backendCommission;
+
   const DemoJobEarningsRecord({
     required this.id,
     required this.jobReference,
@@ -73,6 +77,7 @@ class DemoJobEarningsRecord {
     this.customerPhoneOverride,
     this.isTransportFeeBreakdown = false,
     this.providerId = 'ravi_ac_01',
+    this.backendCommission,
   });
 
   bool get isPaid => paymentStatus == CustomerPaymentStatus.paid;
@@ -124,7 +129,7 @@ class DemoJobEarningsRecord {
 
   /// Total assessed platform commission.
   double get totalCommissionAssessed =>
-      isPaid ? commissionResult.totalCommission : 0.0;
+      isPaid ? (backendCommission ?? commissionResult.totalCommission) : 0.0;
 
   /// Commission outstanding (assessed commission minus reconciled collected).
   double get commissionOutstanding => isPaid
@@ -189,6 +194,7 @@ class DemoJobEarningsRecord {
     String? customerPhoneOverride,
     bool? isTransportFeeBreakdown,
     String? providerId,
+    double? backendCommission,
   }) {
     return DemoJobEarningsRecord(
       id: id ?? this.id,
@@ -213,6 +219,7 @@ class DemoJobEarningsRecord {
       isTransportFeeBreakdown:
           isTransportFeeBreakdown ?? this.isTransportFeeBreakdown,
       providerId: providerId ?? this.providerId,
+      backendCommission: backendCommission ?? this.backendCommission,
     );
   }
 }

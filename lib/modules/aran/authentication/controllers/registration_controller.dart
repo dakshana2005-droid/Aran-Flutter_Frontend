@@ -46,6 +46,10 @@ class RegistrationController extends ChangeNotifier {
     required String mobileNumber,
     required bool acceptTerms,
     required bool acceptPrivacy,
+    String? providerSpecialization,
+    int? providerExperienceYears,
+    String? providerServiceArea,
+    String? providerDescription,
   }) async {
     if (_state.isSubmitting) {
       return null;
@@ -81,6 +85,10 @@ class RegistrationController extends ChangeNotifier {
       mobileNumber: mobileNumber,
       acceptTerms: acceptTerms,
       acceptPrivacy: acceptPrivacy,
+      providerSpecialization: providerSpecialization,
+      providerExperienceYears: providerExperienceYears,
+      providerServiceArea: providerServiceArea,
+      providerDescription: providerDescription,
     );
 
     try {

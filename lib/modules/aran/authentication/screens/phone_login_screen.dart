@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +7,7 @@ import '../../../../app/routes/app_router.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../home/screens/aran_home_screen.dart';
 import '../services/social_credential_source.dart';
+import '../widgets/google_web_sign_in_button.dart';
 import '../services/social_sign_in_flow.dart';
 import '../widgets/aran_logo.dart';
 import '../widgets/field_error_text.dart';
@@ -704,11 +706,14 @@ class _PhoneLoginScreenState extends State<PhoneLoginScreen> {
     return Row(
       children: [
         Expanded(
-          child: _buildSocialButton(
-            label: 'Google',
-            iconAsset: AppAssets.loginGoogleIcon,
-            onTap: () => _handleSocialLogin('Google'),
-          ),
+          // Web: Google's official "Sign in with Google" button (ID token).
+          child: kIsWeb && PlatformSocialCredentialSource.isGoogleConfigured
+              ? const GoogleWebSignInButton()
+              : _buildSocialButton(
+                  label: 'Google',
+                  iconAsset: AppAssets.loginGoogleIcon,
+                  onTap: () => _handleSocialLogin('Google'),
+                ),
         ),
         const SizedBox(width: AppSpacing.md),
         Expanded(

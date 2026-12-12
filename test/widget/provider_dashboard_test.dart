@@ -4119,7 +4119,7 @@ void main() {
     );
 
     testWidgets(
-      'successful validation displays preview notice SnackBar',
+      'successful validation submits to backend and reports the result',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -4139,8 +4139,9 @@ void main() {
         await tester.tap(find.text('Update Password'));
         await tester.pump();
 
+        // No ProviderScope/backend in this widget test, so the save fails.
         expect(
-          find.text('Password update is not available in this preview.'),
+          find.text('Unable to update password. Please try again.'),
           findsOneWidget,
         );
       },
@@ -4174,7 +4175,8 @@ void main() {
 
         // New Phone Number
         expect(find.text('New Phone Number'), findsOneWidget);
-        expect(find.text('Enter new phone number'), findsOneWidget);
+        expect(find.text('+94'), findsOneWidget);
+        expect(find.text('77 123 4567'), findsOneWidget);
 
         // Action button
         expect(find.text('Update Number'), findsOneWidget);
@@ -4243,18 +4245,15 @@ void main() {
           findsOneWidget,
         );
 
-        // Letters / invalid characters
+        // Letters are filtered out, leaving the field empty
         await tester.enterText(textField, 'invalidphone');
         await tester.tap(find.text('Update Number'));
         await tester.pumpAndSettle();
 
-        expect(
-          find.text('Please enter a valid Sri Lankan mobile number (e.g. 077 123 4567).'),
-          findsOneWidget,
-        );
+        expect(find.text('Please enter your new phone number.'), findsOneWidget);
 
-        // Landline number (starts with 011 instead of mobile 07X)
-        await tester.enterText(textField, '0112345678');
+        // Landline number (11 instead of mobile 7X) after +94
+        await tester.enterText(textField, '112345678');
         await tester.tap(find.text('Update Number'));
         await tester.pumpAndSettle();
 
@@ -4279,27 +4278,7 @@ void main() {
 
         final textField = find.byType(TextField);
 
-        // Standard local format (0771234567) identical to (+94 77 123 4567)
-        await tester.enterText(textField, '0771234567');
-        await tester.tap(find.text('Update Number'));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('New phone number must be different from current phone number.'),
-          findsOneWidget,
-        );
-
-        // International format with spaces (+94 77 123 4567)
-        await tester.enterText(textField, '+94 77 123 4567');
-        await tester.tap(find.text('Update Number'));
-        await tester.pumpAndSettle();
-
-        expect(
-          find.text('New phone number must be different from current phone number.'),
-          findsOneWidget,
-        );
-
-        // Compact 9-digit format (771234567)
+        // Local part typed after the fixed +94 (771234567)
         await tester.enterText(textField, '771234567');
         await tester.tap(find.text('Update Number'));
         await tester.pumpAndSettle();
@@ -4312,7 +4291,7 @@ void main() {
     );
 
     testWidgets(
-      'successful validation displays preview notice SnackBar without mutating state',
+      'successful validation submits to backend and keeps current number on failure',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(400, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -4326,12 +4305,13 @@ void main() {
         final textField = find.byType(TextField);
 
         // Valid different Sri Lankan mobile number
-        await tester.enterText(textField, '071 987 6543');
+        await tester.enterText(textField, '719876543');
         await tester.tap(find.text('Update Number'));
         await tester.pump();
 
+        // No ProviderScope/backend in this widget test, so the save fails.
         expect(
-          find.text('Phone number updating is not available in this preview.'),
+          find.text('Unable to update phone number. Please try again.'),
           findsOneWidget,
         );
 

@@ -9,6 +9,7 @@ import 'package:aran/core/security/role_permission_service.dart';
 import 'package:aran/core/storage/secure_storage_service.dart';
 import 'package:aran/modules/aran/authentication/models/auth_models.dart';
 import 'package:aran/modules/aran/onboarding/screens/welcome_screen.dart';
+import 'package:aran/modules/aran/home/screens/aran_home_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/my_bookings_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_booking_chat_screen.dart';
 import 'package:aran/modules/nearfix/bookings/screens/customer_chats_screen.dart';
@@ -1091,7 +1092,9 @@ void main() {
         find.byKey(const ValueKey('customer_drawer_item_backToAranHome')),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(WelcomeScreen), findsOneWidget);
+      // ARAN Home holds the SOS control; it must not fall back to Welcome/login.
+      expect(find.byType(AranHomeScreen), findsOneWidget);
+      expect(find.byType(WelcomeScreen), findsNothing);
     });
 
     testWidgets('customer drawer fits a compact phone viewport', (

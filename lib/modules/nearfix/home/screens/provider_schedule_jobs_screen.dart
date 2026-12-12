@@ -14,6 +14,7 @@ import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_service_icons.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
+import '../widgets/provider_dashboard_route.dart';
 import 'provider_profile_screen.dart';
 
 /// Interactive tabs for the schedule jobs screen.
@@ -146,7 +147,7 @@ class _ProviderScheduleJobsScreenState
   void _onBottomNavTapped(int index) {
     if (index == 1) return; // Already on Jobs screen
     if (index == 0) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
+      ProviderDashboardRoute.popTo(context);
       return;
     }
     Widget targetScreen;

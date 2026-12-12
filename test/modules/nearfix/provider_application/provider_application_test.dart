@@ -6,6 +6,7 @@ import 'package:aran/modules/nearfix/home/screens/customer_account_screen.dart';
 import 'package:aran/modules/nearfix/notifications/repositories/customer_notification_repository.dart';
 import 'package:aran/modules/nearfix/notifications/screens/customer_notifications_screen.dart';
 import 'package:aran/modules/nearfix/provider_application/provider_application_repository.dart';
+import 'package:aran/modules/nearfix/provider_application/provider_application_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -112,8 +113,12 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    expect(find.text('Become a Service Provider'), findsOneWidget);
-    await tap(find.text('Get Started'));
+    // The "Become a Service Provider" entry is no longer shown in My Account.
+    expect(find.text('Become a Service Provider'), findsNothing);
+    expect(find.text('Get Started'), findsNothing);
+    final accountContext = tester.element(find.byType(CustomerAccountScreen));
+    openProviderApplication(accountContext, profile: CustomerDemoProfile.localPreview);
+    await tester.pumpAndSettle();
     expect(find.text('Grow with NearFix'), findsOneWidget);
     await tap(find.text('Apply Now'));
     expect(find.text('Step 1 of 3'), findsOneWidget);

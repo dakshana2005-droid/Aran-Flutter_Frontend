@@ -64,6 +64,10 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
   final VolunteerAcceptTaskCallback? onAcceptTask;
   final ValueChanged<VolunteerTaskItem>? onViewTask;
   final VoidCallback? onReportGroundIncident;
+
+  /// The "Report Ground Incident" card is removed from the dashboard; tests
+  /// of the existing incident flow can still show it.
+  final bool showReportGroundIncident;
   final ValueChanged<VolunteerAlertSummary>? onAlertTap;
   final VoidCallback? onNotificationsPressed;
   final VoidCallback? onSosTriggered;
@@ -133,6 +137,7 @@ class VolunteerHomeDashboardScreen extends StatefulWidget {
     this.onAcceptTask,
     this.onViewTask,
     this.onReportGroundIncident,
+    this.showReportGroundIncident = false,
     this.onAlertTap,
     this.onNotificationsPressed,
     this.onSosTriggered,
@@ -912,8 +917,10 @@ class _VolunteerHomeDashboardScreenState
                                   ),
                                   const SizedBox(height: 14),
                                   _buildStatsRow(l10n),
-                                  const SizedBox(height: 14),
-                                  _buildReportGroundIncidentCard(l10n),
+                                  if (widget.showReportGroundIncident) ...[
+                                    const SizedBox(height: 14),
+                                    _buildReportGroundIncidentCard(l10n),
+                                  ],
                                   const SizedBox(height: 20),
                                   Text(
                                     l10n.nearbyTasksHeading,

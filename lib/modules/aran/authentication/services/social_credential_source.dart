@@ -50,16 +50,30 @@ final socialCredentialSourceProvider = Provider<SocialCredentialSource>(
 /// --dart-define=FACEBOOK_APP_ID=1234567890
 /// ```
 class PlatformSocialCredentialSource implements SocialCredentialSource {
+  // Public client IDs (not secrets) default to the team's ARAN project so a
+  // plain `flutter run` shows working social buttons.
   static const _googleWebClientId = String.fromEnvironment(
     'GOOGLE_WEB_CLIENT_ID',
+    defaultValue:
+        '1028324413381-fftbfjen4fs9q9ha437s5jl88jnh469g.apps.googleusercontent.com',
   );
   static const _googleIosClientId = String.fromEnvironment(
     'GOOGLE_IOS_CLIENT_ID',
   );
-  static const _facebookAppId = String.fromEnvironment('FACEBOOK_APP_ID');
+  static const _facebookAppId = String.fromEnvironment(
+    'FACEBOOK_APP_ID',
+    defaultValue: '1167946508954962',
+  );
 
   static Future<void>? _googleReady;
   static Future<void>? _facebookReady;
+
+  /// Whether this build has a Google web client id.
+  static bool get isGoogleConfigured => _googleWebClientId.isNotEmpty;
+
+  /// Initializes Google sign-in once (the web button needs this first).
+  static Future<void> ensureGoogleReady() =>
+      PlatformSocialCredentialSource()._initGoogle();
 
   @override
   Future<String> obtainToken(SocialSignInProvider provider) => switch (provider) {
@@ -95,11 +109,12 @@ class PlatformSocialCredentialSource implements SocialCredentialSource {
         }
         return idToken;
       }
-      // Web: Google returns an access token that the server verifies with Google.
-      final authorization = await google.authorizationClient.authorizeScopes(
-        const ['email', 'profile'],
+      // Web: sign-in happens only through Google's official button
+      // (GoogleWebSignInButton), which delivers an ID token.
+      throw const SocialSignInFailed(
+        SocialSignInProvider.google,
+        'use the Sign in with Google button',
       );
-      return authorization.accessToken;
     } on GoogleSignInException catch (error) {
       if (error.code == GoogleSignInExceptionCode.canceled) {
         throw const SocialSignInCancelled();

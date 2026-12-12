@@ -8,6 +8,7 @@ import '../../bookings/repositories/booking_repository.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../home/widgets/provider_bottom_nav_bar.dart';
+import '../../home/widgets/provider_dashboard_route.dart';
 import '../../home/screens/provider_profile_screen.dart';
 import '../../home/screens/provider_schedule_jobs_screen.dart';
 import '../models/earnings_models.dart';
@@ -49,6 +50,8 @@ class _EarningScreenState extends State<EarningScreen> {
       final container = ProviderScope.containerOf(context, listen: false);
       await DemoEarningsStore.syncFromBackend(
         container.read(nearFixProviderApiRepositoryProvider),
+        jobs: container.read(nearFixBookingApiRepositoryProvider),
+        quotations: container.read(nearFixQuotationApiRepositoryProvider),
       );
     } catch (_) {
       // Keep screen stable if ProviderScope is absent.
@@ -131,7 +134,7 @@ class _EarningScreenState extends State<EarningScreen> {
                     onTabSelected: (index) {
                       if (index == 2) return; // Already on Earnings screen
                       if (index == 0) {
-                        Navigator.of(context).popUntil((route) => route.isFirst);
+                        ProviderDashboardRoute.popTo(context);
                         return;
                       }
                       Widget targetScreen;

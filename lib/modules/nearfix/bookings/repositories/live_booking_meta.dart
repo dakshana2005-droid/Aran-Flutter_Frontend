@@ -2,13 +2,15 @@
 ///
 /// [LiveBookingSync] records them on every sync so screens can follow the
 /// backend rules (type-based cancellation deadline, provider response window,
-/// resend after no reply) instead of local defaults.
+/// resend after no reply, quotation state) instead of local defaults.
 class LiveBookingMeta {
   const LiveBookingMeta({
     this.cancellationDeadline,
     this.responseDeadline,
     this.noResponseNoticeAt,
     this.canResend = false,
+    this.quotationStatus,
+    this.startRequestId,
   });
 
   /// End of the free cancellation period (server, by booking type).
@@ -23,11 +25,24 @@ class LiveBookingMeta {
   /// The customer may resend the request once after the no-reply notice.
   final bool canResend;
 
+  /// Backend quotation status (AwaitingApproval, Approved, Rejected), or null
+  /// when the provider has not sent a quotation yet.
+  final String? quotationStatus;
+
+  /// Backend Start Work request awaiting the customer's authorization, or
+  /// null when none is active.
+  final String? startRequestId;
+
   static final Map<String, LiveBookingMeta> _byId = {};
 
   static LiveBookingMeta? of(String bookingId) => _byId[bookingId];
 
-  static void record(String bookingId, Map<String, dynamic> row) {
+  static void record(
+    String bookingId,
+    Map<String, dynamic> row, {
+    String? quotationStatus,
+    String? startRequestId,
+  }) {
     DateTime? time(Object? value) =>
         value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
     _byId[bookingId] = LiveBookingMeta(
@@ -35,6 +50,8 @@ class LiveBookingMeta {
       responseDeadline: time(row['responseDeadlineAtUtc']),
       noResponseNoticeAt: time(row['noResponseNoticeSentAtUtc']),
       canResend: row['canResend'] == true,
+      quotationStatus: quotationStatus,
+      startRequestId: startRequestId,
     );
   }
 

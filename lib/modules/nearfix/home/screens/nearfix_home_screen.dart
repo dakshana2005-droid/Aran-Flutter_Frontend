@@ -66,10 +66,72 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   @override
   void initState() {
     super.initState();
-    if (kDebugMode) {
-      _demoCustomerProfile = CustomerDemoProfile.localPreview;
-    }
+    final liveSession = _signedInContainer();
+    _demoCustomerProfile = _fallbackProfile;
+    if (liveSession != null) _loadLiveCustomerProfile(liveSession);
     _searchFocusNode.addListener(_onSearchFocusChanged);
+  }
+
+  /// Empty details until the signed-in account's profile loads.
+  static const CustomerDemoProfile _emptyProfile = CustomerDemoProfile(
+    name: '',
+    email: '',
+    phoneNumber: '',
+    photoRemoved: true,
+  );
+
+  /// The live app only ever shows the signed-in user's own registered
+  /// details; the sample profile exists only in the demo build.
+  CustomerDemoProfile get _fallbackProfile =>
+      BookingRepository.isDemoMode && _signedInContainer() == null
+          ? CustomerDemoProfile.localPreview
+          : _emptyProfile;
+
+  /// The provider container when a real user is signed in (live mode only);
+  /// otherwise null and the local preview profile is used.
+  ProviderContainer? _signedInContainer() {
+    if (BookingRepository.isDemoMode) return null;
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      return container.read(authSessionServiceProvider).state.isAuthenticated
+          ? container
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Signed-in user: the name and email they registered with
+  /// (GET /api/profiles/me and /api/profiles/me/contact: email and the
+  /// mobile number given at registration).
+  Future<void> _loadLiveCustomerProfile(ProviderContainer container) async {
+    final service = container.read(authSessionServiceProvider);
+    final profile = service.state.profile ?? await service.refreshProfile();
+    var email = '';
+    var mobile = '';
+    try {
+      final response = await container
+          .read(apiClientProvider)
+          .get<Map<String, dynamic>>(
+            '/profiles/me/contact',
+            requiresAuth: true,
+            decoder: (json) =>
+                json is Map ? Map<String, dynamic>.from(json) : const {},
+          );
+      email = '${response.data?['email'] ?? ''}';
+      mobile = '${response.data?['mobileNumber'] ?? ''}';
+    } catch (_) {}
+    if (!mounted) return;
+    final current = _demoCustomerProfile;
+    setState(() {
+      _demoCustomerProfile = CustomerDemoProfile(
+        name: profile?.displayName.trim() ?? '',
+        email: email,
+        phoneNumber: mobile,
+        photoBytes: current?.photoBytes,
+        photoRemoved: current?.photoBytes == null,
+      );
+    });
   }
 
   @override
@@ -307,19 +369,14 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   void _openCustomerAccount() {
-    if (!kDebugMode) {
-      _showDrawerComingSoon('Customer account details');
-      return;
-    }
-
-    final profile = _demoCustomerProfile ?? CustomerDemoProfile.localPreview;
+    final profile = _demoCustomerProfile ?? _fallbackProfile;
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => CustomerAccountScreen(
           initialProfile: profile,
           isDebugPreview: kDebugMode,
           onProfileChanged: (updatedProfile) {
-            if (mounted && kDebugMode) {
+            if (mounted) {
               setState(() => _demoCustomerProfile = updatedProfile);
             }
           },
@@ -330,22 +387,16 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
   }
 
   Future<void> _editProfileFromSettings(BuildContext settingsContext) async {
-    if (!kDebugMode) {
-      _showDrawerComingSoon('Customer account details');
-      return;
-    }
     final updated = await openCustomerPage<CustomerDemoProfile>(
       settingsContext,
       CustomerPersonalInformationScreen(
-        profile: _demoCustomerProfile ?? CustomerDemoProfile.localPreview,
+        profile: _demoCustomerProfile ?? _fallbackProfile,
       ),
     );
     if (!mounted || updated == null) return;
     setState(() => _demoCustomerProfile = updated);
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: NearFixCustomerText('Changes saved locally for this preview.'),
-      ),
+      const SnackBar(content: NearFixCustomerText('Profile updated.')),
     );
   }
 
@@ -361,10 +412,11 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
 
   void _openBottomNavRoute(int index, String route) {
     setState(() => _currentNavIndex = index);
-    context.push<void>(route).then((_) {
-      if (mounted) {
-        setState(() => _currentNavIndex = 0);
-      }
+    context.push<Object?>(route).then((result) {
+      if (!mounted) return;
+      setState(() => _currentNavIndex = 0);
+      // Another tab's bottom bar asked for the Profile tab.
+      if (result == 'profile') _openCustomerAccount();
     });
   }
 
@@ -410,21 +462,17 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
           extra: {'location': _selectedLocation},
         );
       case CustomerDrawerAction.myBookings:
-        context.push('/nearfix/bookings');
+        _openBottomNavRoute(2, '/nearfix/bookings');
       case CustomerDrawerAction.messages:
         _navigateToNotifications(initialFilter: NotificationFilter.messages);
       case CustomerDrawerAction.notifications:
         _navigateToNotifications();
       case CustomerDrawerAction.savedAddresses:
-        if (kDebugMode) {
-          Navigator.of(context).push<void>(
-            MaterialPageRoute<void>(
-              builder: (_) => const CustomerSavedAddressesScreen(),
-            ),
-          );
-        } else {
-          _openChooseLocationSheet();
-        }
+        Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const CustomerSavedAddressesScreen(),
+          ),
+        );
       case CustomerDrawerAction.language:
         Navigator.of(context).push<void>(
           MaterialPageRoute<void>(
@@ -454,30 +502,20 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
       case CustomerDrawerAction.viewProfile:
         _openCustomerAccount();
       case CustomerDrawerAction.backToAranHome:
-        context.go('/');
+        // ARAN Home holds the SOS control. Without a signed-in session (local
+        // preview) it opens in guest mode instead of the login page.
+        context.go(
+          _signedInContainer() == null
+              ? '${AppRoutes.aranHome}?guest=true'
+              : AppRoutes.aranHome,
+        );
       case CustomerDrawerAction.logout:
         _confirmPreviewLogout();
     }
   }
 
   CustomerDemoProfile? get _supportPreviewProfile =>
-      kDebugMode ? (_demoCustomerProfile ?? CustomerDemoProfile.localPreview) : null;
-
-  void _showDrawerComingSoon(String feature) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.isDebugPreview
-                ? '$feature is not available in this preview yet.'
-                : '$feature is coming soon.',
-          ),
-          duration: const Duration(seconds: 2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-  }
+      _demoCustomerProfile ?? _fallbackProfile;
 
   Future<void> _confirmPreviewLogout() async {
     final isLocalPreview = widget.isDebugPreview;
@@ -879,14 +917,17 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     return Scaffold(
       key: _scaffoldKey,
       drawer: CustomerNavigationDrawer(
-        isDebugPreview: kDebugMode,
+        isDebugPreview: showPreviewProfile,
         selectedItem: 'home',
-        customerName: showPreviewProfile
-            ? (_demoCustomerProfile?.name ?? 'Stefani')
-            : (customerName ?? ''),
-        profileImageBytes: showPreviewProfile ? _demoCustomerProfile?.photoBytes : null,
-        profilePhotoRemoved:
-            showPreviewProfile && (_demoCustomerProfile?.photoRemoved ?? false),
+        customerName: (customerName?.trim().isNotEmpty ?? false)
+            ? customerName!.trim()
+            : (_demoCustomerProfile?.name ?? ''),
+        // A signed-in user never sees the demo photo: only their own photo,
+        // otherwise the person icon.
+        profileImageBytes: _demoCustomerProfile?.photoBytes,
+        profilePhotoRemoved: showPreviewProfile
+            ? (_demoCustomerProfile?.photoRemoved ?? false)
+            : _demoCustomerProfile?.photoBytes == null,
         previewEmail: showPreviewProfile ? _demoCustomerProfile?.email : null,
         previewPhone: showPreviewProfile ? _demoCustomerProfile?.phoneNumber : null,
         onActionSelected: _handleCustomerDrawerAction,
@@ -1146,7 +1187,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
                     onTap: (index) {
                       if (index == 0) {
                         setState(() => _currentNavIndex = 0);
-                      } else if (widget.isDebugPreview && index == 1) {
+                      } else if (index == 1) {
                         _openBottomNavRoute(index, '/nearfix/services/choose');
                       } else if (index == 2) {
                         _openBottomNavRoute(index, '/nearfix/bookings');

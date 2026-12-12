@@ -27,7 +27,7 @@ class ProviderRegistrationFlow {
 
   Future<void> submit(RoleApplicationApiRepository repository) async {
     final draft = _draft;
-    if (draft == null || !draft.hasValidNicPhotos) {
+    if (draft == null) {
       throw StateError('Provider registration details are unavailable.');
     }
     var applicationId = _applicationId;
@@ -56,6 +56,12 @@ class ProviderRegistrationFlow {
       applicationId = result.applicationId;
     }
     _applicationId = applicationId;
+    // NIC photos are optional: without them the application still reaches
+    // the admin, who can approve it without an identity case.
+    if (!draft.hasValidNicPhotos) {
+      _draft = null;
+      return;
+    }
     var identity = await repository.getIdentity(applicationId);
     if (identity.status == 'Submitted' || identity.status == 'Approved') {
       _draft = null;

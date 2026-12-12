@@ -182,11 +182,15 @@ class AuthRepository {
   /// Updates the authenticated user's display name via `PUT /api/profiles/me`.
   Future<UserProfile> updateMyProfile({
     required String displayName,
+    String? mobileNumber,
     CancelToken? cancelToken,
   }) async {
     final response = await _apiClient.put<UserProfile>(
       profileMePath,
-      data: {'displayName': displayName.trim()},
+      data: {
+        'displayName': displayName.trim(),
+        if (mobileNumber != null) 'mobileNumber': mobileNumber.trim(),
+      },
       requiresAuth: true,
       cancelToken: cancelToken,
       decoder: UserProfile.fromJson,

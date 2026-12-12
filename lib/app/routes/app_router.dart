@@ -404,6 +404,12 @@ String? evaluateRouteGuard({
   // require an authenticated session with customer/provider role; `?guest=true`
   // cannot bypass this guard.
   if (_isNearFixProtectedPath(matchedPath)) {
+    // Guests may view NearFix (home, services, providers) but not book, pay or chat.
+    final isGuest = sessionState.isGuest ||
+        (!sessionState.isAuthenticated && uri.queryParameters['guest'] == 'true');
+    if (isGuest && _isNearFixGuestBrowsePath(matchedPath)) {
+      return null;
+    }
     if (!permissions.canAccessNearFixCustomer(sessionState)) {
       return AppRoutes.login;
     }
@@ -433,10 +439,33 @@ bool _isPublicOrAuthPath(String path) {
       path == AppRoutes.forgotPasswordSuccess;
 }
 
+/// Sign-in / sign-up pages a signed-in user reaches only by going back.
+bool isSignInEntryPath(String path) {
+  return path == AppRoutes.welcome ||
+      path == AppRoutes.login ||
+      path == AppRoutes.phoneLogin ||
+      path == AppRoutes.otpVerification ||
+      path == AppRoutes.register ||
+      path == AppRoutes.registrationOtp ||
+      path == AppRoutes.roleSelection ||
+      path == AppRoutes.accountSuccess ||
+      path == AppRoutes.createAccount;
+}
+
 bool _isHumanitarianOrSosPath(String path) {
   return path == AppRoutes.aranSos ||
       path == AppRoutes.rescueLinkHome ||
       path == AppRoutes.rescueLinkSos;
+}
+
+/// Read-only NearFix pages a guest may open.
+bool _isNearFixGuestBrowsePath(String path) {
+  return path == AppRoutes.nearfixHome ||
+      path == AppRoutes.chooseService ||
+      path == AppRoutes.setLocation ||
+      path == AppRoutes.topProfessionals ||
+      path == AppRoutes.serviceDetails ||
+      path.startsWith('/nearfix/providers/');
 }
 
 bool _isNearFixProtectedPath(String path) {
@@ -462,16 +491,31 @@ GoRouter createRouter({
   final effectiveRecoveryService =
       passwordRecoveryService ?? const PendingPasswordRecoveryService();
 
-  return GoRouter(
+  GoRouter? router;
+  router = GoRouter(
     initialLocation: initialLocation,
     refreshListenable: effectiveSession,
     redirect: (context, state) {
-      return evaluateRouteGuard(
+      final guard = evaluateRouteGuard(
         matchedPath: state.uri.path,
         uri: state.uri,
         sessionState: effectiveSession.state,
         permissions: effectivePermissions,
       );
+      if (guard != null) return guard;
+      // Web: browser back from ARAN Home to a sign-in page keeps the user on
+      // Home and asks whether to log out instead of silently leaving.
+      final session = effectiveSession.state;
+      final from = router?.routerDelegate.currentConfiguration.uri.path;
+      if (kIsWeb &&
+          session.isAuthenticated &&
+          !session.isGuest &&
+          from == AppRoutes.aranHome &&
+          isSignInEntryPath(state.uri.path)) {
+        AranHomeScreen.requestLogoutPrompt();
+        return AppRoutes.aranHome;
+      }
+      return null;
     },
     routes: [
       GoRoute(
@@ -888,9 +932,13 @@ GoRouter createRouter({
           String? bookingId;
           num? approvedTotal;
           String? otherServiceDescription;
+          double? latitude;
+          double? longitude;
 
           if (state.extra is Map<String, dynamic>) {
             final map = state.extra as Map<String, dynamic>;
+            latitude = (map['latitude'] as num?)?.toDouble();
+            longitude = (map['longitude'] as num?)?.toDouble();
             providerId = map['providerId'] as String? ?? providerId;
             if (map['services'] is List) {
               serviceNames = (map['services'] as List)
@@ -968,6 +1016,8 @@ GoRouter createRouter({
             bookingId: bookingId,
             approvedTotal: approvedTotal,
             otherServiceDescription: otherServiceDescription,
+            latitude: latitude,
+            longitude: longitude,
           );
         },
       ),
@@ -1284,6 +1334,7 @@ GoRouter createRouter({
       body: Center(child: Text('Route not found: ${state.uri.toString()}')),
     ),
   );
+  return router;
 }
 
 /// Fallback screen displaying a clear message for screens pending implementation.

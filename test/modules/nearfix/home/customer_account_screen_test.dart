@@ -152,21 +152,16 @@ void main() {
       expect(find.textContaining('not verified'), findsNothing);
     });
 
-    testWidgets('demo personal details are hidden outside preview mode', (
+    testWidgets('My Account is available outside the debug preview', (
       tester,
     ) async {
       await tester.pumpWidget(buildAccountScreen(isDebugPreview: false));
       await tester.pumpAndSettle();
 
       expect(
-        find.text(
-          'Customer account details are unavailable outside the local debug preview.',
-        ),
+        find.byKey(const ValueKey('customer_my_account_screen')),
         findsOneWidget,
       );
-      expect(find.text('Stefani'), findsNothing);
-      expect(find.text('stefanimariya@gmail.com'), findsNothing);
-      expect(find.text('+94 77 123 4567 (demo number)'), findsNothing);
     });
 
     testWidgets('Edit Profile updates local details and notifies Home', (
@@ -236,7 +231,15 @@ void main() {
         find.byKey(const ValueKey('customer_edit_photo')),
       );
       expect(photo.image, const AssetImage(CustomerDemoProfile.photoAssetPath));
-      expect(find.text('Change Photo'), findsOneWidget);
+      // Read-only: editing opens only from "Edit Profile".
+      expect(find.text('Change Photo'), findsNothing);
+      expect(find.byKey(const ValueKey('customer_edit_save')), findsNothing);
+      expect(
+        tester
+            .widget<TextField>(find.byKey(const ValueKey('customer_edit_name')))
+            .readOnly,
+        isTrue,
+      );
 
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
@@ -483,10 +486,7 @@ void main() {
       await tester.ensureVisible(save);
       await tester.tap(save);
       await tester.pumpAndSettle();
-      expect(
-        find.text('Changes saved locally for this preview.'),
-        findsOneWidget,
-      );
+      expect(find.text('Profile updated.'), findsOneWidget);
       expect(find.text('076 123 4567 (demo number)'), findsOneWidget);
       expect(find.text('stefani.updated@example.lk'), findsOneWidget);
       final accountPhoto = tester.widget<Image>(
@@ -647,7 +647,6 @@ void main() {
       await tester.tap(change);
       await tester.pumpAndSettle();
       expect(find.byType(CustomerChangePasswordScreen), findsOneWidget);
-      expect(find.text('Local demo preview'), findsOneWidget);
 
       await tester.enterText(find.byType(TextField).first, 'example-input');
       final cancel = find.text('Cancel');
@@ -670,7 +669,7 @@ void main() {
       expect(find.byType(CustomerAccountScreen), findsOneWidget);
     });
 
-    testWidgets('validates passwords live and reports backend unavailability', (
+    testWidgets('validates passwords live and reports update failure', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -700,7 +699,7 @@ void main() {
       await tester.enterText(current, '');
       await tester.pumpAndSettle();
       expect(find.text('Enter your current password.'), findsOneWidget);
-      await tester.enterText(current, 'example1');
+      await tester.enterText(current, 'example1!');
       await tester.enterText(newPassword, 'short1');
       await tester.pumpAndSettle();
       expect(find.text('Use at least 8 characters.'), findsOneWidget);
@@ -708,15 +707,18 @@ void main() {
 
       await tester.enterText(newPassword, 'lettersOnly');
       await tester.pumpAndSettle();
-      expect(find.text('Include a number or special symbol.'), findsOneWidget);
+      expect(
+        find.text('Use letters, a number and a special symbol.'),
+        findsOneWidget,
+      );
       expect(canUpdate(), isFalse);
 
-      await tester.enterText(newPassword, 'example1');
+      await tester.enterText(newPassword, 'example1!');
       await tester.pumpAndSettle();
       expect(find.text('Use a different password.'), findsOneWidget);
       expect(canUpdate(), isFalse);
 
-      for (final candidate in ['another1', 'another!']) {
+      for (final candidate in ['another1!', 'another!2']) {
         await tester.enterText(newPassword, candidate);
         await tester.enterText(confirmation, 'different!');
         await tester.pumpAndSettle();
@@ -731,10 +733,9 @@ void main() {
       await tester.ensureVisible(update);
       await tester.tap(update);
       await tester.pumpAndSettle();
+      // No signed-in session in this test, so the update cannot be saved.
       expect(
-        find.text(
-          'Password update requires backend authentication. No password has been changed.',
-        ),
+        find.text('Unable to update password. Please try again.'),
         findsOneWidget,
       );
     });

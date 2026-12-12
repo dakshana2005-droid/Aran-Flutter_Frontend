@@ -10,6 +10,7 @@ import '../widgets/dashboard_wave_painter.dart';
 import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 import '../widgets/provider_bottom_nav_bar.dart';
+import '../widgets/provider_dashboard_route.dart';
 import '../widgets/provider_header.dart';
 import '../widgets/provider_profile_card.dart';
 import 'notifications_screen.dart';
@@ -42,11 +43,60 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
   int? _livePendingCount;
   int? _liveActiveCount;
   double? _liveEarningsLkr;
+  String? _liveTrades;
+  Route<dynamic>? _ownRoute;
 
   @override
   void initState() {
     super.initState();
+    DemoReviewsStore.notifier.addListener(_onReviewsChanged);
     _loadLiveDashboard();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Lets the bottom-nav Home tab on other provider screens return here.
+    _ownRoute = ModalRoute.of(context);
+    ProviderDashboardRoute.current = _ownRoute;
+  }
+
+  @override
+  void dispose() {
+    DemoReviewsStore.notifier.removeListener(_onReviewsChanged);
+    if (identical(ProviderDashboardRoute.current, _ownRoute)) {
+      ProviderDashboardRoute.current = null;
+    }
+    super.dispose();
+  }
+
+  void _onReviewsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// The categories the provider chose at registration (e.g. "Painting").
+  Future<void> _loadLiveTrades(ProviderContainer container) async {
+    try {
+      final coverage = await container
+          .read(nearFixProviderApiRepositoryProvider)
+          .getMyServiceCoverage();
+      final providerId = coverage['providerId']?.toString() ?? '';
+      if (providerId.isEmpty) return;
+      final provider = await container
+          .read(nearFixDiscoveryApiRepositoryProvider)
+          .getProviderById(providerId);
+      final categories = provider['categories'] is List
+          ? provider['categories'] as List
+          : const [];
+      final names = categories
+          .whereType<Map>()
+          .map((item) => item['name']?.toString().trim() ?? '')
+          .where((name) => name.isNotEmpty)
+          .toSet()
+          .toList();
+      if (!mounted) return;
+      setState(() => _liveTrades = names.join(' • '));
+    } catch (_) {}
   }
 
   Future<void> _loadLiveDashboard() async {
@@ -65,6 +115,8 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
       setState(() => _liveProviderName = displayName.trim());
     }
     final api = container.read(nearFixProviderApiRepositoryProvider);
+    _loadLiveTrades(container);
+    DemoReviewsStore.syncFromBackend(api).catchError((_) {});
     // The design has no online toggle: an active provider on the dashboard is
     // available for bookings, so mark them Available (best effort; a busy or
     // unavailable job state is simply left to the backend).
@@ -226,6 +278,22 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
         setState(() {
           _selectedNavIndex = 0;
         });
+        // Name and services may have been edited from Edit Profile.
+        if (!BookingRepository.isDemoMode) {
+          try {
+            final container = ProviderScope.containerOf(context, listen: false);
+            final name = container
+                .read(authSessionServiceProvider)
+                .state
+                .profile
+                ?.displayName
+                .trim();
+            if (name != null && name.isNotEmpty) {
+              setState(() => _liveProviderName = name);
+            }
+            _loadLiveTrades(container);
+          } catch (_) {}
+        }
       }
     }
   }
@@ -336,7 +404,9 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                               (BookingRepository.isDemoMode
                                   ? 'Rahul Kumar'
                                   : 'Service Provider'),
-                          trades: 'Plumbing • Electrical • Home Repair',
+                          trades: BookingRepository.isDemoMode
+                              ? 'Plumbing • Electrical • Home Repair'
+                              : (_liveTrades ?? ''),
                           isVerified: true,
                         ),
                         const SizedBox(height: 16),
@@ -383,13 +453,10 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
                             Expanded(
                               child: DashboardStatCard(
                                 icon: Icons.star_rounded,
-                                valueText: BookingRepository.isDemoMode
-                                    ? DemoReviewsStore.averageRating
-                                        .toStringAsFixed(1)
-                                    : '0.0',
-                                subValueText: BookingRepository.isDemoMode
-                                    ? '(${DemoReviewsStore.totalReviews})'
-                                    : '(0)',
+                                valueText: DemoReviewsStore.averageRating
+                                    .toStringAsFixed(1),
+                                subValueText:
+                                    '(${DemoReviewsStore.totalReviews})',
                                 label: l10n.statRating,
                                 isNavigation: true,
                                 onTap: _openRatingsReviews,

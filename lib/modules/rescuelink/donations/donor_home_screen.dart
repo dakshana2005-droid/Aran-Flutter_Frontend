@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'donor_l10n.dart';
 
 import '../widgets/rescuelink_background.dart';
 import '../widgets/rescuelink_donor_bottom_nav.dart';
@@ -57,6 +58,9 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   final ScrollController _scrollController = ScrollController();
 
   late String _currentArea;
+  // "All" only changes the needs list; donations keep using [_currentArea].
+  bool _allDistricts = false;
+  String get _needsArea => _allDistricts ? kAllDistrictsOption : _currentArea;
 
   final Set<String> _selected = {};
 
@@ -87,12 +91,19 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   }
 
   void _openDistrictPicker() {
-    showSriLankaDistrictPicker(context, selectedDistrict: _currentArea).then((
-      selected,
-    ) {
-      if (selected != null && selected != _currentArea) {
+    showSriLankaDistrictPicker(
+      context,
+      selectedDistrict: _needsArea,
+      includeAll: true,
+    ).then((selected) {
+      if (selected != null && selected != _needsArea) {
         setState(() {
-          _currentArea = selected;
+          if (selected == kAllDistrictsOption) {
+            _allDistricts = true;
+          } else {
+            _allDistricts = false;
+            _currentArea = selected;
+          }
         });
         widget.onChangeArea?.call();
       }
@@ -127,6 +138,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           onChangeArea: widget.onChangeArea,
           onDonations: widget.onDonations,
           onProfile: widget.onProfile,
+          allDistricts: _allDistricts,
         ),
       ),
     );
@@ -137,6 +149,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
       if (result.area != null && result.area!.isNotEmpty) {
         _currentArea = result.area!;
       }
+      _allDistricts = result.allDistricts;
       _selected
         ..clear()
         ..addAll(result.selectedItems);
@@ -152,7 +165,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(text),
+          content: DText(text),
           backgroundColor: _teal,
           behavior: SnackBarBehavior.floating,
         ),
@@ -313,7 +326,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                                           child: const Row(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              Text(
+                                              DText(
                                                 'See more needs ',
                                                 style: TextStyle(
                                                   color: _teal,
@@ -411,7 +424,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
+                      DText(
                         'RescueLink ',
                         style: TextStyle(
                           color: _navy,
@@ -420,7 +433,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                           letterSpacing: -0.5,
                         ),
                       ),
-                      Text(
+                      DText(
                         'LK',
                         style: TextStyle(
                           color: _teal,
@@ -432,7 +445,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                     ],
                   ),
                   SizedBox(height: 2),
-                  Text(
+                  DText(
                     'Relief • Donate • Support',
                     style: TextStyle(
                       color: _navy,
@@ -471,7 +484,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                       minHeight: 16,
                     ),
                     child: Center(
-                      child: Text(
+                      child: DText(
                         '$cartCount',
                         style: const TextStyle(
                           color: Colors.white,
@@ -616,7 +629,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
             spacing: 8,
             runSpacing: 2,
             children: [
-              Text(
+              DText(
                 'Support',
                 style: TextStyle(
                   color: _navy,
@@ -625,7 +638,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                   height: 1.15,
                 ),
               ),
-              Text(
+              DText(
                 'Relief Efforts',
                 style: TextStyle(
                   color: _navy,
@@ -640,7 +653,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           const SizedBox(height: 8),
 
           // Subtitle: Give a little today, inspire hope for tomorrow.
-          const Text(
+          const DText(
             'Give a little today, inspire hope for tomorrow.',
             style: TextStyle(
               color: Color(0xFF1E3A5F),
@@ -678,7 +691,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                   mainAxisSize: MainAxisSize.min,
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
+                    DText(
                       'Get Started',
                       textAlign: TextAlign.center,
                       style: TextStyle(
@@ -738,7 +751,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            const Text(
+            const DText(
               'Relief Hub',
               style: TextStyle(
                 color: _navy,
@@ -752,7 +765,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         const SizedBox(height: 6),
 
         // Essential Supplies heading (matches subtitle style)
-        const Text(
+        const DText(
           'Essential Supplies',
           style: TextStyle(
             color: Color(0xFF1E3A5F),
@@ -782,8 +795,8 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
               children: [
                 const Icon(Icons.location_on, size: 18, color: _teal),
                 const SizedBox(width: 4),
-                Text(
-                  _currentArea,
+                DText(
+                  _needsArea,
                   style: const TextStyle(
                     color: _navy,
                     fontSize: 14,
@@ -805,7 +818,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
   }
 
   List<Widget> _buildNearbyNeedsCards() {
-    if (_currentArea == 'Mannar' && !DonorModeSession.isLive) {
+    if (!_allDistricts && _currentArea == 'Mannar' && !DonorModeSession.isLive) {
       return [
         _buildNeedCard(
           title: 'Food packs',
@@ -843,17 +856,19 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
     }
 
     final itemsToDisplay = DonationNeedsScreen.getHomeNeedsForDistrict(
-      _currentArea,
+      _needsArea,
     );
     final live = DonorModeSession.isLive;
     if (live && itemsToDisplay.isEmpty) {
       return [
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 8),
-          child: Text(
+          child: DText(
             DonorModeSession.liveNeeds == null
                 ? 'Loading relief needs…'
-                : 'No approved relief needs in $_currentArea right now. '
+                : _allDistricts
+                    ? 'No approved relief needs right now.'
+                    : 'No approved relief needs in $_currentArea right now. '
                       'Try another district.',
             textAlign: TextAlign.center,
             style: const TextStyle(
@@ -993,7 +1008,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                       color: badgeBg,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: Text(
+                    child: DText(
                       badgeText,
                       style: TextStyle(
                         color: badgeFg,
@@ -1016,7 +1031,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
+                              DText(
                                 title,
                                 style: const TextStyle(
                                   color: _navy,
@@ -1035,7 +1050,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                                   ),
                                   const SizedBox(width: 4),
                                   Expanded(
-                                    child: Text(
+                                    child: DText(
                                       locationText,
                                       style: const TextStyle(
                                         color: Color(0xFF5A6B82),
@@ -1084,7 +1099,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
+                            DText(
                               title,
                               style: const TextStyle(
                                 color: _navy,
@@ -1105,7 +1120,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                                 ),
                                 const SizedBox(width: 4),
                                 Expanded(
-                                  child: Text(
+                                  child: DText(
                                     locationText,
                                     style: const TextStyle(
                                       color: Color(0xFF5A6B82),
@@ -1205,7 +1220,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
+                      DText(
                         'I Have Supplies',
                         style: TextStyle(
                           color: _navy,
@@ -1215,7 +1230,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                         ),
                       ),
                       SizedBox(height: 3),
-                      Text(
+                      DText(
                         'Offer items for any nearby relief center to accept.',
                         style: TextStyle(
                           color: _secondary,
@@ -1248,7 +1263,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
                             color: Colors.white,
                           ),
                           // Accessibility / test anchor
-                          Text(
+                          DText(
                             'Offer supplies →',
                             style: TextStyle(
                               fontSize: 12,
@@ -1308,7 +1323,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(
+              DText(
                 'Continue Donation',
                 style: TextStyle(
                   fontSize: 16.5,

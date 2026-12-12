@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../app/routes/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
@@ -59,7 +63,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return hasLetter && hasNumber && hasSpecial;
   }
 
-  void _handleUpdatePassword() {
+  bool _isSaving = false;
+
+  Future<void> _handleUpdatePassword() async {
+    if (_isSaving) return;
     final l10n = NearFixLocalizations.of(context);
     setState(() {
       _currentError = null;
@@ -114,8 +121,36 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
     if (hasError) return;
 
-    // Local validation passed. Since no backend password API is integrated
-    // in this UI preview, inform the user clearly without modifying credentials.
+    // Save on the account (PUT /api/profiles/me/password).
+    setState(() => _isSaving = true);
+    String message;
+    var saved = false;
+    try {
+      await ProviderScope.containerOf(context, listen: false)
+          .read(apiClientProvider)
+          .put<void>(
+            '/profiles/me/password',
+            requiresAuth: true,
+            data: {'currentPassword': currentPass, 'newPassword': newPass},
+          );
+      saved = true;
+      message = 'Password updated successfully.';
+    } on AppException catch (e) {
+      message = e.message;
+    } catch (_) {
+      message = 'Unable to update password. Please try again.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _isSaving = false;
+      if (saved) {
+        _currentPasswordController.clear();
+        _newPasswordController.clear();
+        _confirmPasswordController.clear();
+      } else if (message.toLowerCase().contains('current password')) {
+        _currentError = message;
+      }
+    });
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -124,7 +159,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         content: Text(
-          l10n.passwordPreviewNotice,
+          message,
           style: const TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w600,
@@ -375,6 +410,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 child: TextField(
                   controller: controller,
                   obscureText: obscureText,
+                  // No browser autofill of the saved password.
+                  autofillHints: const [AutofillHints.newPassword],
                   enableSuggestions: false,
                   autocorrect: false,
                   style: const TextStyle(

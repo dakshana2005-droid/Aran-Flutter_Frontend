@@ -16,9 +16,16 @@ import '../models/customer_demo_profile.dart';
 enum _PhotoAction { camera, gallery, remove }
 
 class CustomerPersonalInformationScreen extends StatefulWidget {
-  const CustomerPersonalInformationScreen({super.key, required this.profile});
+  const CustomerPersonalInformationScreen({
+    super.key,
+    required this.profile,
+    this.viewOnly = false,
+  });
 
   final CustomerDemoProfile profile;
+
+  /// Shows the details read-only. Editing opens only from "Edit Profile".
+  final bool viewOnly;
 
   @override
   State<CustomerPersonalInformationScreen> createState() =>
@@ -32,7 +39,20 @@ class _CustomerPersonalInformationScreenState
   late final _email = TextEditingController(text: widget.profile.email);
   late Uint8List? _photo = widget.profile.photoBytes;
   late bool _photoRemoved = widget.profile.photoRemoved;
+  late final bool _signedIn = _isSignedIn();
   bool _pickingPhoto = false;
+
+  bool _isSignedIn() {
+    if (BookingRepository.isDemoMode) return false;
+    try {
+      return ProviderScope.containerOf(context, listen: false)
+          .read(authSessionServiceProvider)
+          .state
+          .isAuthenticated;
+    } catch (_) {
+      return false;
+    }
+  }
   bool _confirmingDiscard = false;
 
   String? get _nameError =>
@@ -86,7 +106,13 @@ class _CustomerPersonalInformationScreenState
         if (session.state.isAuthenticated) {
           await container
               .read(authRepositoryProvider)
-              .updateMyProfile(displayName: _name.text.trim());
+              .updateMyProfile(
+                displayName: _name.text.trim(),
+                mobileNumber: _phone.text
+                    .trim()
+                    .replaceAll(RegExp(r'[\s()-]'), '')
+                    .replaceFirst(RegExp(r'^0094'), '+94'),
+              );
           await session.refreshProfile();
         }
       } catch (_) {
@@ -423,6 +449,7 @@ class _CustomerPersonalInformationScreenState
                             label: 'Full Name',
                             icon: Icons.person_outline_rounded,
                             error: _nameError,
+                            readOnly: widget.viewOnly,
                           ),
                           const SizedBox(height: 14),
                           _field(
@@ -432,6 +459,7 @@ class _CustomerPersonalInformationScreenState
                             icon: Icons.phone_outlined,
                             error: _phoneError,
                             keyboardType: TextInputType.phone,
+                            readOnly: widget.viewOnly,
                           ),
                           const SizedBox(height: 14),
                           _field(
@@ -441,7 +469,14 @@ class _CustomerPersonalInformationScreenState
                             icon: Icons.mail_outline_rounded,
                             error: _emailError,
                             keyboardType: TextInputType.emailAddress,
+                            // The sign-in email is the login identity and is
+                            // not changed from this screen.
+                            readOnly: widget.viewOnly || _signedIn,
+                            helper: !widget.viewOnly && _signedIn
+                                ? 'Your sign-in email cannot be changed here.'
+                                : null,
                           ),
+                          if (!widget.viewOnly) ...[
                           const SizedBox(height: 24),
                           AppButton.gradient(
                             key: const ValueKey('customer_edit_save'),
@@ -458,6 +493,7 @@ class _CustomerPersonalInformationScreenState
                             ),
                             child: const NearFixCustomerText('Cancel'),
                           ),
+                          ],
                         ],
                       ),
                     ),
@@ -520,6 +556,7 @@ class _CustomerPersonalInformationScreenState
                           ),
                   ),
                 ),
+                if (!widget.viewOnly)
                 Positioned(
                   right: 0,
                   bottom: 0,
@@ -536,11 +573,13 @@ class _CustomerPersonalInformationScreenState
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: _pickingPhoto ? null : _changePhoto,
-              child: const NearFixCustomerText('Change Photo'),
-            ),
+            if (!widget.viewOnly) ...[
+              const SizedBox(height: 8),
+              TextButton(
+                onPressed: _pickingPhoto ? null : _changePhoto,
+                child: const NearFixCustomerText('Change Photo'),
+              ),
+            ],
           ],
         ),
       ),
@@ -554,12 +593,15 @@ class _CustomerPersonalInformationScreenState
     required IconData icon,
     required String? error,
     TextInputType? keyboardType,
+    bool readOnly = false,
+    String? helper,
   }) {
     final radius = BorderRadius.circular(14);
     return TextField(
       key: key,
       controller: controller,
       keyboardType: keyboardType,
+      readOnly: readOnly,
       onChanged: (_) => setState(() {}),
       style: const TextStyle(color: AppTheme.darkNavy),
       decoration: InputDecoration(
@@ -569,6 +611,7 @@ class _CustomerPersonalInformationScreenState
         fillColor: Colors.white,
         errorText: error == null ? null : context.customerLabel(error),
         errorMaxLines: 2,
+        helperText: helper == null ? null : context.customerLabel(helper),
         border: OutlineInputBorder(borderRadius: radius),
         enabledBorder: OutlineInputBorder(
           borderRadius: radius,

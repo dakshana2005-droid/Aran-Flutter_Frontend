@@ -65,11 +65,14 @@ class _LiveVolunteerDashboardState
     final session = ref.read(authSessionServiceProvider).state;
     final profile = RescueProfileRepository.instance.currentProfile;
     final name = (session.profile?.displayName ?? profile.name).trim();
+    // The account's registered mobile (synced into the RescueLink profile).
+    final phone = profile.contactNumber.trim();
     final now = DateTime.now();
     final userId = session.userId ?? '';
     return VolunteerApplicationRecord(
       applicationId: 'live-$userId',
       applicantName: name.isEmpty ? 'Volunteer' : name,
+      maskedPhoneNumber: phone.isEmpty ? null : maskVolunteerPhone(phone),
       district: '',
       dsDivision: '',
       selectedSkills: const [],

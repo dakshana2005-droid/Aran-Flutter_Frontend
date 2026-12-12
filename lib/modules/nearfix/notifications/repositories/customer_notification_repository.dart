@@ -649,6 +649,15 @@ class CustomerNotificationRepository {
     }
   }
 
+  /// Removes all notifications (on the backend too when signed in).
+  Future<void> clearAll() async {
+    final repository = _apiRepository;
+    if (repository != null) await repository.clearAll();
+    _syncGeneration++;
+    _notifications.clear();
+    _notify();
+  }
+
   /// Resets state back to demo seed data. Useful for test isolation.
   void resetDemoState() {
     _initDefaultNotifications();
