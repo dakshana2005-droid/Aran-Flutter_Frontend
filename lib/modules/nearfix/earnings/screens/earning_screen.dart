@@ -50,6 +50,8 @@ class _EarningScreenState extends State<EarningScreen> {
       final container = ProviderScope.containerOf(context, listen: false);
       await DemoEarningsStore.syncFromBackend(
         container.read(nearFixProviderApiRepositoryProvider),
+        jobs: container.read(nearFixBookingApiRepositoryProvider),
+        quotations: container.read(nearFixQuotationApiRepositoryProvider),
       );
     } catch (_) {
       // Keep screen stable if ProviderScope is absent.

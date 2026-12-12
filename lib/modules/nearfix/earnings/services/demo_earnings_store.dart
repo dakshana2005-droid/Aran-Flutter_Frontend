@@ -4,6 +4,8 @@ import '../../../../app/routes/app_router.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/repositories/booking_repository.dart';
+import '../../bookings/repositories/nearfix_booking_api_repository.dart';
+import '../../quotations/repositories/nearfix_quotation_api_repository.dart';
 import '../../bookings/utils/booking_schedule_utils.dart';
 import '../../home/repositories/nearfix_provider_api_repository.dart';
 import '../../home/screens/notifications_screen.dart';
@@ -106,11 +108,19 @@ class DemoEarningsStore {
   /// Optional override for testing time-relative date filters.
   static DateTime? filterReferenceDate;
   static bool _syncedLive = false;
+  static NearFixBookingApiRepository? _jobsApi;
+  static NearFixQuotationApiRepository? _quotationsApi;
 
   /// Clears demo records and syncs live earnings & commission history from
   /// `NearFixProviderApiRepository` when running with `NEARFIX_DEMO_MODE=false`.
-  static Future<void> syncFromBackend(NearFixProviderApiRepository api) async {
+  static Future<void> syncFromBackend(
+    NearFixProviderApiRepository api, {
+    NearFixBookingApiRepository? jobs,
+    NearFixQuotationApiRepository? quotations,
+  }) async {
     if (BookingRepository.isDemoMode) return;
+    _jobsApi = jobs ?? _jobsApi;
+    _quotationsApi = quotations ?? _quotationsApi;
     if (!_syncedLive) {
       _records.clear();
       _settlements.clear();
@@ -129,10 +139,33 @@ class DemoEarningsStore {
         final jobId = row['jobId']?.toString() ?? '';
         if (jobId.isEmpty) continue;
         final comm = commissionByJob[jobId];
-        final labour = (row['labourLkr'] as num?)?.toDouble() ??
+        var labour = (row['labourLkr'] as num?)?.toDouble() ??
             (row['labourEarningsLkr'] as num?)?.toDouble() ??
             0.0;
-        final materials = (row['materialsLkr'] as num?)?.toDouble() ?? 0.0;
+        var materials = (row['materialsLkr'] as num?)?.toDouble() ?? 0.0;
+        // The payment row carries the whole amount as labour. The approved
+        // quotation of this job holds its real labour / materials split.
+        String? bookingId;
+        try {
+          final job = await _jobsApi?.getJobById(jobId);
+          bookingId = job?['bookingId']?.toString();
+          if (bookingId != null && _quotationsApi != null) {
+            final quote =
+                await _quotationsApi!.getQuotation(bookingId: bookingId);
+            if (quote['status']?.toString() == 'Approved') {
+              final quotedLabour =
+                  (quote['labourTotalLkr'] as num?)?.toDouble();
+              final total = (row['totalLkr'] as num?)?.toDouble() ??
+                  (quote['customerTotalLkr'] as num?)?.toDouble();
+              if (quotedLabour != null && total != null) {
+                labour = quotedLabour;
+                materials = (total - quotedLabour).clamp(0.0, double.infinity);
+              }
+            }
+          }
+        } catch (_) {
+          // No quotation for this job: keep the payment amounts.
+        }
         final deducted = (comm?['deductedLkr'] as num?)?.toDouble() ?? 0.0;
         final outstanding = (comm?['outstandingLkr'] as num?)?.toDouble() ?? 0.0;
         final paidAtUtc = DateTime.tryParse(row['paidAtUtc']?.toString() ?? '');
@@ -150,6 +183,12 @@ class DemoEarningsStore {
                 .where((b) => b.customerId == customerUserId)
                 .map((b) => b.customerName)
                 .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
+        final customerPhone = BookingRepository.getAllBookings()
+            .where((b) => bookingId != null
+                ? b.id == bookingId
+                : b.customerId == customerUserId)
+            .map((b) => b.customerPhone)
+            .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
         final settlementStatus = outstanding <= 0 && deducted > 0
             ? CommissionSettlementStatus.settled
             : deducted > 0
@@ -175,6 +214,7 @@ class DemoEarningsStore {
             commissionSettlementStatus: settlementStatus,
             receiptReference: row['paymentId']?.toString(),
             customerNameOverride: customerName ?? 'NearFix customer',
+            customerPhoneOverride: customerPhone ?? '-',
             backendCommission: isPaid ? commission : null,
           ),
         );
