@@ -53,6 +53,30 @@ void main() {
   }
 
   group('Screens 35–37 Incident Reporting Workflow', () {
+    testWidgets('dashboard does not show the Report Ground Incident card', (
+      WidgetTester tester,
+    ) async {
+      tester.view.physicalSize = const Size(393, 852);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VolunteerHomeDashboardScreen(
+            applicationRecord: buildApprovedVolunteer(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.byKey(const Key('volunteer_dashboard_report_incident_button')),
+        findsNothing,
+      );
+      expect(find.text('Report Ground Incident'), findsNothing);
+    });
+
     testWidgets(
       'Navigates from Dashboard to Incident Report, validates fields, whitespace, 500-char limit, optional photo retake/remove, and SOS trigger',
       (WidgetTester tester) async {
@@ -70,6 +94,7 @@ void main() {
           MaterialApp(
             home: VolunteerHomeDashboardScreen(
               applicationRecord: buildApprovedVolunteer(),
+              showReportGroundIncident: true,
               onDetectIncidentLocation: () async => buildValidLocation(),
               onPickIncidentPhoto: () async {
                 photoPickCount++;

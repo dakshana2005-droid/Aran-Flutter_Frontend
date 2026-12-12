@@ -443,6 +443,7 @@ void main() {
                 status: VolunteerTaskStatus.assigned,
               ),
               onReportGroundIncident: () => incidentTapped = true,
+              showReportGroundIncident: true,
               onSosTriggered: () => sosTriggeredCount++,
             ),
           ),
