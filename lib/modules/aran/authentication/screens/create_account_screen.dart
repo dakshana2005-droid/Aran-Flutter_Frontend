@@ -14,6 +14,7 @@ import '../../onboarding/models/provider_profile_draft.dart';
 import '../controllers/registration_controller.dart';
 import '../controllers/registration_state.dart';
 import '../models/registration_draft.dart';
+import '../services/provider_registration_flow.dart';
 import '../widgets/aran_logo.dart';
 import '../widgets/field_error_text.dart';
 import 'registration_otp_screen.dart';
@@ -793,6 +794,7 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
     }
 
     setState(() => _isSubmitting = true);
+    final isProvider = _selectedRole == RegistrationRole.serviceProvider;
     final regContext = await controller.submitCustomerRegistration(
       email: emailText,
       password: _passwordController.text,
@@ -800,6 +802,14 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
       mobileNumber: normalizedPhone,
       acceptTerms: _agreedToTerms,
       acceptPrivacy: _agreedToTerms,
+      // Provider details go with the account so the backend creates the
+      // pending application for admin review right away.
+      providerSpecialization: isProvider ? draft.selectedServices.join(', ') : null,
+      providerExperienceYears: isProvider
+          ? ProviderRegistrationFlow.experienceLowerBound(draft.experienceYears)
+          : null,
+      providerServiceArea: isProvider ? draft.serviceArea : null,
+      providerDescription: isProvider ? draft.aboutYou : null,
     );
     if (!mounted) return;
     setState(() => _isSubmitting = false);

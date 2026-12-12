@@ -10,6 +10,13 @@ class RegisterRequest {
   final bool acceptTerms;
   final bool acceptPrivacy;
 
+  /// Optional provider details; when present the backend creates the pending
+  /// provider application with the account.
+  final String? providerSpecialization;
+  final int? providerExperienceYears;
+  final String? providerServiceArea;
+  final String? providerDescription;
+
   const RegisterRequest({
     required this.email,
     required this.password,
@@ -18,6 +25,10 @@ class RegisterRequest {
     required this.mobileNumber,
     required this.acceptTerms,
     required this.acceptPrivacy,
+    this.providerSpecialization,
+    this.providerExperienceYears,
+    this.providerServiceArea,
+    this.providerDescription,
   });
 
   Map<String, dynamic> toJson() => {
@@ -28,6 +39,14 @@ class RegisterRequest {
     'mobileNumber': mobileNumber.trim(),
     'acceptTerms': acceptTerms,
     'acceptPrivacy': acceptPrivacy,
+    if (providerSpecialization != null)
+      'providerSpecialization': providerSpecialization!.trim(),
+    if (providerExperienceYears != null)
+      'providerExperienceYears': providerExperienceYears,
+    if (providerServiceArea != null)
+      'providerServiceArea': providerServiceArea!.trim(),
+    if (providerDescription != null)
+      'providerDescription': providerDescription!.trim(),
   };
 
   @override
