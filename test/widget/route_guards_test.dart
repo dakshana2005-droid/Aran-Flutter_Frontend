@@ -76,11 +76,20 @@ void main() {
         AppRoutes.login,
       );
 
-      // Guest query parameter cannot bypass NearFix or Provider routes.
+      // Guests may view NearFix home (read-only) but not book or pay.
       expect(
         evaluateRouteGuard(
           matchedPath: AppRoutes.nearfixHome,
           uri: Uri.parse('${AppRoutes.nearfixHome}?guest=true'),
+          sessionState: guest,
+          permissions: permissions,
+        ),
+        isNull,
+      );
+      expect(
+        evaluateRouteGuard(
+          matchedPath: AppRoutes.myBookings,
+          uri: Uri.parse('${AppRoutes.myBookings}?guest=true'),
           sessionState: guest,
           permissions: permissions,
         ),

@@ -217,7 +217,14 @@ class _AranHomeScreenState extends State<AranHomeScreen> {
   void _handleNearFix() {
     final sessionState = _resolveSessionState();
     if (widget.isGuest || sessionState.isGuest) {
-      _showGuestRestrictedDialog();
+      // Guests may browse NearFix (view only); booking, chat and payment
+      // screens still require a login through the route guard.
+      final router = GoRouter.maybeOf(context);
+      if (router != null) {
+        router.push('${AppRoutes.nearfixHome}?guest=true');
+      } else {
+        _showGuestRestrictedDialog();
+      }
       return;
     }
 

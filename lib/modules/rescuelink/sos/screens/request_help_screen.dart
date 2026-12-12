@@ -20,6 +20,7 @@ import '../repositories/rescue_request_repository.dart';
 import '../widgets/voice_record_card.dart';
 import 'rescue_camera_screen.dart';
 import 'request_details_screen.dart';
+import '../../../aran/authentication/services/guest_usage_limit.dart';
 
 // ========================================
 // REQUEST HELP SCREEN
@@ -279,6 +280,13 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       });
       return;
     }
+
+    // Guests share a limited number of SOS / help requests before registering.
+    if (!await GuestUsageLimit.consumeOrPrompt(context)) {
+      if (mounted) setState(() => _isSubmitting = false);
+      return;
+    }
+    if (!mounted) return;
 
     if (isRelief) {
       await _submitReliefRequest(

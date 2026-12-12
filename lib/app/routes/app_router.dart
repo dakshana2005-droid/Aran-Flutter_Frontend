@@ -404,6 +404,12 @@ String? evaluateRouteGuard({
   // require an authenticated session with customer/provider role; `?guest=true`
   // cannot bypass this guard.
   if (_isNearFixProtectedPath(matchedPath)) {
+    // Guests may view NearFix (home, services, providers) but not book, pay or chat.
+    final isGuest = sessionState.isGuest ||
+        (!sessionState.isAuthenticated && uri.queryParameters['guest'] == 'true');
+    if (isGuest && _isNearFixGuestBrowsePath(matchedPath)) {
+      return null;
+    }
     if (!permissions.canAccessNearFixCustomer(sessionState)) {
       return AppRoutes.login;
     }
@@ -450,6 +456,16 @@ bool _isHumanitarianOrSosPath(String path) {
   return path == AppRoutes.aranSos ||
       path == AppRoutes.rescueLinkHome ||
       path == AppRoutes.rescueLinkSos;
+}
+
+/// Read-only NearFix pages a guest may open.
+bool _isNearFixGuestBrowsePath(String path) {
+  return path == AppRoutes.nearfixHome ||
+      path == AppRoutes.chooseService ||
+      path == AppRoutes.setLocation ||
+      path == AppRoutes.topProfessionals ||
+      path == AppRoutes.serviceDetails ||
+      path.startsWith('/nearfix/providers/');
 }
 
 bool _isNearFixProtectedPath(String path) {

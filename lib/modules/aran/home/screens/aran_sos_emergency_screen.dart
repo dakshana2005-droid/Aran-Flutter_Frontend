@@ -11,6 +11,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/location/device_location_service.dart';
 import '../../../../core/location/open_location_code.dart';
 import '../../../../app/routes/app_router.dart';
+import '../../authentication/services/guest_usage_limit.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
 import '../../../rescuelink/home/repositories/rescue_profile_repository.dart';
 import '../../../rescuelink/sos/models/rescue_request_model.dart';
@@ -401,6 +402,8 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     );
 
     if (confirmed != true || !mounted) return;
+    // Guests share a limited number of SOS / help requests before registering.
+    if (!await GuestUsageLimit.consumeOrPrompt(context) || !mounted) return;
     await _submitSosRequest();
   }
 
