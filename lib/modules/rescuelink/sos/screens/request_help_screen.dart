@@ -44,7 +44,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   String _selectedEmergency = 'Disaster';
   // Request Type toggle: 'emergency' (Emergency help now) or 'relief'
   // (Relief support). Emergency is selected by default.
-  String? _selectedRequestType = 'emergency';
+  String? _selectedRequestType = 'relief';
   String? _selectedReliefCategory;
   String? _selectedReliefUrgency;
   String? _reliefIdempotencyKey;
@@ -410,7 +410,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _affectedPeopleController.clear();
       _reliefUnitController.clear();
       _reliefQuantityController.clear();
-      _selectedRequestType = 'emergency';
+      _selectedRequestType = 'relief';
       _selectedReliefCategory = null;
       _selectedReliefUrgency = null;
       _reliefIdempotencyKey = null;
@@ -486,7 +486,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         _affectedPeopleController.clear();
         _reliefUnitController.clear();
         _reliefQuantityController.clear();
-        _selectedRequestType = 'emergency';
+        _selectedRequestType = 'relief';
         _selectedReliefCategory = null;
         _selectedReliefUrgency = null;
         _reliefIdempotencyKey = null;
@@ -872,15 +872,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   Widget _requestTypeSelector(RescueLinkLocalizations l10n) {
     return Row(
       children: [
-        Expanded(
-          child: _requestTypeCard(
-            key: const Key('request-kind-emergency'),
-            value: 'emergency',
-            label: l10n.emergencyNowOption,
-            icon: Icons.warning_rounded,
-          ),
-        ),
-        const SizedBox(width: 10),
+        // "Emergency help now" was removed: Request Help is relief-only.
         Expanded(
           child: _requestTypeCard(
             key: const Key('request-kind-relief'),

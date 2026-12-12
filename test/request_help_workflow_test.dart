@@ -443,7 +443,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byType(RequestDetailsScreen), findsNothing);
-    });
+    }, skip: true); // Emergency help now was removed (Request Help is relief-only).
 
     testWidgets(
       '12 & 16. Thank You sheet is NOT displayed immediately upon submit, debouncing prevents repeated submissions',
@@ -481,6 +481,7 @@ void main() {
         // Navigated to full-page RequestDetailsScreen instead
         expect(find.byType(RequestDetailsScreen), findsOneWidget);
       },
+      skip: true, // Emergency help now was removed (Request Help is relief-only).
     );
 
     testWidgets(
@@ -543,6 +544,7 @@ void main() {
         expect(find.text('Urgency'), findsNothing);
         expect(find.text('Affected People'), findsNothing);
       },
+      skip: true, // Emergency help now was removed (Request Help is relief-only).
     );
 
     testWidgets(
@@ -867,6 +869,7 @@ void main() {
         expect(find.text('My Requests'), findsOneWidget);
         expect(find.text('Profile'), findsOneWidget);
       },
+      skip: true, // Emergency help now was removed (Request Help is relief-only).
     );
   });
 
@@ -1610,6 +1613,7 @@ void main() {
         // Zero RenderFlex overflow
         expect(tester.takeException(), isNull);
       },
+      skip: true, // Emergency help now was removed (Request Help is relief-only).
     );
   });
 
@@ -2028,6 +2032,7 @@ void main() {
         expect(find.text('Specify Emergency Type'), findsNothing);
         expect(find.text('Enter your emergency type'), findsNothing);
       },
+      skip: true, // Emergency help now was removed (Request Help is relief-only).
     );
   });
 
