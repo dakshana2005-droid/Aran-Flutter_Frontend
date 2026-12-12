@@ -841,7 +841,7 @@ class VolunteerTaskItem {
   /// Evaluates skill compatibility against [volunteer]'s approved skills.
   bool matchesVolunteerSkills(VolunteerApplicationRecord volunteer) {
     if (requiredSkills.isEmpty) {
-      return volunteer.selectedSkills.isNotEmpty;
+      return true;
     }
     return requiredSkills.every(volunteer.selectedSkills.contains);
   }
