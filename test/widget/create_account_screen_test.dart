@@ -657,13 +657,14 @@ void main() {
           await tester.drag(find.byType(Scrollable).first, const Offset(0, -400));
           await tester.pumpAndSettle();
 
+          // NIC photos are optional.
           expect(
             find.text('NIC front side photo is required.'),
-            findsOneWidget,
+            findsNothing,
           );
           expect(
             find.text('NIC back side photo is required.'),
-            findsOneWidget,
+            findsNothing,
           );
         },
       );

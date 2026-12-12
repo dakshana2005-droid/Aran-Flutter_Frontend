@@ -703,21 +703,10 @@ class _CreateAccountScreenState extends State<CreateAccountScreen> {
           _aboutError = null;
         }
 
-        // NIC Front validation
-        if (_nicFrontBytes == null || _nicFrontBytes!.isEmpty) {
-          _nicFrontError = 'NIC front side photo is required.';
-          isProviderValid = false;
-        } else {
-          _nicFrontError = null;
-        }
-
-        // NIC Back validation
-        if (_nicBackBytes == null || _nicBackBytes!.isEmpty) {
-          _nicBackError = 'NIC back side photo is required.';
-          isProviderValid = false;
-        } else {
-          _nicBackError = null;
-        }
+        // NIC photos are optional: the application reaches the admin
+        // with or without them.
+        _nicFrontError = null;
+        _nicBackError = null;
 
         // NIC Duplicate check
         if (_nicFrontBytes != null &&

@@ -107,4 +107,20 @@ void main() {
     expect(api.submitted, isTrue);
     expect(flow.matchesEmail('test@example.test'), isFalse);
   });
+  test('submits the application to the admin without NIC photos', () async {
+    final flow = ProviderRegistrationFlow();
+    final api = _Applications();
+    flow.begin(RegistrationDraft(
+      fullName: 'Example', phoneNumber: '+94700000000', email: 'test@example.test',
+      password: 'not retained', agreedToTerms: true, selectedRole: 'service_provider',
+      selectedServices: const {'electrical'}, experienceYears: '3–4 years', serviceArea: 'Colombo',
+      aboutYou: 'Electrical service',
+    ));
+
+    await flow.submit(api);
+    expect(api.created, 1);
+    expect(api.frontUploads, 0);
+    expect(api.backUploads, 0);
+    expect(flow.matchesEmail('test@example.test'), isFalse);
+  });
 }
