@@ -10,6 +10,7 @@ class LiveBookingMeta {
     this.noResponseNoticeAt,
     this.canResend = false,
     this.quotationStatus,
+    this.startRequestId,
   });
 
   /// End of the free cancellation period (server, by booking type).
@@ -28,6 +29,10 @@ class LiveBookingMeta {
   /// when the provider has not sent a quotation yet.
   final String? quotationStatus;
 
+  /// Backend Start Work request awaiting the customer's authorization, or
+  /// null when none is active.
+  final String? startRequestId;
+
   static final Map<String, LiveBookingMeta> _byId = {};
 
   static LiveBookingMeta? of(String bookingId) => _byId[bookingId];
@@ -36,6 +41,7 @@ class LiveBookingMeta {
     String bookingId,
     Map<String, dynamic> row, {
     String? quotationStatus,
+    String? startRequestId,
   }) {
     DateTime? time(Object? value) =>
         value == null ? null : DateTime.tryParse(value.toString())?.toLocal();
@@ -45,6 +51,7 @@ class LiveBookingMeta {
       noResponseNoticeAt: time(row['noResponseNoticeSentAtUtc']),
       canResend: row['canResend'] == true,
       quotationStatus: quotationStatus,
+      startRequestId: startRequestId,
     );
   }
 

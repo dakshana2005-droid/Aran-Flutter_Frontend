@@ -148,7 +148,8 @@ class LiveBookingSync {
     final jobId = job?['jobId']?.toString();
     final jobStatus = job?['status']?.toString();
     final accepted = row['status']?.toString() == 'Accepted';
-    final arrival = asCustomer && accepted && jobId != null &&
+    // Both the customer and the assigned provider read the arrival state.
+    final arrival = accepted && jobId != null &&
             jobStatus == 'Pending'
         ? await _optional(() => api.getArrival(jobId))
         : null;
@@ -170,6 +171,9 @@ class LiveBookingSync {
       id,
       row,
       quotationStatus: quote?['status']?.toString(),
+      startRequestId: jobStatus == 'Pending'
+          ? (job?['activeStartRequestId'])?.toString()
+          : null,
     );
     final model = apply(
       existing,
@@ -347,7 +351,11 @@ class LiveBookingSync {
             } else if (reportStatus == 'Confirmed') {
               changes['arrivalConfirmedAt'] = _iso(arrival?['decidedAtUtc']);
               arrivalStatus = ArrivalConfirmationStatus.confirmed;
-              progress = 'Awaiting Quotation Approval';
+              progress = quote?['status']?.toString() != 'Approved'
+                  ? 'Awaiting Quotation Approval'
+                  : (job?['activeStartRequestId']) != null
+                  ? 'Awaiting Work Start Authorization'
+                  : 'Awaiting Start Work Request';
             } else if (reportStatus == 'Disputed') {
               changes['startRejectedAt'] = _iso(arrival?['decidedAtUtc']);
               arrivalStatus = ArrivalConfirmationStatus.rejected;

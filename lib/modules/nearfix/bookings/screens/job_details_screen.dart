@@ -66,6 +66,7 @@ class JobDetailsScreen extends StatefulWidget {
 
 class _JobDetailsScreenState extends State<JobDetailsScreen> {
   bool _isStartingJob = false;
+  bool _isRequestingStart = false;
   bool _isCompletingJob = false;
   bool _isConfirmingCash = false;
   bool _cashConfirmed = false;
@@ -313,6 +314,42 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       ),
     );
     if (mounted) await _syncLive();
+  }
+
+  /// Live bookings: asks the customer to authorize the work start. The job
+  /// starts only when the customer authorizes it on their screen.
+  Future<void> _handleRequestWorkStart(
+    BuildContext context,
+    BookingModel booking,
+  ) async {
+    if (_isRequestingStart) return;
+    ProviderContainer? container;
+    try {
+      container = ProviderScope.containerOf(context, listen: false);
+    } catch (_) {
+      return;
+    }
+    setState(() => _isRequestingStart = true);
+    String message;
+    try {
+      final jobId = await _resolveLiveJobId(container, booking.id);
+      if (jobId == null) {
+        throw StateError('Live job record not found for this booking.');
+      }
+      await container
+          .read(nearFixProviderApiRepositoryProvider)
+          .requestJobStart(jobId);
+      message =
+          'Start Work request sent. Waiting for the customer to authorize.';
+    } on AppException catch (error) {
+      message = error.message;
+    } catch (_) {
+      message = 'Unable to send the Start Work request. Please try again.';
+    }
+    await _syncLive();
+    if (!mounted) return;
+    setState(() => _isRequestingStart = false);
+    _showFeedback(this.context, message);
   }
 
   Future<void> _confirmCashReceived(
@@ -2528,6 +2565,15 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       final canPrepareQuote = !BookingRepository.isDemoMode &&
           latestBooking != null &&
           !isQuoteApproved;
+      // Live bookings: after the customer confirmed arrival, the provider
+      // asks the customer to authorize the work start (backend state).
+      final arrivalConfirmed = !BookingRepository.isDemoMode &&
+          latestBooking != null &&
+          latestBooking.arrivalConfirmationStatus ==
+              ArrivalConfirmationStatus.confirmed &&
+          latestBooking.customerLifecycle?.arrivalConfirmedAt != null;
+      final startRequested = latestBooking != null &&
+          LiveBookingMeta.of(latestBooking.id)?.startRequestId != null;
       return Column(
         children: [
           if (canPrepareQuote) ...[
@@ -2599,7 +2645,22 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          if (isQuoteApproved && latestBooking != null) ...[
+          if (isQuoteApproved && latestBooking != null && arrivalConfirmed) ...[
+            if (startRequested)
+              _buildWaitingForCustomerButton(
+                key: const Key('waiting_start_authorization_button'),
+              )
+            else
+              _buildPrimaryGradientButton(
+                key: const Key('request_start_work_button'),
+                label: _isRequestingStart ? 'Requesting…' : 'Request Start Work',
+                onTap: _isRequestingStart
+                    ? () {}
+                    : () => _handleRequestWorkStart(context, latestBooking),
+              ),
+            const SizedBox(height: 12),
+          ],
+          if (isQuoteApproved && latestBooking != null && !arrivalConfirmed) ...[
             NearFixTapSpotlightTarget(
               borderRadius: 16,
               isNavigation: false,
