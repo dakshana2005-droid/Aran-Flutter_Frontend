@@ -771,8 +771,8 @@ void main() {
       RescueTtsService.stopOverride = null;
     });
 
-    test('RescueTtsService retains the configured 1.0 platform rate', () {
-      expect(RescueTtsService.defaultSpeechRate, 1.0);
+    test('RescueTtsService uses the normal platform speech rate', () {
+      expect(RescueTtsService.defaultSpeechRate, 0.5);
     });
 
     testWidgets(
