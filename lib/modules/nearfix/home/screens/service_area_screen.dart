@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../bookings/repositories/booking_repository.dart';
+import '../../service_discovery/services/sri_lanka_place_resolver.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
 
 /// In-memory store for provider service area and radius preview state.
@@ -260,6 +261,17 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
 
   late int _radius;
 
+  // Live app (backend reachable): the registered district comes from the
+  // backend, never from the preview store. [_chosenDistrict] is a correction
+  // not yet saved.
+  bool _isLive = false;
+  bool _liveCoverageLoaded = false;
+  // Only a backend that reports `serviceArea` can store a district: older
+  // backends ignore it, so the district can then not be changed here.
+  bool _districtSupported = false;
+  String? _registeredDistrict;
+  String? _chosenDistrict;
+
   @override
   void initState() {
     super.initState();
@@ -276,16 +288,73 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
       container = null;
     }
     if (container == null) return;
+    // Set before the first frame: initState calls this synchronously.
+    _isLive = true;
     try {
       final api = container.read(nearFixProviderApiRepositoryProvider);
       final res = await api.getMyServiceCoverage();
       final km = (res['serviceRadiusKm'] as num?)?.toInt();
-      if (km != null && mounted) {
-        setState(() => _radius = km.clamp(1, 30));
-      }
+      final district = res['serviceArea'] as String?;
+      if (!mounted) return;
+      setState(() {
+        if (km != null) _radius = km.clamp(1, 30);
+        _registeredDistrict =
+            district == null || district.trim().isEmpty ? null : district;
+        _districtSupported = res.containsKey('serviceArea');
+        _liveCoverageLoaded = true;
+      });
     } catch (_) {
       // Keep current radius if fetch fails.
+      if (mounted) setState(() => _liveCoverageLoaded = true);
     }
+  }
+
+  Future<void> _chooseDistrict() async {
+    final l10n = NearFixLocalizations.of(context);
+    final current = _chosenDistrict ?? _registeredDistrict;
+    final district = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => SizedBox(
+        height: MediaQuery.of(sheetContext).size.height * 0.7,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Text(
+                l10n.chooseServiceDistrict,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: _darkNavy,
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final name in SriLankaPlaceResolver.districtCentres.keys)
+                    ListTile(
+                      key: Key('service_district_$name'),
+                      title: Text(name),
+                      trailing: name == current
+                          ? const Icon(Icons.check_rounded,
+                              color: _primaryOrange)
+                          : null,
+                      onTap: () => Navigator.of(sheetContext).pop(name),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (district == null || !mounted) return;
+    setState(() =>
+        _chosenDistrict = district == _registeredDistrict ? null : district);
   }
 
   Future<void> _handleSave() async {
@@ -300,15 +369,29 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
       if (container != null) {
         try {
           final api = container.read(nearFixProviderApiRepositoryProvider);
-          await api.setMyServiceCoverage(_radius);
+          final saved = await api.setMyServiceCoverage(
+            _radius,
+            serviceArea: _chosenDistrict,
+          );
+          final district = saved['serviceArea'] as String?;
+          if (mounted) {
+            setState(() {
+              _registeredDistrict = district ?? _registeredDistrict;
+              _chosenDistrict = null;
+            });
+          }
         } catch (_) {
           if (!mounted) return;
+          final noDistrict =
+              _registeredDistrict == null && _chosenDistrict == null;
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               behavior: SnackBarBehavior.floating,
-              backgroundColor: Color(0xFFDC2626),
-              content: Text('Unable to save service coverage. Please try again.'),
+              backgroundColor: const Color(0xFFDC2626),
+              content: Text(noDistrict
+                  ? l10n.chooseDistrictBeforeSaving
+                  : 'Unable to save service coverage. Please try again.'),
             ),
           );
           return;
@@ -465,10 +548,30 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
   }
 
   Widget _buildServiceRadiusCard(NearFixLocalizations l10n) {
-    final registeredLocation =
-        DemoServiceAreaStore.getRegisteredLocation(widget.providerId);
-    final hasLocation =
-        registeredLocation != null && registeredLocation.trim().isNotEmpty;
+    final liveDistrict = _chosenDistrict ?? _registeredDistrict;
+    final registeredLocation = _isLive
+        ? (liveDistrict == null ? null : '$liveDistrict, Sri Lanka')
+        : DemoServiceAreaStore.getRegisteredLocation(widget.providerId);
+    // Live: say nothing until the backend has answered, then show its district.
+    final hasLocation = (_isLive && !_liveCoverageLoaded) ||
+        (registeredLocation != null && registeredLocation.trim().isNotEmpty);
+    final locationLabel = registeredLocation == null
+        ? '${l10n.registeredServiceLocation}: …'
+        : '${l10n.registeredServiceLocation}: $registeredLocation';
+    final changeAction = _isLive && _liveCoverageLoaded && _districtSupported
+        ? Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Text(
+              l10n.changeServiceDistrict,
+              key: const Key('service_district_change'),
+              style: const TextStyle(
+                fontSize: 12.5,
+                fontWeight: FontWeight.w800,
+                color: _primaryOrange,
+              ),
+            ),
+          )
+        : null;
 
     return Container(
       width: double.infinity,
@@ -538,62 +641,73 @@ class _ServiceAreaScreenState extends State<ServiceAreaScreen> {
           const SizedBox(height: 14),
           // Registered Service Location or Unavailable Notice
           if (hasLocation)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFE2E8F0)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.pin_drop_rounded,
-                    size: 16,
-                    color: _primaryOrange,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '${l10n.registeredServiceLocation}: $registeredLocation',
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: _darkNavy,
-                      ),
-                      overflow: TextOverflow.ellipsis,
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: changeAction == null ? null : _chooseDistrict,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.pin_drop_rounded,
+                      size: 16,
+                      color: _primaryOrange,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        locationLabel,
+                        key: const Key('service_registered_location'),
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: _darkNavy,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    ?changeAction,
+                  ],
+                ),
               ),
             )
           else
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF7ED),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFFED7AA)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.location_off_outlined,
-                    size: 16,
-                    color: Color(0xFFEA580C),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.providerLocationUnavailable,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFEA580C),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: changeAction == null ? null : _chooseDistrict,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7ED),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFED7AA)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.location_off_outlined,
+                      size: 16,
+                      color: Color(0xFFEA580C),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.providerLocationUnavailable,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFFEA580C),
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                    ?changeAction,
+                  ],
+                ),
               ),
             ),
           const SizedBox(height: 18),
