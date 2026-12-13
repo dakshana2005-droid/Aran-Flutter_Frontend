@@ -94,6 +94,33 @@ class NearFixDiscoveryApiRepository {
     return response.data ?? const <Map<String, dynamic>>[];
   }
 
+  /// Every active catalog service of one category. The API returns at most
+  /// 100 services a page, so all pages are read.
+  Future<List<Map<String, dynamic>>> getServicesInCategory(
+    String categoryId, {
+    CancelToken? cancelToken,
+  }) async {
+    const pageSize = 100;
+    final services = <Map<String, dynamic>>[];
+    for (var page = 1; page <= 100; page++) {
+      final response = await _apiClient.get<List<Map<String, dynamic>>>(
+        servicesPath,
+        queryParameters: {
+          'categoryId': categoryId,
+          'page': page,
+          'pageSize': pageSize,
+        },
+        requiresAuth: false,
+        cancelToken: cancelToken,
+        decoder: _decodeList,
+      );
+      final rows = response.data ?? const <Map<String, dynamic>>[];
+      services.addAll(rows);
+      if (rows.length < pageSize) break;
+    }
+    return services;
+  }
+
   Future<List<Map<String, dynamic>>> getProviders({
     CancelToken? cancelToken,
   }) async {

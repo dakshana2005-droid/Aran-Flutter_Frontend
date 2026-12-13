@@ -22,6 +22,7 @@ import '../widgets/booking_response_dialogs.dart';
 import '../../payments/screens/cash_on_delivery_bill_screen.dart';
 import '../../payments/screens/online_payment_screen.dart';
 import 'customer_booking_chat_screen.dart';
+import '../../feedback/widgets/rate_experience_card.dart';
 
 /// Screen 8: NearFix Customer Booking Summary Screen.
 /// Displays submitted booking details, tracking progress, approved cost,
@@ -453,6 +454,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                             ..._lifecycleActions(booking),
 
                           _buildBottomActions(booking),
+
+                          // Completed live bookings: rating card (hidden otherwise).
+                          RateExperienceCard(booking: booking),
 
                           const SizedBox(height: 12),
                         ],
@@ -1136,7 +1140,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                                     !booking.isFinalAmountConfirmed &&
                                     !booking.hasActualPayment &&
                                     booking.isQuoteApproved
-                                ? 'Quoted Amount'
+                                ? 'Approved Quote'
                                 : booking.amountLabel,
                             style: const TextStyle(
                               color: Color(0xFF475569),
@@ -1349,11 +1353,23 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         booking.status != BookingStatus.cancelled;
     final provider = ProviderRepository.allProviders
         .where((provider) => provider.id == booking.providerId).firstOrNull;
-    final phone = provider?.phone;
-    final canCall = managed && booking.isActive && phone != null && phone.isNotEmpty;
-    final canChat = (!managed || ongoing) && mayOpenCustomerChat(booking);
-    final cancellation =
+    // Live bookings carry the provider's number only before work starts.
+    final phone = booking.providerPhone ?? provider?.phone;
+    // Chat, call and SMS are offered only from acceptance until work starts.
+    final canCall = managed &&
+        booking.isInPreWorkWindow &&
+        phone != null &&
+        phone.isNotEmpty;
+    final canChat = (!managed || ongoing) &&
+        booking.isInPreWorkWindow &&
+        mayOpenCustomerChat(booking);
+    final rawCancellation =
         managed ? CustomerBookingWorkflow.cancellationOption(booking) : null;
+    // Normal cancellation ends once work starts; a pending review stays visible.
+    final cancellation =
+        booking.hasWorkStarted && !booking.isCancellationPending
+            ? null
+            : rawCancellation;
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14));
 
     return Column(
@@ -1413,6 +1429,15 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
               ],
             ),
           ),
+          if (canCall) ...[
+            const SizedBox(height: 12),
+            _contactAction(
+              key: const ValueKey('sms_provider_button'),
+              label: 'Message Provider',
+              icon: Icons.sms_outlined,
+              onPressed: () => launchUrl(Uri(scheme: 'sms', path: phone)),
+            ),
+          ],
         ],
         if (cancellation != null) ...[
           const SizedBox(height: 12),

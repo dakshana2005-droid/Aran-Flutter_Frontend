@@ -9,6 +9,7 @@ import '../../home/widgets/nearfix_assets.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../repositories/booking_repository.dart';
+import '../utils/customer_area_label.dart';
 import 'request_details_screen.dart';
 
 /// Data model representing a mock customer request.
@@ -362,7 +363,10 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
               badge: 'Pending',
               badgeBg: const Color(0xFFFFF6E5),
               badgeColor: const Color(0xFFD9780A),
-              location: 'Authorized customer location',
+              location: CustomerAreaLabel.describe(
+                (row['customerLatitude'] as num?)?.toDouble(),
+                (row['customerLongitude'] as num?)?.toDouble(),
+              ),
               time: row['preferredAtUtc']?.toString() ?? 'Scheduled',
               description:
                   row['workDescription']?.toString() ?? 'Service request',

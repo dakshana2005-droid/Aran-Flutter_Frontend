@@ -101,6 +101,7 @@ class BookingModel {
     this.longitude,
     this.customerName,
     this.customerPhone,
+    this.providerPhone,
     this.isContactAuthorized = true,
     this.isLocationAuthorized = true,
     this.completionDateTime,
@@ -179,6 +180,10 @@ class BookingModel {
   final double? longitude;
   final String? customerName;
   final String? customerPhone;
+
+  /// Provider mobile shared by the backend while the booking is accepted
+  /// and work has not started (customer view).
+  final String? providerPhone;
   final bool isContactAuthorized;
   final bool isLocationAuthorized;
   final DateTime? completionDateTime;
@@ -318,11 +323,10 @@ class BookingModel {
 
   String get amountLabel {
     if (hasActualPayment) return 'Paid Amount';
-    if (isFinalAmountConfirmed || isCustomerConfirmationPending) {
-      return 'Final Amount';
-    }
-    if (isQuoteApproved) return 'Quoted Amount';
-    return 'Estimated Amount';
+    // The amount is final only after the customer confirms completion.
+    if (isFinalAmountConfirmed) return 'Final Amount';
+    if (isQuoteApproved) return 'Approved Quote';
+    return 'Starting Price';
   }
 
   bool get isFinalAmountConfirmed =>
@@ -505,6 +509,17 @@ class BookingModel {
         status == BookingStatus.completed;
   }
 
+  /// The provider has started (or already finished) the work.
+  bool get hasWorkStarted =>
+      jobStartTimestamp != null ||
+      isWorkFinished ||
+      status == BookingStatus.inProgress ||
+      status == BookingStatus.completed;
+
+  /// Accepted but work not yet started: the only window in which chat,
+  /// call/SMS contact and normal cancellation are offered.
+  bool get isInPreWorkWindow => isProviderAccepted && !hasWorkStarted;
+
   bool get isOnlinePaymentEligible =>
       isSimulated &&
       isProviderAccepted &&
@@ -612,6 +627,7 @@ class BookingModel {
     double? longitude,
     String? customerName,
     String? customerPhone,
+    String? providerPhone,
     bool? isContactAuthorized,
     bool? isLocationAuthorized,
     DateTime? completionDateTime,
@@ -690,6 +706,7 @@ class BookingModel {
       longitude: longitude ?? this.longitude,
       customerName: customerName ?? this.customerName,
       customerPhone: customerPhone ?? this.customerPhone,
+      providerPhone: providerPhone ?? this.providerPhone,
       isContactAuthorized: isContactAuthorized ?? this.isContactAuthorized,
       isLocationAuthorized: isLocationAuthorized ?? this.isLocationAuthorized,
       completionDateTime: completionDateTime ?? this.completionDateTime,
@@ -771,6 +788,7 @@ class BookingModel {
       'longitude': longitude,
       'customerName': customerName,
       'customerPhone': customerPhone,
+      'providerPhone': providerPhone,
       'isContactAuthorized': isContactAuthorized,
       'isLocationAuthorized': isLocationAuthorized,
       'completionDateTime': completionDateTime?.toIso8601String(),
@@ -884,6 +902,7 @@ class BookingModel {
       longitude: (json['longitude'] as num?)?.toDouble(),
       customerName: json['customerName'] as String?,
       customerPhone: json['customerPhone'] as String?,
+      providerPhone: json['providerPhone'] as String?,
       isContactAuthorized: (json['isContactAuthorized'] as bool?) ?? true,
       isLocationAuthorized: (json['isLocationAuthorized'] as bool?) ?? true,
       completionDateTime: json['completionDateTime'] != null

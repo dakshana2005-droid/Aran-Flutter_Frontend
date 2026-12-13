@@ -135,7 +135,7 @@ void main() {
       expect(find.text('Pay Now'), findsNothing);
 
       // 3. Req: Display Estimated Amount label, LKR amount, and supporting text
-      expect(find.text('Estimated Amount'), findsOneWidget);
+      expect(find.text('Starting Price'), findsOneWidget);
       expect(find.text('Subject to final quotation'), findsOneWidget);
       expect(find.text('LKR 3,180'), findsOneWidget);
 
@@ -151,7 +151,7 @@ void main() {
       expect(find.byKey(const ValueKey('pending_detail_block_NF-AWAIT-01')), findsOneWidget);
 
       // In expanded detail section, verify Estimated Amount is still displayed and NO payment badge
-      expect(find.text('Estimated Amount'), findsOneWidget);
+      expect(find.text('Starting Price'), findsOneWidget);
       expect(find.text('Subject to final quotation'), findsOneWidget);
       expect(find.text('LKR 3,180'), findsOneWidget);
       expect(find.text('Payment Pending'), findsNothing);
@@ -186,7 +186,7 @@ void main() {
       await settleWidget(tester);
 
       // Verify card displays "Estimate Unavailable" and NOT "LKR 0"
-      expect(find.text('Estimated Amount'), findsOneWidget);
+      expect(find.text('Starting Price'), findsOneWidget);
       expect(find.text('Subject to final quotation'), findsOneWidget);
       expect(find.text('Estimate Unavailable'), findsOneWidget);
       expect(find.text('LKR 0'), findsNothing);
@@ -213,7 +213,7 @@ void main() {
       await tester.pumpWidget(buildTestApp(initialTab: BookingFilterTab.pending));
       await settleWidget(tester);
 
-      expect(find.text('Estimated Amount'), findsOneWidget);
+      expect(find.text('Starting Price'), findsOneWidget);
       expect(find.text('Subject to final quotation'), findsOneWidget);
       expect(find.text('LKR 6,900'), findsOneWidget);
     });
@@ -274,7 +274,7 @@ void main() {
       final reg = RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))');
       final formatted = whole.replaceAllMapped(reg, (Match m) => '${m[1]},');
 
-      expect(find.text('Estimated Amount'), findsOneWidget);
+      expect(find.text('Starting Price'), findsOneWidget);
       expect(find.text('Subject to final quotation'), findsOneWidget);
       expect(find.text('LKR $formatted'), findsOneWidget);
     });
