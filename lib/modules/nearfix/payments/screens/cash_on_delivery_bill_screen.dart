@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../bookings/repositories/live_booking_sync.dart';
 import '../../feedback/screens/booking_review_screens.dart';
+import '../../feedback/widgets/rate_experience_card.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -309,6 +310,10 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
 
                           // Action Buttons: Download Bill and Proceed
                           _buildActionButtons(),
+
+                          // Completed live booking: rate right after choosing cash,
+                          // without waiting for the provider to confirm the cash.
+                          RateExperienceCard(booking: _booking),
 
                           const SizedBox(height: 24),
                         ],

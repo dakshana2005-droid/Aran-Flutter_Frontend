@@ -391,6 +391,20 @@ class LiveBookingSync {
       isQuoteApproved = false;
     }
 
+    // After completion the backend payment holds the final amount (approved
+    // quotation, or the labour the provider confirmed + transport). Use it so
+    // the customer's bill total matches its own breakdown and the provider.
+    num? serviceCharge = base.serviceCharge;
+    num? transportFee = base.transportFee;
+    final paymentTotal = payment?['totalLkr'] as num?;
+    if (paymentTotal != null && paymentTotal > 0) {
+      isQuoteApproved = true;
+      approvedQuoteAmount = paymentTotal;
+      transportFee = (payment?['transportLkr'] as num?) ?? transportFee;
+      serviceCharge = (payment?['labourLkr'] as num?) ??
+          paymentTotal - (transportFee ?? 0);
+    }
+
     var paymentStatus = base.paymentStatus;
     var paymentMethod = base.selectedPaymentMethod;
     final payStatus = payment?['status']?.toString();
@@ -446,6 +460,8 @@ class LiveBookingSync {
       isWorkFinished: isWorkFinished,
       isQuoteApproved: isQuoteApproved,
       approvedQuoteAmount: approvedQuoteAmount,
+      serviceCharge: serviceCharge,
+      transportFee: transportFee,
       arrivalConfirmationStatus: arrivalStatus,
       arrivalRequestedAt: arrivalRequestedAt,
       jobStartTimestamp: jobStart,
