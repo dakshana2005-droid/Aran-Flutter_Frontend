@@ -1263,6 +1263,19 @@ class NearFixLocalizations {
       : (isSinhala
           ? 'ලියාපදිංචි සේවා ස්ථානය ලබා ගත නොහැක.'
           : 'Registered service location is unavailable.');
+  String get changeServiceDistrict => isTamil
+      ? 'மாற்று'
+      : (isSinhala ? 'වෙනස් කරන්න' : 'Change');
+  String get chooseServiceDistrict => isTamil
+      ? 'உங்கள் சேவை மாவட்டத்தைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala
+          ? 'ඔබගේ සේවා දිස්ත්‍රික්කය තෝරන්න'
+          : 'Choose your service district');
+  String get chooseDistrictBeforeSaving => isTamil
+      ? 'உங்கள் சேவை மாவட்டத்தைத் தேர்ந்தெடுத்து மீண்டும் சேமிக்கவும்.'
+      : (isSinhala
+          ? 'ඔබගේ සේවා දිස්ත්‍රික්කය තෝරා නැවත සුරකින්න.'
+          : 'Choose your service district, then save again.');
   String get enterAreaNameDescription => isTamil
       ? 'நீங்கள் சேவை வழங்கும் பகுதி அல்லது புறநகரின் பெயரை உள்ளிடவும்.'
       : (isSinhala
