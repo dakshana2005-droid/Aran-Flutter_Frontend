@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/location/device_location_service.dart';
+import '../services/sri_lanka_place_resolver.dart';
 
 /// Screen 3: NearFix Your Location (Set Location)
 ///
@@ -57,6 +58,10 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       _currentAddress = 'Colombo 03, Colombo';
       _locationController = TextEditingController(text: 'Colombo 03');
     }
+    // The shown address carries the point used for provider search and booking.
+    final place = SriLankaPlaceResolver.resolve(_currentAddress);
+    _currentLatitude = place?.latitude;
+    _currentLongitude = place?.longitude;
     _locationFocusNode = FocusNode()..addListener(_onLocationFocusChanged);
   }
 
@@ -73,29 +78,25 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
     super.dispose();
   }
 
-  // Typed addresses are always within Colombo (see below), so they use the
-  // Colombo centre: provider search and the booking then use the same point.
-  static const double _colomboLatitude = 6.9271;
-  static const double _colomboLongitude = 79.8612;
+  // A typed location is resolved to the district it names (or the district of
+  // the town it names), and provider search and the booking use that
+  // district's centre. Text that names no known place gets no coordinates.
+  void _applyTypedLocation(String value) {
+    final trimmed = value.trim();
+    final place = SriLankaPlaceResolver.resolve(trimmed);
+    _currentLatitude = place?.latitude;
+    _currentLongitude = place?.longitude;
+    _currentAddress = place == null
+        ? trimmed
+        : SriLankaPlaceResolver.describe(trimmed, place);
+  }
 
   void _onManualLocationChanged(String value) {
-    setState(() {
-      _currentLatitude = null;
-      _currentLongitude = null;
-      final trimmed = value.trim();
-      _currentAddress = trimmed.isEmpty
-          ? 'Colombo 03, Colombo'
-          : '$trimmed, Colombo';
-    });
+    setState(() => _applyTypedLocation(value));
   }
 
   void _onManualLocationSubmitted(String value) {
-    final trimmed = value.trim();
-    setState(() {
-      _currentAddress = trimmed.isEmpty
-          ? 'Colombo 03, Colombo'
-          : '$trimmed, Colombo';
-    });
+    setState(() => _applyTypedLocation(value));
     FocusScope.of(context).unfocus();
   }
 
@@ -159,17 +160,31 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   void _onNextTapped() {
     if (widget.isPicker) {
       context.pop(_currentAddress);
-    } else {
-      context.push(
-        '/nearfix/providers/top?category=${Uri.encodeComponent(widget.selectedCategory)}',
-        extra: {
-          'category': widget.selectedCategory,
-          'location': _currentAddress,
-          'latitude': _currentLatitude ?? _colomboLatitude,
-          'longitude': _currentLongitude ?? _colomboLongitude,
-        },
-      );
+      return;
     }
+    final latitude = _currentLatitude;
+    final longitude = _currentLongitude;
+    if (latitude == null || longitude == null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Enter your town or district, for example Badulla or Kandy, or use your current location.',
+            ),
+          ),
+        );
+      return;
+    }
+    context.push(
+      '/nearfix/providers/top?category=${Uri.encodeComponent(widget.selectedCategory)}',
+      extra: {
+        'category': widget.selectedCategory,
+        'location': _currentAddress,
+        'latitude': latitude,
+        'longitude': longitude,
+      },
+    );
   }
 
   @override
