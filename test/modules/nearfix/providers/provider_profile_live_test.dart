@@ -13,7 +13,14 @@ const _providerId = '562c3c67-3cfa-406c-ba1c-0fcc017fa3a5';
 /// The public provider endpoints of the live backend for one approved
 /// Vehicle Service provider.
 class _Discovery implements NearFixDiscoveryApiRepository {
-  _Discovery({this.serviceArea = 'Badulla', this.services = _services});
+  _Discovery({
+    this.serviceArea = 'Badulla',
+    this.services = _services,
+    this.status = 'Available',
+  });
+
+  /// The provider's live availability: Available, Busy or Offline.
+  final String status;
 
   /// The registered district; null for a backend that does not return it.
   final String? serviceArea;
@@ -60,7 +67,7 @@ class _Discovery implements NearFixDiscoveryApiRepository {
   Future<Map<String, dynamic>> getProviderAvailability(
     String providerId, {
     CancelToken? cancelToken,
-  }) async => {'isAvailable': true, 'status': 'Available'};
+  }) async => {'isAvailable': status == 'Available', 'status': status};
 
   @override
   Future<List<Map<String, dynamic>>> getProviderReviews(
@@ -185,6 +192,32 @@ void main() {
     expect(
       find.text('This provider has not added any services yet.'),
       findsNWidgets(2),
+    );
+    expect(requested, isEmpty);
+  });
+
+  testWidgets('an Offline provider is shown but cannot be booked', (
+    tester,
+  ) async {
+    final requested = await _open(tester, _Discovery(status: 'Offline'));
+
+    expect(find.text('Rashini'), findsWidgets);
+    final battery = find.byKey(
+      const ValueKey('service_tile_Battery replacement'),
+    );
+    await tester.ensureVisible(battery);
+    await tester.tap(battery);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const ValueKey('request_service_button')));
+    await tester.pump();
+
+    expect(
+      find.text(
+        'This provider is not available right now. '
+        'Please try again later or choose another provider.',
+      ),
+      findsOneWidget,
     );
     expect(requested, isEmpty);
   });

@@ -599,6 +599,11 @@ class NearFixLocalizations {
       : (isSinhala
           ? 'කරුණාකර මෙම සේවා සපයන්නාගේ සේවාවන්ගෙන් එකක් තෝරන්න.'
           : "Please choose one of this provider's services.");
+  String get providerNotAvailableForBooking => isTamil
+      ? 'இந்த சேவை வழங்குநர் இப்போது கிடைக்கவில்லை. பின்னர் முயற்சிக்கவும் அல்லது வேறொருவரைத் தேர்ந்தெடுக்கவும்.'
+      : (isSinhala
+          ? 'මෙම සේවා සපයන්නා දැන් ලබා ගත නොහැක. පසුව උත්සාහ කරන්න හෝ වෙනත් අයෙකු තෝරන්න.'
+          : 'This provider is not available right now. Please try again later or choose another provider.');
 
   // --- Transport Fees (My Services) ---
   String get transportFees => isTamil

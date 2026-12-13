@@ -560,6 +560,23 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     final hasListedSelection = _selectedServiceNames.isNotEmpty;
     final hasOthersSelection = _isOthersSelected;
 
+    // Offline and Busy providers are listed, but only an Available one can
+    // take a booking (the backend enforces this too).
+    if (_isLiveProvider && !_provider.isAvailable) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: const ValueKey('provider_not_available_for_booking'),
+          content: Text(
+            NearFixLocalizations.of(context).providerNotAvailableForBooking,
+          ),
+          duration: const Duration(seconds: 3),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     // A live booking needs one of the provider's registered services; Others
     // only adds a description to it.
     if (_isLiveProvider && !hasListedSelection) {
