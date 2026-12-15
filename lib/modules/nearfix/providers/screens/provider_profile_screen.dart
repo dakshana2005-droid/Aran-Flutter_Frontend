@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../../../core/errors/app_exception.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -224,7 +226,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
         services: services,
         serviceArea: serviceArea,
         serviceAreas: [serviceArea],
-        phone: details['phone']?.toString() ?? _provider.phone,
+        // Never the placeholder's demo number; fetched on Call instead.
+        phone: details['phone']?.toString() ?? '',
         sampleReviews: reviews,
       );
 
@@ -487,15 +490,67 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
     );
   }
 
-  void _onCallTapped() {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Calling ${_provider.name} (${_provider.phone})...'),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+  bool _isCalling = false;
+
+  void _showCallMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          duration: const Duration(seconds: 3),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
+  /// Opens the phone dialer with the provider's registered mobile number.
+  Future<void> _onCallTapped() async {
+    if (_isCalling) return;
+    if (!_guidPattern.hasMatch(widget.providerId)) {
+      // Sample providers carry made-up numbers that must never be dialled.
+      _showCallMessage('Calling is available for registered providers only.');
+      return;
+    }
+    _isCalling = true;
+    try {
+      var phone = _provider.phone.trim();
+      if (phone.isEmpty) {
+        final container = ProviderScope.containerOf(context, listen: false);
+        phone =
+            await container
+                .read(nearFixDiscoveryApiRepositoryProvider)
+                .getProviderPhone(widget.providerId) ??
+            '';
+      }
+      if (!mounted) return;
+      final dialable = phone.replaceAll(RegExp(r'[^0-9+]'), '');
+      if (dialable.isEmpty) {
+        _showCallMessage('${_provider.name} has not added a phone number yet.');
+        return;
+      }
+      final launched = await launchUrl(
+        Uri(scheme: 'tel', path: dialable),
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        _showCallMessage('Could not open the phone app. Call $phone.');
+      }
+    } on UnauthorizedException {
+      if (mounted) {
+        _showCallMessage('Sign in to call this provider, then try again.');
+      }
+    } on NotFoundException {
+      if (mounted) {
+        _showCallMessage('${_provider.name} has not added a phone number yet.');
+      }
+    } catch (_) {
+      if (mounted) {
+        _showCallMessage('Could not get the phone number. Please try again.');
+      }
+    } finally {
+      _isCalling = false;
+    }
   }
 
   void _navigateToServiceDetails(

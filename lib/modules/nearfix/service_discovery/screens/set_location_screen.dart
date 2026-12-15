@@ -3,10 +3,13 @@ import 'package:aran/l10n/nearfix_localizations.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/location/device_location_service.dart';
+import '../../bookings/utils/customer_area_label.dart';
 import '../services/sri_lanka_place_resolver.dart';
 
 /// Screen 3: NearFix Your Location (Set Location)
@@ -26,12 +29,18 @@ class SetLocationScreen extends StatefulWidget {
     this.initialLocation,
     this.isPicker = false,
     this.locationService,
+    this.addressLookup,
   });
 
   final String selectedCategory;
   final String? initialLocation;
   final bool isPicker;
   final DeviceLocationService? locationService;
+
+  /// Turns a GPS point into a readable address (backend reverse geocoding).
+  /// Returns null when it cannot; the screen then shows the nearest known area.
+  final Future<String?> Function(double latitude, double longitude)?
+  addressLookup;
 
   @override
   State<SetLocationScreen> createState() => _SetLocationScreenState();
@@ -44,6 +53,12 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   double? _currentLatitude;
   double? _currentLongitude;
   bool _isLocating = false;
+
+  /// Where the device is, once the customer has asked for it.
+  LatLng? _gpsPoint;
+  final MapController _mapController = MapController();
+  static const LatLng _defaultCentre = LatLng(6.9271, 79.8612); // Colombo
+  static const double _roughAccuracyMeters = 1000;
 
   @override
   void initState() {
@@ -72,6 +87,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   @override
   void dispose() {
     _locationController.dispose();
+    _mapController.dispose();
     _locationFocusNode
       ..removeListener(_onLocationFocusChanged)
       ..dispose();
@@ -92,12 +108,51 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   }
 
   void _onManualLocationChanged(String value) {
-    setState(() => _applyTypedLocation(value));
+    setState(() {
+      _gpsPoint = null;
+      _applyTypedLocation(value);
+    });
   }
 
   void _onManualLocationSubmitted(String value) {
-    setState(() => _applyTypedLocation(value));
+    setState(() {
+      _gpsPoint = null;
+      _applyTypedLocation(value);
+    });
+    final lat = _currentLatitude;
+    final lng = _currentLongitude;
+    if (lat != null && lng != null) _moveMap(LatLng(lat, lng), 12);
     FocusScope.of(context).unfocus();
+  }
+
+  void _moveMap(LatLng point, double zoom) {
+    try {
+      _mapController.move(point, zoom);
+    } catch (_) {
+      // Map not laid out yet; it opens on the new centre when built.
+    }
+  }
+
+  /// The customer taps where they are on the map: that point and its address
+  /// become the location, like a GPS fix.
+  Future<void> _onMapTapped(LatLng point) async {
+    if (_isLocating) return;
+    setState(() {
+      _isLocating = true;
+      _gpsPoint = point;
+      _currentLatitude = point.latitude;
+      _currentLongitude = point.longitude;
+    });
+    try {
+      final address = await _describeLocation(point.latitude, point.longitude);
+      if (!mounted || _gpsPoint != point) return;
+      setState(() {
+        _currentAddress = address;
+        _locationController.text = address;
+      });
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
+    }
   }
 
   void _onEditTapped() {
@@ -119,13 +174,44 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       final location = await (widget.locationService ?? DeviceLocationService())
           .getCurrent();
       if (!mounted) return;
+      final fix = LatLng(location.latitude, location.longitude);
+      setState(() => _gpsPoint = fix);
+      _moveMap(fix, 16);
+      final address = await _describeLocation(
+        location.latitude,
+        location.longitude,
+      );
+      if (!mounted) return;
+      final point = LatLng(location.latitude, location.longitude);
       setState(() {
         _isLocating = false;
         _currentLatitude = location.latitude;
         _currentLongitude = location.longitude;
-        _currentAddress = 'Current GPS location';
-        _locationController.text = 'Current GPS location';
+        _gpsPoint = point;
+        _currentAddress = address;
+        _locationController.text = address;
       });
+      _moveMap(point, 16);
+
+      // Laptops/desktops have no GPS: the browser guesses from the network
+      // (often a city away). Tell the customer and let them tap their spot.
+      final accuracy = location.accuracyMeters;
+      if (accuracy == null || accuracy > _roughAccuracyMeters) {
+        final rough = accuracy == null
+            ? ''
+            : ' (about ${(accuracy / 1000).toStringAsFixed(1)} km off)';
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              duration: const Duration(seconds: 6),
+              content: Text(
+                'This device could only estimate your location$rough. '
+                'Tap your exact spot on the map.',
+              ),
+            ),
+          );
+      }
     } on LocationCaptureException catch (error) {
       if (!mounted) return;
       final message = switch (error.failure) {
@@ -155,6 +241,26 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         });
       }
     }
+  }
+
+  /// The address where the customer is standing; the nearest known area
+  /// (offline) when the address lookup is unavailable or fails.
+  Future<String> _describeLocation(double latitude, double longitude) async {
+    final lookup = widget.addressLookup;
+    if (lookup != null) {
+      try {
+        final address = await lookup(
+          latitude,
+          longitude,
+        ).timeout(const Duration(seconds: 10));
+        if (address != null && address.trim().isNotEmpty) {
+          return address.trim();
+        }
+      } catch (_) {
+        // Fall through to the offline label.
+      }
+    }
+    return CustomerAreaLabel.describe(latitude, longitude);
   }
 
   void _onNextTapped() {
@@ -373,8 +479,8 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         borderRadius: BorderRadius.circular(23),
         child: Stack(
           children: [
-            // Custom Painter drawing roads, parks, and water
-            Positioned.fill(child: CustomPaint(painter: _DemoMapPainter())),
+            // Real OpenStreetMap map around the customer's location
+            Positioned.fill(child: _buildLiveMap()),
 
             // Top Floating Pill: "Use Current Location"
             Align(
@@ -435,12 +541,6 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
               ),
             ),
 
-            // Red Crossed-Tools Map Pin
-            const Positioned(top: 70, right: 125, child: _RedToolsPinMarker()),
-
-            // Blue Current Location Dot
-            const Positioned(bottom: 82, left: 110, child: _BlueLocationDot()),
-
             // Bottom-Right Floating Blue Location Arrow Button
             Positioned(
               bottom: 12,
@@ -478,6 +578,63 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildLiveMap() {
+    final gps = _gpsPoint;
+    final lat = _currentLatitude;
+    final lng = _currentLongitude;
+    final searchPoint = lat != null && lng != null ? LatLng(lat, lng) : null;
+    return FlutterMap(
+      key: const ValueKey('set_location_live_map'),
+      mapController: _mapController,
+      options: MapOptions(
+        initialCenter: gps ?? searchPoint ?? _defaultCentre,
+        initialZoom: gps != null ? 16 : 12,
+        interactionOptions: const InteractionOptions(
+          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        ),
+        onTap: (_, point) => _onMapTapped(point),
+      ),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'lk.aran.nearfix',
+        ),
+        MarkerLayer(
+          markers: [
+            if (gps != null)
+              Marker(
+                point: gps,
+                width: 26,
+                height: 26,
+                child: const _BlueLocationDot(),
+              )
+            else if (searchPoint != null)
+              Marker(
+                point: searchPoint,
+                width: 32,
+                height: 37,
+                alignment: Alignment.topCenter,
+                child: const _RedToolsPinMarker(),
+              ),
+          ],
+        ),
+        // OSM tile licence attribution.
+        const Align(
+          alignment: Alignment.bottomLeft,
+          child: Padding(
+            padding: EdgeInsets.only(left: 10, bottom: 6, right: 60),
+            child: Text(
+              '© OpenStreetMap',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 9, color: Color(0xFF475569)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -694,164 +851,6 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       ),
     );
   }
-}
-
-/// CustomPainter rendering a crisp demo map illustration with
-/// pale grey roads, soft green park zones, and street labels
-/// (Galle Road, Flower Rd, Beira Lake Park).
-class _DemoMapPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    // 1. Map Canvas Background
-    final bgPaint = Paint()..color = const Color(0xFFF1F5F9);
-    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);
-
-    // 2. Park Areas (Soft greens matching screenshot)
-    final parkPaint = Paint()..color = const Color(0xFFDCFCE7);
-
-    // Top-right Park (Viharamahadevi Park / Beira Lake Park)
-    final parkPath1 = Path()
-      ..moveTo(size.width * 0.58, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, size.height * 0.42)
-      ..quadraticBezierTo(
-        size.width * 0.75,
-        size.height * 0.38,
-        size.width * 0.58,
-        size.height * 0.22,
-      )
-      ..close();
-    canvas.drawPath(parkPath1, parkPaint);
-
-    // Bottom-left Park
-    final parkPath2 = Path()
-      ..moveTo(0, size.height * 0.65)
-      ..lineTo(size.width * 0.38, size.height * 0.70)
-      ..lineTo(size.width * 0.42, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(parkPath2, parkPaint);
-
-    // Subtle water lake patch (Beira Lake)
-    final lakePaint = Paint()..color = const Color(0xFFE0F2FE);
-    final lakePath = Path()
-      ..moveTo(size.width * 0.85, 0)
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, size.height * 0.25)
-      ..close();
-    canvas.drawPath(lakePath, lakePaint);
-
-    // 3. Road Network: Pale grey roads with crisp white borders
-    final roadBorderPaint = Paint()
-      ..color = const Color(0xFFE2E8F0)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 24
-      ..strokeCap = StrokeCap.round;
-
-    final roadSurfacePaint = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 20
-      ..strokeCap = StrokeCap.round;
-
-    // Road 1: Diagonal Main Road (Galle Road)
-    final mainRoad = Path()
-      ..moveTo(-20, size.height * 0.30)
-      ..lineTo(size.width * 0.45, size.height * 0.48)
-      ..lineTo(size.width + 20, size.height * 0.78);
-
-    canvas.drawPath(mainRoad, roadBorderPaint);
-    canvas.drawPath(mainRoad, roadSurfacePaint);
-
-    // Road 2: Cross Road (Flower Rd)
-    final crossRoad = Path()
-      ..moveTo(size.width * 0.36, -20)
-      ..lineTo(size.width * 0.48, size.height * 0.50)
-      ..lineTo(size.width * 0.54, size.height + 20);
-
-    canvas.drawPath(crossRoad, roadBorderPaint);
-    canvas.drawPath(crossRoad, roadSurfacePaint);
-
-    // Secondary Cross Roads
-    final secondaryRoad1 = Path()
-      ..moveTo(-10, size.height * 0.60)
-      ..lineTo(size.width + 20, size.height * 0.35);
-
-    canvas.drawPath(secondaryRoad1, roadBorderPaint);
-    canvas.drawPath(secondaryRoad1, roadSurfacePaint);
-
-    final secondaryRoad2 = Path()
-      ..moveTo(size.width * 0.70, -10)
-      ..lineTo(size.width * 0.82, size.height + 20);
-
-    canvas.drawPath(secondaryRoad2, roadBorderPaint);
-    canvas.drawPath(secondaryRoad2, roadSurfacePaint);
-
-    // 4. Street Labels
-    _drawText(
-      canvas,
-      text: 'Galle Road',
-      offset: Offset(size.width * 0.16, size.height * 0.38),
-      fontSize: 10.5,
-      color: const Color(0xFF1E293B),
-      rotation: 0.35,
-    );
-
-    _drawText(
-      canvas,
-      text: 'Flower Rd',
-      offset: Offset(size.width * 0.53, size.height * 0.55),
-      fontSize: 10,
-      color: const Color(0xFF64748B),
-      rotation: -0.15,
-    );
-
-    _drawText(
-      canvas,
-      text: 'Beira Lake Park',
-      offset: Offset(size.width * 0.66, size.height * 0.15),
-      fontSize: 10,
-      color: const Color(0xFF166534),
-      fontWeight: FontWeight.w700,
-    );
-  }
-
-  void _drawText(
-    Canvas canvas, {
-    required String text,
-    required Offset offset,
-    required double fontSize,
-    required Color color,
-    FontWeight fontWeight = FontWeight.w600,
-    double rotation = 0.0,
-  }) {
-    canvas.save();
-    canvas.translate(offset.dx, offset.dy);
-    if (rotation != 0.0) {
-      canvas.rotate(rotation);
-    }
-
-    final textSpan = TextSpan(
-      text: text,
-      style: TextStyle(
-        color: color,
-        fontSize: fontSize,
-        fontWeight: fontWeight,
-        letterSpacing: -0.2,
-      ),
-    );
-
-    final textPainter = TextPainter(
-      text: textSpan,
-      textDirection: TextDirection.ltr,
-    )..layout();
-
-    textPainter.paint(canvas, Offset.zero);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Red circular map pin with white crossed tools icon
