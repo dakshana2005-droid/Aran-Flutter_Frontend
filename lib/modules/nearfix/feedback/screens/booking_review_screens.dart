@@ -14,6 +14,7 @@ import '../../home/screens/nearfix_home_screen.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/booking_review.dart';
+import '../widgets/rate_experience_card.dart';
 
 BookingModel? _completedBooking(String id) {
   final booking = BookingRepository.getBookingById(id);
@@ -150,6 +151,7 @@ class ServiceCompletedScreen extends StatelessWidget {
                   ],
                 ),
               ),
+            if (booking != null) RateExperienceCard(booking: booking),
           ],
         );
       },

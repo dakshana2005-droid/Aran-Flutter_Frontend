@@ -1401,8 +1401,8 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     final amountLabel = booking.isFinalAmountConfirmed
         ? 'Final Amount'
         : booking.isQuoteApproved
-        ? 'Approved Quoted Amount'
-        : 'Estimated Amount';
+        ? 'Approved Quote'
+        : 'Starting Price';
     final amount = booking.effectiveAmount;
     final amountFormat = NumberFormat.currency(
       locale: 'en_LK',
@@ -2074,7 +2074,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                               mainAxisSize: MainAxisSize.min,
                               children: const [
                                 NearFixCustomerText(
-                                  'Estimated Amount',
+                                  'Starting Price',
                                   key: ValueKey('estimated_amount_label'),
                                   style: TextStyle(
                                     color: Color(0xFF475569),
@@ -2330,10 +2330,10 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         booking.selectedPaymentMethod == 'Cash on Delivery' ||
         booking.selectedPaymentMethod == 'Cash Payment' ||
         booking.selectedPaymentMethod == 'COD';
-    final isCancellable =
-        booking.status == BookingStatus.pendingConfirmation ||
-        booking.status == BookingStatus.confirmed ||
-        booking.status == BookingStatus.inProgress;
+    // Normal cancellation ends once work has started.
+    final isCancellable = !booking.hasWorkStarted &&
+        (booking.status == BookingStatus.pendingConfirmation ||
+            booking.status == BookingStatus.confirmed);
 
     return Container(
       key: ValueKey('booking_card_${booking.id}'),

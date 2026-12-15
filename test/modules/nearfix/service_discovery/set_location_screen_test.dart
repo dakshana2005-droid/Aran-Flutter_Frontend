@@ -119,9 +119,120 @@ void main() {
       await tester.enterText(textFieldFinder, 'Kandy');
       await tester.pumpAndSettle();
 
-      // Confirmed address should now display Kandy, Colombo
-      expect(find.text('Kandy, Colombo'), findsOneWidget);
+      // A typed district is that district, never re-labelled as Colombo.
+      expect(find.text('Kandy'), findsNWidgets(2));
+      expect(find.text('Kandy, Colombo'), findsNothing);
+
+      // A town is shown with the district it belongs to.
+      await tester.enterText(textFieldFinder, 'Bandarawela');
+      await tester.pumpAndSettle();
+      expect(find.text('Bandarawela, Badulla'), findsOneWidget);
     });
+
+    Future<Map<String, dynamic>?> typeAndTapNext(
+      WidgetTester tester, {
+      String? typed,
+      String? initialLocation,
+    }) async {
+      tester.view.physicalSize = const Size(412 * 2.5, 892 * 2.5);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+      Map<String, dynamic>? sent;
+      final router = GoRouter(
+        initialLocation: '/set',
+        routes: [
+          GoRoute(
+            path: '/set',
+            builder: (context, state) => SetLocationScreen(
+              selectedCategory: 'Vehicle Service',
+              initialLocation: initialLocation,
+            ),
+          ),
+          GoRoute(
+            path: '/nearfix/providers/top',
+            builder: (context, state) {
+              sent = state.extra as Map<String, dynamic>;
+              return const Scaffold(body: Text('Top Pros'));
+            },
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        MaterialApp.router(theme: AppTheme.lightTheme, routerConfig: router),
+      );
+      await tester.pumpAndSettle();
+      if (typed != null) {
+        await tester.enterText(find.byType(TextField), typed);
+        await tester.pumpAndSettle();
+      }
+      final nextButton = find.text('Next');
+      await tester.ensureVisible(nextButton);
+      await tester.tap(nextButton);
+      await tester.pumpAndSettle();
+      return sent;
+    }
+
+    testWidgets(
+      'A typed Badulla searches from Badulla, not from Colombo',
+      (WidgetTester tester) async {
+        final sent = await typeAndTapNext(tester, typed: 'Badulla');
+        expect(sent, isNotNull);
+        expect(sent!['location'], 'Badulla');
+        expect(sent['latitude'], 6.9934);
+        expect(sent['longitude'], 81.0550);
+      },
+    );
+
+    testWidgets(
+      'A typed town searches from its own district centre',
+      (WidgetTester tester) async {
+        final sent = await typeAndTapNext(tester, typed: 'Bandarawela');
+        expect(sent!['location'], 'Bandarawela, Badulla');
+        expect(sent['latitude'], 6.9934);
+        expect(sent['longitude'], 81.0550);
+      },
+    );
+
+    testWidgets(
+      'An unknown place is not searched from an invented location',
+      (WidgetTester tester) async {
+        final sent = await typeAndTapNext(tester, typed: 'Atlantis');
+        expect(sent, isNull);
+        expect(find.text('Top Pros'), findsNothing);
+        expect(
+          find.text(
+            'Enter your town or district, for example Badulla or Kandy, or use your current location.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'The shown default and a passed-in location carry their own coordinates',
+      (WidgetTester tester) async {
+        final colombo = await typeAndTapNext(tester);
+        expect(colombo!['location'], 'Colombo 03, Colombo');
+        expect(colombo['latitude'], 6.9271);
+        expect(colombo['longitude'], 79.8612);
+      },
+    );
+
+    testWidgets(
+      'A location chosen earlier on the home screen keeps its district',
+      (WidgetTester tester) async {
+        final sent = await typeAndTapNext(
+          tester,
+          initialLocation: 'Passara, Badulla',
+        );
+        expect(sent!['location'], 'Passara, Badulla');
+        expect(sent['latitude'], 6.9934);
+        expect(sent['longitude'], 81.0550);
+      },
+    );
 
     testWidgets(
       'Tapping Use Current Location does not fabricate a demo coordinate',

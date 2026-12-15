@@ -46,6 +46,10 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   /// placeholder profile is never shown for a live provider id.
   bool _awaitingLive = false;
 
+  /// True once the profile shows a real (backend) provider. A live booking is
+  /// for exactly one of the services this provider registered.
+  bool _isLiveProvider = false;
+
   static final RegExp _guidPattern = RegExp(
     r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
   );
@@ -176,6 +180,13 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       }
       if (!mounted) return;
 
+      // The provider's registered district. A live provider never shows the
+      // placeholder profile's area.
+      final district = details['serviceArea']?.toString().trim() ?? '';
+      final serviceArea = district.isNotEmpty
+          ? '$district, Sri Lanka'
+          : NearFixLocalizations.of(context).providerLocationUnavailable;
+
       final years = (details['experienceYears'] as num?)?.toInt() ?? 0;
       final isAvailable = availability['isAvailable'] == true ||
           details['isAvailable'] == true ||
@@ -211,10 +222,8 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
                 details['about']?.toString() ??
                 ''),
         services: services,
-        serviceArea: details['serviceArea']?.toString() ?? _provider.serviceArea,
-        serviceAreas: details['serviceArea'] != null
-            ? [details['serviceArea'].toString()]
-            : _provider.serviceAreas,
+        serviceArea: serviceArea,
+        serviceAreas: [serviceArea],
         phone: details['phone']?.toString() ?? _provider.phone,
         sampleReviews: reviews,
       );
@@ -223,9 +232,17 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
       setState(() {
         _provider = liveProvider;
         _awaitingLive = false;
-        // Drop placeholder selections the live provider does not offer.
+        _isLiveProvider = true;
+        // Drop placeholder selections the live provider does not offer, and
+        // keep one service: a booking is for a single registered service.
         final liveNames = services.map((s) => s.name).toSet();
         _selectedServiceNames.removeWhere((n) => !liveNames.contains(n));
+        if (_selectedServiceNames.length > 1) {
+          final first = _selectedServiceNames.first;
+          _selectedServiceNames
+            ..clear()
+            ..add(first);
+        }
         if (_selectedServiceNames.isEmpty && liveProvider.services.isNotEmpty) {
           _selectedServiceNames.add(liveProvider.services.first.name);
         }
@@ -542,6 +559,42 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   void _onRequestServiceTapped() {
     final hasListedSelection = _selectedServiceNames.isNotEmpty;
     final hasOthersSelection = _isOthersSelected;
+
+    // Offline and Busy providers are listed, but only an Available one can
+    // take a booking (the backend enforces this too).
+    if (_isLiveProvider && !_provider.isAvailable) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          key: const ValueKey('provider_not_available_for_booking'),
+          content: Text(
+            NearFixLocalizations.of(context).providerNotAvailableForBooking,
+          ),
+          duration: const Duration(seconds: 3),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    // A live booking needs one of the provider's registered services; Others
+    // only adds a description to it.
+    if (_isLiveProvider && !hasListedSelection) {
+      final l10n = NearFixLocalizations.of(context);
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _provider.services.isEmpty
+                ? l10n.providerHasNoServicesYet
+                : l10n.selectOneProviderService,
+          ),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
 
     // 1. Require at least one selection (either listed services or Others)
     if (!hasListedSelection && !hasOthersSelection) {
@@ -1271,6 +1324,20 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
   }
 
   Widget _buildServicesTiles() {
+    if (_isLiveProvider && _provider.services.isEmpty) {
+      return Padding(
+        key: const ValueKey('provider_no_services'),
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Text(
+          NearFixLocalizations.of(context).providerHasNoServicesYet,
+          style: const TextStyle(
+            color: Color(0xFF64748B),
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
+    }
     final serviceTiles = _provider.services
         .map((s) => _buildServiceTile(s))
         .toList();
@@ -1478,6 +1545,9 @@ class _ProviderProfileScreenState extends State<ProviderProfileScreen> {
             if (isSelected) {
               _selectedServiceNames.remove(service.name);
             } else {
+              // A live booking is for one service, so choosing another
+              // replaces the previous choice.
+              if (_isLiveProvider) _selectedServiceNames.clear();
               _selectedServiceNames.add(service.name);
             }
           });

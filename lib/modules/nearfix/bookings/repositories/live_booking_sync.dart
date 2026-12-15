@@ -2,6 +2,7 @@ import '../../home/repositories/nearfix_provider_api_repository.dart';
 import '../../quotations/repositories/nearfix_quotation_api_repository.dart';
 import '../models/booking_model.dart';
 import '../models/customer_booking_lifecycle.dart';
+import '../utils/customer_area_label.dart';
 import 'booking_repository.dart';
 import 'live_booking_meta.dart';
 import 'nearfix_booking_api_repository.dart';
@@ -223,7 +224,10 @@ class LiveBookingSync {
           providerAvatar: 'assets/images/nearfix/provider_avatar.png',
           serviceNames: [serviceName],
           category: 'NearFix',
-          location: 'Authorized customer location',
+          location: CustomerAreaLabel.describe(
+            (row['customerLatitude'] as num?)?.toDouble(),
+            (row['customerLongitude'] as num?)?.toDouble(),
+          ),
           locationLabel: asCustomer ? 'Customer location' : 'Service location',
           scheduledDate: preferred,
           timeSlot:
@@ -387,6 +391,20 @@ class LiveBookingSync {
       isQuoteApproved = false;
     }
 
+    // After completion the backend payment holds the final amount (approved
+    // quotation, or the labour the provider confirmed + transport). Use it so
+    // the customer's bill total matches its own breakdown and the provider.
+    num? serviceCharge = base.serviceCharge;
+    num? transportFee = base.transportFee;
+    final paymentTotal = payment?['totalLkr'] as num?;
+    if (paymentTotal != null && paymentTotal > 0) {
+      isQuoteApproved = true;
+      approvedQuoteAmount = paymentTotal;
+      transportFee = (payment?['transportLkr'] as num?) ?? transportFee;
+      serviceCharge = (payment?['labourLkr'] as num?) ??
+          paymentTotal - (transportFee ?? 0);
+    }
+
     var paymentStatus = base.paymentStatus;
     var paymentMethod = base.selectedPaymentMethod;
     final payStatus = payment?['status']?.toString();
@@ -419,7 +437,17 @@ class LiveBookingSync {
     changes.removeWhere((key, value) => value == null);
     if (changes.isNotEmpty) lifecycle = lifecycle.withChanges(changes);
 
+    final customerLat = (row['customerLatitude'] as num?)?.toDouble();
+    final customerLng = (row['customerLongitude'] as num?)?.toDouble();
+    // The backend shares the other participant's number only before work starts.
+    final contactPhone = row['contactPhone']?.toString().trim();
+    final hasContact = contactPhone != null && contactPhone.isNotEmpty;
     return base.copyWith(
+      customerPhone: !asCustomer && hasContact ? contactPhone : null,
+      providerPhone: asCustomer && hasContact ? contactPhone : null,
+      location: customerLat != null && customerLng != null
+          ? CustomerAreaLabel.describe(customerLat, customerLng)
+          : base.location,
       providerName: row['providerName']?.toString() ?? base.providerName,
       customerName: row['customerName']?.toString() ?? base.customerName,
       serviceNames: [serviceName],
@@ -432,6 +460,8 @@ class LiveBookingSync {
       isWorkFinished: isWorkFinished,
       isQuoteApproved: isQuoteApproved,
       approvedQuoteAmount: approvedQuoteAmount,
+      serviceCharge: serviceCharge,
+      transportFee: transportFee,
       arrivalConfirmationStatus: arrivalStatus,
       arrivalRequestedAt: arrivalRequestedAt,
       jobStartTimestamp: jobStart,

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/errors/app_exception.dart';
@@ -247,6 +248,14 @@ class _CustomerBookingWorkflowScreenState
     } else {
       Navigator.of(context).maybePop();
     }
+  }
+
+  /// Opens the phone dialer ('tel') or SMS app ('sms') for [phone].
+  Future<void> _launchContact(String scheme, String phone) async {
+    final clean = phone.replaceAll(RegExp(r'[^\d+]'), '');
+    try {
+      await launchUrl(Uri(scheme: scheme, path: clean));
+    } catch (_) {}
   }
 
   Widget _action(
@@ -1417,7 +1426,8 @@ class _CustomerBookingWorkflowScreenState
                   '/nearfix/bookings/completion?id=${Uri.encodeComponent(id)}',
                 ),
               ),
-            if (booking.isProviderAccepted && GoRouter.maybeOf(context) != null)
+            // Chat, call and SMS only from acceptance until work starts.
+            if (booking.isInPreWorkWindow && GoRouter.maybeOf(context) != null)
               _action(
                 'Chat with Provider',
                 () => context.push(
@@ -1425,7 +1435,22 @@ class _CustomerBookingWorkflowScreenState
                 ),
                 secondary: true,
               ),
-            if (option != null)
+            if (booking.isInPreWorkWindow &&
+                (booking.providerPhone?.trim().isNotEmpty ?? false)) ...[
+              _action(
+                'Call Provider',
+                () => _launchContact('tel', booking.providerPhone!),
+                secondary: true,
+              ),
+              _action(
+                'Message Provider',
+                () => _launchContact('sms', booking.providerPhone!),
+                secondary: true,
+              ),
+            ],
+            // Normal cancellation ends once work starts; a pending review stays visible.
+            if (option != null &&
+                (!booking.hasWorkStarted || booking.isCancellationPending))
               _action(
                 option == CustomerCancellationOption.underReview
                     ? 'Cancellation Under Review'

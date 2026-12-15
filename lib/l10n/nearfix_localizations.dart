@@ -574,6 +574,36 @@ class NearFixLocalizations {
       : (isSinhala
           ? 'සේවාවන් සාර්ථකව යාවත්කාලීන කරන ලදී'
           : 'Services updated successfully');
+  String get errSaveServicesFailed => isTamil
+      ? 'சேவைகளைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.'
+      : (isSinhala
+          ? 'සේවාවන් සුරැකීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න.'
+          : 'Unable to save your services. Please try again.');
+  String get noServicesInApprovedCategory => isTamil
+      ? 'உங்கள் அங்கீகரிக்கப்பட்ட பிரிவில் தற்போது சேவைகள் எதுவும் இல்லை.'
+      : (isSinhala
+          ? 'ඔබගේ අනුමත කාණ්ඩයේ දැනට සේවාවන් කිසිවක් නැත.'
+          : 'No services are available in your approved category yet.');
+  String get chooseServicesFromApprovedCategory => isTamil
+      ? 'உங்கள் அங்கீகரிக்கப்பட்ட பிரிவில் நீங்கள் வழங்கும் சேவைகளைத் தேர்ந்தெடுக்கவும். வாடிக்கையாளர்கள் இவற்றை மட்டுமே முன்பதிவு செய்ய முடியும்.'
+      : (isSinhala
+          ? 'ඔබගේ අනුමත කාණ්ඩයේ ඔබ සපයන සේවාවන් තෝරන්න. පාරිභෝගිකයින්ට වෙන්කළ හැක්කේ මේවා පමණි.'
+          : 'Choose the services you offer in your approved category. Customers can book only these.');
+  String get providerHasNoServicesYet => isTamil
+      ? 'இந்த சேவை வழங்குநர் இன்னும் சேவைகள் எதையும் சேர்க்கவில்லை.'
+      : (isSinhala
+          ? 'මෙම සේවා සපයන්නා තවම සේවාවන් කිසිවක් එක් කර නැත.'
+          : 'This provider has not added any services yet.');
+  String get selectOneProviderService => isTamil
+      ? 'இந்த சேவை வழங்குநரின் சேவைகளில் ஒன்றைத் தேர்ந்தெடுக்கவும்.'
+      : (isSinhala
+          ? 'කරුණාකර මෙම සේවා සපයන්නාගේ සේවාවන්ගෙන් එකක් තෝරන්න.'
+          : "Please choose one of this provider's services.");
+  String get providerNotAvailableForBooking => isTamil
+      ? 'இந்த சேவை வழங்குநர் இப்போது கிடைக்கவில்லை. பின்னர் முயற்சிக்கவும் அல்லது வேறொருவரைத் தேர்ந்தெடுக்கவும்.'
+      : (isSinhala
+          ? 'මෙම සේවා සපයන්නා දැන් ලබා ගත නොහැක. පසුව උත්සාහ කරන්න හෝ වෙනත් අයෙකු තෝරන්න.'
+          : 'This provider is not available right now. Please try again later or choose another provider.');
 
   // --- Transport Fees (My Services) ---
   String get transportFees => isTamil
@@ -1263,6 +1293,19 @@ class NearFixLocalizations {
       : (isSinhala
           ? 'ලියාපදිංචි සේවා ස්ථානය ලබා ගත නොහැක.'
           : 'Registered service location is unavailable.');
+  String get changeServiceDistrict => isTamil
+      ? 'மாற்று'
+      : (isSinhala ? 'වෙනස් කරන්න' : 'Change');
+  String get chooseServiceDistrict => isTamil
+      ? 'உங்கள் சேவை மாவட்டத்தைத் தேர்ந்தெடுக்கவும்'
+      : (isSinhala
+          ? 'ඔබගේ සේවා දිස්ත්‍රික්කය තෝරන්න'
+          : 'Choose your service district');
+  String get chooseDistrictBeforeSaving => isTamil
+      ? 'உங்கள் சேவை மாவட்டத்தைத் தேர்ந்தெடுத்து மீண்டும் சேமிக்கவும்.'
+      : (isSinhala
+          ? 'ඔබගේ සේවා දිස්ත්‍රික්කය තෝරා නැවත සුරකින්න.'
+          : 'Choose your service district, then save again.');
   String get enterAreaNameDescription => isTamil
       ? 'நீங்கள் சேவை வழங்கும் பகுதி அல்லது புறநகரின் பெயரை உள்ளிடவும்.'
       : (isSinhala

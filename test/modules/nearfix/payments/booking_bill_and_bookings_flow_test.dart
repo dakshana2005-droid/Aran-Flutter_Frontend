@@ -1523,7 +1523,7 @@ void main() {
       // 1. Booking Summary
       expect(find.text('Booking Summary'), findsOneWidget);
       expect(find.text('Unpaid'), findsNothing);
-      expect(find.text('Quoted Amount'), findsOneWidget);
+      expect(find.text('Approved Quote'), findsOneWidget);
       expect(find.byKey(const ValueKey('choose_payment_method_button')), findsOneWidget);
 
       // 2. Open Choose Payment Method sheet

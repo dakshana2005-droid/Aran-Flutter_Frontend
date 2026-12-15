@@ -339,7 +339,7 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('confirm_location_button')));
         await tester.pumpAndSettle();
-        expect(find.text('Jaffna, Colombo'), findsOneWidget);
+        expect(find.text('Jaffna'), findsOneWidget);
 
         final search = find.byKey(const ValueKey('home_service_search_field'));
         await tester.enterText(search, 'Electrical');
@@ -516,7 +516,7 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('confirm_location_button')));
       await tester.pumpAndSettle();
-      expect(find.text('Jaffna, Colombo'), findsOneWidget);
+      expect(find.text('Jaffna'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('home_location_arrow')));
       await tester.pumpAndSettle();

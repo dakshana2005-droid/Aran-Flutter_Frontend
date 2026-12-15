@@ -246,15 +246,18 @@ class NearFixProviderApiRepository {
     return response.data ?? const <String, dynamic>{};
   }
 
+  /// Saves the radius and, when [serviceArea] is given, moves the registered
+  /// service centre to that district (one of Sri Lanka's 25 districts).
   Future<Map<String, dynamic>> setMyServiceCoverage(
     int? serviceRadiusKm, {
+    String? serviceArea,
     CancelToken? cancelToken,
   }) async {
     final response = await _apiClient.put<Map<String, dynamic>>(
       coveragePath,
       requiresAuth: true,
       cancelToken: cancelToken,
-      data: {'serviceRadiusKm': serviceRadiusKm},
+      data: {'serviceRadiusKm': serviceRadiusKm, 'serviceArea': ?serviceArea},
       decoder: _decodeMap,
     );
     return response.data ?? const <String, dynamic>{};

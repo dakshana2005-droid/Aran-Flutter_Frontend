@@ -797,6 +797,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     required double? serviceCharge,
     required double? transportFee,
     required double? totalCustomerCharge,
+    bool isFinal = false,
   }) {
     return Container(
       width: double.infinity,
@@ -839,11 +840,24 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                     padding: EdgeInsets.symmetric(vertical: 8),
                     child: Divider(height: 1, color: Color(0xFFE2E8F0)),
                   ),
+                  // The bill is final only once the customer confirms completion.
                   _buildChargeSummaryRow(
-                    'Total Customer Charge',
+                    isFinal ? 'Total Customer Charge' : 'Estimated Total',
                     'LKR ${_formatCurrency(totalCustomerCharge)}',
                     isTotal: true,
                   ),
+                  if (!isFinal) ...[
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Final amount is confirmed after the customer confirms completion.',
+                      key: Key('charges_not_final_note'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: NearFixPalette.slate,
+                      ),
+                    ),
+                  ],
                 ],
               ],
             ),
@@ -1631,6 +1645,43 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                     borderRadius: BorderRadius.circular(14),
                   ),
                   elevation: 0,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                key: const Key('sms_customer_phone_button'),
+                onPressed: () async {
+                  Navigator.of(context).pop();
+                  final clean = phone.replaceAll(RegExp(r'[^\d+]'), '');
+                  try {
+                    await launchUrl(Uri(scheme: 'sms', path: clean));
+                  } catch (_) {}
+                },
+                icon: const Icon(
+                  Icons.sms_outlined,
+                  color: NearFixPalette.vividOrange,
+                  size: 20,
+                ),
+                label: const Text(
+                  'Send Message',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: NearFixPalette.vividOrange,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(
+                    color: NearFixPalette.vividOrange,
+                    width: 1.5,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
                 ),
               ),
             ),
@@ -2719,7 +2770,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          if (latestBooking != null)
+          // Normal cancellation is not possible once work has started.
+          if (latestBooking != null && !latestBooking.hasWorkStarted)
             SizedBox(
               width: double.infinity,
               height: 48,
@@ -3551,6 +3603,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
               serviceCharge: charges.serviceCharge,
               transportFee: charges.transportFee,
               totalCustomerCharge: charges.totalCharge,
+              isFinal: true,
             ),
           ],
         ],
@@ -4018,6 +4071,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
               ],
             ),
           ],
+          // Call/SMS and chat are offered only from acceptance until work starts.
+          if (booking?.isInPreWorkWindow ?? true) ...[
           const SizedBox(height: 16),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -4049,6 +4104,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
               );
             },
           ),
+          ],
         ],
       ),
     );

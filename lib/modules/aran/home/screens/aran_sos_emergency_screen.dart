@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'dart:io' show Platform;
 import 'dart:math';
 
 import 'package:geolocator/geolocator.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/location/device_location_service.dart';
@@ -18,6 +20,7 @@ import '../../../rescuelink/sos/models/rescue_request_model.dart';
 import '../../../rescuelink/sos/repositories/rescue_request_repository.dart';
 import '../../../rescuelink/home/models/emergency_contact_model.dart';
 import '../../../rescuelink/sos/services/emergency_sms_fallback_service.dart';
+import '../../../rescuelink/sos/services/sos_auto_sms_service.dart';
 
 /// Result of an actual server SOS transmission attempt.
 enum SosTransmissionOutcome { notSent, sending, received, failed }
@@ -54,6 +57,19 @@ class AranSosEmergencyScreen extends StatefulWidget {
   onSubmitSos;
   final VoidCallback? onBackPressed;
 
+  /// Android app SOS: a tap on an emergency type sends the SOS SMS straight
+  /// away. Null means "Android app and web"; desktop keeps the form.
+  final bool? autoSms;
+
+  /// Sends the automatic SOS SMS. Defaults to the phone's SIM ([SosAutoSmsService]).
+  final SosSmsBatchSender? sendSms;
+
+  /// Numbers that receive the automatic SOS SMS. Defaults to [SosAutoSmsConfig.recipients].
+  final List<String>? smsRecipients;
+
+  /// Clock for the duplicate-SMS window. Defaults to [DateTime.now].
+  final DateTime Function()? now;
+
   const AranSosEmergencyScreen({
     super.key,
     this.requestsRepository,
@@ -65,6 +81,10 @@ class AranSosEmergencyScreen extends StatefulWidget {
     this.getLastKnownPosition,
     this.onSubmitSos,
     this.onBackPressed,
+    this.autoSms,
+    this.sendSms,
+    this.smsRecipients,
+    this.now,
   });
 
   @override
@@ -131,15 +151,35 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
   String _rescueTeamSmsNumber = _buildRescueTeamSmsNumber;
   bool _serverSmsSent = false;
 
+  // Android app: automatic SOS SMS to the configured numbers.
+  static const Duration _duplicateWindow = Duration(seconds: 60);
+  static const Duration _gpsWaitLimit = Duration(seconds: 20);
+  static const Duration _freshFixAge = Duration(minutes: 2);
+  static const String _stageLocating = 'Getting your GPS location...';
+  static const String _stageSending = 'Sending SMS...';
+  late final bool _autoSms;
+  final _otherDetailsController = TextEditingController();
+  bool _smsInFlight = false;
+  String? _autoStage;
+  String? _autoNotice;
+  List<SosSmsRecipientResult> _smsResults = const [];
+  _AutoSos? _activeSos;
+  _GpsFix? _lastFix;
+  Future<_GpsFix?>? _fixTask;
+  Future<void> _serverReports = Future<void>.value();
+
   @override
   void initState() {
     super.initState();
     _requestsRepo =
         widget.requestsRepository ?? RescueRequestRepository.instance;
     _profileRepo = widget.profileRepository ?? RescueProfileRepository.instance;
-    WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _loadEmergencyContacts(),
-    );
+    _autoSms = widget.autoSms ?? (kIsWeb || Platform.isAndroid);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _loadEmergencyContacts();
+      // Ask for location early so a GPS fix is ready when an emergency is tapped.
+      if (_autoSms && mounted) _currentFix();
+    });
   }
 
   Future<void> _loadEmergencyContacts() async {
@@ -193,6 +233,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     _peopleAffectedController.dispose();
     _landmarkController.dispose();
     _additionalDetailsController.dispose();
+    _otherDetailsController.dispose();
     super.dispose();
   }
 
@@ -551,7 +592,10 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
             // Server SMS not sent (gateway missing or failed): use the phone's SMS app on mobile.
             _showSmsFallback = !_serverSmsSent && !kIsWeb;
           });
-          if (_showSmsFallback && _smsRecipientPhone().isNotEmpty) {
+          // The Android automatic SOS has already sent its own SMS.
+          if (!_autoSms &&
+              _showSmsFallback &&
+              _smsRecipientPhone().isNotEmpty) {
             await _openSmsComposer();
           }
         } else {
@@ -612,6 +656,259 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
       }
     }
   }
+
+  DateTime _now() => widget.now?.call() ?? DateTime.now();
+
+  /// Best-effort GPS fix for the automatic SOS. Never throws; null when no
+  /// location could be read.
+  Future<_GpsFix?> _readGpsFix() async {
+    var permitted = false;
+    try {
+      final serviceEnabled =
+          await (widget.isLocationServiceEnabled?.call() ??
+              Geolocator.isLocationServiceEnabled());
+      var permission =
+          await (widget.checkLocationPermission?.call() ??
+              Geolocator.checkPermission());
+      if (permission == LocationPermission.denied) {
+        permission =
+            await (widget.requestLocationPermission?.call() ??
+                Geolocator.requestPermission());
+      }
+      permitted =
+          permission == LocationPermission.always ||
+          permission == LocationPermission.whileInUse;
+      if (permitted && serviceEnabled) {
+        final position =
+            await (widget.getCurrentPosition?.call() ??
+                    Geolocator.getCurrentPosition())
+                .timeout(_gpsWaitLimit);
+        final fix = _GpsFix.fromPosition(
+          position,
+          isLastKnown: false,
+          obtainedAt: _now(),
+        );
+        if (fix != null) return fix;
+      }
+    } catch (_) {}
+    if (!permitted) return null;
+    try {
+      final lastKnown =
+          await (widget.getLastKnownPosition?.call() ??
+                  Geolocator.getLastKnownPosition())
+              .timeout(const Duration(seconds: 5));
+      if (lastKnown != null) {
+        return _GpsFix.fromPosition(
+          lastKnown,
+          isLastKnown: true,
+          obtainedAt: _now(),
+        );
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// A fix from the last two minutes, otherwise a new reading. If the new
+  /// reading fails, an older fix is used and labelled as last known.
+  Future<_GpsFix?> _currentFix() async {
+    final previous = _lastFix;
+    if (previous != null &&
+        !previous.isLastKnown &&
+        _now().difference(previous.obtainedAt) < _freshFixAge) {
+      return previous;
+    }
+    final fresh = await (_fixTask ??= _readGpsFix().whenComplete(
+      () => _fixTask = null,
+    ));
+    if (fresh != null) {
+      _lastFix = fresh;
+      return fresh;
+    }
+    return previous?.asLastKnown();
+  }
+
+  void _onAutoCategoryTapped(String category) {
+    if (category == 'Other') {
+      setState(() {
+        _selectedCategory = 'Other';
+        _autoNotice = null;
+      });
+      return;
+    }
+    _sendAutoSos(category);
+  }
+
+  /// Android app: captures GPS and sends the SOS SMS to every configured number,
+  /// while the existing server SOS report runs alongside.
+  Future<void> _sendAutoSos(String category, {String details = ''}) async {
+    if (_smsInFlight) return;
+    FocusScope.of(context).unfocus();
+
+    final active = _activeSos;
+    if (active != null &&
+        _now().difference(active.startedAt) < _duplicateWindow) {
+      await _retryActiveSos(active);
+      return;
+    }
+
+    final recipients = widget.smsRecipients ?? SosAutoSmsConfig.recipients;
+    setState(() {
+      _smsInFlight = true;
+      _activeSos = null;
+      _selectedCategory = category;
+      _autoStage = _stageLocating;
+      _autoNotice = recipients.isEmpty
+          ? 'No SOS SMS numbers are configured in this app.'
+          : null;
+      _smsResults = [
+        for (final recipient in recipients)
+          SosSmsRecipientResult.sending(recipient),
+      ];
+    });
+
+    final fix = await _currentFix();
+    if (!mounted) return;
+    final sentAt = _now();
+    final profile = _profileRepo.currentProfile;
+    final sos = _AutoSos(
+      category: category,
+      startedAt: sentAt,
+      fix: fix,
+      message: SosAutoSmsMessage.build(
+        emergencyType: category,
+        details: details,
+        reporterName: profile.name,
+        reporterPhone: profile.contactNumber,
+        latitude: fix?.latitude,
+        longitude: fix?.longitude,
+        accuracyMeters: fix?.accuracyMeters,
+        locationTime: fix?.capturedAt,
+        isLastKnownLocation: fix?.isLastKnown ?? false,
+        sentAt: sentAt,
+      ),
+    );
+    setState(() {
+      _activeSos = sos;
+      _autoStage = _stageSending;
+      // The server report reads the same location and details.
+      _latitude = fix?.latitude;
+      _longitude = fix?.longitude;
+      _locationAccuracyMeters = fix?.accuracyMeters;
+      _locationCapturedAtUtc = fix?.capturedAt;
+      _additionalDetailsController.text = details;
+    });
+
+    _queueServerReport(sos, newRequest: true);
+    final results = await _deliverSms(recipients, sos.message);
+    if (!mounted) return;
+    setState(() {
+      _smsResults = results;
+      _smsInFlight = false;
+      _autoStage = null;
+    });
+  }
+
+  /// A tap within [_duplicateWindow] of an SOS never sends it twice to a
+  /// number that already sent: it only retries the numbers that failed.
+  Future<void> _retryActiveSos(_AutoSos sos) async {
+    final failed = [
+      for (final result in _smsResults)
+        if (!result.isSent) result.recipient,
+    ];
+    final retryServer =
+        sos.serverReportStarted &&
+        _transmissionOutcome != SosTransmissionOutcome.received &&
+        !_isSubmitting;
+    if (failed.isEmpty) {
+      setState(() {
+        _autoNotice =
+            'This ${sos.category} SOS was already sent to every number at '
+            '${_clockTime(sos.startedAt)}. To prevent duplicate messages, '
+            'another SOS can be sent after ${_clockTime(sos.startedAt.add(_duplicateWindow))}.';
+      });
+      if (retryServer) _queueServerReport(sos, newRequest: false);
+      return;
+    }
+
+    setState(() {
+      _smsInFlight = true;
+      _autoStage = _stageSending;
+      _autoNotice =
+          'Retrying the ${sos.category} SOS for the number(s) that did not send. '
+          'Numbers that already sent are not sent again.';
+      _smsResults = [
+        for (final result in _smsResults)
+          result.isSent
+              ? result
+              : SosSmsRecipientResult.sending(result.recipient),
+      ];
+    });
+    if (retryServer) _queueServerReport(sos, newRequest: false);
+    final retried = {
+      for (final result in await _deliverSms(failed, sos.message))
+        result.recipient: result,
+    };
+    if (!mounted) return;
+    setState(() {
+      _smsResults = [
+        for (final result in _smsResults) retried[result.recipient] ?? result,
+      ];
+      _smsInFlight = false;
+      _autoStage = null;
+      _autoNotice = null;
+    });
+  }
+
+  /// Runs the existing server SOS report after any earlier one has finished.
+  void _queueServerReport(_AutoSos sos, {required bool newRequest}) {
+    _serverReports = _serverReports.then((_) async {
+      if (!mounted) return;
+      if (newRequest) {
+        _pendingSosRequest = null;
+        _submissionClientRequestId = null;
+        // Guests share a limited number of SOS requests (existing rule). The
+        // emergency SMS above is sent either way.
+        if (!await GuestUsageLimit.consumeOrPrompt(context) || !mounted) {
+          return;
+        }
+        sos.serverReportStarted = true;
+      }
+      await _submitSosRequest();
+    });
+  }
+
+  Future<List<SosSmsRecipientResult>> _deliverSms(
+    List<String> recipients,
+    String message,
+  ) async {
+    if (recipients.isEmpty) return const [];
+    try {
+      final send = widget.sendSms ?? const SosAutoSmsService().send;
+      final reported = {
+        for (final result in await send(recipients, message))
+          result.recipient: result,
+      };
+      return [
+        for (final recipient in recipients)
+          reported[recipient] ??
+              SosSmsRecipientResult.failed(
+                recipient,
+                'The phone did not report a result',
+              ),
+      ];
+    } catch (_) {
+      return [
+        for (final recipient in recipients)
+          SosSmsRecipientResult.failed(
+            recipient,
+            'The phone could not send the SMS',
+          ),
+      ];
+    }
+  }
+
+  String _clockTime(DateTime time) =>
+      DateFormat('HH:mm:ss').format(time.toLocal());
 
   @override
   Widget build(BuildContext context) {
@@ -760,48 +1057,53 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                   // 6. 2-column Emergency Category grid
                   _buildCategoryGrid(loc),
 
-                  const SizedBox(height: 14),
+                  // Android app: only the emergency types; a tap sends the SOS SMS.
+                  if (_autoSms) ..._buildAutoSosSections(loc),
 
-                  // 7. Compact Location Card
-                  _buildLocationCard(),
+                  if (!_autoSms) ...[
+                    const SizedBox(height: 14),
 
-                  const SizedBox(height: 12),
+                    // 7. Compact Location Card
+                    _buildLocationCard(),
 
-                  // 8. Collapsible Emergency Details section
-                  _buildCollapsibleDetails(),
-
-                  const SizedBox(height: 12),
-
-                  // Emergency contacts are optional and account-scoped.
-                  _buildEmergencyContactsCard(),
-
-                  if (_validationError != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      _validationError!,
-                      key: const Key('aran_sos_validation_error'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: _sosRed,
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-
-                  if (_latestSavedRequest != null) ...[
                     const SizedBox(height: 12),
-                    _buildStatusBanner(loc),
-                    if (_showSmsFallback) ...[
-                      const SizedBox(height: 12),
-                      _buildSmsFallbackCard(),
+
+                    // 8. Collapsible Emergency Details section
+                    _buildCollapsibleDetails(),
+
+                    const SizedBox(height: 12),
+
+                    // Emergency contacts are optional and account-scoped.
+                    _buildEmergencyContactsCard(),
+
+                    if (_validationError != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _validationError!,
+                        key: const Key('aran_sos_validation_error'),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: _sosRed,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ],
+
+                    if (_latestSavedRequest != null) ...[
+                      const SizedBox(height: 12),
+                      _buildStatusBanner(loc),
+                      if (_showSmsFallback) ...[
+                        const SizedBox(height: 12),
+                        _buildSmsFallbackCard(),
+                      ],
+                    ],
+
+                    const SizedBox(height: 16),
+
+                    // 9. Full-width red Send SOS button
+                    _buildSendSosButton(),
                   ],
-
-                  const SizedBox(height: 16),
-
-                  // 9. Full-width red Send SOS button
-                  _buildSendSosButton(),
                 ],
               ),
             ),
@@ -837,9 +1139,13 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
             child: InkWell(
               key: Key('aran_sos_category_${item.id}'),
               borderRadius: BorderRadius.circular(14),
-              onTap: _isSubmitting
+              onTap: (_autoSms ? _smsInFlight : _isSubmitting)
                   ? null
                   : () {
+                      if (_autoSms) {
+                        _onAutoCategoryTapped(item.id);
+                        return;
+                      }
                       setState(() {
                         _selectedCategory = item.id;
                         _validationError = null;
@@ -1466,4 +1772,331 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
       ),
     );
   }
+
+  List<Widget> _buildAutoSosSections(RescueLinkLocalizations loc) {
+    return [
+      if (_selectedCategory == 'Other') ...[
+        const SizedBox(height: 12),
+        _buildOtherDetailsCard(),
+      ],
+      if (_smsInFlight || _smsResults.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        _buildSmsResultsCard(),
+      ],
+      if (_autoNotice != null) ...[
+        const SizedBox(height: 10),
+        Text(
+          _autoNotice!,
+          key: const Key('aran_sos_auto_notice'),
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: _navy,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
+            height: 1.35,
+          ),
+        ),
+      ],
+      if (_latestSavedRequest != null) ...[
+        const SizedBox(height: 12),
+        const Text(
+          'ARAN server report',
+          style: TextStyle(
+            color: _navy,
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 6),
+        _buildStatusBanner(loc),
+      ],
+    ];
+  }
+
+  Widget _buildOtherDetailsCard() {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: const BorderSide(color: _lightBlueBorder),
+    );
+    return Container(
+      key: const Key('aran_sos_other_card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _lightBlueBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const Key('aran_sos_other_details_field'),
+            controller: _otherDetailsController,
+            enabled: !_smsInFlight,
+            minLines: 2,
+            maxLines: 3,
+            maxLength: SosAutoSmsMessage.maxDetailsLength,
+            decoration: InputDecoration(
+              hintText: 'Describe the emergency',
+              filled: true,
+              fillColor: _bgColor,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 12,
+              ),
+              border: border,
+              enabledBorder: border,
+            ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 46,
+            child: ElevatedButton.icon(
+              key: const Key('aran_sos_other_send_button'),
+              onPressed: _smsInFlight
+                  ? null
+                  : () => _sendAutoSos(
+                      'Other',
+                      details: _otherDetailsController.text.trim(),
+                    ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _sosRed,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                ),
+              ),
+              icon: const Icon(Icons.send_rounded, size: 18),
+              label: const Text(
+                'Send',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmsResultsCard() {
+    final sos = _activeSos;
+    return Container(
+      key: const Key('aran_sos_sms_results_card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _lightBlueBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.sms_rounded, color: _sosRed, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  sos == null
+                      ? 'Emergency SMS'
+                      : 'Emergency SMS: ${sos.category}',
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (_autoStage != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _autoStage!,
+                    key: const Key('aran_sos_auto_stage'),
+                    style: const TextStyle(
+                      color: AppColors.secondaryText,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          for (final result in _smsResults) _buildRecipientResult(result),
+          if (sos != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              _autoLocationLine(sos.fix),
+              key: const Key('aran_sos_auto_location'),
+              style: const TextStyle(
+                color: _navy,
+                fontSize: 12.5,
+                height: 1.35,
+              ),
+            ),
+          ],
+          const SizedBox(height: 8),
+          const Text(
+            '"Sent" means your phone handed the SMS to the mobile network. '
+            'It does not confirm delivery or rescue.',
+            style: TextStyle(
+              color: AppColors.secondaryText,
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecipientResult(SosSmsRecipientResult result) {
+    final (IconData icon, Color color, String status) = switch (result.state) {
+      SosSmsRecipientState.sending => (
+        Icons.schedule_rounded,
+        _secondaryBlue,
+        'Sending...',
+      ),
+      SosSmsRecipientState.sent => (
+        Icons.check_circle_rounded,
+        const Color(0xFF0F766E),
+        'Sent to the mobile network',
+      ),
+      SosSmsRecipientState.failed => (
+        Icons.error_rounded,
+        _sosRed,
+        'Not sent: ${result.reason ?? 'unknown error'}',
+      ),
+      SosSmsRecipientState.notConfirmed => (
+        Icons.help_rounded,
+        const Color(0xFF7A5100),
+        'Not confirmed: ${result.reason ?? 'no result from the phone'}',
+      ),
+    };
+    return Padding(
+      key: Key('aran_sos_sms_result_${result.recipient}'),
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  result.recipient,
+                  style: const TextStyle(
+                    color: _navy,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  status,
+                  key: Key('aran_sos_sms_status_${result.recipient}'),
+                  style: TextStyle(color: color, fontSize: 12.5, height: 1.3),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _autoLocationLine(_GpsFix? fix) {
+    if (fix == null) {
+      return 'Location: unavailable. The SMS says the GPS location could not be captured.';
+    }
+    final coordinates =
+        '${fix.latitude.toStringAsFixed(5)}, ${fix.longitude.toStringAsFixed(5)}';
+    final accuracy = fix.accuracyMeters == null
+        ? ''
+        : ' (about ${fix.accuracyMeters!.round()} m)';
+    return fix.isLastKnown
+        ? 'Location: last known GPS position $coordinates$accuracy. It may not be current.'
+        : 'Location: GPS $coordinates$accuracy';
+  }
+}
+
+/// A GPS reading used by the Android automatic SOS.
+class _GpsFix {
+  final double latitude;
+  final double longitude;
+  final double? accuracyMeters;
+  final DateTime? capturedAt;
+  final bool isLastKnown;
+
+  /// When the app read it (for reuse), not when the phone measured it.
+  final DateTime obtainedAt;
+
+  const _GpsFix({
+    required this.latitude,
+    required this.longitude,
+    required this.accuracyMeters,
+    required this.capturedAt,
+    required this.isLastKnown,
+    required this.obtainedAt,
+  });
+
+  static _GpsFix? fromPosition(
+    Position position, {
+    required bool isLastKnown,
+    required DateTime obtainedAt,
+  }) {
+    if (!DeviceLocationSnapshot.isValidCoordinate(
+      latitude: position.latitude,
+      longitude: position.longitude,
+    )) {
+      return null;
+    }
+    return _GpsFix(
+      latitude: position.latitude,
+      longitude: position.longitude,
+      accuracyMeters: position.accuracy.isFinite && position.accuracy >= 0
+          ? position.accuracy
+          : null,
+      capturedAt: position.timestamp,
+      isLastKnown: isLastKnown,
+      obtainedAt: obtainedAt,
+    );
+  }
+
+  _GpsFix asLastKnown() => _GpsFix(
+    latitude: latitude,
+    longitude: longitude,
+    accuracyMeters: accuracyMeters,
+    capturedAt: capturedAt,
+    isLastKnown: true,
+    obtainedAt: obtainedAt,
+  );
+}
+
+/// The SOS SMS sent from this screen, kept so a repeat tap cannot resend it.
+class _AutoSos {
+  final String category;
+  final String message;
+  final DateTime startedAt;
+  final _GpsFix? fix;
+  bool serverReportStarted = false;
+
+  _AutoSos({
+    required this.category,
+    required this.message,
+    required this.startedAt,
+    required this.fix,
+  });
 }
