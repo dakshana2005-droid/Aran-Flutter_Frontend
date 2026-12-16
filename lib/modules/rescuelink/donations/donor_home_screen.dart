@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'donor_l10n.dart';
 
@@ -73,8 +75,16 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         await DonorModeSession.loadNeeds(context);
         if (mounted) setState(() {});
       });
+      // Pick up requests the admin approves while this screen is open.
+      _needsRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
+        if (!mounted) return;
+        await DonorModeSession.loadNeeds(context);
+        if (mounted) setState(() {});
+      });
     }
   }
+
+  Timer? _needsRefreshTimer;
 
   @override
   void didUpdateWidget(covariant DonorHomeScreen oldWidget) {
@@ -86,6 +96,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
 
   @override
   void dispose() {
+    _needsRefreshTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
