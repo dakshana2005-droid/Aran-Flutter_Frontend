@@ -6,6 +6,7 @@ import 'package:aran/l10n/nearfix_localizations.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/repositories/booking_repository.dart';
+import '../../bookings/repositories/live_booking_poller.dart';
 import '../../bookings/repositories/live_provider_job_repository.dart';
 import '../../bookings/screens/job_details_screen.dart';
 import '../../bookings/screens/new_requests_screen.dart';
@@ -70,8 +71,11 @@ class _ProviderScheduleJobsScreenState
     _currentWeekAnchor = slNow;
     _selectedDate = DateTime(slNow.year, slNow.month, slNow.day);
     _selectedTab = widget.initialTab;
-    _loadLiveJobs();
+    // New requests and customer steps show here without leaving the screen.
+    _livePoller.start();
   }
+
+  late final LiveBookingPoller _livePoller = LiveBookingPoller(_loadLiveJobs);
 
   Future<void> _loadLiveJobs() async {
     if (BookingRepository.isDemoMode) return;
@@ -91,13 +95,13 @@ class _ProviderScheduleJobsScreenState
       if (!mounted) return;
       setState(() => _liveBookings = live);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _liveBookings = const []);
+      // Unreachable backend: keep the last known jobs until the next refresh.
     }
   }
 
   @override
   void dispose() {
+    _livePoller.stop();
     _searchController.dispose();
     super.dispose();
   }

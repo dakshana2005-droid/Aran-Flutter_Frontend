@@ -20,6 +20,7 @@ import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../../quotations/models/demo_quote.dart';
 import '../../quotations/screens/prepare_quote_screen.dart';
 import '../repositories/live_booking_meta.dart';
+import '../repositories/live_booking_poller.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/live_booking_sync.dart';
@@ -70,7 +71,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   bool _isCompletingJob = false;
   bool _isConfirmingCash = false;
   bool _cashConfirmed = false;
-  Timer? _liveSyncTimer;
+  late final LiveBookingPoller _livePoller = LiveBookingPoller(_syncLive);
 
   @override
   void initState() {
@@ -88,18 +89,14 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         // Provider already has a different active booking; do not crash on open.
       }
     }
-    _syncLive();
     // Customer steps (arrival confirmation, quotation approval, completion
     // confirmation, payment) reach the provider through the backend.
-    _liveSyncTimer = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => _syncLive(),
-    );
+    _livePoller.start();
   }
 
   @override
   void dispose() {
-    _liveSyncTimer?.cancel();
+    _livePoller.stop();
     super.dispose();
   }
 

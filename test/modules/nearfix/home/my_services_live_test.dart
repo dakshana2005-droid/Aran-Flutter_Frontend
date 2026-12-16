@@ -27,6 +27,14 @@ class _ProviderApi implements NearFixProviderApiRepository {
   };
 
   @override
+  Future<List<Map<String, dynamic>>> getMyServices({
+    CancelToken? cancelToken,
+  }) async {
+    if (!discovery.offersDefaults) throw Exception('404 on an older backend');
+    return discovery.chosenServices();
+  }
+
+  @override
   Future<void> registerMyService(
     String serviceId, {
     CancelToken? cancelToken,
@@ -52,10 +60,27 @@ class _ProviderApi implements NearFixProviderApiRepository {
 /// The public catalog: an approved provider of Vehicle Service, and the
 /// catalog services of each category.
 class _Discovery implements NearFixDiscoveryApiRepository {
-  _Discovery({Set<String>? providerServiceIds})
+  _Discovery({Set<String>? providerServiceIds, this.offersDefaults = true})
     : providerServiceIds = providerServiceIds ?? {};
 
+  /// The services the provider chose in My Services.
   final Set<String> providerServiceIds;
+
+  /// The current backend: a provider who has not chosen yet is offered every
+  /// bookable service of their approved category, and GET me/services lists
+  /// only their own choice. An older backend lists only chosen services.
+  final bool offersDefaults;
+
+  static const _bookableDefaults = {'svc-battery', 'svc-minor'};
+
+  List<Map<String, dynamic>> _services(Set<String> ids) => [
+    for (final services in _catalog.values)
+      for (final service in services)
+        if (ids.contains(service['serviceId']))
+          Map<String, dynamic>.from(service),
+  ];
+
+  List<Map<String, dynamic>> chosenServices() => _services(providerServiceIds);
   final List<String> requestedCategories = [];
 
   static const _catalog = {
@@ -99,12 +124,11 @@ class _Discovery implements NearFixDiscoveryApiRepository {
   Future<List<Map<String, dynamic>>> getProviderServices(
     String providerId, {
     CancelToken? cancelToken,
-  }) async => [
-    for (final services in _catalog.values)
-      for (final service in services)
-        if (providerServiceIds.contains(service['serviceId']))
-          Map<String, dynamic>.from(service),
-  ];
+  }) async => _services(
+    offersDefaults && providerServiceIds.isEmpty
+        ? _bookableDefaults
+        : providerServiceIds,
+  );
 
   @override
   Future<List<Map<String, dynamic>>> getServicesInCategory(
@@ -170,9 +194,9 @@ Future<void> _save(WidgetTester tester) async {
 
 void main() {
   testWidgets(
-    'lists only the active services of the approved category, none chosen for the provider',
+    'on an older backend lists only the active services of the approved category, none chosen',
     (tester) async {
-      final discovery = _Discovery();
+      final discovery = _Discovery(offersDefaults: false);
       final api = _ProviderApi(discovery);
       await _open(tester, discovery, api);
 
@@ -225,6 +249,28 @@ void main() {
     },
   );
 
+  testWidgets(
+    'before choosing, the services customers can book are preselected and saving keeps them as the choice',
+    (tester) async {
+      final discovery = _Discovery();
+      final api = _ProviderApi(discovery);
+      final results = await _open(tester, discovery, api);
+
+      // Customers already see both bookable services; nothing is registered.
+      expect(find.byIcon(Icons.check_rounded), findsNWidgets(2));
+      expect(discovery.providerServiceIds, isEmpty);
+
+      // The provider drops one: only the kept one is registered as their choice.
+      await tester.tap(find.byKey(const ValueKey('my_service_svc-minor')));
+      await tester.pump();
+      await _save(tester);
+      expect(api.registered, ['svc-battery']);
+      expect(api.deleted, isEmpty);
+      expect(discovery.providerServiceIds, {'svc-battery'});
+      expect(results, [true]);
+    },
+  );
+
   testWidgets('a failed save keeps the screen open and says so', (
     tester,
   ) async {
@@ -232,8 +278,6 @@ void main() {
     final api = _ProviderApi(discovery, failRegister: true);
     final results = await _open(tester, discovery, api);
 
-    await tester.tap(find.byKey(const ValueKey('my_service_svc-battery')));
-    await tester.pump();
     await _save(tester);
 
     expect(

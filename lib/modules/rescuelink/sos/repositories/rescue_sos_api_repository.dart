@@ -72,6 +72,27 @@ class RescueSosApiRepository {
     return response.data ?? const <String, dynamic>{};
   }
 
+  /// Server SMS gateway fallback for numbers the phone could not text.
+  /// Returns `{results: [{recipient, status}], deliveryConfirmed: false}`.
+  Future<Map<String, dynamic>> sendSmsFallback({
+    required Map<String, dynamic> body,
+    String? guestToken,
+    CancelToken? cancelToken,
+  }) async {
+    final headers = guestToken == null
+        ? null
+        : <String, String>{'Authorization': 'Guest ${guestToken.trim()}'};
+    final response = await _apiClient.post<Map<String, dynamic>>(
+      '$sosPath/sms-fallback',
+      headers: headers,
+      requiresAuth: guestToken == null,
+      cancelToken: cancelToken,
+      data: body,
+      decoder: (json) => Map<String, dynamic>.from(json as Map),
+    );
+    return response.data ?? const <String, dynamic>{};
+  }
+
   Future<List<Map<String, dynamic>>> listMine({
     String? guestToken,
     CancelToken? cancelToken,

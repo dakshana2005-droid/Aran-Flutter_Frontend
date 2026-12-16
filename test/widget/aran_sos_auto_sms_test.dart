@@ -61,9 +61,20 @@ Widget _screen(
   Future<SosTransmissionResult> Function(RescueRequestModel request)?
   onSubmitSos,
   DateTime Function()? now,
+  bool? animateSosBadge,
+  bool reduceMotion = false,
+  Stream<Position> Function()? watchPosition,
+  Duration locationFollowUpLimit = const Duration(minutes: 5),
 }) {
   return MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
+      child: child!,
+    ),
     home: AranSosEmergencyScreen(
+      animateSosBadge: animateSosBadge,
+      watchPosition: watchPosition,
+      locationFollowUpLimit: locationFollowUpLimit,
       autoSms: true,
       sendSms: sms.send,
       isLocationServiceEnabled: () async => true,
@@ -493,6 +504,166 @@ void main() {
           },
         );
       }
+    });
+  });
+
+  group('SOS header and badge', () {
+    double scaleOf(WidgetTester tester) => tester
+        .widget<Transform>(
+          find
+              .descendant(
+                of: find.byKey(const Key('aran_sos_badge')),
+                matching: find.byType(Transform),
+              )
+              .first,
+        )
+        .transform
+        .getMaxScaleOnAxis();
+
+    testWidgets('back button and RescueLink LK share one centred row', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_screen(_FakeSms()));
+      await tester.pumpAndSettle();
+
+      final back = tester.getCenter(
+        find.byKey(const Key('aran_sos_back_button')),
+      );
+      final brand = tester.getCenter(
+        find.textContaining('RescueLink LK', findRichText: true),
+      );
+      expect((back.dy - brand.dy).abs(), lessThan(2));
+      expect(brand.dx, greaterThan(back.dx));
+      final badge = tester.getRect(find.byKey(const Key('aran_sos_badge')));
+      expect(badge.width, 150);
+      expect(find.text('SOS'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the SOS badge pulses when animation is on', (tester) async {
+      await tester.pumpWidget(_screen(_FakeSms(), animateSosBadge: true));
+      await tester.pump();
+      final start = scaleOf(tester);
+      await tester.pump(const Duration(milliseconds: 270));
+      expect(scaleOf(tester), greaterThan(start));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    testWidgets('reduce motion keeps the SOS badge still', (tester) async {
+      await tester.pumpWidget(
+        _screen(_FakeSms(), animateSosBadge: true, reduceMotion: true),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.hasRunningAnimations, isFalse);
+      expect(find.text('SOS'), findsOneWidget);
+    });
+  });
+
+  group('Location is always included when it can be found', () {
+    testWidgets(
+      'a live location watch supplies the location without waiting for GPS',
+      (tester) async {
+        final sms = _FakeSms();
+        final watch = StreamController<Position>();
+        addTearDown(watch.close);
+        await tester.pumpWidget(
+          _screen(
+            sms,
+            getCurrentPosition: () => Completer<Position>().future,
+            watchPosition: () => watch.stream,
+          ),
+        );
+        await tester.pump();
+        watch.add(_position(9.684232, 80.020237));
+        await tester.pumpAndSettle();
+
+        await _tapCategory(tester, 'Flood');
+        await tester.pumpAndSettle();
+
+        expect(sms.calls, hasLength(1));
+        expect(
+          sms.calls.single.message,
+          contains('Location: https://maps.google.com/?q=9.684232,80.020237'),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+
+    testWidgets(
+      'no location yet: the SOS goes now and a location SMS follows',
+      (tester) async {
+        final sms = _FakeSms();
+        var reads = 0;
+        await tester.pumpWidget(
+          _screen(
+            sms,
+            getCurrentPosition: () async {
+              reads++;
+              if (reads <= 2) throw StateError('no GPS fix yet');
+              return _position(9.684232, 80.020237);
+            },
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await _tapCategory(tester, 'Medical');
+        await tester.pumpAndSettle();
+
+        expect(sms.calls, hasLength(2));
+        final first = sms.calls.first.message;
+        expect(
+          first,
+          contains('Location: being found - a location SMS will follow.'),
+        );
+        expect(first, isNot(contains('UNAVAILABLE')));
+        final update = sms.calls.last;
+        expect(update.recipients, [_first, _second]);
+        expect(update.message, startsWith('ARAN SOS - LOCATION UPDATE'));
+        expect(update.message, contains('Type: Medical'));
+        expect(
+          update.message,
+          contains('Location: https://maps.google.com/?q=9.684232,80.020237'),
+        );
+        expect(update.message, contains('Accuracy: about 6 m'));
+        expect(find.textContaining('Location SMS sent at'), findsOneWidget);
+        expect(find.textContaining('Location: GPS 9.68423'), findsOneWidget);
+      },
+    );
+
+    testWidgets('gives up honestly once the follow-up limit has passed', (
+      tester,
+    ) async {
+      final sms = _FakeSms();
+      var clock = DateTime(2026, 12, 14, 4);
+      await tester.pumpWidget(
+        _screen(
+          sms,
+          now: () => clock,
+          locationFollowUpLimit: const Duration(seconds: 12),
+          getCurrentPosition: () async => throw StateError('no GPS fix'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await _tapCategory(tester, 'Fire');
+      await tester.pumpAndSettle();
+      expect(sms.calls, hasLength(1));
+      expect(sms.calls.single.message, contains('Location: being found'));
+      expect(
+        find.textContaining('Still looking for your location'),
+        findsOneWidget,
+      );
+
+      clock = clock.add(const Duration(seconds: 15));
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+
+      expect(sms.calls, hasLength(1));
+      expect(
+        find.textContaining('Your location could not be found'),
+        findsOneWidget,
+      );
     });
   });
 }

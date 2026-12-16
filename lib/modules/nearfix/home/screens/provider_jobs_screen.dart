@@ -6,6 +6,7 @@ import 'package:aran/l10n/nearfix_localizations.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/repositories/booking_repository.dart';
+import '../../bookings/repositories/live_booking_poller.dart';
 import '../../bookings/repositories/live_provider_job_repository.dart';
 import '../../bookings/screens/job_details_screen.dart';
 import '../../bookings/screens/new_requests_screen.dart';
@@ -54,7 +55,16 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
     super.initState();
     _followActiveStatus = widget.initialShowActive;
     _selectedFilter = widget.initialShowActive ? null : JobFilter.all;
-    _loadLiveJobs();
+    // New requests and customer steps show here without leaving the screen.
+    _livePoller.start();
+  }
+
+  late final LiveBookingPoller _livePoller = LiveBookingPoller(_loadLiveJobs);
+
+  @override
+  void dispose() {
+    _livePoller.stop();
+    super.dispose();
   }
 
   Future<void> _loadLiveJobs() async {
@@ -75,8 +85,7 @@ class _ProviderJobsScreenState extends State<ProviderJobsScreen> {
       if (!mounted) return;
       setState(() => _liveBookings = live);
     } catch (_) {
-      if (!mounted) return;
-      setState(() => _liveBookings = const []);
+      // Unreachable backend: keep the last known jobs until the next refresh.
     }
   }
 

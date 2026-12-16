@@ -26,19 +26,20 @@ class LiveBookingSync {
   }) async {
     final rows = await api.getBookings();
     final jobs = await _jobsByBooking(api);
-    final result = <BookingModel>[];
-    for (final row in rows) {
-      final model = await _syncRow(
-        api,
-        row,
-        jobs?[row['bookingId']?.toString()],
-        jobsKnown: jobs != null,
-        quotations: quotations,
-        asCustomer: true,
-      );
-      if (model != null) result.add(model);
-    }
-    return result;
+    // Bookings are read in parallel (each needs several small requests), so the
+    // list no longer waits for them one after another. Order is kept.
+    final models = await Future.wait([
+      for (final row in rows)
+        _syncRow(
+          api,
+          row,
+          jobs?[row['bookingId']?.toString()],
+          jobsKnown: jobs != null,
+          quotations: quotations,
+          asCustomer: true,
+        ),
+    ]);
+    return [for (final model in models) ?model];
   }
 
   /// Provider side: the bookings behind the signed-in provider's jobs.

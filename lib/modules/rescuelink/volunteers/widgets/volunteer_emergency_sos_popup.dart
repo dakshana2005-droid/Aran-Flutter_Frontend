@@ -1,11 +1,16 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../sos/models/rescue_request_model.dart';
 import '../../sos/repositories/rescue_request_repository.dart';
+import '../../sos/services/sos_auto_sms_service.dart';
+import '../../sos/services/sos_sms_gateway.dart';
+import '../../sos/widgets/sos_sms_permission_actions.dart';
 import '../l10n/volunteer_registration_l10n.dart';
 import '../models/volunteer_registration_models.dart';
 import '../screens/volunteer_emergency_sos_screen.dart'
@@ -32,6 +37,9 @@ Future<RescueRequestModel?> showVolunteerEmergencySosPopup({
   VolunteerSosPersistOfflineCallback? onPersistOfflineSos,
   VolunteerPhoneDialCallback? onCallHotline,
   DateTime Function()? nowProvider,
+  bool? autoSms,
+  SosSmsBatchSender? sendSms,
+  List<String>? smsRecipients,
 }) {
   return showDialog<RescueRequestModel>(
     context: context,
@@ -46,6 +54,9 @@ Future<RescueRequestModel?> showVolunteerEmergencySosPopup({
       onPersistOfflineSos: onPersistOfflineSos,
       onCallHotline: onCallHotline,
       nowProvider: nowProvider,
+      autoSms: autoSms,
+      sendSms: sendSms,
+      smsRecipients: smsRecipients,
     ),
   );
 }
@@ -68,6 +79,23 @@ class VolunteerEmergencySosPopup extends StatefulWidget {
   final VolunteerPhoneDialCallback? onCallHotline;
   final DateTime Function()? nowProvider;
 
+  /// Sends the emergency SMS from the phone's SIM together with the SOS, the
+  /// same as the user SOS. Defaults to on in the Android app only.
+  final bool? autoSms;
+
+  /// Sends the automatic SOS SMS. Defaults to the phone's SIM ([SosAutoSmsService]).
+  final SosSmsBatchSender? sendSms;
+
+  /// Numbers that receive the automatic SOS SMS. Defaults to [SosAutoSmsConfig.recipients].
+  final List<String>? smsRecipients;
+
+  /// Server SMS gateway for numbers the SIM could not text. Defaults to the
+  /// ARAN backend when [sendSms] is not overridden.
+  final SosSmsGatewaySender? smsGateway;
+
+  /// Asks for the SMS permission. Defaults to the Android prompt or app settings.
+  final Future<bool> Function()? requestSmsPermission;
+
   const VolunteerEmergencySosPopup({
     super.key,
     required this.applicationRecord,
@@ -78,6 +106,11 @@ class VolunteerEmergencySosPopup extends StatefulWidget {
     this.onPersistOfflineSos,
     this.onCallHotline,
     this.nowProvider,
+    this.autoSms,
+    this.sendSms,
+    this.smsRecipients,
+    this.requestSmsPermission,
+    this.smsGateway,
   });
 
   @override
@@ -96,6 +129,12 @@ class _VolunteerEmergencySosPopupState
   RescueRequestModel? _notSentRequest;
   bool _savedLocally = false;
   String? _inlineFeedbackMessage;
+  late final bool _autoSms;
+  String? _smsMessage;
+  String? _smsId;
+  SosSmsDetails? _smsDetails;
+  List<SosSmsRecipientResult> _smsResults = const [];
+  bool _smsInFlight = false;
 
   VolunteerRegistrationL10n get _l10n => widget.l10n;
 
@@ -109,7 +148,132 @@ class _VolunteerEmergencySosPopupState
       area: widget.applicationRecord.dsDivision.trim(),
       district: widget.applicationRecord.district.trim(),
     );
+    _autoSms = widget.autoSms ?? (!kIsWeb && Platform.isAndroid);
     unawaited(_detectCurrentLocation());
+    // Ask for the SMS permission now, so Send SOS can text at once.
+    if (_autoSms && widget.sendSms == null) {
+      unawaited(SosAutoSmsService.warmUpPermission());
+    }
+  }
+
+  /// Sends the SOS SMS to every configured number through the shared path used
+  /// by the User SOS: the phone's SIM first (works without internet), then the
+  /// ARAN SMS gateway only for numbers the SIM could not text. Never throws.
+  Future<void> _sendAutoSms(RescueRequestModel draft) async {
+    if (!_autoSms) return;
+    final recipients = widget.smsRecipients ?? SosAutoSmsConfig.recipients;
+    if (recipients.isEmpty) return;
+    final record = widget.applicationRecord;
+    final volunteerId = record.volunteerId?.trim() ?? '';
+    final area = [
+      _location.area,
+      _location.district,
+    ].where((part) => part.trim().isNotEmpty).join(', ');
+    final details = SosSmsDetails(
+      emergencyType: '${draft.emergencyCategory} (Volunteer SOS)',
+      details: [
+        if (draft.description.trim().isNotEmpty) draft.description.trim(),
+        if (area.isNotEmpty) 'Area: $area',
+      ].join(' | '),
+      reporterName: volunteerId.isEmpty
+          ? record.applicantName
+          : '${record.applicantName} (Volunteer ID $volunteerId)',
+      latitude: _location.latitude,
+      longitude: _location.longitude,
+      accuracyMeters: _location.accuracyMeters,
+      locationTime: _location.updatedAt,
+      sentAt: draft.createdAt,
+    );
+    setState(() {
+      _smsId = newSosSmsId();
+      _smsDetails = details;
+      _smsMessage = details.toMessage();
+      _smsInFlight = true;
+      _smsResults = [
+        for (final recipient in recipients)
+          SosSmsRecipientResult.sending(recipient),
+      ];
+    });
+    final results = await _deliverSms(recipients);
+    if (!mounted) return;
+    setState(() {
+      _smsResults = results;
+      _smsInFlight = false;
+    });
+  }
+
+  /// Resends only to the numbers that did not send (never texts a number twice).
+  Future<void> _resendFailedSms() async {
+    final failed = [
+      for (final result in _smsResults)
+        // Only numbers that clearly failed: a timed-out one may already have it.
+        if (result.state == SosSmsRecipientState.failed) result.recipient,
+    ];
+    if (_smsDetails == null || failed.isEmpty || _smsInFlight) return;
+    setState(() {
+      _smsInFlight = true;
+      _smsResults = [
+        for (final result in _smsResults)
+          result.isSent ? result : SosSmsRecipientResult.sending(result.recipient),
+      ];
+    });
+    final retried = {
+      for (final result in await _deliverSms(failed)) result.recipient: result,
+    };
+    if (!mounted) return;
+    setState(() {
+      _smsResults = [
+        for (final result in _smsResults) retried[result.recipient] ?? result,
+      ];
+      _smsInFlight = false;
+    });
+  }
+
+  Future<List<SosSmsRecipientResult>> _deliverSms(List<String> recipients) {
+    final gateway =
+        widget.smsGateway ??
+        (widget.sendSms == null ? sosSmsGatewayFromContext(context) : null);
+    return SosSmsDispatcher.deliver(
+      recipients: recipients,
+      clientSmsId: _smsId!,
+      details: _smsDetails!,
+      message: _smsMessage,
+      sim: widget.sendSms,
+      gateway: gateway,
+    );
+  }
+
+  /// After the popup closes, tells the volunteer what happened to the SMS.
+  void _announceSmsResult(ScaffoldMessengerState? messenger) {
+    if (messenger == null || _smsResults.isEmpty) return;
+    final sent = _smsResults.where((result) => result.isSent).length;
+    final total = _smsResults.length;
+    final message = _smsMessage;
+    final unsent = [
+      for (final result in _smsResults)
+        if (!result.isSent) result.recipient,
+    ];
+    final needsPermission = SosSmsPermissionActions.isNeeded(_smsResults);
+    messenger.showSnackBar(
+      SnackBar(
+        key: const Key('volunteer_sos_sms_snackbar'),
+        duration: Duration(seconds: sent == total ? 4 : 10),
+        content: Text(
+          sent == total
+              ? 'Emergency SMS sent or submitted for all $total numbers. Delivery and rescue are not confirmed.'
+              : needsPermission
+              ? 'Emergency SMS not sent: SMS permission is not allowed.'
+              : 'Emergency SMS sent or submitted for $sent of $total numbers.',
+        ),
+        action: sent == total || message == null
+            ? null
+            : SnackBarAction(
+                label: 'Open SMS app',
+                onPressed: () =>
+                    unawaited(SosAutoSmsService.openSmsApp(unsent, message)),
+              ),
+      ),
+    );
   }
 
   @override
@@ -268,9 +432,13 @@ class _VolunteerEmergencySosPopupState
           widget.hasInternetConnection ? 'Sending' : 'Not sent',
     );
 
+    // The SMS goes from the SIM alongside the server SOS, with or without internet.
+    final smsDone = _sendAutoSms(draft);
+
     if (!widget.hasInternetConnection) {
       final offlineRequest = draft.copyWith(transmissionStatus: 'Not sent');
       final persisted = await _persistOfflineSafely(offlineRequest);
+      await smsDone;
       if (!mounted) return;
       setState(() {
         _isSubmitting = false;
@@ -289,11 +457,14 @@ class _VolunteerEmergencySosPopupState
       }
     }
 
+    await smsDone;
     if (!mounted) return;
 
     if (response != null && response.isReceived) {
       RescueRequestRepository.instance.addRequest(response);
+      final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.of(context).pop<RescueRequestModel>(response);
+      _announceSmsResult(messenger);
       return;
     }
 
@@ -345,7 +516,9 @@ class _VolunteerEmergencySosPopupState
       } else {
         RescueRequestRepository.instance.addRequest(response);
       }
+      final messenger = ScaffoldMessenger.maybeOf(context);
       Navigator.of(context).pop<RescueRequestModel>(response);
+      _announceSmsResult(messenger);
       return;
     }
 
@@ -790,6 +963,86 @@ class _VolunteerEmergencySosPopupState
     );
   }
 
+  /// Per-number SMS status, with Allow / Open SMS app when permission is missing.
+  Widget _buildSmsResults() {
+    final message = _smsMessage;
+    return Container(
+      key: const Key('volunteer_sos_sms_results'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Emergency SMS',
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF0F2A4A),
+            ),
+          ),
+          for (final result in _smsResults)
+            Padding(
+              key: Key('volunteer_sos_sms_result_${result.recipient}'),
+              padding: const EdgeInsets.only(top: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    switch (result.state) {
+                      SosSmsRecipientState.sending => Icons.schedule_rounded,
+                      SosSmsRecipientState.sent => Icons.check_circle_rounded,
+                      SosSmsRecipientState.gatewayAccepted => Icons.cloud_done_rounded,
+                      SosSmsRecipientState.failed => Icons.error_rounded,
+                      SosSmsRecipientState.notConfirmed => Icons.help_rounded,
+                    },
+                    size: 17,
+                    color: result.isSent
+                        ? const Color(0xFF0F766E)
+                        : VolunteerRegPalette.requiredRed,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${result.recipient}: ${switch (result.state) {
+                        SosSmsRecipientState.sending => 'Sending...',
+                        SosSmsRecipientState.sent => 'Sent to the mobile network',
+                        SosSmsRecipientState.gatewayAccepted => 'Submitted to the ARAN SMS gateway (phone SMS was not possible). Delivery not confirmed.',
+                        SosSmsRecipientState.failed => 'Not sent: ${result.reason ?? 'unknown error'}',
+                        SosSmsRecipientState.notConfirmed => 'Not confirmed: ${result.reason ?? 'no result from the phone'}',
+                      }}',
+                      style: const TextStyle(fontSize: 12.5, height: 1.3),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text(
+              '"Sent" = handed to the mobile network; "Submitted" = accepted by '
+              'the ARAN SMS gateway. Neither confirms delivery or rescue.',
+              style: TextStyle(fontSize: 11.5, height: 1.3, color: Color(0xFF64748B)),
+            ),
+          ),
+          if (message != null &&
+              !_smsInFlight &&
+              SosSmsPermissionActions.isNeeded(_smsResults))
+            SosSmsPermissionActions(
+              results: _smsResults,
+              message: message,
+              onResend: _resendFailedSms,
+              requestPermission: widget.requestSmsPermission,
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildNotSentContent(
     VolunteerRegistrationL10n l10n,
     RescueRequestModel request,
@@ -897,6 +1150,10 @@ class _VolunteerEmergencySosPopupState
             ],
           ),
         ),
+        if (_smsResults.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildSmsResults(),
+        ],
         if (_inlineFeedbackMessage != null) ...[
           const SizedBox(height: 10),
           Text(

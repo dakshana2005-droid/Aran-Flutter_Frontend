@@ -263,6 +263,21 @@ class NearFixProviderApiRepository {
     return response.data ?? const <String, dynamic>{};
   }
 
+  /// The services the signed-in provider chose in My Services
+  /// (GET /api/providers/me/services). Empty means they have not chosen yet
+  /// and customers see every bookable service of their approved categories.
+  Future<List<Map<String, dynamic>>> getMyServices({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _apiClient.get<List<Map<String, dynamic>>>(
+      myServicesPath,
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      decoder: _decodeList,
+    );
+    return response.data ?? const <Map<String, dynamic>>[];
+  }
+
   Future<void> registerMyService(
     String serviceId, {
     CancelToken? cancelToken,

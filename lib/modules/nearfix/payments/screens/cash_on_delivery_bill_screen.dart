@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/live_booking_poller.dart';
 import '../../bookings/repositories/live_booking_sync.dart';
 import '../../feedback/screens/booking_review_screens.dart';
 import '../../feedback/widgets/rate_experience_card.dart';
@@ -61,7 +62,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
   late BookingModel _booking;
   bool _bookingUnavailable = false;
   bool _isDownloading = false;
-  Timer? _liveSyncTimer;
+  late final LiveBookingPoller _livePoller = LiveBookingPoller(_syncLive);
 
   @override
   void initState() {
@@ -76,11 +77,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     // A live cash bill turns Paid only when the provider confirms receipt on
     // the backend, so keep reading it until it is paid.
     if (!BookingRepository.isDemoMode && !_booking.isSimulated) {
-      _syncLive();
-      _liveSyncTimer = Timer.periodic(
-        const Duration(seconds: 8),
-        (_) => _syncLive(),
-      );
+      _livePoller.start();
     }
     final isPreview = _booking.customerLifecycle != null
         ? !_booking.isFinalAmountConfirmed || _booking.selectedPaymentMethod == null
@@ -98,7 +95,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
 
   Future<void> _syncLive() async {
     if (_booking.hasActualPayment) {
-      _liveSyncTimer?.cancel();
+      _livePoller.stop();
       return;
     }
     try {
@@ -115,7 +112,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
 
   @override
   void dispose() {
-    _liveSyncTimer?.cancel();
+    _livePoller.stop();
     BookingRepository.repositoryRevision.removeListener(_refreshBooking);
     super.dispose();
   }

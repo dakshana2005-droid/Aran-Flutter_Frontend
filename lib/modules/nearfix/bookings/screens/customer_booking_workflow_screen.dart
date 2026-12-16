@@ -26,6 +26,7 @@ import '../models/customer_booking_lifecycle.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customer_booking_workflow.dart';
 import '../repositories/live_booking_meta.dart';
+import '../repositories/live_booking_poller.dart';
 import '../repositories/live_booking_sync.dart';
 import '../utils/booking_schedule_utils.dart';
 
@@ -71,7 +72,7 @@ class _CustomerBookingWorkflowScreenState
   bool _picking = false;
   String? _stage;
   DateTime? _requestAt;
-  Timer? _liveSyncTimer;
+  late final LiveBookingPoller _livePoller = LiveBookingPoller(_syncLive);
   Timer? _timer;
 
   static const _reasons = [
@@ -141,12 +142,8 @@ class _CustomerBookingWorkflowScreenState
       );
     }
     _loadLiveQuotation();
-    _syncLive();
     // Provider steps (arrival, quotation, completion) arrive from the backend.
-    _liveSyncTimer = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => _syncLive(),
-    );
+    _livePoller.start();
   }
 
   Future<void> _syncLive() async {
@@ -166,6 +163,10 @@ class _CustomerBookingWorkflowScreenState
     } catch (_) {
       return;
     }
+    if (!mounted) return;
+    // Keep the quotation in step with the server (sent/approve/reject/revise),
+    // also on Track Booking, so a newly sent quote shows at once.
+    await _loadLiveQuotation();
     if (!mounted) return;
     final lifecycle = BookingRepository.getBookingById(
       widget.bookingId,
@@ -217,7 +218,8 @@ class _CustomerBookingWorkflowScreenState
           response['status']?.toString() ?? 'AwaitingApproval',
         ),
       );
-      DemoQuoteStore.restoreCustomerQuote(draft);
+      // The server copy wins over an older local one (e.g. a revised quote).
+      DemoQuoteStore.applyServerQuote(draft);
       if (mounted) setState(() {});
     } catch (_) {
       // A missing live quotation remains an honest waiting state.
@@ -227,7 +229,7 @@ class _CustomerBookingWorkflowScreenState
   @override
   void dispose() {
     _timer?.cancel();
-    _liveSyncTimer?.cancel();
+    _livePoller.stop();
     _detail.dispose();
     super.dispose();
   }
@@ -1234,6 +1236,16 @@ class _CustomerBookingWorkflowScreenState
               _info(
                 'Please review all charges carefully. Any additional or revised charges require your approval.',
               ),
+              // Say why the buttons are off once the quote is decided.
+              if (quote.quoteStatus == DemoQuoteStatus.approved)
+                _info(
+                  'You have approved this quotation. The next step is with your provider: arrival, then a Start Work request for you to authorize.',
+                  icon: Icons.check_circle_outline,
+                )
+              else if (quote.quoteStatus == DemoQuoteStatus.rejected)
+                _info(
+                  'You rejected this quotation. Waiting for your provider to send a revised quotation.',
+                ),
             ],
             _action(
               'Approve Quotation',
@@ -1325,6 +1337,7 @@ class _CustomerBookingWorkflowScreenState
           ],
         );
       default:
+        final sentQuote = DemoQuoteStore.getDraft(id);
         final reached = <(String, bool, DateTime?)>[
           ('Booking Requested', true, booking.createdAt),
           (
@@ -1334,6 +1347,15 @@ class _CustomerBookingWorkflowScreenState
           ),
           if (state.enRouteAt != null)
             ('Provider On the Way', true, state.enRouteAt),
+          // The provider's quotation shows here as soon as it is sent.
+          (
+            sentQuote?.quoteStatus == DemoQuoteStatus.awaitingApproval &&
+                    !booking.isQuoteApproved
+                ? 'Quotation Received'
+                : 'Quotation Approved',
+            booking.isQuoteApproved,
+            state.quotationApprovedAt,
+          ),
           (
             'Awaiting Provider Arrival Confirmation',
             state.arrivalConfirmedAt != null,

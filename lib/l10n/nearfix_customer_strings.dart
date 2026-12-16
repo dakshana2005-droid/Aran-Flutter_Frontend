@@ -1030,4 +1030,7 @@ const _customerTamil = <String, String>{
   "You have already reviewed this booking.": "இந்த முன்பதிவுக்கு நீங்கள் ஏற்கெனவே மதிப்புரை வழங்கியுள்ளீர்கள்.",
   "Rating skipped for now.": "மதிப்பீடு இப்போதைக்குத் தவிர்க்கப்பட்டது.",
   "Rate Now": "இப்போது மதிப்பிடு",
+  // Quotation Details status notes.
+  "You have approved this quotation. The next step is with your provider: arrival, then a Start Work request for you to authorize.": "இந்த விலைமதிப்பீட்டை நீங்கள் அங்கீகரித்துவிட்டீர்கள். அடுத்த படி உங்கள் வழங்குநரிடம் உள்ளது: வருகை, பின்னர் நீங்கள் அனுமதிக்க வேண்டிய வேலை தொடக்கக் கோரிக்கை.",
+  "You rejected this quotation. Waiting for your provider to send a revised quotation.": "இந்த விலைமதிப்பீட்டை நீங்கள் நிராகரித்தீர்கள். உங்கள் வழங்குநர் திருத்தப்பட்ட விலைமதிப்பீட்டை அனுப்பும் வரை காத்திருக்கிறது.",
 };

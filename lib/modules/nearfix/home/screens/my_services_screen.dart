@@ -234,14 +234,28 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
       }
       // Registration details: approved categories, experience and description.
       final provider = await discovery.getProviderById(providerId);
-      // The services the provider has already chosen to offer.
-      final registered = await discovery.getProviderServices(providerId);
-      final registeredIds = <String>{
-        for (final item in registered) ?_serviceIdOf(item),
+      // What customers currently see: the provider's own choice or, before
+      // they choose, every bookable service of their approved categories.
+      final offered = await discovery.getProviderServices(providerId);
+      final offeredIds = <String>{
+        for (final item in offered) ?_serviceIdOf(item),
       };
+      // The services the provider has actually chosen. A backend without
+      // this endpoint only lists chosen services publicly.
+      Set<String> registeredIds;
+      try {
+        registeredIds = <String>{
+          for (final item in await providerApi.getMyServices())
+            ?_serviceIdOf(item),
+        };
+      } catch (_) {
+        registeredIds = offeredIds;
+      }
+      // Preselect what customers see, so saving keeps it unless changed.
+      final preselected = registeredIds.isNotEmpty ? registeredIds : offeredIds;
 
       // Only the catalog services of the provider's approved categories are
-      // offered; nothing is selected unless the provider registered it.
+      // listed here.
       final categories = provider['categories'] is List
           ? provider['categories'] as List
           : const [];
@@ -283,7 +297,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           ..addAll(registeredIds);
         _selectedLiveServiceIds
           ..clear()
-          ..addAll(registeredIds.where(seen.contains));
+          ..addAll(preselected.where(seen.contains));
         if (years != null) _selectedExperience = _experienceForYears(years);
         if (description.isNotEmpty) _bioController.text = description;
       });

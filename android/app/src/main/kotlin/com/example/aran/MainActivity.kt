@@ -69,74 +69,118 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * Sends to every recipient and reports each one (30 s timeout): "sent" when the
+     * Sends the same SOS to every recipient and reports each one: "sent" when the
      * carrier accepted every part, "failed:<SmsManager result code>", or "timeout"
-     * when not every part was confirmed in time. "sent" does not mean delivered.
+     * when not every part was confirmed within 30 s. "sent" does not mean delivered.
+     *
+     * The phone's modem sends one SMS at a time. Handing it several multipart SMS at
+     * once made the later recipients fail with a generic error, so each recipient is
+     * sent the moment the previous one is accepted (no fixed delay: all go out within
+     * seconds), and a transient failure is retried once after a short pause.
      */
     private fun sendEach(recipients: List<String>, message: String, done: (Map<String, String>) -> Unit) {
         if (recipients.isEmpty()) { done(emptyMap()); return }
-        val sms = smsManager()
-        val action = "$packageName.SOS_SMS_SENT"
-        val batch = System.nanoTime().toString()
-        val partsLeft = mutableMapOf<String, Int>()
-        val failures = mutableMapOf<String, String>()
-        var finished = false
-        lateinit var receiver: BroadcastReceiver
+        SosSmsBatch(recipients, message, done).start()
+    }
 
-        fun finish() {
-            if (finished) return
-            finished = true
-            try { unregisterReceiver(receiver) } catch (_: Exception) {}
-            // A recipient whose parts were not all confirmed counts as not sent.
-            done(recipients.associateWith { to ->
-                failures[to] ?: if ((partsLeft[to] ?: 0) > 0) "timeout" else "sent"
-            })
-        }
+    private inner class SosSmsBatch(
+        private val recipients: List<String>,
+        message: String,
+        private val done: (Map<String, String>) -> Unit,
+    ) {
+        private val sms = smsManager()
+        private val parts = sms.divideMessage(message)
+        private val action = "$packageName.SOS_SMS_SENT"
+        private val batch = System.nanoTime().toString()
+        private val handler = Handler(Looper.getMainLooper())
+        private val statuses = mutableMapOf<String, String>()
+        private var index = 0
+        private var retried = false
+        private var attempt = 0
+        private var active = false
+        private var partsLeft = 0
+        private var failure: String? = null
 
-        receiver = object : BroadcastReceiver() {
+        private val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 if (intent.getStringExtra("batch") != batch) return
-                val to = intent.getStringExtra("to") ?: return
-                if (resultCode != Activity.RESULT_OK && to !in failures) failures[to] = "failed:$resultCode"
-                partsLeft[to] = (partsLeft[to] ?: 1) - 1
-                if (partsLeft.values.all { it <= 0 }) finish()
+                if (!active || intent.getIntExtra("attempt", -1) != attempt) return
+                if (resultCode != Activity.RESULT_OK && failure == null) failure = "failed:$resultCode"
+                partsLeft--
+                if (partsLeft <= 0) settle(failure ?: "sent")
             }
         }
-        val filter = IntentFilter(action)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("UnspecifiedRegisterReceiverFlag")
-            registerReceiver(receiver, filter)
+
+        fun start() {
+            val filter = IntentFilter(action)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                @Suppress("UnspecifiedRegisterReceiverFlag")
+                registerReceiver(receiver, filter)
+            }
+            sendCurrent()
         }
 
-        for (to in recipients) {
+        private fun sendCurrent() {
+            val to = recipients[index]
+            val id = ++attempt
+            active = true
+            failure = null
+            partsLeft = parts.size
             try {
-                val parts = sms.divideMessage(message)
-                partsLeft[to] = parts.size
                 val sentIntents = ArrayList<PendingIntent>()
                 for (i in parts.indices) {
                     val intent = Intent(action).setPackage(packageName)
-                        .putExtra("to", to)
                         .putExtra("batch", batch)
+                        .putExtra("attempt", id)
                     sentIntents.add(
                         PendingIntent.getBroadcast(
-                            this, nextRequestCode++, intent,
+                            this@MainActivity, nextRequestCode++, intent,
                             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                         ),
                     )
                 }
                 sms.sendMultipartTextMessage(to, null, parts, sentIntents, null)
             } catch (_: Exception) {
-                // This recipient failed before reaching the carrier; still try the others.
-                partsLeft[to] = 0
-                failures[to] = "failed:exception"
+                // Failed before reaching the carrier (e.g. invalid number): not retried.
+                settle("failed:exception")
+                return
+            }
+            handler.postDelayed({
+                if (active && attempt == id) settle(failure ?: "timeout")
+            }, RECIPIENT_TIMEOUT_MS)
+        }
+
+        private fun settle(status: String) {
+            if (!active) return
+            active = false
+            if (!retried && isRetryable(status)) {
+                retried = true
+                handler.postDelayed({ sendCurrent() }, RETRY_PAUSE_MS)
+                return
+            }
+            statuses[recipients[index]] = status
+            index++
+            retried = false
+            if (index < recipients.size) {
+                sendCurrent()
+            } else {
+                try { unregisterReceiver(receiver) } catch (_: Exception) {}
+                done(recipients.associateWith { statuses[it] ?: "timeout" })
             }
         }
-        if (partsLeft.values.all { it <= 0 }) {
-            finish()
-        } else {
-            Handler(Looper.getMainLooper()).postDelayed({ finish() }, 30_000)
-        }
+
+        /** Network hiccups are worth one more try; a bad number or the SMS limit are not. */
+        private fun isRetryable(status: String): Boolean =
+            status.startsWith("failed:") &&
+                status != "failed:exception" &&
+                status != "failed:${SmsManager.RESULT_ERROR_NULL_PDU}" &&
+                status != "failed:${SmsManager.RESULT_ERROR_LIMIT_EXCEEDED}"
+    }
+
+    private companion object {
+        const val RECIPIENT_TIMEOUT_MS = 30_000L
+        const val RETRY_PAUSE_MS = 2_500L
     }
 }

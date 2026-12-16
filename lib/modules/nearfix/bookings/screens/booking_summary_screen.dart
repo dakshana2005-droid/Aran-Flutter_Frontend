@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/routes/app_router.dart';
 import '../repositories/live_booking_meta.dart';
+import '../repositories/live_booking_poller.dart';
 import '../repositories/live_booking_sync.dart';
 import '../../payments/screens/customer_payment_method_sheet.dart';
 import '../repositories/customer_booking_workflow.dart';
@@ -39,7 +40,7 @@ class BookingSummaryScreen extends StatefulWidget {
 
 class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   String _selectedPaymentMethod = '';
-  Timer? _liveSyncTimer;
+  late final LiveBookingPoller _livePoller = LiveBookingPoller(_syncLive);
 
   @override
   void initState() {
@@ -50,12 +51,8 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     if (initialMethod != null) {
       _selectedPaymentMethod = initialMethod;
     }
-    _syncLive();
     // Keeps the summary in step with the provider's actions on the backend.
-    _liveSyncTimer = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => _syncLive(),
-    );
+    _livePoller.start();
   }
 
   Future<void> _syncLive() async {
@@ -89,7 +86,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
 
   @override
   void dispose() {
-    _liveSyncTimer?.cancel();
+    _livePoller.stop();
     BookingRepository.repositoryRevision.removeListener(_onRepositoryUpdated);
     super.dispose();
   }

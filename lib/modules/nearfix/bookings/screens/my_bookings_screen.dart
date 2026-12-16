@@ -64,11 +64,27 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   // Shown at once from the local repository; the live sync in
   // [_loadBookings] replaces it when the backend answers. (It was `late` and
   // set only after the network call, so a slow sync crashed the first frame.)
-  List<BookingModel> _bookings = BookingRepository.isDemoMode
-      ? BookingRepository.getAllBookings()
-      : BookingRepository.getAllBookings()
-          .where((b) => !b.isSimulated)
-          .toList();
+  List<BookingModel> _bookings = _localBookings();
+  // Ids the backend returned in the last sync (null until the first one).
+  Set<String>? _liveIds;
+  bool _syncing = false;
+  bool _syncAgain = false;
+
+  static List<BookingModel> _localBookings([Set<String>? liveIds]) {
+    final all = BookingRepository.getAllBookings();
+    if (BookingRepository.isDemoMode) return all;
+    return all
+        .where((b) => liveIds != null ? liveIds.contains(b.id) : !b.isSimulated)
+        .toList();
+  }
+
+  /// Repository changes are shown at once from local data. (This listener used
+  /// to start a full network sync, and the sync's own writes restarted it, so
+  /// the tabs kept waiting on the network.)
+  void _showLocalBookings() {
+    if (!mounted) return;
+    setState(() => _bookings = _localBookings(_liveIds));
+  }
   late BookingFilterTab _selectedTab;
   String? _expandedPendingBookingId;
   StreamSubscription<BookingResponseEvent>? _responseSubscription;
@@ -78,7 +94,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     super.initState();
     _selectedTab = widget.initialTab;
     _loadBookings();
-    BookingRepository.repositoryRevision.addListener(_loadBookings);
+    BookingRepository.repositoryRevision.addListener(_showLocalBookings);
 
     _responseSubscription = BookingRepository.responseStream.listen((event) {
       if (!mounted) return;
@@ -102,7 +118,7 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   @override
   void dispose() {
-    BookingRepository.repositoryRevision.removeListener(_loadBookings);
+    BookingRepository.repositoryRevision.removeListener(_showLocalBookings);
     _responseSubscription?.cancel();
     super.dispose();
   }
@@ -134,6 +150,9 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   void _checkInitialResponsePopups() {
     if (!mounted) return;
     for (final b in _bookings) {
+      // Opening My Bookings never replays an earlier accept/decline/expiry
+      // popup for a live booking; its card already shows the outcome.
+      if (!b.isSimulated) continue;
       if (!b.hasShownResponsePopup) {
         if (b.requestStatus == BookingRequestStatus.accepted) {
           _handleResponseEvent(b, BookingResponseType.accepted);
@@ -165,6 +184,12 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
       });
       return;
     }
+    // One sync at a time; a request made meanwhile runs once afterwards.
+    if (_syncing) {
+      _syncAgain = true;
+      return;
+    }
+    _syncing = true;
     try {
       final api = container.read(nearFixBookingApiRepositoryProvider);
       // Writes each live booking (with job, quotation and payment state) into the
@@ -173,15 +198,18 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         api,
         quotations: container.read(nearFixQuotationApiRepositoryProvider),
       );
+      _liveIds = {for (final b in live) b.id};
       if (!mounted) return;
       setState(() => _bookings = live);
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _bookings = BookingRepository.isDemoMode
-            ? BookingRepository.getAllBookings()
-            : const <BookingModel>[];
-      });
+      // Offline or server error: keep showing what is already known.
+      _showLocalBookings();
+    } finally {
+      _syncing = false;
+      if (_syncAgain && mounted) {
+        _syncAgain = false;
+        unawaited(_loadBookings());
+      }
     }
   }
 

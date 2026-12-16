@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'dart:math';
 
@@ -21,6 +22,8 @@ import '../../../rescuelink/sos/repositories/rescue_request_repository.dart';
 import '../../../rescuelink/home/models/emergency_contact_model.dart';
 import '../../../rescuelink/sos/services/emergency_sms_fallback_service.dart';
 import '../../../rescuelink/sos/services/sos_auto_sms_service.dart';
+import '../../../rescuelink/sos/services/sos_sms_gateway.dart';
+import '../../../rescuelink/sos/widgets/sos_sms_permission_actions.dart';
 
 /// Result of an actual server SOS transmission attempt.
 enum SosTransmissionOutcome { notSent, sending, received, failed }
@@ -67,8 +70,25 @@ class AranSosEmergencyScreen extends StatefulWidget {
   /// Numbers that receive the automatic SOS SMS. Defaults to [SosAutoSmsConfig.recipients].
   final List<String>? smsRecipients;
 
+  /// Server SMS gateway for numbers the SIM could not text. Defaults to the
+  /// ARAN backend when [sendSms] is not overridden.
+  final SosSmsGatewaySender? smsGateway;
+
   /// Clock for the duplicate-SMS window. Defaults to [DateTime.now].
   final DateTime Function()? now;
+
+  /// Pulses the SOS badge. Null means "on, except under `flutter test`"
+  /// (a repeating animation never settles); reduce-motion always turns it off.
+  final bool? animateSosBadge;
+
+  /// Live position updates while the automatic SOS screen is open, so a fix is
+  /// ready when an emergency is tapped. Defaults to the phone's location stream
+  /// (only when [getCurrentPosition] is not injected).
+  final Stream<Position> Function()? watchPosition;
+
+  /// How long to keep looking for the location of an SOS sent without one
+  /// before giving up on the follow-up location SMS.
+  final Duration locationFollowUpLimit;
 
   const AranSosEmergencyScreen({
     super.key,
@@ -84,7 +104,11 @@ class AranSosEmergencyScreen extends StatefulWidget {
     this.autoSms,
     this.sendSms,
     this.smsRecipients,
+    this.smsGateway,
     this.now,
+    this.animateSosBadge,
+    this.watchPosition,
+    this.locationFollowUpLimit = const Duration(minutes: 5),
   });
 
   @override
@@ -166,6 +190,11 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
   _AutoSos? _activeSos;
   _GpsFix? _lastFix;
   Future<_GpsFix?>? _fixTask;
+  StreamSubscription<Position>? _positionWatch;
+  Completer<_GpsFix>? _nextWatchedFix;
+  // Follow-up location SMS for an SOS sent before a location was found.
+  String? _locationUpdateNote;
+  bool _locationPermitted = false;
   Future<void> _serverReports = Future<void>.value();
 
   @override
@@ -178,7 +207,16 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadEmergencyContacts();
       // Ask for location early so a GPS fix is ready when an emergency is tapped.
-      if (_autoSms && mounted) _currentFix();
+      if (_autoSms && mounted) {
+        // Then the SMS permission, one prompt at a time, so the SOS SMS can
+        // go out as soon as an emergency is tapped.
+        final fix = _currentFix();
+        // Then keep the location fresh while the screen is open.
+        fix.whenComplete(_startWatchingPosition);
+        if (widget.sendSms == null && !kIsWeb && Platform.isAndroid) {
+          fix.whenComplete(SosAutoSmsService.warmUpPermission);
+        }
+      }
     });
   }
 
@@ -234,6 +272,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     _landmarkController.dispose();
     _additionalDetailsController.dispose();
     _otherDetailsController.dispose();
+    _positionWatch?.cancel();
     super.dispose();
   }
 
@@ -659,6 +698,48 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
 
   DateTime _now() => widget.now?.call() ?? DateTime.now();
 
+  /// Follows the phone's position while the automatic SOS screen is open, so
+  /// a tap sends a current location without waiting for GPS.
+  void _startWatchingPosition() {
+    if (!mounted || _positionWatch != null || !_locationPermitted) return;
+    final Stream<Position> stream;
+    if (widget.watchPosition != null) {
+      stream = widget.watchPosition!();
+    } else if (widget.getCurrentPosition == null) {
+      stream = Geolocator.getPositionStream(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+        ),
+      );
+    } else {
+      return; // Tests inject one-off readings only.
+    }
+    _positionWatch = stream.listen(
+      (position) {
+        final fix = _GpsFix.fromPosition(
+          position,
+          isLastKnown: false,
+          obtainedAt: _now(),
+        );
+        if (fix == null) return;
+        _lastFix = fix;
+        final waiter = _nextWatchedFix;
+        _nextWatchedFix = null;
+        if (waiter != null && !waiter.isCompleted) waiter.complete(fix);
+      },
+      onError: (Object _) {
+        // Location switched off or permission withdrawn: one-off reads remain.
+        _positionWatch?.cancel();
+        _positionWatch = null;
+      },
+      cancelOnError: true,
+    );
+  }
+
+  /// The next position from the live watch (never completes without one).
+  Future<_GpsFix> _watchedFix() =>
+      (_nextWatchedFix ??= Completer<_GpsFix>()).future;
+
   /// Best-effort GPS fix for the automatic SOS. Never throws; null when no
   /// location could be read.
   Future<_GpsFix?> _readGpsFix() async {
@@ -678,20 +759,55 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
       permitted =
           permission == LocationPermission.always ||
           permission == LocationPermission.whileInUse;
+      _locationPermitted = permitted;
+      if (permitted && _autoSms) _startWatchingPosition();
       if (permitted && serviceEnabled) {
-        final position =
-            await (widget.getCurrentPosition?.call() ??
-                    Geolocator.getCurrentPosition())
-                .timeout(_gpsWaitLimit);
-        final fix = _GpsFix.fromPosition(
-          position,
-          isLastKnown: false,
-          obtainedAt: _now(),
-        );
+        Future<_GpsFix?> reading =
+            (widget.getCurrentPosition?.call() ??
+                    Geolocator.getCurrentPosition(
+                      locationSettings: const LocationSettings(
+                        accuracy: LocationAccuracy.high,
+                      ),
+                    ))
+                .then(
+                  (position) => _GpsFix.fromPosition(
+                    position,
+                    isLastKnown: false,
+                    obtainedAt: _now(),
+                  ),
+                );
+        if (_positionWatch != null) {
+          // Whichever comes first: this reading or the live watch.
+          reading = Future.any<_GpsFix?>([
+            reading.then<_GpsFix?>(
+              (fix) => fix ?? _watchedFix(),
+              onError: (Object _) => _watchedFix(),
+            ),
+            _watchedFix(),
+          ]);
+        }
+        final fix = await reading.timeout(_gpsWaitLimit);
         if (fix != null) return fix;
       }
     } catch (_) {}
     if (!permitted) return null;
+    // GPS satellites can take long indoors; Wi-Fi/mobile network location is
+    // quick (less precise, and the SMS states its accuracy).
+    if (widget.getCurrentPosition == null) {
+      try {
+        final coarse = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low,
+          ),
+        ).timeout(const Duration(seconds: 10));
+        final fix = _GpsFix.fromPosition(
+          coarse,
+          isLastKnown: false,
+          obtainedAt: _now(),
+        );
+        if (fix != null) return fix;
+      } catch (_) {}
+    }
     try {
       final lastKnown =
           await (widget.getLastKnownPosition?.call() ??
@@ -757,6 +873,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
       _activeSos = null;
       _selectedCategory = category;
       _autoStage = _stageLocating;
+      _locationUpdateNote = null;
       _autoNotice = recipients.isEmpty
           ? 'No SOS SMS numbers are configured in this app.'
           : null;
@@ -770,22 +887,27 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     if (!mounted) return;
     final sentAt = _now();
     final profile = _profileRepo.currentProfile;
+    final smsDetails = SosSmsDetails(
+      emergencyType: category,
+      details: details,
+      reporterName: profile.name,
+      reporterPhone: profile.contactNumber,
+      latitude: fix?.latitude,
+      longitude: fix?.longitude,
+      accuracyMeters: fix?.accuracyMeters,
+      locationTime: fix?.capturedAt,
+      isLastKnownLocation: fix?.isLastKnown ?? false,
+      sentAt: sentAt,
+      // No location yet: the SOS goes now and the location follows by SMS.
+      locationPending: fix == null && _locationPermitted,
+    );
     final sos = _AutoSos(
       category: category,
       startedAt: sentAt,
       fix: fix,
-      message: SosAutoSmsMessage.build(
-        emergencyType: category,
-        details: details,
-        reporterName: profile.name,
-        reporterPhone: profile.contactNumber,
-        latitude: fix?.latitude,
-        longitude: fix?.longitude,
-        accuracyMeters: fix?.accuracyMeters,
-        locationTime: fix?.capturedAt,
-        isLastKnownLocation: fix?.isLastKnown ?? false,
-        sentAt: sentAt,
-      ),
+      smsId: newSosSmsId(),
+      smsDetails: smsDetails,
+      message: smsDetails.toMessage(),
     );
     setState(() {
       _activeSos = sos;
@@ -799,12 +921,81 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     });
 
     _queueServerReport(sos, newRequest: true);
-    final results = await _deliverSms(recipients, sos.message);
+    final results = await _deliverSms(recipients, sos);
     if (!mounted) return;
     setState(() {
       _smsResults = results;
       _smsInFlight = false;
       _autoStage = null;
+    });
+    if (smsDetails.locationPending) {
+      unawaited(_followUpLocation(sos, recipients));
+    }
+  }
+
+  /// An SOS that went out before any location was found: keep looking and,
+  /// as soon as the location is known, text it to the same numbers.
+  Future<void> _followUpLocation(_AutoSos sos, List<String> recipients) async {
+    final deadline = _now().add(widget.locationFollowUpLimit);
+    setState(() {
+      _locationUpdateNote =
+          'Still looking for your location. It will be sent by SMS as soon as it is found.';
+    });
+    _GpsFix? fix;
+    while (mounted && identical(_activeSos, sos)) {
+      fix = await _currentFix();
+      if (fix != null || !_now().isBefore(deadline)) break;
+      await Future<void>.delayed(const Duration(seconds: 5));
+    }
+    if (!mounted || !identical(_activeSos, sos)) return;
+    if (fix == null) {
+      setState(() {
+        _locationUpdateNote =
+            'Your location could not be found. Turn on Location (GPS), move '
+            'near a window or outside, and send the SOS again.';
+      });
+      return;
+    }
+    final found = fix;
+    final sentAt = _now();
+    final update = _AutoSos(
+      category: sos.category,
+      startedAt: sentAt,
+      fix: found,
+      smsId: newSosSmsId(),
+      smsDetails: SosSmsDetails(
+        emergencyType: sos.category,
+        details: sos.smsDetails.details,
+        reporterName: sos.smsDetails.reporterName,
+        reporterPhone: sos.smsDetails.reporterPhone,
+        latitude: found.latitude,
+        longitude: found.longitude,
+        accuracyMeters: found.accuracyMeters,
+        locationTime: found.capturedAt,
+        isLastKnownLocation: found.isLastKnown,
+        sentAt: sentAt,
+      ),
+      message: SosAutoSmsMessage.buildLocationUpdate(
+        emergencyType: sos.category,
+        latitude: found.latitude,
+        longitude: found.longitude,
+        accuracyMeters: found.accuracyMeters,
+        isLastKnownLocation: found.isLastKnown,
+        sentAt: sentAt,
+      ),
+    );
+    setState(() {
+      sos.locationUpdate = found;
+      _locationUpdateNote = 'Location found. Sending it by SMS...';
+    });
+    final results = await _deliverSms(recipients, update);
+    if (!mounted || !identical(_activeSos, sos)) return;
+    final sent = results.where((result) => result.isSent).length;
+    setState(() {
+      _locationUpdateNote = sent == 0
+          ? 'Location found, but the location SMS could not be sent.'
+          : 'Location SMS sent at ${_clockTime(sentAt)} to $sent of '
+                '${results.length} number(s).';
     });
   }
 
@@ -813,7 +1004,8 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
   Future<void> _retryActiveSos(_AutoSos sos) async {
     final failed = [
       for (final result in _smsResults)
-        if (!result.isSent) result.recipient,
+        // Only numbers that clearly failed: a timed-out one may already have it.
+        if (result.state == SosSmsRecipientState.failed) result.recipient,
     ];
     final retryServer =
         sos.serverReportStarted &&
@@ -845,7 +1037,7 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     });
     if (retryServer) _queueServerReport(sos, newRequest: false);
     final retried = {
-      for (final result in await _deliverSms(failed, sos.message))
+      for (final result in await _deliverSms(failed, sos))
         result.recipient: result,
     };
     if (!mounted) return;
@@ -877,34 +1069,23 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     });
   }
 
+  /// SIM first; numbers the SIM clearly could not text go to the server SMS
+  /// gateway (shared with the Volunteer SOS, see [SosSmsDispatcher]).
   Future<List<SosSmsRecipientResult>> _deliverSms(
     List<String> recipients,
-    String message,
-  ) async {
-    if (recipients.isEmpty) return const [];
-    try {
-      final send = widget.sendSms ?? const SosAutoSmsService().send;
-      final reported = {
-        for (final result in await send(recipients, message))
-          result.recipient: result,
-      };
-      return [
-        for (final recipient in recipients)
-          reported[recipient] ??
-              SosSmsRecipientResult.failed(
-                recipient,
-                'The phone did not report a result',
-              ),
-      ];
-    } catch (_) {
-      return [
-        for (final recipient in recipients)
-          SosSmsRecipientResult.failed(
-            recipient,
-            'The phone could not send the SMS',
-          ),
-      ];
-    }
+    _AutoSos sos,
+  ) {
+    final gateway =
+        widget.smsGateway ??
+        (widget.sendSms == null ? sosSmsGatewayFromContext(context) : null);
+    return SosSmsDispatcher.deliver(
+      recipients: recipients,
+      clientSmsId: sos.smsId,
+      details: sos.smsDetails,
+      message: sos.message,
+      sim: widget.sendSms,
+      gateway: gateway,
+    );
   }
 
   String _clockTime(DateTime time) =>
@@ -930,72 +1111,85 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 1. Circular Back button
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: _lightBlueBorder),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0C173B60),
-                            blurRadius: 6,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: IconButton(
-                        key: const Key('aran_sos_back_button'),
-                        icon: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          size: 18,
-                          color: _navy,
-                        ),
-                        tooltip: 'Back',
-                        padding: EdgeInsets.zero,
-                        onPressed: _handleBack,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  // 2. RescueLink LK branding
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  // 1–2. Back button (left) and RescueLink LK branding
+                  // (centred) share one row.
+                  Stack(
+                    alignment: Alignment.center,
                     children: [
-                      Image.asset(
-                        AppAssets.rescuelinkHomeLogo,
-                        width: 28,
-                        height: 28,
-                        fit: BoxFit.contain,
-                        excludeFromSemantics: true,
-                        errorBuilder: (_, _, _) => const Icon(
-                          Icons.health_and_safety_rounded,
-                          color: Color(0xFF0F766E),
-                          size: 26,
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: _lightBlueBorder),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x0C173B60),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                          ),
+                          child: IconButton(
+                            key: const Key('aran_sos_back_button'),
+                            icon: const Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              size: 18,
+                              color: _navy,
+                            ),
+                            tooltip: 'Back',
+                            padding: EdgeInsets.zero,
+                            onPressed: _handleBack,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      const Text.rich(
-                        TextSpan(
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.2,
-                          ),
+
+                      Padding(
+                        // Clear of the back button on narrow phones.
+                        padding: const EdgeInsets.symmetric(horizontal: 48),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            TextSpan(
-                              text: 'RescueLink ',
-                              style: TextStyle(color: _navy),
+                            Image.asset(
+                              AppAssets.rescuelinkHomeLogo,
+                              width: 38,
+                              height: 38,
+                              fit: BoxFit.contain,
+                              excludeFromSemantics: true,
+                              errorBuilder: (_, _, _) => const Icon(
+                                Icons.health_and_safety_rounded,
+                                color: Color(0xFF0F766E),
+                                size: 34,
+                              ),
                             ),
-                            TextSpan(
-                              text: 'LK',
-                              style: TextStyle(color: Color(0xFF0F766E)),
+                            const SizedBox(width: 10),
+                            const Flexible(
+                              child: Text.rich(
+                                TextSpan(
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.2,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: 'RescueLink ',
+                                      style: TextStyle(color: _navy),
+                                    ),
+                                    TextSpan(
+                                      text: 'LK',
+                                      style: TextStyle(
+                                        color: Color(0xFF0F766E),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
                             ),
                           ],
                         ),
@@ -1003,30 +1197,17 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                     ],
                   ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 14),
 
-                  // 3. Red circular SOS icon
+                  // 3. Large animated SOS badge
                   Center(
-                    child: Container(
-                      width: 62,
-                      height: 62,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFEE2E2),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: const Color(0xFFFCA5A5),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: const Icon(
-                        Icons.sos_rounded,
-                        color: _sosRed,
-                        size: 32,
-                      ),
+                    child: _PulsingSosBadge(
+                      color: _sosRed,
+                      animate: widget.animateSosBadge,
                     ),
                   ),
 
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
 
                   // 4. Heading: "Emergency SOS"
                   const Text(
@@ -1933,10 +2114,18 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
             ),
           ],
           for (final result in _smsResults) _buildRecipientResult(result),
+          if (sos != null &&
+              !_smsInFlight &&
+              SosSmsPermissionActions.isNeeded(_smsResults))
+            SosSmsPermissionActions(
+              results: _smsResults,
+              message: sos.message,
+              onResend: () => _retryActiveSos(sos),
+            ),
           if (sos != null) ...[
             const SizedBox(height: 10),
             Text(
-              _autoLocationLine(sos.fix),
+              _autoLocationLine(sos),
               key: const Key('aran_sos_auto_location'),
               style: const TextStyle(
                 color: _navy,
@@ -1944,10 +2133,24 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
                 height: 1.35,
               ),
             ),
+            if (_locationUpdateNote != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _locationUpdateNote!,
+                key: const Key('aran_sos_location_update'),
+                style: const TextStyle(
+                  color: _navy,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  height: 1.35,
+                ),
+              ),
+            ],
           ],
           const SizedBox(height: 8),
           const Text(
-            '"Sent" means your phone handed the SMS to the mobile network. '
+            '"Sent" means your phone handed the SMS to the mobile network; '
+            '"Submitted" means the ARAN SMS gateway accepted it. '
             'It does not confirm delivery or rescue.',
             style: TextStyle(
               color: AppColors.secondaryText,
@@ -1971,6 +2174,11 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
         Icons.check_circle_rounded,
         const Color(0xFF0F766E),
         'Sent to the mobile network',
+      ),
+      SosSmsRecipientState.gatewayAccepted => (
+        Icons.cloud_done_rounded,
+        const Color(0xFF0F766E),
+        'Submitted to the ARAN SMS gateway (phone SMS was not possible). Delivery not confirmed.',
       ),
       SosSmsRecipientState.failed => (
         Icons.error_rounded,
@@ -2017,9 +2225,12 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     );
   }
 
-  String _autoLocationLine(_GpsFix? fix) {
+  String _autoLocationLine(_AutoSos sos) {
+    final fix = sos.fix ?? sos.locationUpdate;
     if (fix == null) {
-      return 'Location: unavailable. The SMS says the GPS location could not be captured.';
+      return sos.smsDetails.locationPending
+          ? 'Location: not found yet. The SMS says a location SMS will follow.'
+          : 'Location: unavailable. The SMS says the GPS location could not be captured.';
     }
     final coordinates =
         '${fix.latitude.toStringAsFixed(5)}, ${fix.longitude.toStringAsFixed(5)}';
@@ -2029,6 +2240,151 @@ class _AranSosEmergencyScreenState extends State<AranSosEmergencyScreen> {
     return fix.isLastKnown
         ? 'Location: last known GPS position $coordinates$accuracy. It may not be current.'
         : 'Location: GPS $coordinates$accuracy';
+  }
+}
+
+/// Large SOS badge with expanding ripples and a gentle heartbeat pulse.
+class _PulsingSosBadge extends StatefulWidget {
+  const _PulsingSosBadge({required this.color, this.animate});
+
+  final Color color;
+  final bool? animate;
+
+  static const double size = 150;
+  static const double core = 96;
+
+  @override
+  State<_PulsingSosBadge> createState() => _PulsingSosBadgeState();
+}
+
+class _PulsingSosBadgeState extends State<_PulsingSosBadge>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1800),
+  );
+
+  bool get _underTest =>
+      !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PulsingSosBadge oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _sync();
+  }
+
+  void _sync() {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final on = !reduceMotion && (widget.animate ?? !_underTest);
+    if (on && !_pulse.isAnimating) {
+      _pulse.repeat();
+    } else if (!on && _pulse.isAnimating) {
+      _pulse
+        ..stop()
+        ..value = 0;
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  Widget _ripple(double t) {
+    final eased = Curves.easeOut.transform(t);
+    final diameter =
+        _PulsingSosBadge.core +
+        (_PulsingSosBadge.size - _PulsingSosBadge.core) * eased;
+    return Container(
+      width: diameter,
+      height: diameter,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: widget.color.withValues(alpha: 0.16 * (1 - t)),
+        border: Border.all(
+          color: widget.color.withValues(alpha: 0.45 * (1 - t)),
+          width: 2,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        key: const Key('aran_sos_badge'),
+        width: _PulsingSosBadge.size,
+        height: _PulsingSosBadge.size,
+        child: AnimatedBuilder(
+          animation: _pulse,
+          builder: (context, _) {
+            final t = _pulse.value;
+            final moving = _pulse.isAnimating;
+            // Heartbeat: a quick swell early in each cycle, then rest.
+            final beat = t < 0.3 ? sin(t / 0.3 * pi) : 0.0;
+            return Stack(
+              alignment: Alignment.center,
+              children: [
+                if (moving) ...[
+                  _ripple(t),
+                  _ripple((t + 0.5) % 1),
+                ] else
+                  _ripple(0.55),
+                Transform.scale(
+                  scale: 1 + 0.07 * beat,
+                  child: Container(
+                    width: _PulsingSosBadge.core,
+                    height: _PulsingSosBadge.core,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          Color(0xFFF87171),
+                          Color(0xFFDC2626),
+                          Color(0xFFB91C1C),
+                        ],
+                      ),
+                      border: Border.all(color: Colors.white, width: 3),
+                      boxShadow: [
+                        BoxShadow(
+                          color: widget.color.withValues(
+                            alpha: 0.35 + 0.2 * beat,
+                          ),
+                          blurRadius: 18 + 10 * beat,
+                          spreadRadius: 1 + 3 * beat,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: const Text(
+                      'SOS',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 2,
+                        height: 1,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 
@@ -2091,12 +2447,19 @@ class _AutoSos {
   final String message;
   final DateTime startedAt;
   final _GpsFix? fix;
+  final String smsId;
+  final SosSmsDetails smsDetails;
   bool serverReportStarted = false;
+
+  /// Location found after the SOS went out without one (sent by a follow-up SMS).
+  _GpsFix? locationUpdate;
 
   _AutoSos({
     required this.category,
     required this.message,
     required this.startedAt,
     required this.fix,
+    required this.smsId,
+    required this.smsDetails,
   });
 }

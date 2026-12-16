@@ -234,6 +234,12 @@ class DemoQuoteStore {
     return true;
   }
 
+  /// Stores the server's current copy of a live quotation, replacing any older
+  /// local copy, so a revised quote or a decision made elsewhere is shown.
+  static void applyServerQuote(DemoQuoteDraft draft) {
+    _drafts[draft.requestId] = draft;
+  }
+
   static DemoQuoteDraft? getDraft(String requestId) {
     return _drafts[requestId];
   }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">aran</string>
+    <!-- Facebook Login (flutter_facebook_auth). Same App ID as FACEBOOK_APP_ID. -->
+    <string name="facebook_app_id">1167946508954962</string>
+    <string name="fb_login_protocol_scheme">fb1167946508954962</string>
+    <!-- Meta for Developers → App settings → Advanced → Security → Client token -->
+    <string name="facebook_client_token">b28d3561959359ea549dbf3a102ab933</string>
+</resources>
