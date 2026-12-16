@@ -2,7 +2,6 @@ import '../../providers/repositories/provider_repository.dart';
 
 import 'package:intl/intl.dart';
 
-import '../../payments/screens/cash_on_delivery_bill_screen.dart';
 import 'customer_booking_workflow_screen.dart';
 import '../../feedback/screens/booking_review_screens.dart';
 
@@ -24,6 +23,7 @@ import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/live_booking_meta.dart';
 import '../repositories/live_booking_sync.dart';
+import '../../notifications/repositories/customer_notification_repository.dart';
 import '../services/live_poller.dart';
 import '../widgets/booking_response_dialogs.dart';
 import 'cancellation_details_screen.dart';
@@ -244,11 +244,24 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
         _syncing = null;
       }
     }
-    return [
+    final signature = [
       for (final id in _liveIds ?? const <String>[])
         '$id=${LiveBookingSync.signatureOf(id)}',
     ].join(',');
+    // A booking changed on the other side (e.g. cancelled by the provider):
+    // bring in its backend notification as well.
+    if (_lastSignature != null && signature != _lastSignature) {
+      unawaited(
+        CustomerNotificationRepository.instance
+            .syncFromBackend(keepVisible: true)
+            .catchError((_) {}),
+      );
+    }
+    _lastSignature = signature;
+    return signature;
   }
+
+  String? _lastSignature;
 
   bool _isVisible() =>
       mounted && (ModalRoute.of(context)?.isCurrent ?? true);
@@ -2725,18 +2738,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                       onPressed: () =>
                           openCompletedBooking(context, booking.id),
                       child: const NearFixCustomerText('Rate & Review'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                if (booking.customerLifecycle != null &&
-                    booking.status == BookingStatus.completed &&
-                    hasBill) ...[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          downloadCustomerBookingBill(context, booking),
-                      child: const NearFixCustomerText('Download Bill (Demo)'),
                     ),
                   ),
                   const SizedBox(width: 8),

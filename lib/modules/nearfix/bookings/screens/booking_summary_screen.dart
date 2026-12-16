@@ -1167,7 +1167,14 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                             child: NearFixCustomerText(
                               booking.isQuoteApproved
                                   ? 'Approved'
-                                  : 'Awaiting Quote Approval',
+                                  // A live quotation is sent after Start Job.
+                                  : LiveBookingMeta.hasQuoteToReview(
+                                      booking.id,
+                                      isLive: !BookingRepository.isDemoMode &&
+                                          !booking.isSimulated,
+                                    )
+                                  ? 'Awaiting Quote Approval'
+                                  : 'Awaiting Quotation',
                               style: TextStyle(
                                 color: booking.isQuoteApproved
                                     ? const Color(0xFF16A34A)
@@ -1498,7 +1505,13 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
           onPressed: () => openBookingWorkflow(context, booking.id, 'arrival'),
           child: const NearFixCustomerText('Confirm Provider Arrival'),
         ),
-      if (booking.isActive && !booking.isQuoteApproved && !booking.isCancellationPending)
+      if (booking.isActive &&
+          !booking.isQuoteApproved &&
+          !booking.isCancellationPending &&
+          LiveBookingMeta.hasQuoteToReview(
+            booking.id,
+            isLive: !BookingRepository.isDemoMode && !booking.isSimulated,
+          ))
         OutlinedButton(
           onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
           child: const NearFixCustomerText('Review Quotation'),

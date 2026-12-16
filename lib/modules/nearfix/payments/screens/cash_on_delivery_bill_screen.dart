@@ -957,8 +957,19 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
   // ---------------------------------------------------------------------------
   // Bill actions
   // ---------------------------------------------------------------------------
+  /// Back to the NearFix home screen (the bill's main button for workflow
+  /// bookings, in place of the former Continue).
+  void _goHome() {
+    if (GoRouter.maybeOf(context) != null) {
+      context.go('/nearfix/home');
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
   Widget _buildActionButtons() {
-    final enabled = _isCompletionEligible;
+    final isHomeButton = _booking.customerLifecycle != null;
+    final enabled = isHomeButton || _isCompletionEligible;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
     );
@@ -986,7 +997,11 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
             key: ValueKey(_isCompleted
                 ? 'service_completed_button'
                 : 'proceed_to_completion_button'),
-            onPressed: enabled ? _onProceedToCompletionTapped : null,
+            onPressed: isHomeButton
+                ? _goHome
+                : enabled
+                ? _onProceedToCompletionTapped
+                : null,
             style: ElevatedButton.styleFrom(
               padding: EdgeInsets.zero,
               elevation: 0,
@@ -1009,8 +1024,8 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                 ),
                 child: Center(
                   child: NearFixCustomerText(
-                    _booking.customerLifecycle != null
-                        ? 'Continue'
+                    isHomeButton
+                        ? 'Home'
                         : _isCompleted ? 'Service Completed' : 'Service Completion',
                     style: TextStyle(
                       color: enabled ? Colors.white : const Color(0xFF64748B),

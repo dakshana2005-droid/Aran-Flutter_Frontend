@@ -1416,7 +1416,11 @@ class _CustomerBookingWorkflowScreenState
               ),
             if (booking.isActive &&
                 !booking.isQuoteApproved &&
-                !booking.isCancellationPending)
+                !booking.isCancellationPending &&
+                LiveBookingMeta.hasQuoteToReview(
+                  id,
+                  isLive: !BookingRepository.isDemoMode && !booking.isSimulated,
+                ))
               _action('Review Quotation', () => _show('quote')),
             if (!BookingRepository.isDemoMode &&
                 LiveBookingMeta.of(id)?.startRequestId != null &&

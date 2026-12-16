@@ -35,6 +35,32 @@ class OsmAddressLookup {
     return data is Map ? labelFrom(Map<String, dynamic>.from(data)) : null;
   }
 
+  /// Finds a typed place in Sri Lanka ("Nallur, Jaffna") so the map can show
+  /// it. One request per search the customer submits (Nominatim does not
+  /// allow search-as-you-type). Null when nothing matches.
+  Future<OsmPlace?> search(String query) async {
+    final text = query.trim();
+    if (text.length < 2) return null;
+    final response = await _dio.get<dynamic>(
+      '/search',
+      queryParameters: {
+        'format': 'jsonv2',
+        'q': text,
+        'countrycodes': 'lk',
+        'limit': 1,
+        'addressdetails': 1,
+        'accept-language': 'en',
+      },
+    );
+    final data = response.data;
+    if (data is! List || data.isEmpty || data.first is! Map) return null;
+    final first = Map<String, dynamic>.from(data.first as Map);
+    final lat = double.tryParse('${first['lat']}');
+    final lon = double.tryParse('${first['lon']}');
+    if (lat == null || lon == null) return null;
+    return OsmPlace(lat, lon, labelFrom(first));
+  }
+
   /// "Deanstone Place, Bambalapitiya, Colombo" from a Nominatim response.
   static String? labelFrom(Map<String, dynamic> json) {
     final address = json['address'];
@@ -81,4 +107,15 @@ class OsmAddressLookup {
     }
     return parts.join(', ');
   }
+}
+
+/// A place found by [OsmAddressLookup.search].
+class OsmPlace {
+  const OsmPlace(this.latitude, this.longitude, this.label);
+
+  final double latitude;
+  final double longitude;
+
+  /// "Nallur, Jaffna" style label, when Nominatim gave address details.
+  final String? label;
 }

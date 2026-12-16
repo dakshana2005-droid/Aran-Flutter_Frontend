@@ -842,6 +842,7 @@ GoRouter createRouter({
               }
               return OsmAddressLookup().lookup(latitude, longitude);
             },
+            placeSearch: (query) => OsmAddressLookup().search(query),
           );
         },
       ),

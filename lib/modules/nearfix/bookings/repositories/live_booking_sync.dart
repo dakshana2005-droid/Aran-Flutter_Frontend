@@ -516,6 +516,18 @@ class LiveBookingSync {
     changes.removeWhere((key, value) => value == null);
     if (changes.isNotEmpty) lifecycle = lifecycle.withChanges(changes);
 
+    // Who cancelled and why, so each side sees e.g. that the provider
+    // cancelled (the backend stores the reason given with the cancellation).
+    final isCancelled = bookingStatus == 'Cancelled';
+    final cancelledById = row['cancelledByUserId']?.toString();
+    final customerUserId = row['customerUserId']?.toString();
+    final cancelledBy = !isCancelled || cancelledById == null
+        ? null
+        : cancelledById == customerUserId
+        ? 'Customer'
+        : 'Provider';
+    final cancelReason = row['reason']?.toString().trim();
+
     final customerLat = (row['customerLatitude'] as num?)?.toDouble();
     final customerLng = (row['customerLongitude'] as num?)?.toDouble();
     // The backend shares the other participant's number only before work starts.
@@ -552,6 +564,12 @@ class LiveBookingSync {
       selectedPaymentMethod: paymentMethod,
       isSimulated: false,
       customerLifecycle: lifecycle,
+      cancelledBy: cancelledBy,
+      cancellationDateTime: isCancelled ? _time(row['cancelledAtUtc']) : null,
+      cancellationReason: isCancelled && cancelReason != null &&
+              cancelReason.isNotEmpty
+          ? cancelReason
+          : null,
     );
   }
 }

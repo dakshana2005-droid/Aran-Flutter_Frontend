@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../bookings/utils/customer_area_label.dart';
+import '../../service_discovery/services/osm_address_lookup.dart';
 
 typedef CurrentLocationResolver = Future<String> Function();
 typedef LocationPicker = Future<String?> Function(String initialLocation);
@@ -94,10 +96,12 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
         return option;
       }
     }
-    if (address.toLowerCase().startsWith('gps location')) {
+    if (address.toLowerCase().startsWith('gps location') ||
+        (_lastGpsAddress != null &&
+            address.toLowerCase() == _lastGpsAddress!.toLowerCase())) {
       return _LocationOption(
         id: 'device-gps',
-        label: 'Current GPS location',
+        label: 'Current location',
         address: address,
         isSimulated: false,
       );
@@ -152,7 +156,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
       setState(() {
         _selected = _LocationOption(
           id: 'device-gps',
-          label: 'Current GPS location',
+          label: 'Current location',
           address: address,
           isSimulated: false,
         );
@@ -185,11 +189,42 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
       throw StateError('Location permission denied');
     }
 
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.low),
-    ).timeout(const Duration(seconds: 12));
+    Position? position;
+    try {
+      position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.medium,
+        ),
+      ).timeout(const Duration(seconds: 15));
+    } catch (_) {
+      // Indoors the fix can take too long: the phone's last known position.
+      position = await Geolocator.getLastKnownPosition();
+      if (position == null) rethrow;
+    }
 
-    return 'GPS location · ${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)}';
+    // The address where the customer is, not raw coordinates.
+    final address = await _addressFor(position.latitude, position.longitude);
+    _lastGpsAddress = address;
+    return address;
+  }
+
+  /// Address found from the device position in this app session, so the
+  /// sheet shows it as the current location (not a demo address) again.
+  static String? _lastGpsAddress;
+
+  static Future<String> _addressFor(double latitude, double longitude) async {
+    String? label;
+    try {
+      label = await OsmAddressLookup()
+          .lookup(latitude, longitude)
+          .timeout(const Duration(seconds: 8));
+    } catch (_) {
+      label = null; // Offline: nearest known area below.
+    }
+    final text = (label?.trim().isNotEmpty ?? false)
+        ? label!.trim()
+        : CustomerAreaLabel.describe(latitude, longitude);
+    return text.toLowerCase().contains('sri lanka') ? text : '$text, Sri Lanka';
   }
 
   Future<void> _openLocationPicker() async {
