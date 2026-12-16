@@ -76,20 +76,13 @@ Future<_FakeRatingService> _pump(WidgetTester tester, BookingModel booking) asyn
 void main() {
   setUp(BookingRepository.clear);
 
-  testWidgets('completed booking: rating is offered on the bill right after choosing cash',
+  testWidgets('completed booking: the bill offers Rate & Review, not an inline card',
       (tester) async {
     final service = await _pump(tester, _booking(completed: true));
-    expect(find.text('Rate Your Experience'), findsOneWidget);
-
-    final star = find.byKey(const ValueKey('rate_experience_star_5'));
-    await tester.ensureVisible(star);
-    await tester.tap(star);
-    await tester.pump();
-    final submit = find.byKey(const ValueKey('rate_experience_submit'));
-    await tester.ensureVisible(submit);
-    await tester.tap(submit);
-    await tester.pumpAndSettle();
-    expect(service.submissions, [5]);
+    // Rating happens on the Rate & Review screen opened by the main button.
+    expect(find.text('Rate & Review'), findsOneWidget);
+    expect(find.text('Rate Your Experience'), findsNothing);
+    expect(service.submissions, isEmpty);
   });
 
   testWidgets('work not completed yet: no rating on the bill', (tester) async {

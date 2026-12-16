@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../../../core/errors/app_exception.dart';
 import '../../bookings/models/booking_model.dart';
@@ -238,6 +242,10 @@ class DemoEarningsStore {
       _settlements
         ..clear()
         ..addAll(settlements);
+      // Settlements the provider recorded in the app are not on the backend;
+      // put them back on top of the fresh backend figures.
+      await _saving;
+      _applySavedLiveSettlements(await _loadSavedLiveSettlements());
       _syncedLive = true;
       notifier.value++;
     } catch (_) {
@@ -611,6 +619,38 @@ class DemoEarningsStore {
       commissionSettlementStatus: newStatus,
     );
 
+    // Live jobs: the backend has no settlement endpoint yet, so the
+    // settlement is kept on this device (labelled Simulated) and re-applied
+    // after each backend refresh.
+    if (_syncedLive && !BookingRepository.isDemoMode) {
+      final ref = receiptRef ??
+          'SIM-COMM-${DateTime.now().millisecondsSinceEpoch}-${_settlements.length}';
+      final at = DateTime.now();
+      unawaited(
+        _saveLiveSettlement({
+          'recordId': existing.id,
+          'amount': effectiveAmount,
+          'method': paymentMethod,
+          'at': at.toIso8601String(),
+          'ref': ref,
+        }),
+      );
+      _settlements.add(
+        DemoCommissionSettlementRecord(
+          settlementReference: ref,
+          jobReference: existing.jobReference,
+          serviceName: existing.serviceName,
+          amountCollected: effectiveAmount,
+          settlementDate: at,
+          paymentMethod: '$paymentMethod (Simulated)',
+          receiptReference: ref,
+          status: 'Simulated',
+        ),
+      );
+      notifier.value++;
+      return;
+    }
+
     _settlements.add(
       DemoCommissionSettlementRecord(
         settlementReference:
@@ -630,6 +670,86 @@ class DemoEarningsStore {
     );
 
     notifier.value++;
+  }
+
+  static const String _liveSettlementsKey =
+      'nearfix_simulated_commission_settlements_v1';
+
+  static Future<List<Map<String, dynamic>>> _loadSavedLiveSettlements() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_liveSettlementsKey);
+      if (raw == null || raw.isEmpty) return const [];
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return [
+        for (final item in decoded)
+          if (item is Map) Map<String, dynamic>.from(item),
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Saves run one after another so two settlements never overwrite each
+  /// other.
+  static Future<void> _saving = Future<void>.value();
+
+  /// Adds [entry] to the saved settlements (kept by their reference).
+  static Future<void> _saveLiveSettlement(Map<String, dynamic> entry) =>
+      _saving = _saving.then((_) => _writeLiveSettlement(entry));
+
+  static Future<void> _writeLiveSettlement(Map<String, dynamic> entry) async {
+    try {
+      final saved = [...await _loadSavedLiveSettlements()];
+      if (saved.any((e) => e['ref'] == entry['ref'])) return;
+      saved.add(entry);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_liveSettlementsKey, jsonEncode(saved));
+    } catch (_) {
+      // Storage unavailable: the settlement lasts for this session only.
+    }
+  }
+
+  /// Re-applies saved settlements to the records just read from the backend,
+  /// never collecting more than a job's assessed commission.
+  static void _applySavedLiveSettlements(List<Map<String, dynamic>> saved) {
+    for (final entry in saved) {
+      final recordId = entry['recordId']?.toString();
+      final amount = (entry['amount'] as num?)?.toDouble() ?? 0;
+      if (recordId == null || amount <= 0) continue;
+      final index = _records.indexWhere((r) => r.id == recordId && r.isPaid);
+      if (index == -1) continue;
+      final record = _records[index];
+      final assessed = record.totalCommissionAssessed;
+      final room = (assessed - record.commissionCollected)
+          .clamp(0.0, assessed)
+          .toDouble();
+      if (room <= 0) continue;
+      final applied = amount > room ? room : amount;
+      final collected = record.commissionCollected + applied;
+      _records[index] = record.copyWith(
+        commissionCollected: collected,
+        commissionSettlementStatus: collected >= assessed - 0.01
+            ? CommissionSettlementStatus.settled
+            : CommissionSettlementStatus.partiallySettled,
+      );
+      final ref = entry['ref']?.toString() ?? recordId;
+      _settlements.add(
+        DemoCommissionSettlementRecord(
+          settlementReference: ref,
+          jobReference: record.jobReference,
+          serviceName: record.serviceName,
+          amountCollected: applied,
+          settlementDate:
+              DateTime.tryParse(entry['at']?.toString() ?? '') ??
+              DateTime.now(),
+          paymentMethod: '${entry['method'] ?? 'Bank Transfer'} (Simulated)',
+          receiptReference: ref,
+          status: 'Simulated',
+        ),
+      );
+    }
   }
 
   /// Convenience method for settling any outstanding commission amount.
@@ -749,6 +869,7 @@ class DemoEarningsStore {
   static void reset() {
     _records = List.from(_initialRecords);
     _settlements.clear();
+    _syncedLive = false;
     selectedFilter = EarningsDateFilter.all;
     filterReferenceDate = null;
 

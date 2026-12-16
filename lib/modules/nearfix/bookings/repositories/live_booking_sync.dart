@@ -119,7 +119,13 @@ class LiveBookingSync {
       bookingId,
       quotations: quotations,
       providerApi: providerApi,
-    ).whenComplete(() => _inFlight.remove(key));
+    ).whenComplete(() {
+      // A block, not `=> _inFlight.remove(key)`: remove() returns this same
+      // future, and whenComplete waits for a returned future, so the read
+      // would wait on itself and never finish (the screen then stopped
+      // updating until it was reopened).
+      _inFlight.remove(key);
+    });
     _inFlight[key] = future;
     return future;
   }

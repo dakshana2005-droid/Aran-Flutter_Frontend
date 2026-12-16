@@ -6,7 +6,6 @@ import '../../../../app/routes/app_router.dart';
 import '../../bookings/repositories/live_booking_sync.dart';
 import '../../bookings/services/live_poller.dart';
 import '../../feedback/screens/booking_review_screens.dart';
-import '../../feedback/widgets/rate_experience_card.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -79,7 +78,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     if (!BookingRepository.isDemoMode && !_booking.isSimulated) {
             // Adaptive polling: fast while things change, backs off when idle,
       // pauses in the background (no push channel on the backend).
-      _livePoller = LivePoller(
+      _livePoller = LivePoller.activeBooking(
         isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
         onTick: () async {
           await _syncLive();
@@ -316,9 +315,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                           // Action Buttons: Download Bill and Proceed
                           _buildActionButtons(),
 
-                          // Completed live booking: rate right after choosing cash,
-                          // without waiting for the provider to confirm the cash.
-                          RateExperienceCard(booking: _booking),
+                          // Rating is reached through the Rate & Review button.
 
                           const SizedBox(height: 24),
                         ],
@@ -967,8 +964,26 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     }
   }
 
+  /// Opens Rate & Review; submitting it leads to Service Completed and home.
+  void _openRateAndReview() {
+    final id = _booking.id;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push<void>(
+        '/nearfix/bookings/review?id=${Uri.encodeComponent(id)}',
+      );
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => RateBookingScreen(bookingId: id)),
+      );
+    }
+  }
+
   Widget _buildActionButtons() {
     final isHomeButton = _booking.customerLifecycle != null;
+    // A completed booking not yet reviewed: the main button rates it.
+    final isRateButton =
+        isHomeButton && BookingRepository.canReview(_booking);
     final enabled = isHomeButton || _isCompletionEligible;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
@@ -997,7 +1012,9 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
             key: ValueKey(_isCompleted
                 ? 'service_completed_button'
                 : 'proceed_to_completion_button'),
-            onPressed: isHomeButton
+            onPressed: isRateButton
+                ? _openRateAndReview
+                : isHomeButton
                 ? _goHome
                 : enabled
                 ? _onProceedToCompletionTapped
@@ -1024,7 +1041,9 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                 ),
                 child: Center(
                   child: NearFixCustomerText(
-                    isHomeButton
+                    isRateButton
+                        ? 'Rate & Review'
+                        : isHomeButton
                         ? 'Home'
                         : _isCompleted ? 'Service Completed' : 'Service Completion',
                     style: TextStyle(

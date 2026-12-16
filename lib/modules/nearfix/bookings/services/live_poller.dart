@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 
 /// Adaptive polling for live booking screens.
@@ -26,6 +27,17 @@ class LivePoller with WidgetsBindingObserver {
     this.ticksPerStep = 20,
   });
 
+  /// For screens where one side waits on the other's step (arrival,
+  /// quotation, start, completion, payment). Every 2 s for the first minute
+  /// after opening or after a change, then every 3 s, and never slower than
+  /// every 5 s while the screen is in front. Each read is one booking's
+  /// state only, so the extra load is small.
+  LivePoller.activeBooking({required this.onTick, this.isVisible})
+    : fast = const Duration(seconds: 2),
+      medium = const Duration(seconds: 3),
+      slow = const Duration(seconds: 5),
+      ticksPerStep = 30;
+
   final Future<Object?> Function() onTick;
 
   /// False while the screen is covered by another route: no network read
@@ -41,6 +53,10 @@ class LivePoller with WidgetsBindingObserver {
 
   Timer? _timer;
   bool _inFlight = false;
+  /// A poke that arrived while a read was running: the screen asked for
+  /// fresh data, so read again as soon as the running read ends instead of
+  /// dropping it (the running read may have started before the change).
+  bool _pokeQueued = false;
   bool _paused = false;
   bool _disposed = false;
   bool _hasSignature = false;
@@ -66,6 +82,10 @@ class LivePoller with WidgetsBindingObserver {
   /// Reads now and returns to the fast interval, e.g. after a user action.
   void poke() {
     _unchanged = 0;
+    if (_inFlight) {
+      _pokeQueued = true;
+      return;
+    }
     _timer?.cancel();
     _tick();
   }
@@ -80,11 +100,17 @@ class LivePoller with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (_disposed) return;
     if (state == AppLifecycleState.resumed) {
+      // Also fires on web when the window is focused or uncovered again:
+      // a throttled background window catches up at once.
       _paused = false;
       poke();
     } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.detached) {
+        state == AppLifecycleState.detached ||
+        // In a browser "hidden" also means the window is merely covered by
+        // another window (customer and provider side by side). Polling goes
+        // on there so the page is already current when it is looked at;
+        // on a phone hidden is the step into the background.
+        (state == AppLifecycleState.hidden && !kIsWeb)) {
       _paused = true;
       _timer?.cancel();
     }
@@ -113,7 +139,14 @@ class LivePoller with WidgetsBindingObserver {
       _unchanged++;
     } finally {
       _inFlight = false;
-      _schedule();
+      if (_pokeQueued && !_disposed && !_paused) {
+        _pokeQueued = false;
+        _unchanged = 0;
+        _timer?.cancel();
+        _tick();
+      } else {
+        _schedule();
+      }
     }
   }
 

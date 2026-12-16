@@ -54,7 +54,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         // Keeps the summary in step with the provider's actions on the backend.
     // Adaptive polling: fast while things change, backs off when idle,
     // pauses in the background (no push channel on the backend).
-    _livePoller = LivePoller(
+    _livePoller = LivePoller.activeBooking(
       isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
       onTick: () async {
         await _syncLive();
@@ -1498,33 +1498,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   );
 
   List<Widget> _lifecycleActions(BookingModel booking) {
-    final lifecycle = booking.customerLifecycle!;
     return [
-      if (lifecycle.awaitingStart && booking.isActive && !booking.isCancellationPending)
-        OutlinedButton(
-          onPressed: () => openBookingWorkflow(context, booking.id, 'arrival'),
-          child: const NearFixCustomerText('Confirm Provider Arrival'),
-        ),
-      if (booking.isActive &&
-          !booking.isQuoteApproved &&
-          !booking.isCancellationPending &&
-          LiveBookingMeta.hasQuoteToReview(
-            booking.id,
-            isLive: !BookingRepository.isDemoMode && !booking.isSimulated,
-          ))
-        OutlinedButton(
-          onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
-          child: const NearFixCustomerText('Review Quotation'),
-        ),
-      if (!BookingRepository.isDemoMode &&
-          LiveBookingMeta.of(booking.id)?.startRequestId != null &&
-          booking.isActive &&
-          !booking.isCancellationPending)
-        ElevatedButton(
-          key: const ValueKey('booking_summary_authorize_start_button'),
-          onPressed: () => openBookingWorkflow(context, booking.id, 'start'),
-          child: const NearFixCustomerText('Authorize Work Start'),
-        ),
+      // Arrival, the quotation and the work start are handled from Track
+      // Booking.
       // A completed booking is no longer "active", but its bill stays
       // reachable: unpaid opens payment, paid opens the bill (Continue leads
       // to rating).

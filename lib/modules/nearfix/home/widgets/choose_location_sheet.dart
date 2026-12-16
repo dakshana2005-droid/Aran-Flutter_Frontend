@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/location/remembered_location.dart';
 import '../../bookings/utils/customer_area_label.dart';
 import '../../service_discovery/services/osm_address_lookup.dart';
 
@@ -73,6 +74,9 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
   late final TextEditingController _searchController;
   String _query = '';
   String? _errorMessage;
+  /// Shown when the device could only estimate where it is (laptops).
+  String? _noticeMessage;
+  String? _pendingNotice;
   bool _isResolvingLocation = false;
 
   @override
@@ -147,7 +151,9 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
     setState(() {
       _isResolvingLocation = true;
       _errorMessage = null;
+      _noticeMessage = null;
     });
+    _pendingNotice = null;
 
     try {
       final address =
@@ -160,6 +166,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
           address: address,
           isSimulated: false,
         );
+        _noticeMessage = _pendingNotice;
       });
     } catch (error) {
       if (!mounted) return;
@@ -191,9 +198,11 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
 
     Position? position;
     try {
+      // High accuracy: in a browser anything lower turns off Wi-Fi/GPS
+      // positioning and returns only a rough network estimate.
       position = await Geolocator.getCurrentPosition(
         locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
+          accuracy: LocationAccuracy.high,
         ),
       ).timeout(const Duration(seconds: 15));
     } catch (_) {
@@ -202,11 +211,29 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
       if (position == null) rethrow;
     }
 
+    // A laptop without GPS gets only an estimate from its internet
+    // connection, often several km off. It is still used, with a note so
+    // the customer can correct it on the map.
+    final accuracy = position.accuracy;
+    if (!accuracy.isFinite || accuracy > _roughAccuracyMeters) {
+      final km = accuracy.isFinite
+          ? ' (accurate to about ${(accuracy / 1000).toStringAsFixed(accuracy >= 10000 ? 0 : 1)} km)'
+          : '';
+      _pendingNotice =
+          'Approximate location$km: this device has no GPS. '
+          'Use Select on Map to set your exact spot.';
+    }
+
     // The address where the customer is, not raw coordinates.
     final address = await _addressFor(position.latitude, position.longitude);
     _lastGpsAddress = address;
+    // Later screens receive the address text; keep the real point with it.
+    RememberedLocation.remember(address, position.latitude, position.longitude);
     return address;
   }
+
+  /// A fix less precise than this is only a network estimate.
+  static const double _roughAccuracyMeters = 1000;
 
   /// Address found from the device position in this app session, so the
   /// sheet shows it as the current location (not a demo address) again.
@@ -228,7 +255,10 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
   }
 
   Future<void> _openLocationPicker() async {
-    setState(() => _errorMessage = null);
+    setState(() {
+      _errorMessage = null;
+      _noticeMessage = null;
+    });
     try {
       final address = await widget.onOpenLocationPicker(_selected.address);
       if (!mounted || address == null || address.trim().isEmpty) return;
@@ -387,6 +417,24 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
                         onTap: _openLocationPicker,
                         key: const ValueKey('select_location_on_map'),
                       ),
+                      if (_noticeMessage != null && _errorMessage == null) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          key: const ValueKey('location_sheet_notice'),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF7E6),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: NearFixCustomerText(
+                            _noticeMessage!,
+                            style: const TextStyle(
+                              color: Color(0xFF8A5A00),
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ],
                       if (_errorMessage != null) ...[
                         const SizedBox(height: 8),
                         Container(
@@ -524,6 +572,7 @@ class _ChooseLocationSheetState extends State<ChooseLocationSheet> {
           onTap: () => setState(() {
             _selected = option;
             _errorMessage = null;
+            _noticeMessage = null;
           }),
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
@@ -691,3 +740,4 @@ class _LocationOption {
   final String address;
   final bool isSimulated;
 }
+

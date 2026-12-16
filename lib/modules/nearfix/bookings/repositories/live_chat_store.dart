@@ -76,9 +76,11 @@ class LiveChatStore {
   ) {
     final running = _inFlight[bookingId];
     if (running != null) return running;
-    final future = _load(api, bookingId).whenComplete(
-      () => _inFlight.remove(bookingId),
-    );
+    // A block: `=> _inFlight.remove(..)` returns this same future, and
+    // whenComplete would wait for it, so the read would never finish.
+    final future = _load(api, bookingId).whenComplete(() {
+      _inFlight.remove(bookingId);
+    });
     _inFlight[bookingId] = future;
     return future;
   }

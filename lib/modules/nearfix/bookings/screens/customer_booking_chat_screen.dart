@@ -355,8 +355,8 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final compact = constraints.maxHeight < 340;
+                    // The booking stays reachable from the menu (⋮).
                     final details = [
-                      _bookingCard(chat.booking),
                       // Live chats reach the provider; only the demo is local.
                       if (!_isLive) _demoNotice,
                     ];
@@ -460,28 +460,6 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
       ),
     );
   }
-
-  Widget _bookingCard(BookingModel booking) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12),
-    child: CustomerInfoCard(
-      padding: EdgeInsets.zero,
-      child: ListTile(
-        key: const ValueKey('chat_booking_card'),
-        dense: true,
-        leading: const CustomerInfoIcon(Icons.event_note_outlined, radius: 15),
-        title: Text(
-          booking.serviceNames.isEmpty
-              ? booking.category
-              : booking.serviceNames.first,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text('${context.customerLabel('Booking ID')}: ${booking.id}'),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => _bookingDetails(booking),
-      ),
-    ),
-  );
 
   static const _demoNotice = Padding(
     padding: EdgeInsets.fromLTRB(12, 4, 12, 4),

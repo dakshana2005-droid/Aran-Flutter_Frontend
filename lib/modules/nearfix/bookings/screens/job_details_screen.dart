@@ -18,6 +18,9 @@ import '../../home/screens/provider_schedule_jobs_screen.dart';
 import '../../home/repositories/nearfix_provider_api_repository.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
+import '../../payments/screens/provider_payment_details_screen.dart';
+import '../../payments/screens/provider_payment_receipt_screen.dart';
+import '../../payments/services/provider_job_payment.dart';
 import '../../quotations/models/demo_quote.dart';
 import '../../quotations/screens/prepare_quote_screen.dart';
 import '../repositories/live_booking_meta.dart';
@@ -70,7 +73,8 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   bool _isStartingJob = false;
   bool _isRequestingStart = false;
   bool _isCompletingJob = false;
-  bool _isConfirmingCash = false;
+  /// The completed job's payment is Paid (backend), so Back to Home, the
+  /// receipt and View Earnings are offered.
   bool _cashConfirmed = false;
   LivePoller? _livePoller;
 
@@ -94,7 +98,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     // confirmation, payment) reach the provider through the backend.
     // Adaptive polling: fast while things change, backs off when idle,
     // pauses in the background (no push channel on the backend).
-    _livePoller = LivePoller(
+    _livePoller = LivePoller.activeBooking(
       isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
       onTick: () async {
         await _syncLive();
@@ -124,6 +128,45 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     } catch (_) {
       // Keep the last known state when the backend is unreachable.
     }
+    // Checked on its own so a failed booking read does not hide a payment.
+    try {
+      if (!mounted) return;
+      await _checkCashRecorded(
+        ProviderScope.containerOf(context, listen: false),
+        id,
+      );
+    } catch (_) {
+      // No ProviderScope (tests) or backend unreachable.
+    }
+  }
+
+  /// A completed job whose payment is already Paid (cash confirmed earlier,
+  /// or paid by card) shows Back to Home and View Earnings straight away.
+  Future<void> _checkCashRecorded(
+    ProviderContainer container,
+    String bookingId,
+  ) async {
+    if (_cashConfirmed) return;
+    final booking = BookingRepository.getBookingById(bookingId);
+    if (booking?.status != BookingStatus.completed) return;
+    var paid = false;
+    try {
+      final jobId = await _resolveLiveJobId(container, bookingId);
+      if (jobId != null) {
+        final history = await container
+            .read(nearFixProviderApiRepositoryProvider)
+            .getEarningsHistory();
+        paid = history.any(
+          (payment) =>
+              payment['jobId']?.toString() == jobId &&
+              payment['status']?.toString().toLowerCase() == 'paid',
+        );
+      }
+    } catch (_) {
+      paid = false; // Unknown: the provider can still confirm.
+    }
+    if (!mounted || !paid) return;
+    setState(() => _cashConfirmed = true);
   }
 
   static String _formatDateTime(DateTime dt) {
@@ -262,13 +305,20 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         if (jobId == null) {
           throw StateError('Live job record not found for this booking.');
         }
-        final location = await DeviceLocationService().getCurrent();
+        final location = await DeviceLocationService().getBestEffort();
         final bookingApi = container!.read(nearFixBookingApiRepositoryProvider);
-        await bookingApi.reportArrival(
-          jobId,
-          latitude: location.latitude,
-          longitude: location.longitude,
-        );
+        try {
+          await bookingApi.reportArrival(
+            jobId,
+            latitude: location.latitude,
+            longitude: location.longitude,
+          );
+        } on AppException catch (error) {
+          // A retry after a dropped response: the arrival is already saved.
+          final alreadyReported = error.statusCode == 409 &&
+              error.message.toLowerCase().contains('already reported');
+          if (!alreadyReported) rethrow;
+        }
       }
       var success = BookingRepository.requestArrivalConfirmation(
         booking.id,
@@ -299,6 +349,27 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           'Unable to request arrival confirmation for this booking.',
         );
       }
+    } on LocationCaptureException catch (error) {
+      if (!mounted) return;
+      _showFeedback(this.context, switch (error.failure) {
+        LocationCaptureFailure.servicesDisabled =>
+          'Turn on Location on this phone to start the job.',
+        LocationCaptureFailure.permissionDenied =>
+          'Allow location access to start the job.',
+        LocationCaptureFailure.permissionDeniedForever =>
+          'Location permission was permanently denied. Enable it in device settings to start the job.',
+        LocationCaptureFailure.timeout ||
+        LocationCaptureFailure.unavailable =>
+          'Your location could not be found. Turn on Wi-Fi or move near a window and try again.',
+      });
+    } on AppException catch (error) {
+      if (!mounted) return;
+      _showFeedback(
+        this.context,
+        error.message.trim().isNotEmpty
+            ? error.message
+            : 'Unable to request arrival confirmation for this booking.',
+      );
     } catch (_) {
       if (!mounted) return;
       _showFeedback(
@@ -364,46 +435,28 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     _showFeedback(this.context, message);
   }
 
-  Future<void> _confirmCashReceived(
-    BuildContext context,
-    BookingModel? booking,
-  ) async {
-    if (booking == null || _isConfirmingCash) return;
-    ProviderContainer? container;
-    try {
-      container = ProviderScope.containerOf(context, listen: false);
-    } catch (_) {
-      container = null;
-    }
-    if (container == null) return;
-    setState(() => _isConfirmingCash = true);
-    String message;
-    try {
-      final jobId = await _resolveLiveJobId(container, booking.id);
-      if (jobId == null) {
-        throw StateError('Live job record not found for this booking.');
-      }
-      await container
-          .read(nearFixProviderApiRepositoryProvider)
-          .confirmCashPayment(jobId);
-      _cashConfirmed = true;
-      message = 'Cash payment confirmed. The customer bill is now Paid.';
-    } on AppException catch (error) {
-      if (error.statusCode == 404) {
-        message =
-            'The customer has not chosen cash payment yet. Ask them to select Cash on the bill.';
-      } else if (error.statusCode == 409) {
-        _cashConfirmed = true;
-        message = 'This cash payment is already confirmed.';
-      } else {
-        message = 'Unable to confirm the cash payment. Please try again.';
-      }
-    } catch (_) {
-      message = 'Unable to confirm the cash payment. Please try again.';
-    }
+  /// Payment Details of a completed live job; it pops `true` once Paid.
+  Future<void> _openPaymentDetails(BookingModel booking) async {
+    final paid = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ProviderPaymentDetailsScreen(booking: booking),
+      ),
+    );
     if (!mounted) return;
-    setState(() => _isConfirmingCash = false);
-    _showFeedback(this.context, message);
+    if (paid == true) {
+      setState(() => _cashConfirmed = true);
+    } else {
+      // Paid elsewhere (card, another device) while the page was open.
+      await _syncLive();
+    }
+  }
+
+  void _openPaymentReceipt(BookingModel booking) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProviderPaymentReceiptScreen(booking: booking),
+      ),
+    );
   }
 
   Future<String?> _resolveLiveJobId(
@@ -2822,13 +2875,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.play_arrow_rounded,
+                              Icons.where_to_vote_rounded,
                               color: Colors.white,
                               size: 22,
                             ),
                             SizedBox(width: 8),
                             Text(
-                              'Start Job',
+                              "I've Arrived",
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -2843,8 +2896,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          // Normal cancellation is not possible once work has started.
-          if (latestBooking != null && !latestBooking.hasWorkStarted)
+          // Normal cancellation is not possible once work has started. Live
+          // jobs show no Cancel Booking on Job Details.
+          if (latestBooking != null &&
+              !latestBooking.hasWorkStarted &&
+              !isLive)
             SizedBox(
               width: double.infinity,
               height: 48,
@@ -2937,34 +2993,47 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       );
     }
 
-    // Screen 20: Completed -> Back to Home + View Earnings
+    // Screen 20: Completed -> Back to Home + View Earnings. Live jobs: the
+    // payment is handled on Payment Details (Cash Received for Cash on
+    // Delivery); Back to Home and View Earnings follow once it is Paid.
     if (latestStatus == BookingStatus.completed) {
+      final isLive = !BookingRepository.isDemoMode;
+      final awaitingCash = isLive && !_cashConfirmed;
       return Column(
         children: [
-          _buildPrimaryGradientButton(
-            key: const Key('completed_back_to_home_button'),
-            label: 'Back to Home',
-            onTap: () => _handleDone(context),
-          ),
-          const SizedBox(height: 10),
-          // Live cash jobs: the provider confirms the cash was received, which
-          // marks the customer's bill as Paid.
-          if (!BookingRepository.isDemoMode && !_cashConfirmed) ...[
+          if (!awaitingCash) ...[
+            _buildPrimaryGradientButton(
+              key: const Key('completed_back_to_home_button'),
+              label: 'Back to Home',
+              onTap: () => _handleDone(context),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (isLive && latestBooking != null) ...[
             SizedBox(
               width: double.infinity,
               height: 48,
               child: OutlinedButton.icon(
-                key: const Key('completed_confirm_cash_button'),
-                onPressed: _isConfirmingCash
-                    ? null
-                    : () => _confirmCashReceived(context, latestBooking),
-                icon: const Icon(
-                  Icons.payments_outlined,
+                key: Key(
+                  awaitingCash
+                      ? 'completed_view_payment_details_button'
+                      : 'completed_view_receipt_button',
+                ),
+                onPressed: () => awaitingCash
+                    ? _openPaymentDetails(latestBooking)
+                    : _openPaymentReceipt(latestBooking),
+                icon: Icon(
+                  awaitingCash
+                      ? Icons.payments_outlined
+                      : Icons.receipt_long_rounded,
                   color: NearFixPalette.vividOrange,
                   size: 20,
                 ),
                 label: Text(
-                  _isConfirmingCash ? 'Confirming…' : 'Confirm Cash Received',
+                  providerPaymentText(
+                    context,
+                    awaitingCash ? 'View Payment Details' : 'View Receipt',
+                  ),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -2982,9 +3051,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            if (!awaitingCash) const SizedBox(height: 10),
           ],
-          SizedBox(
+          if (!awaitingCash)
+            SizedBox(
             width: double.infinity,
             height: 48,
             child: OutlinedButton.icon(

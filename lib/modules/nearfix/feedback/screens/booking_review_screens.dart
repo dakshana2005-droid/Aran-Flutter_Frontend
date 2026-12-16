@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../app/routes/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../../../l10n/nearfix_localizations.dart';
 import '../../bookings/models/booking_model.dart';
 import '../../bookings/models/customer_chat.dart';
@@ -18,10 +19,26 @@ import '../widgets/rate_experience_card.dart';
 
 BookingModel? _completedBooking(String id) {
   final booking = BookingRepository.getBookingById(id);
-  return booking?.status == BookingStatus.completed &&
-          booking?.customerId == CustomerChatSession.id
+  if (booking == null || booking.status != BookingStatus.completed) {
+    return null;
+  }
+  // A live booking's owner is checked by the backend.
+  return !booking.isSimulated || booking.customerId == CustomerChatSession.id
       ? booking
       : null;
+}
+
+/// Back to the NearFix home screen.
+void _goNearFixHome(BuildContext context) {
+  final router = GoRouter.maybeOf(context);
+  if (router != null) {
+    router.go('/nearfix/home');
+  } else {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute<void>(builder: (_) => const NearfixHomeScreen()),
+      (_) => false,
+    );
+  }
 }
 
 void openCompletedBooking(
@@ -144,14 +161,49 @@ class ServiceCompletedScreen extends StatelessWidget {
                         }
                       })
                     else if (booking.customerReview != null)
-                      const NearFixCustomerText(
-                        'Review Saved (Demo)',
+                      NearFixCustomerText(
+                        booking.isSimulated
+                            ? 'Review Saved (Demo)'
+                            : 'Review Submitted',
                         textAlign: TextAlign.center,
                       ),
                   ],
                 ),
               ),
             if (booking != null) RateExperienceCard(booking: booking),
+            if (booking != null) ...[
+              const SizedBox(height: 18),
+              SizedBox(
+                height: 50,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFE5800), Color(0xFFF59E0B)],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: ElevatedButton(
+                    key: const ValueKey('service_completed_home_button'),
+                    onPressed: () => _goNearFixHome(context),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const NearFixCustomerText(
+                      'Home',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         );
       },
@@ -351,13 +403,18 @@ class _RateBookingScreenState extends State<RateBookingScreen> {
               .firstOrNull;
           final jobId = job?['jobId']?.toString();
           if (jobId == null) throw StateError('Live job not found.');
-          await api.submitReview(
-            jobId,
-            stars: _rating,
-            reviewText: _comment.text.trim().isEmpty
-                ? null
-                : _comment.text.trim(),
-          );
+          try {
+            await api.submitReview(
+              jobId,
+              stars: _rating,
+              reviewText: _comment.text.trim().isEmpty
+                  ? null
+                  : _comment.text.trim(),
+            );
+          } on AppException catch (error) {
+            // Already rated (a retry after a lost response): it is saved.
+            if (error.statusCode != 409) rethrow;
+          }
         } catch (_) {
           if (!mounted) return;
           setState(() => _submitting = false);
@@ -381,7 +438,19 @@ class _RateBookingScreenState extends State<RateBookingScreen> {
       ),
     );
     if (!mounted) return;
-    if (saved) {
+    if (saved && booking != null && !booking.isSimulated) {
+      // Live review published: the service is finished; that screen leads
+      // home.
+      final messenger = ScaffoldMessenger.of(context);
+      openCompletedBooking(context, widget.bookingId, replace: true);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: NearFixCustomerText(
+            'Thank you! Your review has been submitted.',
+          ),
+        ),
+      );
+    } else if (saved) {
       _goHome(saved: true);
     } else {
       setState(() => _submitting = false);
