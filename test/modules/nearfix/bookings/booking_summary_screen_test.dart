@@ -157,7 +157,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final booking = testBooking.copyWith(
         id: 'REQ-LONG-BOOKING-REFERENCE-FOR-RESPONSIVE-SUMMARY',
-        status: BookingStatus.inProgress,
+        // Accepted but work not started: chat/call/cancel are available.
+        status: BookingStatus.confirmed,
         requestStatus: BookingRequestStatus.accepted,
         customerId: CustomerChatSession.id,
         customerLifecycle: const CustomerBookingLifecycle(),
@@ -247,7 +248,7 @@ void main() {
       // Total Amount (Approved)
       expect(find.byKey(const ValueKey('booking_total_approved_section')),
           findsOneWidget);
-      expect(find.text('Quoted Amount'), findsOneWidget);
+      expect(find.text('Approved Quote'), findsOneWidget);
       expect(find.text('Approved'), findsOneWidget);
       expect(find.byKey(const ValueKey('booking_total_approved_text')),
           findsOneWidget);
@@ -258,10 +259,10 @@ void main() {
           findsOneWidget);
       expect(find.textContaining('Choose Payment Method'), findsOneWidget);
 
-      // 5. Two Bottom Buttons
+      // 5. Bottom Buttons: chat is only offered after the provider accepts
+      // and before work starts, so a pending request has no chat button.
       expect(find.byKey(const ValueKey('chat_with_provider_button')),
-          findsOneWidget);
-      expect(find.text('Chat with Provider'), findsOneWidget);
+          findsNothing);
 
       expect(find.byKey(const ValueKey('service_details_button')),
           findsOneWidget);
@@ -437,8 +438,9 @@ void main() {
       // Chat screen is open
       expect(find.byKey(const ValueKey('chat_back_button')), findsOneWidget);
       expect(find.text('Ravi AC Service'), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat_booking_card')), findsOneWidget);
-      expect(find.text('Booking ID: NF-88241'), findsOneWidget);
+      // No booking card above the messages; it is in the menu.
+      expect(find.byKey(const ValueKey('chat_booking_card')), findsNothing);
+      expect(find.text('Booking ID: NF-88241'), findsNothing);
       expect(find.byKey(const ValueKey('chat_call_button')), findsNothing);
       expect(find.text('No messages yet.'), findsOneWidget);
       final send = find.byKey(const ValueKey('chat_send_button'));

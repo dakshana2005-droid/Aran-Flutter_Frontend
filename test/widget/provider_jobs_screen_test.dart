@@ -576,7 +576,7 @@ void main() {
         expect(find.text('LKR 3,500'), findsOneWidget);
         expect(find.text('Transport Fee'), findsOneWidget);
         expect(find.text('LKR 138'), findsOneWidget);
-        expect(find.text('Total Customer Charge'), findsOneWidget);
+        expect(find.text('Estimated Total'), findsOneWidget);
         expect(find.text('LKR 3,638'), findsOneWidget);
 
         // Cancel leaves booking In Progress

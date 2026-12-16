@@ -2,6 +2,7 @@ import '../../home/repositories/nearfix_provider_api_repository.dart';
 import '../../quotations/repositories/nearfix_quotation_api_repository.dart';
 import '../models/booking_model.dart';
 import '../models/customer_booking_lifecycle.dart';
+import '../utils/customer_area_label.dart';
 import 'booking_repository.dart';
 import 'live_booking_meta.dart';
 import 'nearfix_booking_api_repository.dart';
@@ -23,19 +24,38 @@ class LiveBookingSync {
     NearFixBookingApiRepository api, {
     NearFixQuotationApiRepository? quotations,
   }) async {
-    final rows = await api.getBookings();
-    final jobs = await _jobsByBooking(api);
-    final result = <BookingModel>[];
-    for (final row in rows) {
-      final model = await _syncRow(
+    // Independent reads run together instead of one after another.
+    final rowsRead = api.getBookings();
+    final jobsRead = _jobsByBooking(api);
+    final rows = await rowsRead;
+    final jobs = await jobsRead;
+    return _syncAll(
+      rows,
+      (row) => _syncRow(
         api,
         row,
         jobs?[row['bookingId']?.toString()],
         jobsKnown: jobs != null,
         quotations: quotations,
         asCustomer: true,
-      );
-      if (model != null) result.add(model);
+      ),
+    );
+  }
+
+  /// Bookings synced at once: fast without flooding the backend.
+  static const int _rowConcurrency = 4;
+
+  /// Syncs [rows] a few at a time, keeping their order.
+  static Future<List<BookingModel>> _syncAll(
+    List<Map<String, dynamic>> rows,
+    Future<BookingModel?> Function(Map<String, dynamic> row) sync,
+  ) async {
+    final result = <BookingModel>[];
+    for (var i = 0; i < rows.length; i += _rowConcurrency) {
+      final batch = rows.skip(i).take(_rowConcurrency);
+      for (final model in await Future.wait(batch.map(sync))) {
+        if (model != null) result.add(model);
+      }
     }
     return result;
   }
@@ -48,43 +68,90 @@ class LiveBookingSync {
     NearFixProviderApiRepository providerApi, {
     NearFixQuotationApiRepository? quotations,
   }) async {
-    final jobs = await api.getJobs();
+    // Both reads may fail; Future.wait reports the first failure and keeps
+    // the other from surfacing as an unhandled error.
+    final reads = await Future.wait([
+      api.getJobs(),
+      providerApi.getBookings(),
+    ]);
+    final jobs = reads[0];
     final rows = <String, Map<String, dynamic>>{
-      for (final row in await providerApi.getBookings())
+      for (final row in reads[1])
         if (row['bookingId'] != null) row['bookingId'].toString(): row,
     };
-    final result = <BookingModel>[];
+    final jobById = <String, Map<String, dynamic>>{};
+    final ordered = <Map<String, dynamic>>[];
     for (final job in jobs) {
       final bookingId = job['bookingId']?.toString();
       if (bookingId == null || bookingId.isEmpty) continue;
       final row = rows[bookingId];
       if (row == null) continue;
-      final model = await _syncRow(
+      jobById[bookingId] = job;
+      ordered.add(row);
+    }
+    return _syncAll(
+      ordered,
+      (row) => _syncRow(
         api,
         row,
-        job,
+        jobById[row['bookingId'].toString()],
         quotations: quotations,
         asCustomer: false,
-      );
-      if (model != null) result.add(model);
-    }
-    return result;
+      ),
+    );
   }
 
   /// Re-syncs a single booking after an action. Pass [providerApi] on the
   /// provider side.
+  /// Concurrent calls for the same booking (several screens or timers) share
+  /// one request instead of each reading the backend again.
   static Future<BookingModel?> syncBooking(
+    NearFixBookingApiRepository api,
+    String bookingId, {
+    NearFixQuotationApiRepository? quotations,
+    NearFixProviderApiRepository? providerApi,
+  }) {
+    final key = '${providerApi == null ? 'c' : 'p'}:$bookingId';
+    final running = _inFlight[key];
+    if (running != null) return running;
+    final future = _syncBookingNow(
+      api,
+      bookingId,
+      quotations: quotations,
+      providerApi: providerApi,
+    ).whenComplete(() {
+      // A block, not `=> _inFlight.remove(key)`: remove() returns this same
+      // future, and whenComplete waits for a returned future, so the read
+      // would wait on itself and never finish (the screen then stopped
+      // updating until it was reopened).
+      _inFlight.remove(key);
+    });
+    _inFlight[key] = future;
+    return future;
+  }
+
+  static final Map<String, Future<BookingModel?>> _inFlight = {};
+
+  /// What the last sync read for [bookingId]; screens poll faster while it
+  /// keeps changing and back off while it stays the same.
+  static String? signatureOf(String bookingId) => _signatures[bookingId];
+
+  static final Map<String, String> _signatures = {};
+
+  static Future<BookingModel?> _syncBookingNow(
     NearFixBookingApiRepository api,
     String bookingId, {
     NearFixQuotationApiRepository? quotations,
     NearFixProviderApiRepository? providerApi,
   }) async {
     final asCustomer = providerApi == null;
-    final row = asCustomer
-        ? await api.getBookingById(bookingId)
-        : await providerApi.getBookingById(bookingId);
+    final rowRead = asCustomer
+        ? api.getBookingById(bookingId)
+        : providerApi.getBookingById(bookingId);
+    final jobsRead = _jobsByBooking(api);
+    final row = await rowRead;
+    final jobs = await jobsRead;
     if (row.isEmpty) return null;
-    final jobs = await _jobsByBooking(api);
     return _syncRow(
       api,
       row,
@@ -149,23 +216,42 @@ class LiveBookingSync {
     final jobStatus = job?['status']?.toString();
     final accepted = row['status']?.toString() == 'Accepted';
     // Both the customer and the assigned provider read the arrival state.
-    final arrival = accepted && jobId != null &&
-            jobStatus == 'Pending'
-        ? await _optional(() => api.getArrival(jobId))
-        : null;
-    final quote = accepted && quotations != null
-        ? await _optional(() => quotations.getQuotation(bookingId: id))
-        : null;
-    final payment = asCustomer && jobId != null && jobStatus == 'Completed'
-        ? await _optional(() => api.getPayment(jobId))
-        : null;
+    Future<Map<String, dynamic>?> none() async => null;
+    // These reads are independent, so they run together.
+    final arrivalRead = accepted && jobId != null && jobStatus == 'Pending'
+        ? _optional(() => api.getArrival(jobId))
+        : none();
+    final quoteRead = accepted && quotations != null
+        ? _optional(() => quotations.getQuotation(bookingId: id))
+        : none();
+    final paymentRead =
+        asCustomer && jobId != null && jobStatus == 'Completed'
+        ? _optional(() => api.getPayment(jobId))
+        : none();
     // Latest Admin-reviewed cancellation request, if any.
-    final cancellation = asCustomer && accepted
-        ? await _optional(() async {
+    final cancellationRead = asCustomer && accepted
+        ? _optional(() async {
             final rows = await api.getCancellationRequests(id);
             return rows.isEmpty ? const <String, dynamic>{} : rows.first;
           })
-        : null;
+        : none();
+    final arrival = await arrivalRead;
+    final quote = await quoteRead;
+    final payment = await paymentRead;
+    final cancellation = await cancellationRead;
+    _signatures[id] = [
+      row['status'],
+      row['updatedAtUtc'],
+      job?['status'],
+      job?['updatedAtUtc'],
+      job?['activeStartRequestId'],
+      arrival?['status'],
+      arrival?['updatedAtUtc'],
+      quote?['status'],
+      quote?['updatedAtUtc'],
+      payment?['status'],
+      cancellation?['status'],
+    ].join('|');
 
     LiveBookingMeta.record(
       id,
@@ -223,7 +309,10 @@ class LiveBookingSync {
           providerAvatar: 'assets/images/nearfix/provider_avatar.png',
           serviceNames: [serviceName],
           category: 'NearFix',
-          location: 'Authorized customer location',
+          location: CustomerAreaLabel.describe(
+            (row['customerLatitude'] as num?)?.toDouble(),
+            (row['customerLongitude'] as num?)?.toDouble(),
+          ),
           locationLabel: asCustomer ? 'Customer location' : 'Service location',
           scheduledDate: preferred,
           timeSlot:
@@ -387,6 +476,20 @@ class LiveBookingSync {
       isQuoteApproved = false;
     }
 
+    // After completion the backend payment holds the final amount (approved
+    // quotation, or the labour the provider confirmed + transport). Use it so
+    // the customer's bill total matches its own breakdown and the provider.
+    num? serviceCharge = base.serviceCharge;
+    num? transportFee = base.transportFee;
+    final paymentTotal = payment?['totalLkr'] as num?;
+    if (paymentTotal != null && paymentTotal > 0) {
+      isQuoteApproved = true;
+      approvedQuoteAmount = paymentTotal;
+      transportFee = (payment?['transportLkr'] as num?) ?? transportFee;
+      serviceCharge = (payment?['labourLkr'] as num?) ??
+          paymentTotal - (transportFee ?? 0);
+    }
+
     var paymentStatus = base.paymentStatus;
     var paymentMethod = base.selectedPaymentMethod;
     final payStatus = payment?['status']?.toString();
@@ -419,7 +522,29 @@ class LiveBookingSync {
     changes.removeWhere((key, value) => value == null);
     if (changes.isNotEmpty) lifecycle = lifecycle.withChanges(changes);
 
+    // Who cancelled and why, so each side sees e.g. that the provider
+    // cancelled (the backend stores the reason given with the cancellation).
+    final isCancelled = bookingStatus == 'Cancelled';
+    final cancelledById = row['cancelledByUserId']?.toString();
+    final customerUserId = row['customerUserId']?.toString();
+    final cancelledBy = !isCancelled || cancelledById == null
+        ? null
+        : cancelledById == customerUserId
+        ? 'Customer'
+        : 'Provider';
+    final cancelReason = row['reason']?.toString().trim();
+
+    final customerLat = (row['customerLatitude'] as num?)?.toDouble();
+    final customerLng = (row['customerLongitude'] as num?)?.toDouble();
+    // The backend shares the other participant's number only before work starts.
+    final contactPhone = row['contactPhone']?.toString().trim();
+    final hasContact = contactPhone != null && contactPhone.isNotEmpty;
     return base.copyWith(
+      customerPhone: !asCustomer && hasContact ? contactPhone : null,
+      providerPhone: asCustomer && hasContact ? contactPhone : null,
+      location: customerLat != null && customerLng != null
+          ? CustomerAreaLabel.describe(customerLat, customerLng)
+          : base.location,
       providerName: row['providerName']?.toString() ?? base.providerName,
       customerName: row['customerName']?.toString() ?? base.customerName,
       serviceNames: [serviceName],
@@ -432,6 +557,8 @@ class LiveBookingSync {
       isWorkFinished: isWorkFinished,
       isQuoteApproved: isQuoteApproved,
       approvedQuoteAmount: approvedQuoteAmount,
+      serviceCharge: serviceCharge,
+      transportFee: transportFee,
       arrivalConfirmationStatus: arrivalStatus,
       arrivalRequestedAt: arrivalRequestedAt,
       jobStartTimestamp: jobStart,
@@ -443,6 +570,12 @@ class LiveBookingSync {
       selectedPaymentMethod: paymentMethod,
       isSimulated: false,
       customerLifecycle: lifecycle,
+      cancelledBy: cancelledBy,
+      cancellationDateTime: isCancelled ? _time(row['cancelledAtUtc']) : null,
+      cancellationReason: isCancelled && cancelReason != null &&
+              cancelReason.isNotEmpty
+          ? cancelReason
+          : null,
     );
   }
 }

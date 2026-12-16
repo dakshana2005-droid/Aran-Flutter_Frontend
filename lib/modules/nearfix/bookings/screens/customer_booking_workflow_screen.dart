@@ -26,6 +26,7 @@ import '../repositories/booking_repository.dart';
 import '../repositories/customer_booking_workflow.dart';
 import '../repositories/live_booking_meta.dart';
 import '../repositories/live_booking_sync.dart';
+import '../services/live_poller.dart';
 import '../utils/booking_schedule_utils.dart';
 
 String bookingWorkflowRoute(String id, String stage) => Uri(
@@ -70,7 +71,7 @@ class _CustomerBookingWorkflowScreenState
   bool _picking = false;
   String? _stage;
   DateTime? _requestAt;
-  Timer? _liveSyncTimer;
+  LivePoller? _livePoller;
   Timer? _timer;
 
   static const _reasons = [
@@ -140,12 +141,16 @@ class _CustomerBookingWorkflowScreenState
       );
     }
     _loadLiveQuotation();
-    _syncLive();
-    // Provider steps (arrival, quotation, completion) arrive from the backend.
-    _liveSyncTimer = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => _syncLive(),
-    );
+        // Provider steps (arrival, quotation, completion) arrive from the backend.
+    // Adaptive polling: fast while things change, backs off when idle,
+    // pauses in the background (no push channel on the backend).
+    _livePoller = LivePoller.activeBooking(
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: () async {
+        await _syncLive();
+        return LiveBookingSync.signatureOf(widget.bookingId);
+      },
+    )..start();
   }
 
   Future<void> _syncLive() async {
@@ -166,6 +171,15 @@ class _CustomerBookingWorkflowScreenState
       return;
     }
     if (!mounted) return;
+    // The quotation items are kept apart from the booking: reload them when
+    // the provider sent or changed a quotation since the screen opened.
+    final liveQuoteStatus = LiveBookingMeta.of(widget.bookingId)?.quotationStatus;
+    if (liveQuoteStatus != null &&
+        DemoQuoteStore.getDraft(widget.bookingId)?.quoteStatus !=
+            DemoQuoteStatus.fromString(liveQuoteStatus)) {
+      await _loadLiveQuotation();
+      if (!mounted) return;
+    }
     final lifecycle = BookingRepository.getBookingById(
       widget.bookingId,
     )?.customerLifecycle;
@@ -226,7 +240,7 @@ class _CustomerBookingWorkflowScreenState
   @override
   void dispose() {
     _timer?.cancel();
-    _liveSyncTimer?.cancel();
+    _livePoller?.dispose();
     _detail.dispose();
     super.dispose();
   }
@@ -1402,7 +1416,11 @@ class _CustomerBookingWorkflowScreenState
               ),
             if (booking.isActive &&
                 !booking.isQuoteApproved &&
-                !booking.isCancellationPending)
+                !booking.isCancellationPending &&
+                LiveBookingMeta.hasQuoteToReview(
+                  id,
+                  isLive: !BookingRepository.isDemoMode && !booking.isSimulated,
+                ))
               _action('Review Quotation', () => _show('quote')),
             if (!BookingRepository.isDemoMode &&
                 LiveBookingMeta.of(id)?.startRequestId != null &&
@@ -1417,19 +1435,13 @@ class _CustomerBookingWorkflowScreenState
                   '/nearfix/bookings/completion?id=${Uri.encodeComponent(id)}',
                 ),
               ),
-            if (booking.isProviderAccepted && GoRouter.maybeOf(context) != null)
+            // Call, chat and cancel live on Booking Summary; Track Booking
+            // only shows progress and the next step. A cancellation already
+            // under review stays visible.
+            if (option == CustomerCancellationOption.underReview &&
+                booking.isCancellationPending)
               _action(
-                'Chat with Provider',
-                () => context.push(
-                  '/nearfix/bookings/chat?id=${Uri.encodeComponent(id)}',
-                ),
-                secondary: true,
-              ),
-            if (option != null)
-              _action(
-                option == CustomerCancellationOption.underReview
-                    ? 'Cancellation Under Review'
-                    : 'Cancel Booking',
+                'Cancellation Under Review',
                 () => openBookingWorkflow(context, id, 'cancel'),
                 secondary: true,
                 danger: true,

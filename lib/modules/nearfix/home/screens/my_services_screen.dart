@@ -64,6 +64,20 @@ class _ServiceOption {
   });
 }
 
+/// A catalog service of one of the provider's approved categories, which the
+/// provider can choose to offer (live app).
+class _LiveService {
+  final String id;
+  final String name;
+  final _ServiceOption categoryOption;
+
+  const _LiveService({
+    required this.id,
+    required this.name,
+    required this.categoryOption,
+  });
+}
+
 /// Navigation tabs on the My Services screen.
 enum _MyServicesTab {
   services,
@@ -160,8 +174,12 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
   // Transport Fees tab state
   late TransportFeeType _selectedFeeType;
   double _adminRatePerKm = 60.0;
-  final Map<String, String> _liveServiceIdsByName = {};
+  // Live app: the catalog services of the provider's approved categories, the
+  // ones the provider chose (by service ID) and the ones saved on the backend.
+  final List<_LiveService> _liveServices = [];
+  final Set<String> _selectedLiveServiceIds = {};
   final Set<String> _registeredLiveServiceIds = {};
+  bool _liveCatalogLoaded = false;
   // Live mode: show a loader until registration details arrive so the
   // placeholder state is never shown first.
   bool _liveLoading = !BookingRepository.isDemoMode;
@@ -208,58 +226,93 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     try {
       final discovery = container.read(nearFixDiscoveryApiRepositoryProvider);
       final providerApi = container.read(nearFixProviderApiRepositoryProvider);
-      final catalog = await discovery.getServices();
       final coverage = await providerApi.getMyServiceCoverage();
-      final providerId = coverage['providerId']?.toString();
-      final registered = (providerId != null && providerId.isNotEmpty)
-          ? await discovery.getProviderServices(providerId)
-          : const <Map<String, dynamic>>[];
-      if (!mounted) return;
-      _liveServiceIdsByName.clear();
-      for (final item in catalog) {
-        final id = item['serviceId']?.toString() ?? item['id']?.toString();
-        final name = item['name']?.toString().trim();
-        if (id != null && name != null && name.isNotEmpty) {
-          _liveServiceIdsByName[name.toLowerCase()] = id;
-        }
+      final providerId = coverage['providerId']?.toString() ?? '';
+      if (providerId.isEmpty) {
+        if (mounted) setState(() => _liveLoading = false);
+        return;
       }
-      _registeredLiveServiceIds.clear();
-      final activeNames = <String>{};
-      for (final item in registered) {
-        final id = item['serviceId']?.toString() ?? item['id']?.toString();
-        final name = item['name']?.toString().trim();
-        if (id != null && id.isNotEmpty) _registeredLiveServiceIds.add(id);
-        if (name != null && name.isNotEmpty) activeNames.add(name);
-      }
-      // Registration details: categories, experience and description.
-      Map<String, dynamic> provider = const <String, dynamic>{};
-      if (providerId != null && providerId.isNotEmpty) {
-        try {
-          provider = await discovery.getProviderById(providerId);
-        } catch (_) {}
-      }
-      if (!mounted) return;
+      // Registration details: approved categories, experience and description.
+      final provider = await discovery.getProviderById(providerId);
+      // The services the provider has already chosen to offer.
+      final registered = await discovery.getProviderServices(providerId);
+      final registeredIds = <String>{
+        for (final item in registered) ?_serviceIdOf(item),
+      };
+
+      // Only the catalog services of the provider's approved categories are
+      // offered; nothing is selected unless the provider registered it.
       final categories = provider['categories'] is List
           ? provider['categories'] as List
           : const [];
-      final selected = <String>{};
-      for (final item in categories.whereType<Map>()) {
-        final name = item['name']?.toString().trim() ?? '';
-        if (name.isEmpty) continue;
-        selected.add(_optionTitleForCategory(name) ?? name);
+      final services = <_LiveService>[];
+      final seen = <String>{};
+      for (final category in categories.whereType<Map>()) {
+        final categoryId = category['categoryId']?.toString() ??
+            category['id']?.toString() ??
+            '';
+        if (categoryId.isEmpty) continue;
+        final option =
+            _optionForCategory(category['name']?.toString().trim() ?? '');
+        final catalog = await discovery.getServicesInCategory(categoryId);
+        for (final item in catalog) {
+          final id = _serviceIdOf(item);
+          final name = item['name']?.toString().trim() ?? '';
+          if (id == null || name.isEmpty || item['isActive'] == false) {
+            continue;
+          }
+          if (seen.add(id)) {
+            services.add(
+              _LiveService(id: id, name: name, categoryOption: option),
+            );
+          }
+        }
       }
+
       final years = (provider['experienceYears'] as num?)?.toInt();
       final description = provider['description']?.toString().trim() ?? '';
+      if (!mounted) return;
       setState(() {
         _liveLoading = false;
-        _selectedServices = selected.isNotEmpty ? selected : activeNames;
+        _liveCatalogLoaded = true;
+        _liveServices
+          ..clear()
+          ..addAll(services);
+        _registeredLiveServiceIds
+          ..clear()
+          ..addAll(registeredIds);
+        _selectedLiveServiceIds
+          ..clear()
+          ..addAll(registeredIds.where(seen.contains));
         if (years != null) _selectedExperience = _experienceForYears(years);
         if (description.isNotEmpty) _bioController.text = description;
       });
     } catch (_) {
-      // Keep UI interactive if catalog fetch fails.
+      // Keep the screen usable when the catalog cannot be loaded.
       if (mounted) setState(() => _liveLoading = false);
     }
+  }
+
+  static String? _serviceIdOf(Map<String, dynamic> item) {
+    final id = item['serviceId']?.toString() ?? item['id']?.toString() ?? '';
+    return id.isEmpty ? null : id;
+  }
+
+  static const _ServiceOption _defaultCategoryOption = _ServiceOption(
+    title: '',
+    icon: Icons.home_repair_service_rounded,
+    iconColor: Color(0xFFEA900B),
+    iconBgColor: Color(0xFFFFF4EA),
+  );
+
+  /// The icon style of a backend category: its matching service row on this
+  /// screen, or a general one for any other category (e.g. Vehicle Service).
+  static _ServiceOption _optionForCategory(String category) {
+    final title = _optionTitleForCategory(category);
+    for (final option in _serviceOptions) {
+      if (option.title == title) return option;
+    }
+    return _defaultCategoryOption;
   }
 
   @override
@@ -305,43 +358,63 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
     });
   }
 
+  void _toggleLiveService(String serviceId) {
+    setState(() {
+      if (!_selectedLiveServiceIds.remove(serviceId)) {
+        _selectedLiveServiceIds.add(serviceId);
+      }
+    });
+  }
+
+  bool _savingLiveServices = false;
+
   Future<void> _handleSaveServices() async {
     final l10n = NearFixLocalizations.of(context);
-    if (_selectedServices.isEmpty) {
+    final isDemo = BookingRepository.isDemoMode;
+    if (isDemo ? _selectedServices.isEmpty : _selectedLiveServiceIds.isEmpty) {
       _showErrorSnackBar(l10n.errSelectAtLeastOneService);
       return;
     }
 
-    if (!BookingRepository.isDemoMode) {
+    if (!isDemo) {
+      if (_savingLiveServices) return;
       ProviderContainer? container;
       try {
         container = ProviderScope.containerOf(context, listen: false);
       } catch (_) {
         container = null;
       }
-      if (container != null && _liveServiceIdsByName.isNotEmpty) {
-        try {
-          final providerApi = container.read(nearFixProviderApiRepositoryProvider);
-          final desiredIds = <String>{};
-          for (final title in _selectedServices) {
-            final id = _liveServiceIdsByName[title.trim().toLowerCase()];
-            if (id != null) desiredIds.add(id);
-          }
-          for (final id in desiredIds.difference(_registeredLiveServiceIds)) {
-            await providerApi.registerMyService(id);
-          }
-          for (final id in _registeredLiveServiceIds.difference(desiredIds)) {
-            await providerApi.deleteMyService(id);
-          }
-          _registeredLiveServiceIds
-            ..clear()
-            ..addAll(desiredIds);
-        } catch (_) {
-          if (!mounted) return;
-          _showErrorSnackBar('Unable to save services to backend. Please try again.');
-          return;
-        }
+      if (container == null || !_liveCatalogLoaded) {
+        _showErrorSnackBar(l10n.errSaveServicesFailed);
+        return;
       }
+      setState(() => _savingLiveServices = true);
+      try {
+        final providerApi =
+            container.read(nearFixProviderApiRepositoryProvider);
+        final shownIds = {for (final service in _liveServices) service.id};
+        final desiredIds = Set<String>.from(_selectedLiveServiceIds);
+        // Register the newly chosen services first, so the provider never
+        // ends up without any service if a later call fails.
+        for (final id in desiredIds.difference(_registeredLiveServiceIds)) {
+          await providerApi.registerMyService(id);
+          _registeredLiveServiceIds.add(id);
+        }
+        // Only services of the approved categories shown here are removed.
+        final removed = _registeredLiveServiceIds
+            .intersection(shownIds)
+            .difference(desiredIds);
+        for (final id in removed) {
+          await providerApi.deleteMyService(id);
+          _registeredLiveServiceIds.remove(id);
+        }
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _savingLiveServices = false);
+        _showErrorSnackBar(l10n.errSaveServicesFailed);
+        return;
+      }
+      if (mounted) setState(() => _savingLiveServices = false);
     } else {
       // Save entered selections, experience, and bio to session state
       DemoServicesStore.update(
@@ -611,9 +684,9 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         const SizedBox(height: 22),
         _buildAboutYouSection(l10n),
         const SizedBox(height: 28),
-        // Live mode: registration details are shown read-only here; they are
-        // edited from Edit Profile, so there is no Save button.
-        if (BookingRepository.isDemoMode)
+        // Live mode: experience and bio are registration details edited from
+        // Edit Profile; Save stores only the chosen services.
+        if (BookingRepository.isDemoMode || _liveServices.isNotEmpty)
           _buildSaveButton(
             label: l10n.save,
             onTap: _handleSaveServices,
@@ -638,7 +711,9 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
         ),
         const SizedBox(height: 3),
         Text(
-          l10n.chooseServicesProvided,
+          BookingRepository.isDemoMode
+              ? l10n.chooseServicesProvided
+              : l10n.chooseServicesFromApprovedCategory,
           style: const TextStyle(
             fontSize: 14,
             fontWeight: FontWeight.w500,
@@ -646,26 +721,51 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
           ),
         ),
         const SizedBox(height: 14),
-        ...(BookingRepository.isDemoMode
-                ? _serviceOptions
-                : _selectedServices.map(
-                    (title) => _serviceOptions.firstWhere(
-                      (option) => option.title == title,
-                      orElse: () => _ServiceOption(
-                        title: title,
-                        icon: Icons.home_repair_service_rounded,
-                        iconColor: const Color(0xFFEA580C),
-                        iconBgColor: const Color(0xFFFFF4EA),
-                      ),
-                    ),
-                  ))
-            .map((service) {
-          final isSelected = _selectedServices.contains(service.title);
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: _buildServiceRow(service, isSelected, l10n),
-          );
-        }),
+        if (BookingRepository.isDemoMode)
+          ..._serviceOptions.map((service) {
+            final isSelected = _selectedServices.contains(service.title);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _buildServiceRow(
+                service,
+                isSelected,
+                l10n,
+                onTap: () => _toggleService(service.title),
+              ),
+            );
+          })
+        else if (_liveServices.isEmpty)
+          Padding(
+            key: const Key('my_services_none_in_category'),
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              _liveCatalogLoaded
+                  ? l10n.noServicesInApprovedCategory
+                  : l10n.errSaveServicesFailed,
+              style: const TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: _slateGrey,
+              ),
+            ),
+          )
+        else
+          ..._liveServices.map((service) {
+            final isSelected = _selectedLiveServiceIds.contains(service.id);
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _buildServiceRow(
+                service.categoryOption,
+                isSelected,
+                l10n,
+                title: service.name,
+                key: ValueKey('my_service_${service.id}'),
+                onTap: _savingLiveServices
+                    ? null
+                    : () => _toggleLiveService(service.id),
+              ),
+            );
+          }),
       ],
     );
   }
@@ -673,13 +773,15 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
   Widget _buildServiceRow(
     _ServiceOption service,
     bool isSelected,
-    NearFixLocalizations l10n,
-  ) {
+    NearFixLocalizations l10n, {
+    String? title,
+    Key? key,
+    VoidCallback? onTap,
+  }) {
     return GestureDetector(
+      key: key,
       behavior: HitTestBehavior.opaque,
-      onTap: BookingRepository.isDemoMode
-          ? () => _toggleService(service.title)
-          : null,
+      onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
@@ -718,7 +820,7 @@ class _MyServicesScreenState extends State<MyServicesScreen> {
             const SizedBox(width: 14),
             Expanded(
               child: Text(
-                l10n.serviceTitle(service.title),
+                title ?? l10n.serviceTitle(service.title),
                 style: const TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,

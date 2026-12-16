@@ -9,6 +9,7 @@ import '../../../../app/theme/app_theme.dart';
 import '../../../../app/routes/app_router.dart';
 import '../../bookings/repositories/booking_repository.dart';
 import '../../bookings/repositories/customer_chat_repository.dart';
+import '../../bookings/services/live_poller.dart';
 import '../../providers/models/provider_model.dart';
 import '../../providers/repositories/provider_repository.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
@@ -68,9 +69,28 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
     super.initState();
     final liveSession = _signedInContainer();
     _demoCustomerProfile = _fallbackProfile;
-    if (liveSession != null) _loadLiveCustomerProfile(liveSession);
+    if (liveSession != null) {
+      _loadLiveCustomerProfile(liveSession);
+      // Backend notifications (booking cancelled by the provider, accepted,
+      // quotation, ...) reach the bell without opening Notifications.
+      _notificationPoller = LivePoller(
+        onTick: () async {
+          final repository = CustomerNotificationRepository.instance;
+          await repository.syncFromBackend(keepVisible: true);
+          return '${repository.notifications.length}|${repository.unreadCount}';
+        },
+        isVisible: () =>
+            mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+        fast: const Duration(seconds: 15),
+        medium: const Duration(seconds: 30),
+        slow: const Duration(seconds: 60),
+        ticksPerStep: 4,
+      )..start();
+    }
     _searchFocusNode.addListener(_onSearchFocusChanged);
   }
+
+  LivePoller? _notificationPoller;
 
   /// Empty details until the signed-in account's profile loads.
   static const CustomerDemoProfile _emptyProfile = CustomerDemoProfile(
@@ -136,6 +156,7 @@ class _NearfixHomeScreenState extends State<NearfixHomeScreen> {
 
   @override
   void dispose() {
+    _notificationPoller?.dispose();
     _searchFocusNode
       ..removeListener(_onSearchFocusChanged)
       ..dispose();

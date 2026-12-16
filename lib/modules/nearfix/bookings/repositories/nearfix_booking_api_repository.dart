@@ -166,10 +166,16 @@ class NearFixBookingApiRepository {
 
   Future<List<Map<String, dynamic>>> getMessages(
     String bookingId, {
+    int? page,
+    int? pageSize,
     CancelToken? cancelToken,
   }) async {
     final response = await _apiClient.get<List<Map<String, dynamic>>>(
       '$bookingsPath/$bookingId/messages',
+      queryParameters: {
+        'page': ?page,
+        'pageSize': ?pageSize,
+      },
       requiresAuth: true,
       cancelToken: cancelToken,
       decoder: _decodeList,
@@ -190,6 +196,20 @@ class NearFixBookingApiRepository {
       decoder: _decodeMap,
     );
     return response.data ?? const <String, dynamic>{};
+  }
+
+  /// Marks a message from the other participant as read.
+  Future<void> markMessageRead(
+    String bookingId,
+    String messageId, {
+    CancelToken? cancelToken,
+  }) async {
+    await _apiClient.patch<Map<String, dynamic>>(
+      '$bookingsPath/$bookingId/messages/$messageId/read',
+      requiresAuth: true,
+      cancelToken: cancelToken,
+      decoder: _decodeMap,
+    );
   }
 
   Future<List<Map<String, dynamic>>> getJobs({CancelToken? cancelToken}) async {

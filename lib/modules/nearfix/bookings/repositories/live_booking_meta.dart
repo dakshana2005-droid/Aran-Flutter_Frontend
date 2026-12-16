@@ -56,4 +56,10 @@ class LiveBookingMeta {
   }
 
   static void clear() => _byId.clear();
+
+  /// Whether the customer has a quotation to review. A live booking gets its
+  /// quotation only after the provider's Start Job, so the review is offered
+  /// once the provider has sent one; demo bookings keep their local rule.
+  static bool hasQuoteToReview(String bookingId, {required bool isLive}) =>
+      !isLive || _byId[bookingId]?.quotationStatus == 'AwaitingApproval';
 }

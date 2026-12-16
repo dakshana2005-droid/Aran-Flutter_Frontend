@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/routes/app_router.dart';
@@ -7,7 +8,10 @@ import '../../../../l10n/nearfix_localizations.dart';
 import '../../home/widgets/customer_information_page.dart';
 import '../../providers/widgets/nearfix_provider_avatar.dart';
 import '../models/customer_chat.dart';
+import '../repositories/booking_repository.dart';
 import '../repositories/customer_chat_repository.dart';
+import '../repositories/live_chat_store.dart';
+import '../services/live_poller.dart';
 import 'customer_booking_chat_screen.dart';
 
 class CustomerChatsScreen extends StatefulWidget {
@@ -21,9 +25,47 @@ class _CustomerChatsScreenState extends State<CustomerChatsScreen> {
   final _search = TextEditingController();
   final _repository = CustomerChatRepository.instance;
   bool _unreadOnly = false;
+  LivePoller? _poller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!BookingRepository.isDemoMode) {
+      // New provider messages show here without a manual refresh.
+      _poller = LivePoller(
+        onTick: _syncLiveChats,
+        isVisible: () =>
+            mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      )..start();
+    }
+  }
+
+  /// Reads the backend messages of each live booking chat, a few at a time.
+  Future<String?> _syncLiveChats() async {
+    final container = ProviderScope.containerOf(context, listen: false);
+    final api = container.read(nearFixBookingApiRepositoryProvider);
+    LiveChatStore.myUserId =
+        container.read(authSessionServiceProvider).state.userId ??
+        LiveChatStore.myUserId;
+    final ids = [
+      for (final chat in _repository.conversations)
+        if (!chat.booking.isSimulated) chat.booking.id,
+    ];
+    for (var i = 0; i < ids.length; i += 4) {
+      await Future.wait(
+        ids.skip(i).take(4).map(
+          (id) => LiveChatStore.sync(api, id).catchError(
+            (_) => const <LiveChatMessage>[],
+          ),
+        ),
+      );
+    }
+    return ids.map(LiveChatStore.signatureOf).join(';');
+  }
 
   @override
   void dispose() {
+    _poller?.dispose();
     _search.dispose();
     super.dispose();
   }
