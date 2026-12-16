@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/routes/app_router.dart';
 import '../repositories/live_booking_meta.dart';
 import '../repositories/live_booking_sync.dart';
+import '../services/live_poller.dart';
 import '../../payments/screens/customer_payment_method_sheet.dart';
 import '../repositories/customer_booking_workflow.dart';
 import '../../providers/repositories/provider_repository.dart';
@@ -39,7 +40,7 @@ class BookingSummaryScreen extends StatefulWidget {
 
 class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   String _selectedPaymentMethod = '';
-  Timer? _liveSyncTimer;
+  LivePoller? _livePoller;
 
   @override
   void initState() {
@@ -50,12 +51,16 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
     if (initialMethod != null) {
       _selectedPaymentMethod = initialMethod;
     }
-    _syncLive();
-    // Keeps the summary in step with the provider's actions on the backend.
-    _liveSyncTimer = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => _syncLive(),
-    );
+        // Keeps the summary in step with the provider's actions on the backend.
+    // Adaptive polling: fast while things change, backs off when idle,
+    // pauses in the background (no push channel on the backend).
+    _livePoller = LivePoller(
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: () async {
+        await _syncLive();
+        return LiveBookingSync.signatureOf((widget.booking?.id ?? widget.bookingId ?? ''));
+      },
+    )..start();
   }
 
   Future<void> _syncLive() async {
@@ -89,7 +94,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
 
   @override
   void dispose() {
-    _liveSyncTimer?.cancel();
+    _livePoller?.dispose();
     BookingRepository.repositoryRevision.removeListener(_onRepositoryUpdated);
     super.dispose();
   }

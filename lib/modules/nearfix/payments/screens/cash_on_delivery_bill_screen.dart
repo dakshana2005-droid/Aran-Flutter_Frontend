@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../bookings/repositories/live_booking_sync.dart';
+import '../../bookings/services/live_poller.dart';
 import '../../feedback/screens/booking_review_screens.dart';
 import '../../feedback/widgets/rate_experience_card.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
@@ -61,7 +62,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
   late BookingModel _booking;
   bool _bookingUnavailable = false;
   bool _isDownloading = false;
-  Timer? _liveSyncTimer;
+  LivePoller? _livePoller;
 
   @override
   void initState() {
@@ -76,11 +77,15 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     // A live cash bill turns Paid only when the provider confirms receipt on
     // the backend, so keep reading it until it is paid.
     if (!BookingRepository.isDemoMode && !_booking.isSimulated) {
-      _syncLive();
-      _liveSyncTimer = Timer.periodic(
-        const Duration(seconds: 8),
-        (_) => _syncLive(),
-      );
+            // Adaptive polling: fast while things change, backs off when idle,
+      // pauses in the background (no push channel on the backend).
+      _livePoller = LivePoller(
+        isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+        onTick: () async {
+          await _syncLive();
+          return LiveBookingSync.signatureOf(_booking.id);
+        },
+      )..start();
     }
     final isPreview = _booking.customerLifecycle != null
         ? !_booking.isFinalAmountConfirmed || _booking.selectedPaymentMethod == null
@@ -98,7 +103,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
 
   Future<void> _syncLive() async {
     if (_booking.hasActualPayment) {
-      _liveSyncTimer?.cancel();
+      _livePoller?.dispose();
       return;
     }
     try {
@@ -115,7 +120,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
 
   @override
   void dispose() {
-    _liveSyncTimer?.cancel();
+    _livePoller?.dispose();
     BookingRepository.repositoryRevision.removeListener(_refreshBooking);
     super.dispose();
   }

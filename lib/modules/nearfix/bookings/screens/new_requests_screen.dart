@@ -9,6 +9,7 @@ import '../../home/widgets/nearfix_assets.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
 import '../repositories/booking_repository.dart';
+import '../services/live_poller.dart';
 import '../utils/customer_area_label.dart';
 import 'request_details_screen.dart';
 
@@ -333,10 +334,28 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
             !r.isAccepted,
       ),
     );
-    _loadLiveRequests();
+    // New requests reach this screen without a manual refresh: adaptive
+    // polling (fast while requests change, slower when idle, paused in the
+    // background).
+    _livePoller = LivePoller(
+      onTick: _loadLiveRequests,
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+    )..start();
   }
 
-  Future<void> _loadLiveRequests() async {
+  LivePoller? _livePoller;
+
+  /// Ids of the live requests last shown; unchanged reads do not rebuild
+  /// the list.
+  String? _liveSignature;
+
+  @override
+  void dispose() {
+    _livePoller?.dispose();
+    super.dispose();
+  }
+
+  Future<String?> _loadLiveRequests() async {
     ProviderContainer? container;
     try {
       container = ProviderScope.containerOf(context, listen: false);
@@ -347,7 +366,7 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
       if ((!kDebugMode || !BookingRepository.isDemoMode) && mounted) {
         setState(() => _requests = const []);
       }
-      return;
+      return null;
     }
     try {
       final api = container.read(nearFixProviderApiRepositoryProvider);
@@ -378,13 +397,21 @@ class _NewRequestsScreenState extends State<NewRequestsScreen> {
           )
           .where((item) => item.id.isNotEmpty)
           .toList();
-      if (!mounted) return;
-      setState(() => _requests = live);
+      final signature = live.map((r) => r.id).join(',');
+      if (!mounted) return signature;
+      if (signature != _liveSignature) {
+        _liveSignature = signature;
+        setState(() => _requests = live);
+      }
+      return signature;
     } catch (_) {
-      if (!mounted) return;
+      // A failed poll keeps the requests already shown; only a first load
+      // that fails shows the empty state.
+      if (!mounted || _liveSignature != null) rethrow;
       if (!BookingRepository.isDemoMode || !kDebugMode) {
         setState(() => _requests = const []);
       }
+      rethrow;
     }
   }
 

@@ -22,6 +22,7 @@ import 'provider_schedule_jobs_screen.dart';
 import '../../earnings/screens/earning_screen.dart';
 import '../../earnings/services/demo_earnings_store.dart';
 import '../../../olympus_assistant/nearfix/nearfix_assistant_button.dart';
+import '../../bookings/services/live_poller.dart';
 
 /// Screen 01: NearFix Provider Dashboard
 ///
@@ -64,6 +65,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
   @override
   void dispose() {
     DemoReviewsStore.notifier.removeListener(_onReviewsChanged);
+    _countsPoller?.dispose();
     if (identical(ProviderDashboardRoute.current, _ownRoute)) {
       ProviderDashboardRoute.current = null;
     }
@@ -123,12 +125,25 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     try {
       await api.setMyAvailability('Available');
     } catch (_) {}
-    try {
-      final dashboard = await api.getDashboard();
-      final earnings = await api.getEarnings();
-      // An accepted booking stays "Accepted" after its job is finished, so
-      // count active jobs from the job states instead.
-      int? activeJobs;
+    if (!mounted) return;
+    // Counts refresh on their own so a new booking request shows up without
+    // reopening the dashboard (adaptive polling; paused in the background).
+    final live = container;
+    _countsPoller ??= LivePoller(
+      onTick: () => _loadLiveCounts(live),
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+    )..start();
+  }
+
+  LivePoller? _countsPoller;
+
+  /// Pending requests, active jobs and earnings, read in parallel. Returns a
+  /// signature of the counts so polling backs off while they stay the same.
+  Future<String?> _loadLiveCounts(ProviderContainer container) async {
+    final api = container.read(nearFixProviderApiRepositoryProvider);
+    // An accepted booking stays "Accepted" after its job is finished, so
+    // count active jobs from the job states instead.
+    Future<int?> activeJobsRead() async {
       try {
         final jobs = await container
             .read(nearFixBookingApiRepositoryProvider)
@@ -139,22 +154,41 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
           'AwaitingConfirmation',
           'Disputed',
         };
-        activeJobs = jobs
+        return jobs
             .where((job) => open.contains(job['status']?.toString()))
             .length;
-      } catch (_) {}
-      if (!mounted) return;
-      setState(() {
-        _livePendingCount = (dashboard['pending'] as num?)?.toInt() ?? 0;
-        _liveActiveCount =
-            activeJobs ?? (dashboard['accepted'] as num?)?.toInt() ?? 0;
-        _liveEarningsLkr =
-            (earnings['netEarningsLkr'] as num?)?.toDouble() ??
-            (earnings['totalLabourEarningsLkr'] as num?)?.toDouble() ??
-            0.0;
-      });
-    } catch (_) {
-      // Keep dashboard interactive; counts stay at 0 if fetch fails.
+      } catch (_) {
+        return null;
+      }
+    }
+
+    {
+      final dashboardRead = api.getDashboard();
+      final earningsRead = api.getEarnings();
+      final activeRead = activeJobsRead();
+      final reads = await Future.wait([dashboardRead, earningsRead]);
+      final dashboard = reads[0];
+      final earnings = reads[1];
+      final activeJobs = await activeRead;
+      if (!mounted) return null;
+      final pending = (dashboard['pending'] as num?)?.toInt() ?? 0;
+      final active =
+          activeJobs ?? (dashboard['accepted'] as num?)?.toInt() ?? 0;
+      final net =
+          (earnings['netEarningsLkr'] as num?)?.toDouble() ??
+          (earnings['totalLabourEarningsLkr'] as num?)?.toDouble() ??
+          0.0;
+      if (pending != _livePendingCount ||
+          active != _liveActiveCount ||
+          net != _liveEarningsLkr) {
+        setState(() {
+          _livePendingCount = pending;
+          _liveActiveCount = active;
+          _liveEarningsLkr = net;
+        });
+      }
+      // A failed read throws to the poller, which keeps the counts shown.
+      return '$pending|$active|$net';
     }
   }
 
@@ -179,6 +213,7 @@ class _ProviderDashboardScreenState extends State<ProviderDashboardScreen> {
     );
     if (mounted) {
       setState(() {});
+      _countsPoller?.poke();
     }
   }
 
