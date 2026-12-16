@@ -1,14 +1,15 @@
 import 'package:aran/l10n/nearfix_localizations.dart';
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:geolocator/geolocator.dart' show LocationAccuracy;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/location/remembered_location.dart';
 import '../../../../core/location/device_location_service.dart';
 import '../../bookings/utils/customer_area_label.dart';
 import '../services/osm_address_lookup.dart' show OsmPlace;
@@ -80,10 +81,19 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       _currentAddress = 'Colombo 03, Colombo';
       _locationController = TextEditingController(text: 'Colombo 03');
     }
-    // The shown address carries the point used for provider search and booking.
-    final place = SriLankaPlaceResolver.resolve(_currentAddress);
-    _currentLatitude = place?.latitude;
-    _currentLongitude = place?.longitude;
+    // The shown address carries the point used for provider search and booking:
+    // the real point when it came from the device, the map or a search, else
+    // the centre of the town or district it names.
+    final remembered = RememberedLocation.pointFor(_currentAddress);
+    if (remembered != null) {
+      _currentLatitude = remembered.latitude;
+      _currentLongitude = remembered.longitude;
+      _gpsPoint = LatLng(remembered.latitude, remembered.longitude);
+    } else {
+      final place = SriLankaPlaceResolver.resolve(_currentAddress);
+      _currentLatitude = place?.latitude;
+      _currentLongitude = place?.longitude;
+    }
     _lastSearched = _locationController.text.trim();
     _locationFocusNode = FocusNode()..addListener(_onLocationFocusChanged);
   }
@@ -99,6 +109,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
 
   @override
   void dispose() {
+    _typingSearch?.cancel();
     _locationController.dispose();
     _mapController.dispose();
     _locationFocusNode
@@ -121,13 +132,34 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   }
 
   void _onManualLocationChanged(String value) {
+    final before = (_currentLatitude, _currentLongitude);
     setState(() {
       _gpsPoint = null;
       _applyTypedLocation(value);
     });
+    // The map follows a known town or district as soon as it is typed; the
+    // exact place is looked up when the customer presses search.
+    final lat = _currentLatitude;
+    final lng = _currentLongitude;
+    if (lat != null && lng != null && before != (lat, lng)) {
+      _moveMap(LatLng(lat, lng), 12);
+    }
+    // Any other place (a street, a village) is looked up once the customer
+    // pauses typing, so the map follows without pressing search. One lookup
+    // per pause keeps within the map service's rate limit.
+    _typingSearch?.cancel();
+    if (value.trim().length >= 3) {
+      _typingSearch = Timer(
+        const Duration(milliseconds: 900),
+        () => _searchTypedPlace(value),
+      );
+    }
   }
 
+  Timer? _typingSearch;
+
   void _onManualLocationSubmitted(String value) {
+    _typingSearch?.cancel();
     setState(() {
       _gpsPoint = null;
       _applyTypedLocation(value);
@@ -168,6 +200,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
           ? found.label!.trim()
           : query;
     });
+    RememberedLocation.remember(_currentAddress, found.latitude, found.longitude);
     _moveMap(LatLng(found.latitude, found.longitude), 15);
   }
 
@@ -196,6 +229,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         _currentAddress = address;
         _locationController.text = address;
       });
+      RememberedLocation.remember(address, point.latitude, point.longitude);
     } finally {
       if (mounted) setState(() => _isLocating = false);
     }
@@ -238,6 +272,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         _currentAddress = address;
         _locationController.text = address;
       });
+      RememberedLocation.remember(address, location.latitude, location.longitude);
       _moveMap(point, 16);
 
       // Laptops/desktops have no GPS: the browser guesses from the network
@@ -246,15 +281,15 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
       if (accuracy == null || accuracy > _roughAccuracyMeters) {
         final rough = accuracy == null
             ? ''
-            : ' (about ${(accuracy / 1000).toStringAsFixed(1)} km off)';
+            : ' (accurate to about ${(accuracy / 1000).toStringAsFixed(1)} km)';
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(
             SnackBar(
               duration: const Duration(seconds: 6),
               content: Text(
-                'This device could only estimate your location$rough. '
-                'Tap your exact spot on the map.',
+                'Approximate location$rough: this device has no GPS. '
+                'Tap your exact spot on the map to correct it.',
               ),
             ),
           );
@@ -295,31 +330,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
   /// known one. Permission and disabled-service errors are reported as is.
   Future<DeviceLocationSnapshot> _findDeviceLocation(
     DeviceLocationService service,
-  ) async {
-    try {
-      return await service.getCurrent(timeout: const Duration(seconds: 15));
-    } on LocationCaptureException catch (error) {
-      if (error.failure != LocationCaptureFailure.timeout &&
-          error.failure != LocationCaptureFailure.unavailable) {
-        rethrow;
-      }
-      try {
-        return await service.getCurrent(
-          timeout: const Duration(seconds: 10),
-          accuracy: LocationAccuracy.medium,
-        );
-      } catch (_) {
-        DeviceLocationSnapshot? last;
-        try {
-          last = await service.getLastKnown();
-        } catch (_) {
-          last = null; // Not available on this platform.
-        }
-        if (last == null) rethrow;
-        return last;
-      }
-    }
-  }
+  ) => service.getBestEffort();
 
   /// The address where the customer is standing; the nearest known area
   /// (offline) when the address lookup is unavailable or fails.
@@ -769,6 +780,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
           fontSize: 14,
           fontWeight: FontWeight.w600,
         ),
+        textInputAction: TextInputAction.search,
         onChanged: _onManualLocationChanged,
         onSubmitted: _onManualLocationSubmitted,
         decoration: const InputDecoration(

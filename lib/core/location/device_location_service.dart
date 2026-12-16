@@ -109,9 +109,11 @@ class DeviceLocationService {
     }
 
     try {
+      // The web plugin hands the browser the limit in the wrong unit (1000x
+      // too long), so the limit is also enforced here.
       final position = await _getCurrentPosition(
         LocationSettings(accuracy: accuracy, timeLimit: timeout),
-      );
+      ).timeout(timeout);
       if (!isValidCoordinate(
         latitude: position.latitude,
         longitude: position.longitude,
@@ -135,6 +137,38 @@ class DeviceLocationService {
       rethrow;
     } catch (_) {
       throw const LocationCaptureException(LocationCaptureFailure.unavailable);
+    }
+  }
+
+  /// GPS first; indoors GPS often cannot get a fix in time, so a timeout
+  /// falls back to the network-based position and then the phone's last
+  /// known one. Permission and disabled-service errors are reported as is.
+  Future<DeviceLocationSnapshot> getBestEffort({
+    Duration gpsTimeout = const Duration(seconds: 15),
+    Duration networkTimeout = const Duration(seconds: 10),
+  }) async {
+    try {
+      return await getCurrent(timeout: gpsTimeout);
+    } on LocationCaptureException catch (error) {
+      if (error.failure != LocationCaptureFailure.timeout &&
+          error.failure != LocationCaptureFailure.unavailable) {
+        rethrow;
+      }
+      try {
+        return await getCurrent(
+          timeout: networkTimeout,
+          accuracy: LocationAccuracy.medium,
+        );
+      } catch (_) {
+        DeviceLocationSnapshot? last;
+        try {
+          last = await getLastKnown();
+        } catch (_) {
+          last = null; // Not available on this platform.
+        }
+        if (last == null) rethrow;
+        return last;
+      }
     }
   }
 

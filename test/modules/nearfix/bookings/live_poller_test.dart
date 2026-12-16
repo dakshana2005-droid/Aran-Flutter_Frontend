@@ -56,6 +56,36 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
+  testWidgets('a poke during a running read reads again right after it', (
+    tester,
+  ) async {
+    var calls = 0;
+    final poller = LivePoller(
+      onTick: () async {
+        calls++;
+        await Future<void>.delayed(const Duration(seconds: 2)); // slow network
+        return 'same';
+      },
+    )..start();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(calls, 1);
+
+    // The window is focused again while the first read is still running.
+    poller.poke();
+    await tester.pump(const Duration(seconds: 2));
+    expect(calls, 2); // re-read at once, not after the next interval
+    poller.dispose();
+    await tester.pump(const Duration(seconds: 2));
+  });
+
+  testWidgets('active booking screens poll every 2 s, never slower than 5 s', (
+    tester,
+  ) async {
+    final poller = LivePoller.activeBooking(onTick: () async => 'same');
+    expect(poller.fast, const Duration(seconds: 2));
+    expect(poller.slow, const Duration(seconds: 5));
+  });
+
   testWidgets('pauses in the background and reads on resume', (tester) async {
     var calls = 0;
     final poller = LivePoller(

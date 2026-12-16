@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:aran/app/theme/app_theme.dart';
 import 'package:aran/core/location/device_location_service.dart';
 import 'package:aran/modules/nearfix/service_discovery/screens/set_location_screen.dart';
+import 'package:aran/modules/nearfix/service_discovery/services/osm_address_lookup.dart';
 
 DeviceLocationService _gpsAt(double lat, double lng) => DeviceLocationService(
   isLocationServiceEnabled: () async => true,
@@ -115,5 +116,39 @@ void main() {
       find.text('Point Pedro Road, Nallur, Jaffna'),
       findsNWidgets(2),
     );
+  });
+
+  testWidgets('Typing a place moves the map there without pressing search', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412 * 2.5, 892 * 2.5);
+    tester.view.devicePixelRatio = 2.5;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final searched = <String>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: SetLocationScreen(
+          selectedCategory: 'Electrical',
+          placeSearch: (query) async {
+            searched.add(query);
+            return const OsmPlace(9.6744, 80.0294, 'Nallur, Jaffna');
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField).first, 'Nallur Kovil');
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(searched, isEmpty); // still typing
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+
+    expect(searched, ['Nallur Kovil']);
+    expect(find.text('Nallur, Jaffna'), findsOneWidget);
   });
 }
