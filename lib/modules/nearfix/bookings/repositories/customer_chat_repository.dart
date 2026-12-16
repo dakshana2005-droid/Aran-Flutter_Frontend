@@ -6,6 +6,7 @@ import '../../notifications/repositories/customer_notification_repository.dart';
 import '../models/booking_model.dart';
 import '../models/customer_chat.dart';
 import 'booking_repository.dart';
+import 'live_chat_store.dart';
 
 /// Incoming messages and read state come from the notification repository.
 /// Unsent drafts that were added to a thread stay in memory for this session.
@@ -21,18 +22,39 @@ class CustomerChatRepository {
     _changed,
     BookingRepository.bookingsNotifier,
     _notifications.notificationsNotifier,
+    LiveChatStore.changes,
   ]);
 
   CustomerNotificationRepository get _notifications =>
       CustomerNotificationRepository.instance;
 
+  /// A real booking from the backend: the signed-in customer and the
+  /// assigned provider message each other through the booking messages API
+  /// (the backend checks who may read and write). Demo bookings keep the
+  /// local rules of [mayOpenCustomerChat].
+  static bool _isLiveChat(BookingModel booking) =>
+      !BookingRepository.isDemoMode &&
+      !booking.isSimulated &&
+      booking.providerId.isNotEmpty;
+
+  static bool _mayOpen(BookingModel booking) =>
+      mayOpenCustomerChat(booking) || _isLiveChat(booking);
+
   List<CustomerChatConversation> get conversations {
     final chats =
         [
           for (final booking in BookingRepository.getAllBookings())
-            if (mayOpenCustomerChat(booking)) _buildConversation(booking),
+            if (_mayOpen(booking)) _buildConversation(booking),
         ]..removeWhere(
-          (chat) => chat.booking.customerId == null && chat.messages.isEmpty,
+          (chat) =>
+              chat.messages.isEmpty &&
+              (chat.booking.customerId == null ||
+                  // Live bookings appear once they are accepted or have
+                  // messages, not for every past or pending request.
+                  (_isLiveChat(chat.booking) &&
+                      !(chat.booking.isProviderAccepted &&
+                          chat.booking.status != BookingStatus.completed &&
+                          chat.booking.status != BookingStatus.cancelled))),
         );
     chats.sort((a, b) => b.lastActivity.compareTo(a.lastActivity));
     return chats;
@@ -41,7 +63,7 @@ class CustomerChatRepository {
   CustomerChatConversation? conversationForBooking(String? bookingId) {
     if (bookingId == null) return null;
     final booking = BookingRepository.getBookingById(bookingId);
-    return booking != null && mayOpenCustomerChat(booking)
+    return booking != null && _mayOpen(booking)
         ? _buildConversation(booking)
         : null;
   }
@@ -51,7 +73,24 @@ class CustomerChatRepository {
     final incoming = _notifications
         .getNotificationsForFilter(NotificationFilter.messages)
         .where((item) => (item.bookingId ?? item.conversationId) == booking.id);
+    // Messages stored on the backend for this booking (both directions).
+    final me = LiveChatStore.myUserId;
+    final live = LiveChatStore.messagesFor(booking.id);
+    final liveIncoming = live.where((m) => m.senderUserId != me);
     final messages = [
+      for (final m in live)
+        CustomerChatMessage(
+          id: m.id,
+          conversationId: id,
+          senderId: m.senderUserId == me
+              ? CustomerChatSession.id
+              : booking.providerId,
+          text: m.content,
+          timestamp: m.createdAt,
+          status: m.senderUserId == me
+              ? CustomerMessageStatus.notSent
+              : CustomerMessageStatus.incoming,
+        ),
       for (final item in incoming)
         CustomerChatMessage(
           id: item.messageId ?? item.id,
@@ -71,7 +110,9 @@ class CustomerChatRepository {
       customerId: CustomerChatSession.id,
       booking: booking,
       messages: List.unmodifiable(messages),
-      unreadCount: incoming.where((item) => !item.isRead).length,
+      unreadCount:
+          incoming.where((item) => !item.isRead).length +
+          liveIncoming.where((m) => !m.isRead).length,
     );
   }
 

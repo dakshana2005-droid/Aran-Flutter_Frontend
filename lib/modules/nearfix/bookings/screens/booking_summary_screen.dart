@@ -1365,9 +1365,12 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         booking.isInPreWorkWindow &&
         phone != null &&
         phone.isNotEmpty;
+    // Real bookings chat through the backend booking messages, which reach
+    // the provider; demo bookings keep their local chat rules.
+    final isLiveBooking = !BookingRepository.isDemoMode && !booking.isSimulated;
     final canChat = (!managed || ongoing) &&
         booking.isInPreWorkWindow &&
-        mayOpenCustomerChat(booking);
+        (isLiveBooking || mayOpenCustomerChat(booking));
     final rawCancellation =
         managed ? CustomerBookingWorkflow.cancellationOption(booking) : null;
     // Normal cancellation ends once work starts; a pending review stays visible.
@@ -1406,6 +1409,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             ),
           ),
         ],
+        // Chat with Provider replaces the former SMS "Message Provider"
+        // button: it opens the in-app booking chat, whose messages reach the
+        // provider.
         if (canChat || canCall) ...[
           const SizedBox(height: 12),
           IntrinsicHeight(
@@ -1434,15 +1440,6 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
               ],
             ),
           ),
-          if (canCall) ...[
-            const SizedBox(height: 12),
-            _contactAction(
-              key: const ValueKey('sms_provider_button'),
-              label: 'Message Provider',
-              icon: Icons.sms_outlined,
-              onPressed: () => launchUrl(Uri(scheme: 'sms', path: phone)),
-            ),
-          ],
         ],
         if (cancellation != null) ...[
           const SizedBox(height: 12),

@@ -1478,7 +1478,15 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => DemoChatScreen(notification: notif!),
+        builder: (_) => DemoChatScreen(
+          notification: notif!,
+          // Live bookings chat through the backend, so the customer
+          // receives the messages.
+          liveBookingId:
+              !BookingRepository.isDemoMode && booking?.isSimulated != true
+              ? bookingId
+              : null,
+        ),
       ),
     );
   }

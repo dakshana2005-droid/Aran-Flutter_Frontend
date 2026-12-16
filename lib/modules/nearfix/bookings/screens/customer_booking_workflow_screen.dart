@@ -1431,7 +1431,15 @@ class _CustomerBookingWorkflowScreenState
                   '/nearfix/bookings/completion?id=${Uri.encodeComponent(id)}',
                 ),
               ),
-            // Chat, call and SMS only from acceptance until work starts.
+            // Call and chat only from acceptance until work starts. The
+            // in-app chat replaces the former SMS "Message Provider" button.
+            if (booking.isInPreWorkWindow &&
+                (booking.providerPhone?.trim().isNotEmpty ?? false))
+              _action(
+                'Call Provider',
+                () => _launchContact('tel', booking.providerPhone!),
+                secondary: true,
+              ),
             if (booking.isInPreWorkWindow && GoRouter.maybeOf(context) != null)
               _action(
                 'Chat with Provider',
@@ -1440,19 +1448,6 @@ class _CustomerBookingWorkflowScreenState
                 ),
                 secondary: true,
               ),
-            if (booking.isInPreWorkWindow &&
-                (booking.providerPhone?.trim().isNotEmpty ?? false)) ...[
-              _action(
-                'Call Provider',
-                () => _launchContact('tel', booking.providerPhone!),
-                secondary: true,
-              ),
-              _action(
-                'Message Provider',
-                () => _launchContact('sms', booking.providerPhone!),
-                secondary: true,
-              ),
-            ],
             // Normal cancellation ends once work starts; a pending review stays visible.
             if (option != null &&
                 (!booking.hasWorkStarted || booking.isCancellationPending))
