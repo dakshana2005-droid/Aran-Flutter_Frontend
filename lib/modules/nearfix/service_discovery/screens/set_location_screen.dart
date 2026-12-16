@@ -4,12 +4,14 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:geolocator/geolocator.dart' show LocationAccuracy;
 import 'package:go_router/go_router.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/location/device_location_service.dart';
 import '../../bookings/utils/customer_area_label.dart';
+import '../services/osm_address_lookup.dart' show OsmPlace;
 import '../services/sri_lanka_place_resolver.dart';
 
 /// Screen 3: NearFix Your Location (Set Location)
@@ -30,7 +32,12 @@ class SetLocationScreen extends StatefulWidget {
     this.isPicker = false,
     this.locationService,
     this.addressLookup,
+    this.placeSearch,
   });
+
+  /// Finds a typed place ("Nallur, Jaffna") so the map can show it; null
+  /// when it cannot. Without it only known towns and districts are found.
+  final Future<OsmPlace?> Function(String query)? placeSearch;
 
   final String selectedCategory;
   final String? initialLocation;
@@ -77,11 +84,17 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
     final place = SriLankaPlaceResolver.resolve(_currentAddress);
     _currentLatitude = place?.latitude;
     _currentLongitude = place?.longitude;
+    _lastSearched = _locationController.text.trim();
     _locationFocusNode = FocusNode()..addListener(_onLocationFocusChanged);
   }
 
   void _onLocationFocusChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // Keyboard closed without pressing search: look the typed place up too.
+    if (!_locationFocusNode.hasFocus && _gpsPoint == null) {
+      _searchTypedPlace(_locationController.text);
+    }
   }
 
   @override
@@ -123,6 +136,39 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
     final lng = _currentLongitude;
     if (lat != null && lng != null) _moveMap(LatLng(lat, lng), 12);
     FocusScope.of(context).unfocus();
+    _searchTypedPlace(value);
+  }
+
+  /// The text last looked up, so closing the keyboard does not search again.
+  String? _lastSearched;
+
+  /// Looks the typed place up ("Nallur, Jaffna") and shows it on the map:
+  /// the pin, the map and the address follow the place that was found.
+  Future<void> _searchTypedPlace(String value) async {
+    final search = widget.placeSearch;
+    final query = value.trim();
+    if (search == null || query.length < 2 || query == _lastSearched) return;
+    _lastSearched = query;
+    OsmPlace? place;
+    try {
+      place = await search(query).timeout(const Duration(seconds: 10));
+    } catch (_) {
+      place = null; // Offline: the known-district match above stays.
+    }
+    // Ignore an answer for text the customer has changed since.
+    if (!mounted || place == null || _locationController.text.trim() != query) {
+      return;
+    }
+    final found = place;
+    setState(() {
+      _gpsPoint = null;
+      _currentLatitude = found.latitude;
+      _currentLongitude = found.longitude;
+      _currentAddress = found.label?.trim().isNotEmpty == true
+          ? found.label!.trim()
+          : query;
+    });
+    _moveMap(LatLng(found.latitude, found.longitude), 15);
   }
 
   void _moveMap(LatLng point, double zoom) {
@@ -171,8 +217,9 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
     });
 
     try {
-      final location = await (widget.locationService ?? DeviceLocationService())
-          .getCurrent();
+      final location = await _findDeviceLocation(
+        widget.locationService ?? DeviceLocationService(),
+      );
       if (!mounted) return;
       final fix = LatLng(location.latitude, location.longitude);
       setState(() => _gpsPoint = fix);
@@ -221,7 +268,7 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
           'Location permission is required.',
         LocationCaptureFailure.permissionDeniedForever => 'Location permission was permanently denied. Enable it in device settings.',
         LocationCaptureFailure.timeout =>
-          'Current location could not be obtained before the timeout.',
+          'Your location could not be found. Turn on Wi-Fi or move near a window and try again, or type your area below.',
         LocationCaptureFailure.unavailable =>
           'Could not obtain an authorized location.',
       };
@@ -239,6 +286,37 @@ class _SetLocationScreenState extends State<SetLocationScreen> {
         setState(() {
           _isLocating = false;
         });
+      }
+    }
+  }
+
+  /// GPS first; indoors GPS often cannot get a fix in time, so a timeout
+  /// falls back to the network-based position and then the phone's last
+  /// known one. Permission and disabled-service errors are reported as is.
+  Future<DeviceLocationSnapshot> _findDeviceLocation(
+    DeviceLocationService service,
+  ) async {
+    try {
+      return await service.getCurrent(timeout: const Duration(seconds: 15));
+    } on LocationCaptureException catch (error) {
+      if (error.failure != LocationCaptureFailure.timeout &&
+          error.failure != LocationCaptureFailure.unavailable) {
+        rethrow;
+      }
+      try {
+        return await service.getCurrent(
+          timeout: const Duration(seconds: 10),
+          accuracy: LocationAccuracy.medium,
+        );
+      } catch (_) {
+        DeviceLocationSnapshot? last;
+        try {
+          last = await service.getLastKnown();
+        } catch (_) {
+          last = null; // Not available on this platform.
+        }
+        if (last == null) rethrow;
+        return last;
       }
     }
   }

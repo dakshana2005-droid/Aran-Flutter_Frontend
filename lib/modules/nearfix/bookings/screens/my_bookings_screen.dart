@@ -2,7 +2,6 @@ import '../../providers/repositories/provider_repository.dart';
 
 import 'package:intl/intl.dart';
 
-import '../../payments/screens/cash_on_delivery_bill_screen.dart';
 import 'customer_booking_workflow_screen.dart';
 import '../../feedback/screens/booking_review_screens.dart';
 
@@ -2739,18 +2738,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                       onPressed: () =>
                           openCompletedBooking(context, booking.id),
                       child: const NearFixCustomerText('Rate & Review'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                if (booking.customerLifecycle != null &&
-                    booking.status == BookingStatus.completed &&
-                    hasBill) ...[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          downloadCustomerBookingBill(context, booking),
-                      child: const NearFixCustomerText('Download Bill (Demo)'),
                     ),
                   ),
                   const SizedBox(width: 8),

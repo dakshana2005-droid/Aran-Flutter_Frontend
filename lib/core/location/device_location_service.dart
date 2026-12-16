@@ -80,8 +80,11 @@ class DeviceLocationService {
     longitude: longitude,
   );
 
+  /// [accuracy] below high lets the phone answer from Wi-Fi / mobile
+  /// networks when GPS cannot get a fix in time (indoors).
   Future<DeviceLocationSnapshot> getCurrent({
     Duration timeout = const Duration(seconds: 8),
+    LocationAccuracy accuracy = LocationAccuracy.high,
   }) async {
     if (!await _isLocationServiceEnabled()) {
       throw const LocationCaptureException(
@@ -107,7 +110,7 @@ class DeviceLocationService {
 
     try {
       final position = await _getCurrentPosition(
-        LocationSettings(accuracy: LocationAccuracy.high, timeLimit: timeout),
+        LocationSettings(accuracy: accuracy, timeLimit: timeout),
       );
       if (!isValidCoordinate(
         latitude: position.latitude,

@@ -612,6 +612,7 @@ const _customerTamil = <String, String>{
   "Yes, Cancel Request": "ஆம், கோரிக்கையை ரத்துசெய்",
   "Confirm Cancellation": "ரத்துசெய்வதை உறுதிசெய்",
   "Awaiting Quote Approval": "விலைமதிப்பீட்டு அங்கீகாரம் நிலுவையில் உள்ளது",
+  "Awaiting Quotation": "விலைமதிப்பீட்டுக்காக காத்திருக்கிறது",
   "Total Amount (Approved)": "அங்கீகரிக்கப்பட்ட மொத்தத் தொகை",
   "Quotation Sent": "விலைமதிப்பீடு அனுப்பப்பட்டது",
   "Quotation Approved": "விலைமதிப்பீடு அங்கீகரிக்கப்பட்டது",
