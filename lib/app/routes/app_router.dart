@@ -68,6 +68,7 @@ import '../../modules/nearfix/providers/screens/service_details_screen.dart';
 import '../../modules/nearfix/service_discovery/repositories/nearfix_discovery_api_repository.dart';
 import '../../modules/nearfix/service_discovery/screens/choose_service_screen.dart';
 import '../../modules/nearfix/service_discovery/screens/set_location_screen.dart';
+import '../../modules/nearfix/service_discovery/services/osm_address_lookup.dart';
 import '../../modules/nearfix/service_discovery/screens/top_professionals_screen.dart';
 import '../../modules/rescuelink/home/screens/rescuelink_home_screen.dart';
 import '../../modules/rescuelink/sos/screens/request_help_screen.dart';
@@ -827,6 +828,20 @@ GoRouter createRouter({
             selectedCategory: category,
             initialLocation: initialLocation,
             isPicker: isPicker,
+            // Backend first; straight to OpenStreetMap when the backend
+            // cannot resolve it (e.g. a deployment without the endpoint).
+            addressLookup: (latitude, longitude) async {
+              try {
+                final address =
+                    await ProviderScope.containerOf(context, listen: false)
+                        .read(nearFixDiscoveryApiRepositoryProvider)
+                        .reverseGeocode(latitude: latitude, longitude: longitude);
+                if (address != null) return address;
+              } catch (_) {
+                // Fall through to the direct lookup.
+              }
+              return OsmAddressLookup().lookup(latitude, longitude);
+            },
           );
         },
       ),
