@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../app/routes/app_router.dart';
+import '../../../../core/errors/app_exception.dart';
 import '../../notifications/repositories/notification_api_repository.dart';
 
 import 'package:aran/l10n/nearfix_localizations.dart';
@@ -227,12 +228,16 @@ class ProviderNotificationStore {
   static NotificationApiRepository? _api;
   static const String _apiPrefix = 'api:';
 
+  /// Backend "Rating available" notifications: item id -> job id to rate.
+  static final Map<String, String> ratingJobIds = {};
+
   static bool isBackendItem(ProviderNotificationItem item) =>
       item.id.startsWith(_apiPrefix);
 
   static Future<void> syncFromBackend(NotificationApiRepository api) async {
     _api = api;
     final items = <ProviderNotificationItem>[];
+    final ratingJobs = <String, String>{};
     var page = 1;
     while (true) {
       final result = await api.getNotifications(page: page, pageSize: 100);
@@ -247,6 +252,10 @@ class ProviderNotificationStore {
             : ProviderNotificationCategory.admin;
         final created = dto.createdAt.toLocal();
         final now = DateTime.now();
+        if (dto.notificationType == 'NearFixRatingAvailable' &&
+            (dto.referenceId?.isNotEmpty ?? false)) {
+          ratingJobs['$_apiPrefix${dto.notificationId}'] = dto.referenceId!;
+        }
         items.add(
           ProviderNotificationItem(
             id: '$_apiPrefix${dto.notificationId}',
@@ -273,6 +282,9 @@ class ProviderNotificationStore {
     _backendNotifications
       ..clear()
       ..addAll(items);
+    ratingJobIds
+      ..clear()
+      ..addAll(ratingJobs);
     _updateNotifier();
   }
 
@@ -1090,6 +1102,121 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  /// Provider rates the customer of a completed job (POST jobs/{id}/reviews).
+  Future<void> _showRateCustomerDialog(String jobId) async {
+    final comment = TextEditingController();
+    var stars = 0;
+    var submitting = false;
+    final messenger = ScaffoldMessenger.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          title: const Text(
+            'Rate Customer',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
+              color: NearFixPalette.navy,
+            ),
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 1; i <= 5; i++)
+                    IconButton(
+                      key: Key('rate_customer_star_$i'),
+                      onPressed: submitting
+                          ? null
+                          : () => setDialogState(() => stars = i),
+                      icon: Icon(
+                        i <= stars
+                            ? Icons.star_rounded
+                            : Icons.star_outline_rounded,
+                        color: NearFixPalette.vividOrange,
+                        size: 32,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: comment,
+                maxLength: 2000,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'Comment (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              key: const Key('submit_customer_rating_button'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: NearFixPalette.vividOrange,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: stars == 0 || submitting
+                  ? null
+                  : () async {
+                      setDialogState(() => submitting = true);
+                      String? error;
+                      try {
+                        final container =
+                            ProviderScope.containerOf(context, listen: false);
+                        await container
+                            .read(nearFixBookingApiRepositoryProvider)
+                            .submitReview(
+                              jobId,
+                              stars: stars,
+                              reviewText: comment.text,
+                            );
+                      } on AppException catch (e) {
+                        error = e.message;
+                      } catch (_) {
+                        error = 'Rating could not be submitted.';
+                      }
+                      if (!dialogContext.mounted) return;
+                      if (error != null) {
+                        setDialogState(() => submitting = false);
+                        messenger.showSnackBar(SnackBar(content: Text(error)));
+                        return;
+                      }
+                      Navigator.of(dialogContext).pop();
+                      messenger.showSnackBar(
+                        const SnackBar(content: Text('Rating submitted.')),
+                      );
+                    },
+              child: Text(
+                submitting ? 'Submitting…' : 'Submit',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _showAdminDialog(ProviderNotificationItem item) async {
     NotificationsScreen.markAsRead(item.id);
     if (mounted) {
@@ -1175,6 +1302,29 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ],
           ),
           actions: [
+            if (ProviderNotificationStore.ratingJobIds[item.id] != null)
+              OutlinedButton(
+                key: const Key('rate_customer_button'),
+                style: OutlinedButton.styleFrom(
+                  side: const BorderSide(color: NearFixPalette.vividOrange),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.of(dialogContext).pop();
+                  _showRateCustomerDialog(
+                    ProviderNotificationStore.ratingJobIds[item.id]!,
+                  );
+                },
+                child: const Text(
+                  'Rate Customer',
+                  style: TextStyle(
+                    color: NearFixPalette.vividOrange,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: NearFixPalette.vividOrange,
