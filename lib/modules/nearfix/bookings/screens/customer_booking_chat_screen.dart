@@ -18,6 +18,8 @@ import '../models/booking_model.dart';
 import '../models/customer_chat.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customer_chat_repository.dart';
+import '../repositories/live_chat_store.dart';
+import '../services/live_poller.dart';
 import 'booking_summary_screen.dart';
 
 String customerChatDate(
@@ -85,28 +87,77 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
   final _scroll = ScrollController();
   Uint8List? _attachment;
   bool _picking = false;
+  bool _sending = false;
+  LivePoller? _poller;
+
+  String? get _bookingId => widget.bookingId ?? widget.booking?.id;
+
+  /// A real booking: its messages live on the backend and reach the provider.
+  bool get _isLive {
+    final id = _bookingId;
+    if (id == null || BookingRepository.isDemoMode) return false;
+    return BookingRepository.getBookingById(id)?.isSimulated != true;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isLive) {
+      // Provider replies arrive without a manual refresh.
+      _poller = LivePoller(
+        onTick: _syncLive,
+        isVisible: () =>
+            mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      )..start();
+    }
+  }
+
+  Future<String?> _syncLive() async {
+    final id = _bookingId!;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final api = container.read(nearFixBookingApiRepositoryProvider);
+    final me = container.read(authSessionServiceProvider).state.userId;
+    LiveChatStore.myUserId = me ?? LiveChatStore.myUserId;
+    await LiveChatStore.sync(api, id);
+    if (me != null && mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+      await LiveChatStore.markIncomingRead(api, id, me);
+    }
+    return LiveChatStore.signatureOf(id);
+  }
 
   @override
   void dispose() {
+    _poller?.dispose();
     _composer.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
   bool get _canAdd =>
-      !_picking && (_composer.text.trim().isNotEmpty || _attachment != null);
+      !_picking &&
+      !_sending &&
+      (_composer.text.trim().isNotEmpty || _attachment != null);
 
   Future<void> _add(CustomerChatConversation chat) async {
     if (!_canAdd) return;
     final text = _composer.text.trim();
+    var sentLive = false;
     if (!BookingRepository.isDemoMode && text.isNotEmpty) {
+      setState(() => _sending = true);
       try {
         final container = ProviderScope.containerOf(context, listen: false);
-        await container
-            .read(nearFixBookingApiRepositoryProvider)
-            .sendMessage(chat.booking.id, text);
+        final api = container.read(nearFixBookingApiRepositoryProvider);
+        if (_isLive) {
+          // Stored on the backend and shown from there (no local copy that
+          // would duplicate it); the provider receives it.
+          await LiveChatStore.send(api, chat.booking.id, text);
+          sentLive = true;
+        } else {
+          await api.sendMessage(chat.booking.id, text);
+        }
       } catch (_) {
         if (!mounted) return;
+        setState(() => _sending = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: NearFixCustomerText('Message could not be sent.'),
@@ -114,10 +165,17 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
         );
         return;
       }
+      if (!mounted) return;
+      setState(() => _sending = false);
     }
-    if (!_repository.addLocalMessage(chat, _composer.text, _attachment)) {
+    // Photos are not stored on the backend; they stay on this device.
+    final localText = sentLive ? '' : _composer.text;
+    final localAttachment = _attachment;
+    if (!(sentLive && localAttachment == null) &&
+        !_repository.addLocalMessage(chat, localText, localAttachment)) {
       return;
     }
+    _poller?.poke();
     if (!mounted) return;
     setState(() {
       _composer.clear();
@@ -297,7 +355,11 @@ class _CustomerBookingChatScreenState extends State<CustomerBookingChatScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final compact = constraints.maxHeight < 340;
-                    final details = [_bookingCard(chat.booking), _demoNotice];
+                    final details = [
+                      _bookingCard(chat.booking),
+                      // Live chats reach the provider; only the demo is local.
+                      if (!_isLive) _demoNotice,
+                    ];
                     return Column(
                       children: [
                         _header(chat.booking),
