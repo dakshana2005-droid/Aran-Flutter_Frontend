@@ -27,6 +27,7 @@ import '../repositories/booking_repository.dart';
 import '../repositories/customer_booking_workflow.dart';
 import '../repositories/live_booking_meta.dart';
 import '../repositories/live_booking_sync.dart';
+import '../services/live_poller.dart';
 import '../utils/booking_schedule_utils.dart';
 
 String bookingWorkflowRoute(String id, String stage) => Uri(
@@ -71,7 +72,7 @@ class _CustomerBookingWorkflowScreenState
   bool _picking = false;
   String? _stage;
   DateTime? _requestAt;
-  Timer? _liveSyncTimer;
+  LivePoller? _livePoller;
   Timer? _timer;
 
   static const _reasons = [
@@ -141,12 +142,16 @@ class _CustomerBookingWorkflowScreenState
       );
     }
     _loadLiveQuotation();
-    _syncLive();
-    // Provider steps (arrival, quotation, completion) arrive from the backend.
-    _liveSyncTimer = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => _syncLive(),
-    );
+        // Provider steps (arrival, quotation, completion) arrive from the backend.
+    // Adaptive polling: fast while things change, backs off when idle,
+    // pauses in the background (no push channel on the backend).
+    _livePoller = LivePoller(
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: () async {
+        await _syncLive();
+        return LiveBookingSync.signatureOf(widget.bookingId);
+      },
+    )..start();
   }
 
   Future<void> _syncLive() async {
@@ -227,7 +232,7 @@ class _CustomerBookingWorkflowScreenState
   @override
   void dispose() {
     _timer?.cancel();
-    _liveSyncTimer?.cancel();
+    _livePoller?.dispose();
     _detail.dispose();
     super.dispose();
   }

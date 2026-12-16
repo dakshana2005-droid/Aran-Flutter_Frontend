@@ -23,6 +23,7 @@ import '../repositories/live_booking_meta.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/live_booking_sync.dart';
+import '../services/live_poller.dart';
 import '../utils/booking_schedule_utils.dart';
 import 'new_requests_screen.dart';
 
@@ -70,7 +71,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   bool _isCompletingJob = false;
   bool _isConfirmingCash = false;
   bool _cashConfirmed = false;
-  Timer? _liveSyncTimer;
+  LivePoller? _livePoller;
 
   @override
   void initState() {
@@ -88,18 +89,22 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         // Provider already has a different active booking; do not crash on open.
       }
     }
-    _syncLive();
-    // Customer steps (arrival confirmation, quotation approval, completion
+        // Customer steps (arrival confirmation, quotation approval, completion
     // confirmation, payment) reach the provider through the backend.
-    _liveSyncTimer = Timer.periodic(
-      const Duration(seconds: 8),
-      (_) => _syncLive(),
-    );
+    // Adaptive polling: fast while things change, backs off when idle,
+    // pauses in the background (no push channel on the backend).
+    _livePoller = LivePoller(
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: () async {
+        await _syncLive();
+        return LiveBookingSync.signatureOf((widget.booking?.id ?? widget.request.effectiveId));
+      },
+    )..start();
   }
 
   @override
   void dispose() {
-    _liveSyncTimer?.cancel();
+    _livePoller?.dispose();
     super.dispose();
   }
 
