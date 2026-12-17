@@ -34,7 +34,8 @@ class LiveVolunteerDashboard extends ConsumerStatefulWidget {
 
 class _LiveVolunteerDashboardState
     extends ConsumerState<LiveVolunteerDashboard> {
-  static const _pollEvery = Duration(seconds: 15);
+  static const _pollEvery = Duration(seconds: 1);
+  bool _polling = false;
 
   final DeviceLocationService _location = DeviceLocationService();
   Timer? _poll;
@@ -93,10 +94,20 @@ class _LiveVolunteerDashboardState
     final active = mine.active.isEmpty ? null : mine.active.first;
     var nearby = <VolunteerTaskItem>[];
     if (presence.isOnline && active == null) {
-      nearby = await _api.openTasks(
-        latitude: presence.latitude,
-        longitude: presence.longitude,
-      );
+      nearby = [
+        ...await _api.openTasks(
+          latitude: presence.latitude,
+          longitude: presence.longitude,
+        ),
+      ];
+      // Newest donation first, so a donation posted just now is on top.
+      nearby.sort((a, b) {
+        final at = a.createdAt, bt = b.createdAt;
+        if (at == null && bt == null) return 0;
+        if (at == null) return 1;
+        if (bt == null) return -1;
+        return bt.compareTo(at);
+      });
     }
     final today = DateTime.now();
     final completedToday = mine.completed
@@ -147,14 +158,18 @@ class _LiveVolunteerDashboardState
 
   /// Refreshes nearby tasks while online, only when the dashboard itself is the visible screen.
   Future<void> _refreshIfIdle() async {
-    if (!mounted || _loading) return;
+    if (!mounted || _loading || _polling) return;
     if (ModalRoute.of(context)?.isCurrent != true) return;
     if (_state.availability != VolunteerAvailabilityStatus.online) return;
+    // Ticks every second; skip while the previous check is still running.
+    _polling = true;
     try {
       final next = await _fetchState();
       if (mounted) setState(() => _state = next);
     } catch (_) {
       // Keep the last known state; the next tick retries.
+    } finally {
+      _polling = false;
     }
   }
 
