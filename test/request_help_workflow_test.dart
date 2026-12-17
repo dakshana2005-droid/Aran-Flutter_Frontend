@@ -575,17 +575,16 @@ void main() {
           ),
           'Kaduwela Centre',
         );
-        await tester.enterText(
-          find.byKey(const Key('relief-item-name')),
-          'Bottled water',
-        );
+        // "Item needed" is no longer on the form.
+        expect(find.byKey(const Key('relief-item-name')), findsNothing);
         await tester.enterText(
           find.byKey(const Key('relief-affected-people')),
           '4',
         );
+        // Unit accepts digits only: letters are dropped.
         await tester.enterText(
           find.byKey(const Key('relief-item-unit')),
-          'bottle',
+          '5abc',
         );
         await tester.enterText(
           find.byKey(const Key('relief-item-quantity')),
@@ -633,8 +632,8 @@ void main() {
           'Kaduwela Centre',
         );
         expect(_lastReliefSubmission!['itemCategory'], 'Drinking Water');
-        expect(_lastReliefSubmission!['itemName'], 'Bottled water');
-        expect(_lastReliefSubmission!['itemUnit'], 'bottle');
+        expect(_lastReliefSubmission!['itemName'], 'Drinking Water');
+        expect(_lastReliefSubmission!['itemUnit'], '5');
         expect(_lastReliefSubmission!['itemQuantity'], 12.0);
         expect(find.byType(RequestDetailsScreen), findsOneWidget);
         expect(find.text('relief-demo-1'), findsOneWidget);

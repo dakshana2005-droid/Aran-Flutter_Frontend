@@ -218,7 +218,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
     final locationText = _locationController.text.trim();
     final phoneText = _phoneController.text.trim();
     final otherText = _otherEmergencyController.text.trim();
-    final reliefItemName = _descriptionController.text.trim();
     final affectedPeople = int.tryParse(_affectedPeopleController.text.trim());
     final reliefQuantity = double.tryParse(_reliefQuantityController.text.trim());
 
@@ -263,17 +262,13 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
       _reliefFieldErrors = {
         if (_selectedReliefCategory == null) 'category': 'Choose a category.',
         if (_selectedReliefUrgency == null) 'urgency': 'Choose how urgent it is.',
-        if (reliefItemName.isEmpty)
-          'item': 'Enter what you need.'
-        else if (reliefItemName.length < 2)
-          'item': 'Item name is too short.',
         if (peopleText.isEmpty)
           'people': 'Enter how many people are affected.'
         else if (affectedPeople == null ||
             affectedPeople < 1 ||
             affectedPeople > 100000)
           'people': 'Enter a number from 1 to 100,000.',
-        if (unit.isEmpty) 'unit': 'Enter a unit, e.g. packs.',
+        if (unit.isEmpty) 'unit': 'Enter the unit as a number.',
         if (qtyText.isEmpty)
           'qty': 'Enter a quantity.'
         else if (reliefQuantity == null ||
@@ -307,7 +302,9 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
         l10n: l10n,
         locationText: locationText,
         affectedPeople: affectedPeople!,
-        itemName: reliefItemName,
+        // "Item needed" was removed from the form; the server still needs
+        // an item name, so the chosen category is sent as the item.
+        itemName: _selectedReliefCategory!,
         quantity: reliefQuantity!,
         category: _selectedReliefCategory!,
         unit: _reliefUnitController.text.trim(),
@@ -1017,24 +1014,6 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
           },
         ),
         const SizedBox(height: 14),
-        _sectionTitle(l10n.reliefItemNameLabel, Icons.inventory_2_outlined),
-        const SizedBox(height: 8),
-        TextField(
-          key: const Key('relief-item-name'),
-          controller: _descriptionController,
-          maxLength: 200,
-          textCapitalization: TextCapitalization.sentences,
-          onChanged: (_) {
-            _invalidateReliefIdempotencyKey();
-            _clearReliefField('item');
-          },
-          decoration: _fieldStyle(l10n.reliefItemNameHint).copyWith(
-            counterText: '',
-            errorText: _reliefFieldErrors['item'],
-            prefixIcon: const Icon(Icons.inventory_2_outlined),
-          ),
-        ),
-        const SizedBox(height: 12),
         _sectionTitle(
           l10n.affectedPeopleCountLabel,
           Icons.people_alt_outlined,
@@ -1087,6 +1066,8 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
                 key: const Key('relief-item-unit'),
                 controller: _reliefUnitController,
                 maxLength: 30,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) {
                   _invalidateReliefIdempotencyKey();
                   _clearReliefField('unit');
