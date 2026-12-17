@@ -355,6 +355,58 @@ void main() {
     );
 
     testWidgets(
+      'Live app (no simulated navigation): Navigate to pickup opens the volunteer ID screen directly, out of range and without recording arrival',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final now = DateTime(2026, 12, 4, 10, 30, 0);
+        final simLocationNotifier = ValueNotifier<VolunteerPickupLocationSample?>(
+          VolunteerPickupLocationSample(
+            latitude: 9.6655, // > 400 m away
+            longitude: 80.0255,
+            accuracyMeters: 10,
+            recordedAt: now,
+          ),
+        );
+        addTearDown(simLocationNotifier.dispose);
+
+        var arrivalCalls = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerDonorPickupScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDonorPickupTask(),
+              nowProvider: () => now,
+              simulatedLocationListenable: simLocationNotifier,
+              onMarkArrived: (task) async {
+                arrivalCalls++;
+                return null;
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final navigate = find.byKey(
+          const Key('volunteer_donor_pickup_navigate_button'),
+        );
+        await tester.ensureVisible(navigate);
+        await tester.tap(navigate);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(VolunteerPickupIdentityScreen), findsOneWidget);
+        expect(find.text('Your volunteer ID'), findsOneWidget);
+        expect(arrivalCalls, 0);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'Screen 18 disables arrival outside 100m or on denied GPS; Navigate alone does not unlock; Screen 19 enables arrival within 100m, prevents duplicates, and transitions to Screen 20',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(393, 852);

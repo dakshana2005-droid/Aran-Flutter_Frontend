@@ -458,6 +458,22 @@ class _VolunteerDonorPickupScreenState
     );
   }
 
+  /// Demo flow for the live app: "Navigate to pickup" opens the next pickup
+  /// step (volunteer ID / pickup verification) straight away instead of
+  /// handing off to a maps app. It does not record an arrival on the server,
+  /// so the server's 100 m pickup geofence never blocks it; pickup-code
+  /// verification does not need a recorded arrival. Preview mode supplies
+  /// [VolunteerDonorPickupScreen.onNavigateToPickup] to simulate GPS, and
+  /// keeps that journey.
+  Future<void> _handleNavigateAndArrive() async {
+    if (widget.onNavigateToPickup != null) {
+      await _handleNavigateToPickup();
+      return;
+    }
+    if (!_isAuthorized || _isSubmittingArrival) return;
+    await _openVolunteerIdScreen(_task);
+  }
+
   Future<void> _handleIveArrived() async {
     if (!_isAuthorized || _isSubmittingArrival) {
       return;
@@ -846,7 +862,9 @@ class _VolunteerDonorPickupScreenState
               key: const Key('volunteer_donor_pickup_navigate_button'),
               icon: Icons.near_me_outlined,
               label: l10n.navigateToPickupButton,
-              onPressed: _handleNavigateToPickup,
+              isLoading: _isSubmittingArrival,
+              onPressed:
+                  _isSubmittingArrival ? null : _handleNavigateAndArrive,
               l10n: l10n,
             ),
             if (_gpsIssueMessage(l10n) case final issueMessage?) ...[
