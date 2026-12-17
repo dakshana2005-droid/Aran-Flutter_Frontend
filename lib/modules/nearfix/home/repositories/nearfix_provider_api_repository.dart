@@ -132,6 +132,21 @@ class NearFixProviderApiRepository {
     );
   }
 
+  /// After the direct cancellation period: asks Admin to cancel the booking
+  /// (POST provider/bookings/{id}/cancellation-requests, reason 3–1000 chars).
+  Future<void> requestCancellation(
+    String bookingId, {
+    required String reason,
+    CancelToken? cancelToken,
+  }) async {
+    await _apiClient.post<void>(
+      '$providerBookingsPath/$bookingId/cancellation-requests',
+      requiresAuth: true,
+      data: {'reason': reason},
+      cancelToken: cancelToken,
+    );
+  }
+
   Future<Map<String, dynamic>> getMyActiveJob({
     CancelToken? cancelToken,
   }) async {

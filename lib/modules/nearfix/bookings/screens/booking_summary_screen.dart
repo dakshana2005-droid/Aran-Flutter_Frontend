@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../app/routes/app_router.dart';
 import '../repositories/live_booking_meta.dart';
-import '../repositories/live_booking_poller.dart';
 import '../repositories/live_booking_sync.dart';
+import '../services/live_poller.dart';
 import '../../payments/screens/customer_payment_method_sheet.dart';
 import '../repositories/customer_booking_workflow.dart';
 import '../../providers/repositories/provider_repository.dart';
@@ -40,7 +40,7 @@ class BookingSummaryScreen extends StatefulWidget {
 
 class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   String _selectedPaymentMethod = '';
-  late final LiveBookingPoller _livePoller = LiveBookingPoller(_syncLive);
+  LivePoller? _livePoller;
 
   @override
   void initState() {
@@ -52,7 +52,15 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
       _selectedPaymentMethod = initialMethod;
     }
     // Keeps the summary in step with the provider's actions on the backend.
-    _livePoller.start();
+    // Adaptive polling: fast while things change, backs off when idle,
+    // pauses in the background (no push channel on the backend).
+    _livePoller = LivePoller.activeBooking(
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: () async {
+        await _syncLive();
+        return LiveBookingSync.signatureOf((widget.booking?.id ?? widget.bookingId ?? ''));
+      },
+    )..start();
   }
 
   Future<void> _syncLive() async {
@@ -86,7 +94,7 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
 
   @override
   void dispose() {
-    _livePoller.stop();
+    _livePoller?.dispose();
     BookingRepository.repositoryRevision.removeListener(_onRepositoryUpdated);
     super.dispose();
   }
@@ -1159,7 +1167,14 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
                             child: NearFixCustomerText(
                               booking.isQuoteApproved
                                   ? 'Approved'
-                                  : 'Awaiting Quote Approval',
+                                  // A live quotation is sent after Start Job.
+                                  : LiveBookingMeta.hasQuoteToReview(
+                                      booking.id,
+                                      isLive: !BookingRepository.isDemoMode &&
+                                          !booking.isSimulated,
+                                    )
+                                  ? 'Awaiting Quote Approval'
+                                  : 'Awaiting Quotation',
                               style: TextStyle(
                                 color: booking.isQuoteApproved
                                     ? const Color(0xFF16A34A)
@@ -1357,9 +1372,12 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
         booking.isInPreWorkWindow &&
         phone != null &&
         phone.isNotEmpty;
+    // Real bookings chat through the backend booking messages, which reach
+    // the provider; demo bookings keep their local chat rules.
+    final isLiveBooking = !BookingRepository.isDemoMode && !booking.isSimulated;
     final canChat = (!managed || ongoing) &&
         booking.isInPreWorkWindow &&
-        mayOpenCustomerChat(booking);
+        (isLiveBooking || mayOpenCustomerChat(booking));
     final rawCancellation =
         managed ? CustomerBookingWorkflow.cancellationOption(booking) : null;
     // Normal cancellation ends once work starts; a pending review stays visible.
@@ -1398,6 +1416,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
             ),
           ),
         ],
+        // Chat with Provider replaces the former SMS "Message Provider"
+        // button: it opens the in-app booking chat, whose messages reach the
+        // provider.
         if (canChat || canCall) ...[
           const SizedBox(height: 12),
           IntrinsicHeight(
@@ -1426,15 +1447,6 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
               ],
             ),
           ),
-          if (canCall) ...[
-            const SizedBox(height: 12),
-            _contactAction(
-              key: const ValueKey('sms_provider_button'),
-              label: 'Message Provider',
-              icon: Icons.sms_outlined,
-              onPressed: () => launchUrl(Uri(scheme: 'sms', path: phone)),
-            ),
-          ],
         ],
         if (cancellation != null) ...[
           const SizedBox(height: 12),
@@ -1486,27 +1498,9 @@ class _BookingSummaryScreenState extends State<BookingSummaryScreen> {
   );
 
   List<Widget> _lifecycleActions(BookingModel booking) {
-    final lifecycle = booking.customerLifecycle!;
     return [
-      if (lifecycle.awaitingStart && booking.isActive && !booking.isCancellationPending)
-        OutlinedButton(
-          onPressed: () => openBookingWorkflow(context, booking.id, 'arrival'),
-          child: const NearFixCustomerText('Confirm Provider Arrival'),
-        ),
-      if (booking.isActive && !booking.isQuoteApproved && !booking.isCancellationPending)
-        OutlinedButton(
-          onPressed: () => openBookingWorkflow(context, booking.id, 'quote'),
-          child: const NearFixCustomerText('Review Quotation'),
-        ),
-      if (!BookingRepository.isDemoMode &&
-          LiveBookingMeta.of(booking.id)?.startRequestId != null &&
-          booking.isActive &&
-          !booking.isCancellationPending)
-        ElevatedButton(
-          key: const ValueKey('booking_summary_authorize_start_button'),
-          onPressed: () => openBookingWorkflow(context, booking.id, 'start'),
-          child: const NearFixCustomerText('Authorize Work Start'),
-        ),
+      // Arrival, the quotation and the work start are handled from Track
+      // Booking.
       // A completed booking is no longer "active", but its bill stays
       // reachable: unpaid opens payment, paid opens the bill (Continue leads
       // to rating).

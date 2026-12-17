@@ -77,7 +77,10 @@ void main() {
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.pumpAndSettle();
       expect(find.text('Service Completed!'), findsOneWidget);
-      expect(find.text('Home'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('service_completed_home_button')),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Rate & Review'));
       await tester.pumpAndSettle();
 

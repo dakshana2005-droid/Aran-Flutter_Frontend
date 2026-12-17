@@ -438,8 +438,9 @@ void main() {
       // Chat screen is open
       expect(find.byKey(const ValueKey('chat_back_button')), findsOneWidget);
       expect(find.text('Ravi AC Service'), findsOneWidget);
-      expect(find.byKey(const ValueKey('chat_booking_card')), findsOneWidget);
-      expect(find.text('Booking ID: NF-88241'), findsOneWidget);
+      // No booking card above the messages; it is in the menu.
+      expect(find.byKey(const ValueKey('chat_booking_card')), findsNothing);
+      expect(find.text('Booking ID: NF-88241'), findsNothing);
       expect(find.byKey(const ValueKey('chat_call_button')), findsNothing);
       expect(find.text('No messages yet.'), findsOneWidget);
       final send = find.byKey(const ValueKey('chat_send_button'));

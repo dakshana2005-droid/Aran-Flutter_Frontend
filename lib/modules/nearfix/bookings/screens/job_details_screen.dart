@@ -15,15 +15,19 @@ import '../../home/screens/demo_chat_screen.dart';
 import '../../home/screens/notifications_screen.dart';
 import '../../home/screens/provider_dashboard_screen.dart';
 import '../../home/screens/provider_schedule_jobs_screen.dart';
+import '../../home/repositories/nearfix_provider_api_repository.dart';
 import '../../home/widgets/nearfix_palette.dart';
 import '../../home/widgets/nearfix_tap_spotlight.dart';
+import '../../payments/screens/provider_payment_details_screen.dart';
+import '../../payments/screens/provider_payment_receipt_screen.dart';
+import '../../payments/services/provider_job_payment.dart';
 import '../../quotations/models/demo_quote.dart';
 import '../../quotations/screens/prepare_quote_screen.dart';
 import '../repositories/live_booking_meta.dart';
-import '../repositories/live_booking_poller.dart';
 import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/live_booking_sync.dart';
+import '../services/live_poller.dart';
 import '../utils/booking_schedule_utils.dart';
 import 'new_requests_screen.dart';
 
@@ -69,9 +73,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
   bool _isStartingJob = false;
   bool _isRequestingStart = false;
   bool _isCompletingJob = false;
-  bool _isConfirmingCash = false;
+  /// The completed job's payment is Paid (backend), so Back to Home, the
+  /// receipt and View Earnings are offered.
   bool _cashConfirmed = false;
-  late final LiveBookingPoller _livePoller = LiveBookingPoller(_syncLive);
+  LivePoller? _livePoller;
 
   @override
   void initState() {
@@ -91,12 +96,20 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     }
     // Customer steps (arrival confirmation, quotation approval, completion
     // confirmation, payment) reach the provider through the backend.
-    _livePoller.start();
+    // Adaptive polling: fast while things change, backs off when idle,
+    // pauses in the background (no push channel on the backend).
+    _livePoller = LivePoller.activeBooking(
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: () async {
+        await _syncLive();
+        return LiveBookingSync.signatureOf((widget.booking?.id ?? widget.request.effectiveId));
+      },
+    )..start();
   }
 
   @override
   void dispose() {
-    _livePoller.stop();
+    _livePoller?.dispose();
     super.dispose();
   }
 
@@ -115,6 +128,45 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     } catch (_) {
       // Keep the last known state when the backend is unreachable.
     }
+    // Checked on its own so a failed booking read does not hide a payment.
+    try {
+      if (!mounted) return;
+      await _checkCashRecorded(
+        ProviderScope.containerOf(context, listen: false),
+        id,
+      );
+    } catch (_) {
+      // No ProviderScope (tests) or backend unreachable.
+    }
+  }
+
+  /// A completed job whose payment is already Paid (cash confirmed earlier,
+  /// or paid by card) shows Back to Home and View Earnings straight away.
+  Future<void> _checkCashRecorded(
+    ProviderContainer container,
+    String bookingId,
+  ) async {
+    if (_cashConfirmed) return;
+    final booking = BookingRepository.getBookingById(bookingId);
+    if (booking?.status != BookingStatus.completed) return;
+    var paid = false;
+    try {
+      final jobId = await _resolveLiveJobId(container, bookingId);
+      if (jobId != null) {
+        final history = await container
+            .read(nearFixProviderApiRepositoryProvider)
+            .getEarningsHistory();
+        paid = history.any(
+          (payment) =>
+              payment['jobId']?.toString() == jobId &&
+              payment['status']?.toString().toLowerCase() == 'paid',
+        );
+      }
+    } catch (_) {
+      paid = false; // Unknown: the provider can still confirm.
+    }
+    if (!mounted || !paid) return;
+    setState(() => _cashConfirmed = true);
   }
 
   static String _formatDateTime(DateTime dt) {
@@ -253,13 +305,20 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         if (jobId == null) {
           throw StateError('Live job record not found for this booking.');
         }
-        final location = await DeviceLocationService().getCurrent();
+        final location = await DeviceLocationService().getBestEffort();
         final bookingApi = container!.read(nearFixBookingApiRepositoryProvider);
-        await bookingApi.reportArrival(
-          jobId,
-          latitude: location.latitude,
-          longitude: location.longitude,
-        );
+        try {
+          await bookingApi.reportArrival(
+            jobId,
+            latitude: location.latitude,
+            longitude: location.longitude,
+          );
+        } on AppException catch (error) {
+          // A retry after a dropped response: the arrival is already saved.
+          final alreadyReported = error.statusCode == 409 &&
+              error.message.toLowerCase().contains('already reported');
+          if (!alreadyReported) rethrow;
+        }
       }
       var success = BookingRepository.requestArrivalConfirmation(
         booking.id,
@@ -278,12 +337,39 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
           this.context,
           'Arrival confirmation request sent. Waiting for customer confirmation.',
         );
+        // Live order: the quotation follows Start Job.
+        final fresh = BookingRepository.getBookingById(booking.id) ?? booking;
+        if (providerApi != null && !fresh.isQuoteApproved) {
+          setState(() => _isStartingJob = false);
+          await _openPrepareQuote(this.context, fresh);
+        }
       } else {
         _showFeedback(
           this.context,
           'Unable to request arrival confirmation for this booking.',
         );
       }
+    } on LocationCaptureException catch (error) {
+      if (!mounted) return;
+      _showFeedback(this.context, switch (error.failure) {
+        LocationCaptureFailure.servicesDisabled =>
+          'Turn on Location on this phone to start the job.',
+        LocationCaptureFailure.permissionDenied =>
+          'Allow location access to start the job.',
+        LocationCaptureFailure.permissionDeniedForever =>
+          'Location permission was permanently denied. Enable it in device settings to start the job.',
+        LocationCaptureFailure.timeout ||
+        LocationCaptureFailure.unavailable =>
+          'Your location could not be found. Turn on Wi-Fi or move near a window and try again.',
+      });
+    } on AppException catch (error) {
+      if (!mounted) return;
+      _showFeedback(
+        this.context,
+        error.message.trim().isNotEmpty
+            ? error.message
+            : 'Unable to request arrival confirmation for this booking.',
+      );
     } catch (_) {
       if (!mounted) return;
       _showFeedback(
@@ -349,46 +435,28 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
     _showFeedback(this.context, message);
   }
 
-  Future<void> _confirmCashReceived(
-    BuildContext context,
-    BookingModel? booking,
-  ) async {
-    if (booking == null || _isConfirmingCash) return;
-    ProviderContainer? container;
-    try {
-      container = ProviderScope.containerOf(context, listen: false);
-    } catch (_) {
-      container = null;
-    }
-    if (container == null) return;
-    setState(() => _isConfirmingCash = true);
-    String message;
-    try {
-      final jobId = await _resolveLiveJobId(container, booking.id);
-      if (jobId == null) {
-        throw StateError('Live job record not found for this booking.');
-      }
-      await container
-          .read(nearFixProviderApiRepositoryProvider)
-          .confirmCashPayment(jobId);
-      _cashConfirmed = true;
-      message = 'Cash payment confirmed. The customer bill is now Paid.';
-    } on AppException catch (error) {
-      if (error.statusCode == 404) {
-        message =
-            'The customer has not chosen cash payment yet. Ask them to select Cash on the bill.';
-      } else if (error.statusCode == 409) {
-        _cashConfirmed = true;
-        message = 'This cash payment is already confirmed.';
-      } else {
-        message = 'Unable to confirm the cash payment. Please try again.';
-      }
-    } catch (_) {
-      message = 'Unable to confirm the cash payment. Please try again.';
-    }
+  /// Payment Details of a completed live job; it pops `true` once Paid.
+  Future<void> _openPaymentDetails(BookingModel booking) async {
+    final paid = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => ProviderPaymentDetailsScreen(booking: booking),
+      ),
+    );
     if (!mounted) return;
-    setState(() => _isConfirmingCash = false);
-    _showFeedback(this.context, message);
+    if (paid == true) {
+      setState(() => _cashConfirmed = true);
+    } else {
+      // Paid elsewhere (card, another device) while the page was open.
+      await _syncLive();
+    }
+  }
+
+  void _openPaymentReceipt(BookingModel booking) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => ProviderPaymentReceiptScreen(booking: booking),
+      ),
+    );
   }
 
   Future<String?> _resolveLiveJobId(
@@ -1030,7 +1098,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                         child: NearFixTapSpotlightTarget(
                           key: const Key('confirm_direct_cancel_button'),
                           borderRadius: 16,
-                          onTap: () {
+                          onTap: () async {
                             // Revalidate booking status and 2-hour deadline before cancelling
                             final fresh =
                                 BookingRepository.getBookingById(booking.id) ??
@@ -1044,6 +1112,39 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                                 );
                                 _showLateCancelOptionsDialog(context, fresh);
                               }
+                              return;
+                            }
+                            // A real booking is cancelled on the backend, which
+                            // moves it to Cancelled for the customer too and
+                            // sends them a "booking cancelled" notification.
+                            final api = _liveProviderApi(context, fresh);
+                            if (api != null) {
+                              Navigator.of(dialogContext).pop();
+                              try {
+                                await api.cancelBooking(
+                                  fresh.id,
+                                  reason: _providerCancellationReason,
+                                );
+                              } on AppException catch (error) {
+                                if (!mounted) return;
+                                _showFeedback(this.context, error.message);
+                                await _syncLive();
+                                return;
+                              } catch (_) {
+                                if (!mounted) return;
+                                _showFeedback(
+                                  this.context,
+                                  'Unable to cancel booking. Check your connection and try again.',
+                                );
+                                return;
+                              }
+                              // Shown at once; the sync confirms the server state.
+                              BookingRepository.cancelBookingDirectly(
+                                fresh.id,
+                                providerId: fresh.providerId,
+                              );
+                              await _syncLive();
+                              if (mounted) setState(() {});
                               return;
                             }
                             final cancelled =
@@ -1260,7 +1361,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
         ),
       );
     }
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    // A request sent to the backend: show its state from the server.
+    await _syncLive();
   }
 
   Widget _buildChargeSummaryRow(
@@ -1470,7 +1574,15 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
 
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => DemoChatScreen(notification: notif!),
+        builder: (_) => DemoChatScreen(
+          notification: notif!,
+          // Live bookings chat through the backend, so the customer
+          // receives the messages.
+          liveBookingId:
+              !BookingRepository.isDemoMode && booking?.isSimulated != true
+              ? bookingId
+              : null,
+        ),
       ),
     );
   }
@@ -2477,8 +2589,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       return const SizedBox.shrink();
     }
 
-    // Screen 16: Awaiting Arrival Confirmation -> disabled Waiting for Customer button
-    if (isAwaitingArrival) {
+    // Screen 16: Awaiting Arrival Confirmation -> disabled Waiting for Customer button.
+    // Live bookings handle it below: the quotation is prepared after Start
+    // Job, while the customer confirms the arrival.
+    if (isAwaitingArrival &&
+        (BookingRepository.isDemoMode || latestBooking == null)) {
       return _buildWaitingForCustomerButton(
         key: const Key('waiting_arrival_confirmation_button'),
       );
@@ -2610,20 +2725,34 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       final quoteAwaitingCustomer = latestBooking != null &&
           LiveBookingMeta.of(latestBooking.id)?.quotationStatus ==
               'AwaitingApproval';
-      final canPrepareQuote = !BookingRepository.isDemoMode &&
-          latestBooking != null &&
-          !isQuoteApproved;
+      final isLive = !BookingRepository.isDemoMode && latestBooking != null;
+      // Live order: Start Job (arrival report) -> Prepare Quote -> customer
+      // approves the quote and confirms the arrival -> Request Start Work.
+      final arrivalReported = isLive &&
+          (latestBooking.arrivalConfirmationStatus ==
+                  ArrivalConfirmationStatus.awaitingCustomer ||
+              latestBooking.arrivalConfirmationStatus ==
+                  ArrivalConfirmationStatus.confirmed);
+      final canPrepareQuote = isLive && arrivalReported && !isQuoteApproved;
       // Live bookings: after the customer confirmed arrival, the provider
       // asks the customer to authorize the work start (backend state).
-      final arrivalConfirmed = !BookingRepository.isDemoMode &&
-          latestBooking != null &&
+      final arrivalConfirmed = isLive &&
           latestBooking.arrivalConfirmationStatus ==
               ArrivalConfirmationStatus.confirmed &&
           latestBooking.customerLifecycle?.arrivalConfirmedAt != null;
+      final showStartJob = latestBooking != null &&
+          (isLive ? !arrivalReported : isQuoteApproved && !arrivalConfirmed);
       final startRequested = latestBooking != null &&
           LiveBookingMeta.of(latestBooking.id)?.startRequestId != null;
       return Column(
         children: [
+          // Quote approved, arrival still waiting for the customer.
+          if (isLive && isQuoteApproved && arrivalReported && !arrivalConfirmed) ...[
+            _buildWaitingForCustomerButton(
+              key: const Key('waiting_arrival_confirmation_button'),
+            ),
+            const SizedBox(height: 12),
+          ],
           if (canPrepareQuote) ...[
             NearFixTapSpotlightTarget(
               borderRadius: 16,
@@ -2708,7 +2837,7 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
               ),
             const SizedBox(height: 12),
           ],
-          if (isQuoteApproved && latestBooking != null && !arrivalConfirmed) ...[
+          if (showStartJob) ...[
             NearFixTapSpotlightTarget(
               borderRadius: 16,
               isNavigation: false,
@@ -2746,13 +2875,13 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(
-                              Icons.play_arrow_rounded,
+                              Icons.where_to_vote_rounded,
                               color: Colors.white,
                               size: 22,
                             ),
                             SizedBox(width: 8),
                             Text(
-                              'Start Job',
+                              "I've Arrived",
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 16,
@@ -2767,8 +2896,11 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          // Normal cancellation is not possible once work has started.
-          if (latestBooking != null && !latestBooking.hasWorkStarted)
+          // Normal cancellation is not possible once work has started. Live
+          // jobs show no Cancel Booking on Job Details.
+          if (latestBooking != null &&
+              !latestBooking.hasWorkStarted &&
+              !isLive)
             SizedBox(
               width: double.infinity,
               height: 48,
@@ -2861,34 +2993,47 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
       );
     }
 
-    // Screen 20: Completed -> Back to Home + View Earnings
+    // Screen 20: Completed -> Back to Home + View Earnings. Live jobs: the
+    // payment is handled on Payment Details (Cash Received for Cash on
+    // Delivery); Back to Home and View Earnings follow once it is Paid.
     if (latestStatus == BookingStatus.completed) {
+      final isLive = !BookingRepository.isDemoMode;
+      final awaitingCash = isLive && !_cashConfirmed;
       return Column(
         children: [
-          _buildPrimaryGradientButton(
-            key: const Key('completed_back_to_home_button'),
-            label: 'Back to Home',
-            onTap: () => _handleDone(context),
-          ),
-          const SizedBox(height: 10),
-          // Live cash jobs: the provider confirms the cash was received, which
-          // marks the customer's bill as Paid.
-          if (!BookingRepository.isDemoMode && !_cashConfirmed) ...[
+          if (!awaitingCash) ...[
+            _buildPrimaryGradientButton(
+              key: const Key('completed_back_to_home_button'),
+              label: 'Back to Home',
+              onTap: () => _handleDone(context),
+            ),
+            const SizedBox(height: 10),
+          ],
+          if (isLive && latestBooking != null) ...[
             SizedBox(
               width: double.infinity,
               height: 48,
               child: OutlinedButton.icon(
-                key: const Key('completed_confirm_cash_button'),
-                onPressed: _isConfirmingCash
-                    ? null
-                    : () => _confirmCashReceived(context, latestBooking),
-                icon: const Icon(
-                  Icons.payments_outlined,
+                key: Key(
+                  awaitingCash
+                      ? 'completed_view_payment_details_button'
+                      : 'completed_view_receipt_button',
+                ),
+                onPressed: () => awaitingCash
+                    ? _openPaymentDetails(latestBooking)
+                    : _openPaymentReceipt(latestBooking),
+                icon: Icon(
+                  awaitingCash
+                      ? Icons.payments_outlined
+                      : Icons.receipt_long_rounded,
                   color: NearFixPalette.vividOrange,
                   size: 20,
                 ),
                 label: Text(
-                  _isConfirmingCash ? 'Confirming…' : 'Confirm Cash Received',
+                  providerPaymentText(
+                    context,
+                    awaitingCash ? 'View Payment Details' : 'View Receipt',
+                  ),
                   style: const TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -2906,9 +3051,10 @@ class _JobDetailsScreenState extends State<JobDetailsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
+            if (!awaitingCash) const SizedBox(height: 10),
           ],
-          SizedBox(
+          if (!awaitingCash)
+            SizedBox(
             width: double.infinity,
             height: 48,
             child: OutlinedButton.icon(
@@ -4295,6 +4441,60 @@ class _JobCornerWavePainter extends CustomPainter {
 }
 
 /// Screen 11 — Request Admin Permission cancellation form.
+/// Reason sent with a provider's direct cancellation (the backend requires
+/// one from the provider; the cancel dialog has no reason field).
+const _providerCancellationReason = 'Cancelled by the service provider.';
+
+/// The provider API for a real (backend) booking; null for demo bookings
+/// and where there is no ProviderScope (widget tests).
+NearFixProviderApiRepository? _liveProviderApi(
+  BuildContext context,
+  BookingModel booking,
+) {
+  if (BookingRepository.isDemoMode || booking.isSimulated) return null;
+  try {
+    return ProviderScope.containerOf(
+      context,
+      listen: false,
+    ).read(nearFixProviderApiRepositoryProvider);
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Sends a late cancellation request to Admin for a real booking.
+/// Returns null for a demo booking (handled locally), true when sent, and
+/// false when it failed (the error is already shown through [onError]).
+Future<bool?> _sendLiveCancellationRequest(
+  BuildContext context,
+  void Function(VoidCallback) setState,
+  BookingModel booking,
+  String reason, {
+  required void Function(String message) onError,
+  required VoidCallback onDone,
+}) async {
+  final api = _liveProviderApi(context, booking);
+  if (api == null) return null;
+  final clean = reason.length > 1000 ? reason.substring(0, 1000) : reason;
+  String? failure;
+  try {
+    await api.requestCancellation(booking.id, reason: clean);
+    return true;
+  } on AppException catch (error) {
+    failure = error.message;
+  } catch (_) {
+    failure =
+        'Unable to send the cancellation request. Check your connection and try again.';
+  }
+  if (context.mounted) {
+    setState(() {
+      onError(failure!);
+      onDone();
+    });
+  }
+  return false;
+}
+
 class _RequestAdminPermissionPage extends StatefulWidget {
   final BookingModel booking;
   final DemoRequest request;
@@ -4321,7 +4521,7 @@ class _RequestAdminPermissionPageState
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_isSubmitting) return;
     final explanation = _reasonController.text.trim();
     if (explanation.length < 5) {
@@ -4334,6 +4534,16 @@ class _RequestAdminPermissionPageState
       _errorText = null;
       _isSubmitting = true;
     });
+    // A real booking: the request goes to Admin on the backend.
+    final sent = await _sendLiveCancellationRequest(
+      context,
+      setState,
+      widget.booking,
+      explanation,
+      onError: (message) => _errorText = message,
+      onDone: () => _isSubmitting = false,
+    );
+    if (sent == false || !mounted) return;
     final ok = BookingRepository.submitAdminCancellationRequest(
       widget.booking.id,
       explanation: explanation,
@@ -4341,7 +4551,7 @@ class _RequestAdminPermissionPageState
     );
     if (!mounted) return;
     setState(() => _isSubmitting = false);
-    if (ok) {
+    if (ok || sent == true) {
       Navigator.of(context).pop();
     } else {
       setState(() {
@@ -4588,7 +4798,7 @@ class _ProvideValidReasonPageState extends State<_ProvideValidReasonPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_isSubmitting) return;
     if (_selectedReason == null) {
       setState(() {
@@ -4608,6 +4818,16 @@ class _ProvideValidReasonPageState extends State<_ProvideValidReasonPage> {
       _errorText = null;
       _isSubmitting = true;
     });
+    // A real booking: the reason goes to Admin on the backend for review.
+    final sent = await _sendLiveCancellationRequest(
+      context,
+      setState,
+      widget.booking,
+      '${_selectedReason!}: $explanation',
+      onError: (message) => _errorText = message,
+      onDone: () => _isSubmitting = false,
+    );
+    if (sent == false || !mounted) return;
     final ok = BookingRepository.submitValidReasonCancellation(
       widget.booking.id,
       reasonCategory: _selectedReason!,
@@ -4616,7 +4836,7 @@ class _ProvideValidReasonPageState extends State<_ProvideValidReasonPage> {
     );
     if (!mounted) return;
     setState(() => _isSubmitting = false);
-    if (ok) {
+    if (ok || sent == true) {
       Navigator.of(context).pop();
     } else {
       setState(() {

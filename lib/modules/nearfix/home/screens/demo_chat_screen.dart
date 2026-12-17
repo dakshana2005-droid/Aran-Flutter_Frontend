@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/routes/app_router.dart';
+import '../../bookings/repositories/live_chat_store.dart';
+import '../../bookings/services/live_poller.dart';
 import '../models/demo_chat_message.dart';
 import '../widgets/nearfix_palette.dart';
 import '../widgets/nearfix_tap_spotlight.dart';
@@ -14,14 +18,21 @@ import 'notifications_screen.dart';
 /// - Incoming chat bubble showing the customer's message preview
 /// - Outgoing chat bubbles for provider replies stored by conversation ID
 /// - Bottom reply bar with text field and Send button (blank messages ignored)
-/// - Purely local in-memory preview state (no backend, push notifications, or real messages)
+/// - Live bookings ([liveBookingId]) use the backend booking messages; others
+///   keep the local in-memory preview
 /// - Scrollable message list centered at a readable width in Chrome
 class DemoChatScreen extends StatefulWidget {
   final DemoNotificationItem notification;
 
+  /// A live booking: messages are read from and sent to the backend
+  /// (`/api/nearfix/bookings/{id}/messages`), so the customer receives them.
+  /// Null keeps the local preview.
+  final String? liveBookingId;
+
   const DemoChatScreen({
     super.key,
     required this.notification,
+    this.liveBookingId,
   });
 
   @override
@@ -32,7 +43,98 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
   final TextEditingController _textController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
 
+  LivePoller? _poller;
+  bool _sending = false;
+  String? _myUserId;
+
+  bool get _isLive => widget.liveBookingId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isLive) {
+      LiveChatStore.changes.addListener(_onLiveChanged);
+      _poller = LivePoller(
+        onTick: _syncLive,
+        isVisible: () =>
+            mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      )..start();
+    }
+  }
+
+  void _onLiveChanged() {
+    if (!mounted) return;
+    setState(() {});
+    _scrollToEnd();
+  }
+
+  Future<String?> _syncLive() async {
+    final bookingId = widget.liveBookingId!;
+    final container = ProviderScope.containerOf(context, listen: false);
+    final api = container.read(nearFixBookingApiRepositoryProvider);
+    _myUserId ??= container.read(authSessionServiceProvider).state.userId;
+    await LiveChatStore.sync(api, bookingId);
+    final me = _myUserId;
+    if (me != null) {
+      await LiveChatStore.markIncomingRead(api, bookingId, me);
+    }
+    return LiveChatStore.signatureOf(bookingId);
+  }
+
+  List<DemoChatMessage> get _liveMessages {
+    final bookingId = widget.liveBookingId!;
+    final me = _myUserId;
+    return [
+      for (final m in LiveChatStore.messagesFor(bookingId))
+        DemoChatMessage(
+          id: m.id,
+          conversationId: widget.notification.conversationId,
+          text: m.content,
+          isFromProvider: me != null && m.senderUserId == me,
+          time: MaterialLocalizations.of(context).formatTimeOfDay(
+            TimeOfDay.fromDateTime(m.createdAt),
+          ),
+        ),
+    ];
+  }
+
+  Future<void> _sendLive(String text) async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      await LiveChatStore.send(
+        container.read(nearFixBookingApiRepositoryProvider),
+        widget.liveBookingId!,
+        text,
+      );
+      _textController.clear();
+      _poller?.poke();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Message could not be sent.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  void _scrollToEnd() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
   List<DemoChatMessage> get _conversationMessages {
+    if (_isLive) return _liveMessages;
     final initialMessage = DemoChatMessage(
       id: '${widget.notification.conversationId}_initial',
       conversationId: widget.notification.conversationId,
@@ -50,6 +152,10 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
   void _sendMessage() {
     final text = _textController.text.trim();
     if (text.isEmpty) return;
+    if (_isLive) {
+      _sendLive(text);
+      return;
+    }
 
     final newReply = DemoChatMessage(
       id: 'reply_${widget.notification.conversationId}_${DateTime.now().microsecondsSinceEpoch}',
@@ -76,6 +182,8 @@ class _DemoChatScreenState extends State<DemoChatScreen> {
 
   @override
   void dispose() {
+    _poller?.dispose();
+    if (_isLive) LiveChatStore.changes.removeListener(_onLiveChanged);
     _textController.dispose();
     _scrollController.dispose();
     super.dispose();

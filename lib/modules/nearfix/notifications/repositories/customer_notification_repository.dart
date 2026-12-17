@@ -33,13 +33,19 @@ class CustomerNotificationRepository {
 
   /// Syncs notifications from `GET /api/notifications` when an API repository
   /// is attached and an authenticated session exists.
-  Future<void> syncFromBackend() async {
+  ///
+  /// [keepVisible] refreshes the same signed-in inbox in the background:
+  /// the current list stays until the new one arrives (logout already
+  /// clears it through [clearBackendSession]).
+  Future<void> syncFromBackend({bool keepVisible = false}) async {
     final repo = _apiRepository;
     if (repo == null) return;
     final generation = ++_syncGeneration;
-    // Clear the previous account's data before requesting the current inbox.
-    _notifications.clear();
-    _notify();
+    if (!keepVisible) {
+      // Clear the previous account's data before requesting the current inbox.
+      _notifications.clear();
+      _notify();
+    }
     final mapped = <CustomerNotification>[];
     var pageNumber = 1;
     while (true) {

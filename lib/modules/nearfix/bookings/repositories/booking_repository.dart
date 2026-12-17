@@ -2294,10 +2294,11 @@ class BookingRepository {
     return completed;
   }
 
+  /// Demo bookings belong to this device's customer session; a live
+  /// booking's owner is checked by the backend when the review is sent.
   static bool canReview(BookingModel booking) =>
-      booking.isSimulated &&
       booking.status == BookingStatus.completed &&
-      booking.customerId == CustomerChatSession.id &&
+      (!booking.isSimulated || booking.customerId == CustomerChatSession.id) &&
       booking.providerId.trim().isNotEmpty &&
       booking.customerReview == null;
 

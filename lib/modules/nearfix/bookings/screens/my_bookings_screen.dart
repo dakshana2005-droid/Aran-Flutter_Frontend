@@ -2,7 +2,6 @@ import '../../providers/repositories/provider_repository.dart';
 
 import 'package:intl/intl.dart';
 
-import '../../payments/screens/cash_on_delivery_bill_screen.dart';
 import 'customer_booking_workflow_screen.dart';
 import '../../feedback/screens/booking_review_screens.dart';
 
@@ -24,6 +23,8 @@ import '../models/booking_model.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/live_booking_meta.dart';
 import '../repositories/live_booking_sync.dart';
+import '../../notifications/repositories/customer_notification_repository.dart';
+import '../services/live_poller.dart';
 import '../widgets/booking_response_dialogs.dart';
 import 'cancellation_details_screen.dart';
 
@@ -64,27 +65,13 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   // Shown at once from the local repository; the live sync in
   // [_loadBookings] replaces it when the backend answers. (It was `late` and
   // set only after the network call, so a slow sync crashed the first frame.)
-  List<BookingModel> _bookings = _localBookings();
-  // Ids the backend returned in the last sync (null until the first one).
-  Set<String>? _liveIds;
-  bool _syncing = false;
-  bool _syncAgain = false;
-
-  static List<BookingModel> _localBookings([Set<String>? liveIds]) {
-    final all = BookingRepository.getAllBookings();
-    if (BookingRepository.isDemoMode) return all;
-    return all
-        .where((b) => liveIds != null ? liveIds.contains(b.id) : !b.isSimulated)
-        .toList();
-  }
-
-  /// Repository changes are shown at once from local data. (This listener used
-  /// to start a full network sync, and the sync's own writes restarted it, so
-  /// the tabs kept waiting on the network.)
-  void _showLocalBookings() {
-    if (!mounted) return;
-    setState(() => _bookings = _localBookings(_liveIds));
-  }
+  // (The sync state, _liveIds and _syncing, and the repository listener
+  // _refreshFromRepository are declared with _loadBookings below.)
+  List<BookingModel> _bookings = BookingRepository.isDemoMode
+      ? BookingRepository.getAllBookings()
+      : BookingRepository.getAllBookings()
+          .where((b) => !b.isSimulated)
+          .toList();
   late BookingFilterTab _selectedTab;
   String? _expandedPendingBookingId;
   StreamSubscription<BookingResponseEvent>? _responseSubscription;
@@ -93,8 +80,21 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
   void initState() {
     super.initState();
     _selectedTab = widget.initialTab;
-    _loadBookings();
-    BookingRepository.repositoryRevision.addListener(_showLocalBookings);
+    if (!BookingRepository.isDemoMode && _container != null) {
+      // A full sync reads several endpoints per booking, so this list polls
+      // more gently than a single booking's screens.
+      _poller = LivePoller(
+        onTick: _syncLive,
+        isVisible: _isVisible,
+        fast: const Duration(seconds: 5),
+        medium: const Duration(seconds: 10),
+        slow: const Duration(seconds: 20),
+        ticksPerStep: 6,
+      )..start();
+    } else {
+      _loadBookings();
+    }
+    BookingRepository.repositoryRevision.addListener(_refreshFromRepository);
 
     _responseSubscription = BookingRepository.responseStream.listen((event) {
       if (!mounted) return;
@@ -118,7 +118,8 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
 
   @override
   void dispose() {
-    BookingRepository.repositoryRevision.removeListener(_showLocalBookings);
+    BookingRepository.repositoryRevision.removeListener(_refreshFromRepository);
+    _poller?.dispose();
     _responseSubscription?.cancel();
     super.dispose();
   }
@@ -168,50 +169,107 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
     }
   }
 
-  Future<void> _loadBookings() async {
-    ProviderContainer? container;
+  /// Polls the backend while the screen is shown (backing off while nothing
+  /// changes); null when there is no ProviderScope (widget tests).
+  LivePoller? _poller;
+
+  /// The running backend sync; callers share it instead of starting another.
+  Future<void>? _syncing;
+
+  /// Ids (in order) of the last successful backend sync.
+  List<String>? _liveIds;
+
+  ProviderContainer? get _container {
     try {
-      container = ProviderScope.containerOf(context, listen: false);
+      return ProviderScope.containerOf(context, listen: false);
     } catch (_) {
-      container = null;
-    }
-    if (container == null) {
-      if (!mounted) return;
-      setState(() {
-        _bookings = BookingRepository.isDemoMode
-            ? BookingRepository.getAllBookings()
-            : const <BookingModel>[];
-      });
-      return;
-    }
-    // One sync at a time; a request made meanwhile runs once afterwards.
-    if (_syncing) {
-      _syncAgain = true;
-      return;
-    }
-    _syncing = true;
-    try {
-      final api = container.read(nearFixBookingApiRepositoryProvider);
-      // Writes each live booking (with job, quotation and payment state) into the
-      // local repository so the tracking, completion and payment screens match it.
-      final live = await LiveBookingSync.syncCustomer(
-        api,
-        quotations: container.read(nearFixQuotationApiRepositoryProvider),
-      );
-      _liveIds = {for (final b in live) b.id};
-      if (!mounted) return;
-      setState(() => _bookings = live);
-    } catch (_) {
-      // Offline or server error: keep showing what is already known.
-      _showLocalBookings();
-    } finally {
-      _syncing = false;
-      if (_syncAgain && mounted) {
-        _syncAgain = false;
-        unawaited(_loadBookings());
-      }
+      return null;
     }
   }
+
+  /// Re-syncs with the backend now (after an action or a response event)
+  /// and shows the local state meanwhile.
+  Future<void> _loadBookings() async {
+    _refreshFromRepository();
+    if (_container == null) return;
+    _poller?.poke();
+    try {
+      await _syncLive();
+    } catch (_) {
+      // Keep the bookings already shown; the poller retries.
+    }
+  }
+
+  /// Local only, no network: called whenever the repository changes. (It
+  /// used to start a full backend sync, and that sync writes every booking
+  /// into the repository, so it re-triggered itself without end; the first
+  /// failed request then emptied the list.)
+  void _refreshFromRepository() {
+    if (!mounted) return;
+    final List<BookingModel> next;
+    if (BookingRepository.isDemoMode) {
+      next = BookingRepository.getAllBookings();
+    } else if (_liveIds case final ids?) {
+      next = [for (final id in ids) ?BookingRepository.getBookingById(id)];
+    } else if (_container == null) {
+      next = const <BookingModel>[];
+    } else {
+      // Not synced yet: what this device already knows about.
+      next = BookingRepository.getAllBookings()
+          .where((b) => !b.isSimulated)
+          .toList();
+    }
+    setState(() => _bookings = next);
+  }
+
+  /// Reads the customer's bookings from the backend (one request chain at a
+  /// time) and returns a signature for the poller's back-off.
+  Future<Object?> _syncLive() async {
+    final container = _container;
+    if (container == null || BookingRepository.isDemoMode) return null;
+    final running = _syncing;
+    if (running != null) {
+      await running;
+    } else {
+      final future = () async {
+        // Writes each live booking (with job, quotation and payment state)
+        // into the local repository so the tracking, completion and payment
+        // screens match it.
+        final live = await LiveBookingSync.syncCustomer(
+          container.read(nearFixBookingApiRepositoryProvider),
+          quotations: container.read(nearFixQuotationApiRepositoryProvider),
+        );
+        _liveIds = [for (final b in live) b.id];
+        if (mounted) setState(() => _bookings = live);
+      }();
+      _syncing = future;
+      try {
+        await future;
+      } finally {
+        _syncing = null;
+      }
+    }
+    final signature = [
+      for (final id in _liveIds ?? const <String>[])
+        '$id=${LiveBookingSync.signatureOf(id)}',
+    ].join(',');
+    // A booking changed on the other side (e.g. cancelled by the provider):
+    // bring in its backend notification as well.
+    if (_lastSignature != null && signature != _lastSignature) {
+      unawaited(
+        CustomerNotificationRepository.instance
+            .syncFromBackend(keepVisible: true)
+            .catchError((_) {}),
+      );
+    }
+    _lastSignature = signature;
+    return signature;
+  }
+
+  String? _lastSignature;
+
+  bool _isVisible() =>
+      mounted && (ModalRoute.of(context)?.isCurrent ?? true);
 
   int get _pendingCount => _bookings.where((b) => b.isPending).length;
 
@@ -2685,18 +2743,6 @@ class _MyBookingsScreenState extends State<MyBookingsScreen> {
                       onPressed: () =>
                           openCompletedBooking(context, booking.id),
                       child: const NearFixCustomerText('Rate & Review'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                if (booking.customerLifecycle != null &&
-                    booking.status == BookingStatus.completed &&
-                    hasBill) ...[
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () =>
-                          downloadCustomerBookingBill(context, booking),
-                      child: const NearFixCustomerText('Download Bill (Demo)'),
                     ),
                   ),
                   const SizedBox(width: 8),

@@ -3,10 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/routes/app_router.dart';
-import '../../bookings/repositories/live_booking_poller.dart';
 import '../../bookings/repositories/live_booking_sync.dart';
+import '../../bookings/services/live_poller.dart';
 import '../../feedback/screens/booking_review_screens.dart';
-import '../../feedback/widgets/rate_experience_card.dart';
 import 'package:aran/l10n/nearfix_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -62,7 +61,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
   late BookingModel _booking;
   bool _bookingUnavailable = false;
   bool _isDownloading = false;
-  late final LiveBookingPoller _livePoller = LiveBookingPoller(_syncLive);
+  LivePoller? _livePoller;
 
   @override
   void initState() {
@@ -77,7 +76,15 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
     // A live cash bill turns Paid only when the provider confirms receipt on
     // the backend, so keep reading it until it is paid.
     if (!BookingRepository.isDemoMode && !_booking.isSimulated) {
-      _livePoller.start();
+      // Adaptive polling: fast while things change, backs off when idle,
+      // pauses in the background (no push channel on the backend).
+      _livePoller = LivePoller.activeBooking(
+        isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+        onTick: () async {
+          await _syncLive();
+          return LiveBookingSync.signatureOf(_booking.id);
+        },
+      )..start();
     }
     final isPreview = _booking.customerLifecycle != null
         ? !_booking.isFinalAmountConfirmed || _booking.selectedPaymentMethod == null
@@ -95,7 +102,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
 
   Future<void> _syncLive() async {
     if (_booking.hasActualPayment) {
-      _livePoller.stop();
+      _livePoller?.dispose();
       return;
     }
     try {
@@ -112,7 +119,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
 
   @override
   void dispose() {
-    _livePoller.stop();
+    _livePoller?.dispose();
     BookingRepository.repositoryRevision.removeListener(_refreshBooking);
     super.dispose();
   }
@@ -308,9 +315,7 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                           // Action Buttons: Download Bill and Proceed
                           _buildActionButtons(),
 
-                          // Completed live booking: rate right after choosing cash,
-                          // without waiting for the provider to confirm the cash.
-                          RateExperienceCard(booking: _booking),
+                          // Rating is reached through the Rate & Review button.
 
                           const SizedBox(height: 24),
                         ],
@@ -949,8 +954,37 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
   // ---------------------------------------------------------------------------
   // Bill actions
   // ---------------------------------------------------------------------------
+  /// Back to the NearFix home screen (the bill's main button for workflow
+  /// bookings, in place of the former Continue).
+  void _goHome() {
+    if (GoRouter.maybeOf(context) != null) {
+      context.go('/nearfix/home');
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
+  /// Opens Rate & Review; submitting it leads to Service Completed and home.
+  void _openRateAndReview() {
+    final id = _booking.id;
+    final router = GoRouter.maybeOf(context);
+    if (router != null) {
+      router.push<void>(
+        '/nearfix/bookings/review?id=${Uri.encodeComponent(id)}',
+      );
+    } else {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => RateBookingScreen(bookingId: id)),
+      );
+    }
+  }
+
   Widget _buildActionButtons() {
-    final enabled = _isCompletionEligible;
+    final isHomeButton = _booking.customerLifecycle != null;
+    // A completed booking not yet reviewed: the main button rates it.
+    final isRateButton =
+        isHomeButton && BookingRepository.canReview(_booking);
+    final enabled = isHomeButton || _isCompletionEligible;
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(12),
     );
@@ -978,7 +1012,13 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
             key: ValueKey(_isCompleted
                 ? 'service_completed_button'
                 : 'proceed_to_completion_button'),
-            onPressed: enabled ? _onProceedToCompletionTapped : null,
+            onPressed: isRateButton
+                ? _openRateAndReview
+                : isHomeButton
+                ? _goHome
+                : enabled
+                ? _onProceedToCompletionTapped
+                : null,
             style: ElevatedButton.styleFrom(
               padding: EdgeInsets.zero,
               elevation: 0,
@@ -1001,8 +1041,10 @@ class _CashOnDeliveryBillScreenState extends State<CashOnDeliveryBillScreen> {
                 ),
                 child: Center(
                   child: NearFixCustomerText(
-                    _booking.customerLifecycle != null
-                        ? 'Continue'
+                    isRateButton
+                        ? 'Rate & Review'
+                        : isHomeButton
+                        ? 'Home'
                         : _isCompleted ? 'Service Completed' : 'Service Completion',
                     style: TextStyle(
                       color: enabled ? Colors.white : const Color(0xFF64748B),

@@ -12,7 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/errors/app_exception.dart';
@@ -26,8 +25,8 @@ import '../models/customer_booking_lifecycle.dart';
 import '../repositories/booking_repository.dart';
 import '../repositories/customer_booking_workflow.dart';
 import '../repositories/live_booking_meta.dart';
-import '../repositories/live_booking_poller.dart';
 import '../repositories/live_booking_sync.dart';
+import '../services/live_poller.dart';
 import '../utils/booking_schedule_utils.dart';
 
 String bookingWorkflowRoute(String id, String stage) => Uri(
@@ -72,7 +71,7 @@ class _CustomerBookingWorkflowScreenState
   bool _picking = false;
   String? _stage;
   DateTime? _requestAt;
-  late final LiveBookingPoller _livePoller = LiveBookingPoller(_syncLive);
+  LivePoller? _livePoller;
   Timer? _timer;
 
   static const _reasons = [
@@ -143,7 +142,15 @@ class _CustomerBookingWorkflowScreenState
     }
     _loadLiveQuotation();
     // Provider steps (arrival, quotation, completion) arrive from the backend.
-    _livePoller.start();
+    // Adaptive polling: fast while things change, backs off when idle,
+    // pauses in the background (no push channel on the backend).
+    _livePoller = LivePoller.activeBooking(
+      isVisible: () => mounted && (ModalRoute.of(context)?.isCurrent ?? true),
+      onTick: () async {
+        await _syncLive();
+        return LiveBookingSync.signatureOf(widget.bookingId);
+      },
+    )..start();
   }
 
   Future<void> _syncLive() async {
@@ -164,10 +171,15 @@ class _CustomerBookingWorkflowScreenState
       return;
     }
     if (!mounted) return;
-    // Keep the quotation in step with the server (sent/approve/reject/revise),
-    // also on Track Booking, so a newly sent quote shows at once.
-    await _loadLiveQuotation();
-    if (!mounted) return;
+    // The quotation items are kept apart from the booking: reload them when
+    // the provider sent or changed a quotation since the screen opened.
+    final liveQuoteStatus = LiveBookingMeta.of(widget.bookingId)?.quotationStatus;
+    if (liveQuoteStatus != null &&
+        DemoQuoteStore.getDraft(widget.bookingId)?.quoteStatus !=
+            DemoQuoteStatus.fromString(liveQuoteStatus)) {
+      await _loadLiveQuotation();
+      if (!mounted) return;
+    }
     final lifecycle = BookingRepository.getBookingById(
       widget.bookingId,
     )?.customerLifecycle;
@@ -229,7 +241,7 @@ class _CustomerBookingWorkflowScreenState
   @override
   void dispose() {
     _timer?.cancel();
-    _livePoller.stop();
+    _livePoller?.dispose();
     _detail.dispose();
     super.dispose();
   }
@@ -250,14 +262,6 @@ class _CustomerBookingWorkflowScreenState
     } else {
       Navigator.of(context).maybePop();
     }
-  }
-
-  /// Opens the phone dialer ('tel') or SMS app ('sms') for [phone].
-  Future<void> _launchContact(String scheme, String phone) async {
-    final clean = phone.replaceAll(RegExp(r'[^\d+]'), '');
-    try {
-      await launchUrl(Uri(scheme: scheme, path: clean));
-    } catch (_) {}
   }
 
   Widget _action(
@@ -1433,7 +1437,11 @@ class _CustomerBookingWorkflowScreenState
               ),
             if (booking.isActive &&
                 !booking.isQuoteApproved &&
-                !booking.isCancellationPending)
+                !booking.isCancellationPending &&
+                LiveBookingMeta.hasQuoteToReview(
+                  id,
+                  isLive: !BookingRepository.isDemoMode && !booking.isSimulated,
+                ))
               _action('Review Quotation', () => _show('quote')),
             if (!BookingRepository.isDemoMode &&
                 LiveBookingMeta.of(id)?.startRequestId != null &&
@@ -1448,35 +1456,13 @@ class _CustomerBookingWorkflowScreenState
                   '/nearfix/bookings/completion?id=${Uri.encodeComponent(id)}',
                 ),
               ),
-            // Chat, call and SMS only from acceptance until work starts.
-            if (booking.isInPreWorkWindow && GoRouter.maybeOf(context) != null)
+            // Call, chat and cancel live on Booking Summary; Track Booking
+            // only shows progress and the next step. A cancellation already
+            // under review stays visible.
+            if (option == CustomerCancellationOption.underReview &&
+                booking.isCancellationPending)
               _action(
-                'Chat with Provider',
-                () => context.push(
-                  '/nearfix/bookings/chat?id=${Uri.encodeComponent(id)}',
-                ),
-                secondary: true,
-              ),
-            if (booking.isInPreWorkWindow &&
-                (booking.providerPhone?.trim().isNotEmpty ?? false)) ...[
-              _action(
-                'Call Provider',
-                () => _launchContact('tel', booking.providerPhone!),
-                secondary: true,
-              ),
-              _action(
-                'Message Provider',
-                () => _launchContact('sms', booking.providerPhone!),
-                secondary: true,
-              ),
-            ],
-            // Normal cancellation ends once work starts; a pending review stays visible.
-            if (option != null &&
-                (!booking.hasWorkStarted || booking.isCancellationPending))
-              _action(
-                option == CustomerCancellationOption.underReview
-                    ? 'Cancellation Under Review'
-                    : 'Cancel Booking',
+                'Cancellation Under Review',
                 () => openBookingWorkflow(context, id, 'cancel'),
                 secondary: true,
                 danger: true,
