@@ -707,7 +707,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(nextTaskArg?.id, 'task-dn-4082');
 
-        // Production mode without token backend never fabricates a production QR
+        // Live mode shows a task-bound volunteer ID QR (no preview badge);
+        // pickup itself is verified through the donor's server QR / OTP.
         await tester.pumpWidget(
           MaterialApp(
             key: const ValueKey('no_qr_backend_app'),
@@ -728,9 +729,13 @@ void main() {
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('volunteer_pickup_qr_error_text')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const Key('volunteer_pickup_qr_paint')),
           findsOneWidget,
         );
-        expect(find.byKey(const Key('volunteer_pickup_qr_paint')), findsNothing);
+        expect(find.textContaining('DEV PREVIEW'), findsNothing);
         await tester.tap(
           find.byKey(const Key('volunteer_pickup_qr_dialog_close_button')),
         );

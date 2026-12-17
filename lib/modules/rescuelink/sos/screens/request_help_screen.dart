@@ -7,6 +7,8 @@ import 'dart:math';
 
 import 'package:aran/core/constants/app_constants.dart';
 import 'package:aran/core/errors/app_exception.dart';
+import 'package:aran/core/location/device_location_service.dart';
+import 'package:aran/modules/nearfix/service_discovery/services/osm_address_lookup.dart';
 
 import '../../../../app/routes/app_router.dart';
 import '../../../../l10n/rescuelink_localizations.dart';
@@ -27,7 +29,18 @@ import '../../../aran/authentication/services/guest_usage_limit.dart';
 // ========================================
 
 class RequestHelpScreen extends StatefulWidget {
-  const RequestHelpScreen({super.key});
+  const RequestHelpScreen({
+    super.key,
+    this.locationService,
+    this.addressLookup,
+  });
+
+  /// Device position for the GPS button; the real device by default.
+  final DeviceLocationService? locationService;
+
+  /// Readable address for a GPS point; backend first, then OpenStreetMap.
+  final Future<String?> Function(double latitude, double longitude)?
+  addressLookup;
 
   @override
   State<RequestHelpScreen> createState() => _RequestHelpScreenState();
@@ -53,6 +66,7 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   Uint8List? _photoBytes;
   bool _cameraOpening = false;
   bool _isSubmitting = false;
+  bool _locating = false;
 
   @visibleForTesting
   set photoBytesForTesting(Uint8List? bytes) {
@@ -1367,6 +1381,81 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
   }
 
   // ========================================
+  // GPS LOCATION
+  // ========================================
+
+  /// Fills the location field from the device position: GPS, then the
+  /// network position indoors, then the last known fix. The field stays
+  /// editable so the person can correct or add a landmark.
+  Future<void> _useGpsLocation(RescueLinkLocalizations l10n) async {
+    if (_locating) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _locating = true);
+    try {
+      final fix = await (widget.locationService ?? DeviceLocationService())
+          .getBestEffort();
+      String? address;
+      try {
+        address = await _lookupAddress(fix.latitude, fix.longitude);
+      } catch (_) {
+        address = null; // Offline: the coordinates still locate the person.
+      }
+      if (!mounted) return;
+      final text = (address != null && address.trim().isNotEmpty)
+          ? address.trim()
+          : '${fix.latitude.toStringAsFixed(5)}, '
+                '${fix.longitude.toStringAsFixed(5)}';
+      _invalidateReliefIdempotencyKey();
+      setState(() {
+        _locationController.text = text;
+        _locationController.selection = TextSelection.collapsed(
+          offset: text.length,
+        );
+        _locationError = null;
+      });
+      _message(l10n.gpsAcquired);
+    } on LocationCaptureException catch (error) {
+      _message(switch (error.failure) {
+        LocationCaptureFailure.servicesDisabled =>
+          'Location services are turned off. Turn on GPS and try again, '
+              'or type your location.',
+        LocationCaptureFailure.permissionDenied =>
+          'Location permission is needed to use GPS. '
+              'Allow it and try again, or type your location.',
+        LocationCaptureFailure.permissionDeniedForever =>
+          'Location permission was permanently denied. Enable it in '
+              'settings, or type your location.',
+        LocationCaptureFailure.timeout =>
+          'Your location could not be found. Move near a window or turn '
+              'on Wi-Fi and try again, or type your location.',
+        LocationCaptureFailure.unavailable =>
+          'Your location is unavailable right now. '
+              'Please type your location.',
+      });
+    } catch (_) {
+      _message(
+        'Your location is unavailable right now. Please type your location.',
+      );
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  Future<String?> _lookupAddress(double latitude, double longitude) async {
+    final custom = widget.addressLookup;
+    if (custom != null) return custom(latitude, longitude);
+    try {
+      final address = await ProviderScope.containerOf(context, listen: false)
+          .read(nearFixDiscoveryApiRepositoryProvider)
+          .reverseGeocode(latitude: latitude, longitude: longitude);
+      if (address != null) return address;
+    } catch (_) {
+      // Fall through to the direct lookup.
+    }
+    return OsmAddressLookup().lookup(latitude, longitude);
+  }
+
+  // ========================================
   // LOCATION FIELD (WITH VALIDATION)
   // ========================================
 
@@ -1413,18 +1502,23 @@ class _RequestHelpScreenState extends State<RequestHelpScreen> {
               color: Color(0xFF66758D),
             ),
             suffixIcon: IconButton(
-              tooltip: l10n.useGpsLocation,
-              onPressed: () {
-                _message(
-                  'GPS is not connected yet. '
-                  'Please enter your location manually.',
-                );
-              },
-              icon: const Icon(
-                Icons.gps_fixed_rounded,
-                size: 22,
-                color: RescueLinkColors.teal,
-              ),
+              key: const ValueKey('request-help-gps-button'),
+              tooltip: _locating ? l10n.gpsAcquiring : l10n.useGpsLocation,
+              onPressed: _locating ? null : () => _useGpsLocation(l10n),
+              icon: _locating
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: RescueLinkColors.teal,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.gps_fixed_rounded,
+                      size: 22,
+                      color: RescueLinkColors.teal,
+                    ),
             ),
           ),
         ),

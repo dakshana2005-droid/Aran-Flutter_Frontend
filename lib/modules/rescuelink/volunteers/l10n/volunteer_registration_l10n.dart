@@ -2807,6 +2807,12 @@ class VolunteerRegistrationL10n {
         'ස්ථාන අවසරය ප්‍රතික්ෂේප විය. දුර තහවුරු කිරීමට ස්ථාන ප්‍රවේශය සබල කරන්න.',
       );
 
+  String get destinationWithoutPinArrivalHelper => _pick(
+        'This destination has no map pin. Tap Arrived when you reach the address above.',
+        'இந்த இலக்குக்கு வரைபடக் குறி இல்லை. மேலே உள்ள முகவரியை அடைந்ததும் வந்தடைந்தேன் என்பதைத் தட்டவும்.',
+        'මෙම ගමනාන්තයට සිතියම් ලකුණක් නැත. ඉහත ලිපිනයට ළඟා වූ විට පැමිණියා ඔබන්න.',
+      );
+
   String get destinationLocationUnavailableHelper => _pick(
         'GPS signal or destination coordinates unavailable. Arrival cannot be verified.',
         'GPS அல்லது இலக்கு ஆயத்தொலைவுகள் இல்லை. வருகையை உறுதிப்படுத்த முடியவில்லை.',

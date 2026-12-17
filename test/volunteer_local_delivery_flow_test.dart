@@ -1105,6 +1105,75 @@ void main() {
     );
 
     testWidgets(
+      'Arrived at destination works without a destination map pin and stays locked when a pin exists but GPS is unavailable',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(393, 852);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        final arrivedButton = find.byKey(
+          const Key('volunteer_active_delivery_arrived_button'),
+        );
+
+        // A pin exists but GPS is unavailable: the 100 m check still applies.
+        await tester.pumpWidget(
+          MaterialApp(
+            home: VolunteerActiveDeliveryScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDeliveryTask(),
+              onDetectDeliveryLocation: () async =>
+                  const VolunteerPickupLocationSample(isUnavailable: true),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.widget<ElevatedButton>(arrivedButton).onPressed, isNull);
+
+        // No pin on the destination: the server accepts any GPS fix.
+        VolunteerTaskItem? arrivedTask;
+        await tester.pumpWidget(
+          MaterialApp(
+            key: const ValueKey('no_destination_pin_app'),
+            home: VolunteerActiveDeliveryScreen(
+              applicationRecord: buildApprovedVolunteer(),
+              task: buildDeliveryTask(destLat: null, destLon: null),
+              onDetectDeliveryLocation: () async =>
+                  const VolunteerPickupLocationSample(isUnavailable: true),
+              onMarkDeliveryArrived: (task, sample) async {
+                arrivedTask = task;
+                return task.copyWith(
+                  deliveryStage: VolunteerDeliveryStage.arrived,
+                  deliveryArrivedAt: DateTime(2026, 12, 17, 12, 40),
+                );
+              },
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('has no map pin'), findsOneWidget);
+        expect(
+          find.byKey(const Key('volunteer_active_delivery_retry_gps_button')),
+          findsNothing,
+        );
+        expect(
+          tester.widget<ElevatedButton>(arrivedButton).onPressed,
+          isNotNull,
+        );
+
+        await tester.ensureVisible(arrivedButton);
+        await tester.tap(arrivedButton);
+        await tester.pumpAndSettle();
+        expect(arrivedTask?.id, 'task-dn-4082');
+        expect(
+          find.byKey(const Key('volunteer_active_delivery_arrived_button')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
       'Screen 24 contact card displays RECIPIENT for Local Delivery, HUB COORDINATOR for Hub Transfer, handles missing contact, unauthorized access, and Call action',
       (WidgetTester tester) async {
         tester.view.physicalSize = const Size(393, 852);

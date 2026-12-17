@@ -149,7 +149,14 @@ void main() {
       expect(find.text('Requested Items'), findsOneWidget);
       expect(find.text('6 packs'), findsOneWidget);
       expect(find.text('Main Street, Mannar'), findsOneWidget);
-      expect(find.text('Availability: Ready to Donate'), findsOneWidget);
+      // No volunteer details until a volunteer accepts the request.
+      expect(
+        find.byKey(const Key('pickup_status_awaiting_volunteer')),
+        findsOneWidget,
+      );
+      expect(find.text('Charles'), findsNothing);
+      expect(find.text('Availability: Ready to Donate'), findsNothing);
+      expect(find.textContaining('Phone:'), findsNothing);
       expect(find.text('Pending Volunteer Confirmation'), findsNothing);
       expect(find.text('Proposed Volunteer (Demo)'), findsNothing);
       expect(tester.takeException(), isNull);

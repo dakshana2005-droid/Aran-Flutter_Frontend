@@ -250,6 +250,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
   Widget build(BuildContext context) {
     final pledge = widget.pledge;
     final volunteer = _workflow.volunteer;
+    final volunteerAccepted = _workflow.stage != PickupStage.pendingConfirmation;
     final cleanAddress = (pledge.pickupAddress ?? '').trim().isNotEmpty
         ? pledge.pickupAddress!.trim()
         : 'Main Street, ${pledge.area}';
@@ -436,6 +437,11 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                               ),
                             ),
                             const SizedBox(height: 16),
+                            // No volunteer is shown until one accepts the
+                            // request; the store's default is only a demo.
+                            if (!volunteerAccepted)
+                              _buildAwaitingVolunteer()
+                            else ...[
                             Center(
                               child: Container(
                                 width: 110,
@@ -504,6 +510,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
                                 ],
                               ),
                             ),
+                            ],
                           ],
                         ),
                       ),
@@ -557,6 +564,43 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
           area: pledge.area,
         ),
       ),
+    );
+  }
+
+  Widget _buildAwaitingVolunteer() {
+    return Column(
+      key: const Key('pickup_status_awaiting_volunteer'),
+      children: [
+        Container(
+          width: 72,
+          height: 72,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: _mintPill,
+          ),
+          child: const Icon(
+            Icons.hourglass_top_rounded,
+            color: _teal,
+            size: 34,
+          ),
+        ),
+        const SizedBox(height: 12),
+        const DText(
+          'Waiting for a volunteer to accept',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _navy,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 6),
+        const DText(
+          'Your request has been sent to volunteers. Their details will appear here after one accepts it.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: _secondary, fontSize: 12.5),
+        ),
+      ],
     );
   }
 

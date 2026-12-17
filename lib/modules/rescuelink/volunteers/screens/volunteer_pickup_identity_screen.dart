@@ -233,17 +233,22 @@ class _VolunteerPickupIdentityScreenState
       } catch (_) {
         issued = null;
       }
-    } else if (widget.applicationRecord.isSimulatedPreview ||
-        _task.isSimulatedPreviewData) {
+    } else {
+      // The volunteer ID QR is bound to this volunteer and task and is
+      // refreshed when it expires. Pickup itself is still verified by the
+      // server through the donor's pickup QR / OTP.
+      final isPreview = widget.applicationRecord.isSimulatedPreview ||
+          _task.isSimulatedPreviewData;
       final now = _now();
       issued = VolunteerPickupQrToken(
-        qrPayload:
-            'RESCUELINK:PREVIEW:VOL:$volunteerId:TASK:${_task.id}:${now.millisecondsSinceEpoch}',
+        qrPayload: isPreview
+            ? 'RESCUELINK:PREVIEW:VOL:$volunteerId:TASK:${_task.id}:${now.millisecondsSinceEpoch}'
+            : 'RESCUELINK:VOL:$volunteerId:TASK:${_task.id}:${now.millisecondsSinceEpoch}',
         taskId: _task.id,
         volunteerId: volunteerId,
         issuedAt: now,
         expiresAt: now.add(const Duration(seconds: 45)),
-        isSimulated: true,
+        isSimulated: isPreview,
       );
     }
 

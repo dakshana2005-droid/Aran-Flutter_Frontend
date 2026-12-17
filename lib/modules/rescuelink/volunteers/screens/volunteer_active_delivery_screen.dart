@@ -133,6 +133,16 @@ class _VolunteerActiveDeliveryScreenState
       (widget.applicationRecord.volunteerId?.trim().isNotEmpty ?? false) &&
       _hasCollectionRecord;
 
+  /// The destination has no recorded map point, so the server accepts the
+  /// arrival without a distance check (it still needs a GPS fix).
+  bool get _arrivalWithoutDestinationPin =>
+      _isAuthorized &&
+      !_task.isDeliveryCompleted &&
+      !_task.hasDeliveryCoordinates;
+
+  bool get _canConfirmArrival =>
+      _isWithinArrivalRange || _arrivalWithoutDestinationPin;
+
   bool get _isWithinArrivalRange {
     if (!_isAuthorized || _task.isDeliveryCompleted) return false;
     return isWithinDeliveryArrivalRange(
@@ -385,6 +395,9 @@ class _VolunteerActiveDeliveryScreenState
     if (_locationSample?.isPermissionDenied ?? false) {
       return l10n.destinationPermissionDeniedHelper;
     }
+    if (_arrivalWithoutDestinationPin) {
+      return l10n.destinationWithoutPinArrivalHelper;
+    }
     if (!_task.hasDeliveryCoordinates ||
         _locationSample == null ||
         (_locationSample?.isUnavailable ?? true)) {
@@ -471,18 +484,26 @@ class _VolunteerActiveDeliveryScreenState
   }
 
   Future<void> _handleArrivedAtDestination() async {
-    if (_isConfirmingArrival || !_isWithinArrivalRange || _task.isDeliveryCompleted) {
+    if (_isConfirmingArrival || !_canConfirmArrival || _task.isDeliveryCompleted) {
       return;
     }
     final l10n = _l10n;
-    final sample = _locationSample;
-    if (sample == null ||
-        !isWithinDeliveryArrivalRange(
-          task: _task,
-          sample: sample,
-          now: _now(),
-        )) {
-      return;
+    final VolunteerPickupLocationSample sample;
+    if (_arrivalWithoutDestinationPin) {
+      // The live handler takes a fresh GPS fix when this one has none.
+      sample = _locationSample ??
+          VolunteerPickupLocationSample(isUnavailable: true, recordedAt: _now());
+    } else {
+      final current = _locationSample;
+      if (current == null ||
+          !isWithinDeliveryArrivalRange(
+            task: _task,
+            sample: current,
+            now: _now(),
+          )) {
+        return;
+      }
+      sample = current;
     }
 
     setState(() {
@@ -758,6 +779,7 @@ class _VolunteerActiveDeliveryScreenState
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
     final isSimulatedLocation = _locationSample?.isSimulated ?? false;
     final isWithinRange = _isWithinArrivalRange;
+    final canConfirmArrival = _canConfirmArrival;
     final isDelivered = _task.isDeliveryCompleted;
 
     return Scaffold(
@@ -979,7 +1001,7 @@ class _VolunteerActiveDeliveryScreenState
                                         key: const Key(
                                           'volunteer_active_delivery_arrived_button',
                                         ),
-                                        onPressed: isWithinRange &&
+                                        onPressed: canConfirmArrival &&
                                                 !_isConfirmingArrival
                                             ? _handleArrivedAtDestination
                                             : null,
@@ -1031,7 +1053,7 @@ class _VolunteerActiveDeliveryScreenState
                                         ),
                                       ),
                                     ),
-                                    if (!isWithinRange && _hasGpsIssue)
+                                    if (!canConfirmArrival && _hasGpsIssue)
                                       Center(
                                         child: TextButton.icon(
                                           key: const Key(

@@ -1195,31 +1195,6 @@ class _PickupVerificationScreenState extends State<PickupVerificationScreen> {
           textAlign: TextAlign.center,
           style: TextStyle(color: _secondary, fontSize: 11.5),
         ),
-        if (!isVerified && !_workflow.volunteer.isDemoAssignment) ...[
-          const SizedBox(height: 4),
-          TextButton(
-            onPressed: () async {
-              final verified = await Navigator.of(context).push<bool>(
-                instantDonorRoute(
-                  (context) => VolunteerHandoverVerificationScreen(
-                    pledge: widget.pledge,
-                  ),
-                ),
-              );
-              if (mounted && verified == true) {
-                setState(() {});
-              }
-            },
-            child: const DText(
-              'Volunteer Verification (Offline Demo)',
-              style: TextStyle(
-                color: _teal,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
       ],
     );
   }

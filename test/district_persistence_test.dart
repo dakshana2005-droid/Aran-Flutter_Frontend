@@ -94,7 +94,8 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byType(PickupRequestStatusScreen), findsOneWidget);
-        expect(find.text('District: $district'), findsOneWidget);
+        // Volunteer details (incl. district) wait for a volunteer to accept.
+        expect(find.text('District: $district'), findsNothing);
         expect(
           find.text('42 Station Road, $district ($district)'),
           findsOneWidget,
