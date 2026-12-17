@@ -256,6 +256,30 @@ class VolunteerTaskMapper {
       _ => VolunteerDeliveryStage.collected,
     };
     final dropArea = dropoff['area']?.toString() ?? '';
+    // The server has already verified the pickup: rebuild the collection
+    // record from its quantities so a task reopened from My Tasks (or after
+    // a restart) can continue to Confirm Delivery.
+    final pickedUpAt = _date(json['pickedUpAtUtc']);
+    final collectionConfirmation =
+        isMine && pickupStage == VolunteerPickupStage.collected
+        ? VolunteerPickupCollectionConfirmation(
+            taskId: json['taskId']?.toString() ?? '',
+            volunteerId: '',
+            donorName: pickup['contactName']?.toString() ?? 'Donor',
+            items: [
+              for (final i in items)
+                VolunteerCollectionQuantityEntry(
+                  itemId: i['deliveryItemId']?.toString() ?? '',
+                  itemName: i['name']?.toString() ?? 'Item',
+                  unit: i['unit']?.toString() ?? '',
+                  expectedQuantity: _int(i['plannedQuantity']),
+                  collectedQuantity: _int(i['pickedUpQuantity']),
+                ),
+            ],
+            confirmedAt: pickedUpAt ?? DateTime.now(),
+            idempotencyKey: 'server-pickup-${json['taskId'] ?? ''}',
+          )
+        : null;
 
     return VolunteerTaskItem(
       id: json['taskId']?.toString() ?? '',
@@ -280,7 +304,8 @@ class VolunteerTaskMapper {
       pickupLongitude: (pickup['longitude'] as num?)?.toDouble(),
       pickupStage: pickupStage,
       arrivedAt: _date(json['pickupArrivedAtUtc']),
-      collectedAt: _date(json['pickedUpAtUtc']),
+      collectedAt: pickedUpAt,
+      collectionConfirmation: collectionConfirmation,
       donationItems: donationItems,
       deliveryDestinationName: dropArea.isEmpty ? null : dropArea,
       deliveryDestinationAddress: dropoff['address']?.toString(),

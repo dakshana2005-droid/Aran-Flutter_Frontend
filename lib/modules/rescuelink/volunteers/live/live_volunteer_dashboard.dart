@@ -336,6 +336,12 @@ class _LiveVolunteerDashboardState
       return null;
     }
     try {
+      // A task resumed from My Tasks can still be "Collected" on the server
+      // (Start Delivery was skipped); start it first. The server treats a
+      // repeat start as a no-op.
+      if (task.deliveryStage == VolunteerDeliveryStage.collected) {
+        await _api.startDelivery(task.id);
+      }
       return await _api.arrivedAtDestination(
         task.id,
         fix.latitude!,
