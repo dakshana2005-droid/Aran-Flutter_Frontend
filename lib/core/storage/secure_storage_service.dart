@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 /// Minimal non-secret metadata persisted alongside a mobile refresh token.
@@ -51,8 +50,8 @@ abstract class SecureStorageBackend {
 /// `flutter_secure_storage_web` encrypts values with WebCrypto AES-GCM but
 /// stores both the ciphertext and the encryption key in browser `localStorage`
 /// (or `sessionStorage`), making both accessible to same-origin scripts/XSS.
-/// Therefore, [SecureStorageService] disables persistent credential storage on
-/// Web by default (fail-closed).
+/// Therefore, on Web the values are kept in `sessionStorage` only: they survive
+/// a page refresh in the same tab and are cleared when the tab is closed.
 class FlutterSecureStorageBackend implements SecureStorageBackend {
   final FlutterSecureStorage _storage;
 
@@ -64,6 +63,7 @@ class FlutterSecureStorageBackend implements SecureStorageBackend {
             iOptions: IOSOptions(
               accessibility: KeychainAccessibility.first_unlock_this_device,
             ),
+            webOptions: WebOptions(useSessionStorage: true),
           );
 
   @override
@@ -82,8 +82,8 @@ class FlutterSecureStorageBackend implements SecureStorageBackend {
 /// Responsibilities:
 /// - Persist only the rotating `refreshToken` and minimal [StoredSessionMetadata]
 ///   on platforms with hardware/OS-backed secure storage.
-/// - Fail closed on Web (`kIsWeb`), where persistent browser storage cannot
-///   match native Keystore/Keychain guarantees.
+/// - On Web, keep the session only for the browser tab (`sessionStorage`), as
+///   browser storage cannot match native Keystore/Keychain guarantees.
 /// - Never store passwords, OTPs, reset tokens, or JWT access tokens.
 class SecureStorageService {
   static const String refreshTokenKey = 'aran_auth_refresh_token';
@@ -96,14 +96,18 @@ class SecureStorageService {
   final SecureStorageBackend _backend;
   final bool _allowPersistentStorage;
 
+  /// In a real browser the session is kept in the tab's `sessionStorage`, so a
+  /// page refresh does not sign the user out; closing the tab does. Passing
+  /// [isWebOverride] `true` simulates Web without any storage (fail-closed).
   SecureStorageService({SecureStorageBackend? backend, bool? isWebOverride})
     : _backend = backend ?? FlutterSecureStorageBackend(),
-      _allowPersistentStorage = !(isWebOverride ?? kIsWeb);
+      _allowPersistentStorage = !(isWebOverride ?? false);
 
   /// Whether persistent secure credential storage is supported on this platform.
   ///
-  /// Returns `false` on Web (`kIsWeb`) because browser storage cannot isolate
-  /// encryption keys from same-origin JavaScript.
+  /// `true` on native platforms and in the browser (tab-scoped
+  /// `sessionStorage`); `false` only when Web is simulated with
+  /// `isWebOverride: true`.
   bool get isPersistentStorageSupported => _allowPersistentStorage;
 
   /// Reads the persisted refresh token, or `null` when absent or unsupported.

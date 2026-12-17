@@ -493,17 +493,33 @@ GoRouter createRouter({
       passwordRecoveryService ?? const PendingPasswordRecoveryService();
 
   GoRouter? router;
+  // Page the user was on when the app started while a saved session was still
+  // being restored (e.g. a browser refresh). They wait on the login page and
+  // return to it once the session is restored.
+  String? resumeAfterRestore;
   router = GoRouter(
     initialLocation: initialLocation,
     refreshListenable: effectiveSession,
     redirect: (context, state) {
+      final current = effectiveSession.state;
       final guard = evaluateRouteGuard(
         matchedPath: state.uri.path,
         uri: state.uri,
-        sessionState: effectiveSession.state,
+        sessionState: current,
         permissions: effectivePermissions,
       );
+      final restoring = current.isInitializing || current.isRestoring;
+      if (guard == AppRoutes.login && restoring) {
+        resumeAfterRestore = state.uri.toString();
+      }
       if (guard != null) return guard;
+      if (!restoring && resumeAfterRestore != null) {
+        final resume = resumeAfterRestore!;
+        resumeAfterRestore = null;
+        if (current.isAuthenticated && state.uri.path == AppRoutes.login) {
+          return resume;
+        }
+      }
       // Web: browser back from ARAN Home to a sign-in page keeps the user on
       // Home and asks whether to log out instead of silently leaving.
       final session = effectiveSession.state;
