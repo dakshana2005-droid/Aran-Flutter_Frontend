@@ -182,8 +182,12 @@ class _VolunteerCollectionConfirmedScreenState
       setState(() {
         _isStartingDelivery = true;
       });
+      var started = false;
       try {
         await widget.onStartDelivery!(context, _currentTask);
+        started = true;
+      } catch (_) {
+        // The live handler already showed the server's message.
       } finally {
         if (mounted) {
           setState(() {
@@ -191,7 +195,9 @@ class _VolunteerCollectionConfirmedScreenState
           });
         }
       }
-      return;
+      // Demo flow: once the server has started the delivery, open the
+      // Active Delivery screen below instead of staying on this screen.
+      if (!started || !mounted) return;
     }
 
     if (_currentTask.isDeliveryCompleted) {

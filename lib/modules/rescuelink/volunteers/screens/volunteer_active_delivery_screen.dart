@@ -140,8 +140,11 @@ class _VolunteerActiveDeliveryScreenState
       !_task.isDeliveryCompleted &&
       !_task.hasDeliveryCoordinates;
 
-  bool get _canConfirmArrival =>
-      _isWithinArrivalRange || _arrivalWithoutDestinationPin;
+  // Demo: arrival validation disabled, "I've arrived" works from anywhere.
+  // Original rule:
+  // bool get _canConfirmArrival =>
+  //     _isWithinArrivalRange || _arrivalWithoutDestinationPin;
+  bool get _canConfirmArrival => _isAuthorized && !_task.isDeliveryCompleted;
 
   bool get _isWithinArrivalRange {
     if (!_isAuthorized || _task.isDeliveryCompleted) return false;
@@ -488,23 +491,22 @@ class _VolunteerActiveDeliveryScreenState
       return;
     }
     final l10n = _l10n;
-    final VolunteerPickupLocationSample sample;
-    if (_arrivalWithoutDestinationPin) {
-      // The live handler takes a fresh GPS fix when this one has none.
-      sample = _locationSample ??
-          VolunteerPickupLocationSample(isUnavailable: true, recordedAt: _now());
-    } else {
-      final current = _locationSample;
-      if (current == null ||
-          !isWithinDeliveryArrivalRange(
-            task: _task,
-            sample: current,
-            now: _now(),
-          )) {
-        return;
-      }
-      sample = current;
-    }
+    // Demo: arrival validation disabled (no distance check before arrival).
+    // The live handler takes a fresh GPS fix when this one has none.
+    final VolunteerPickupLocationSample sample = _locationSample ??
+        VolunteerPickupLocationSample(isUnavailable: true, recordedAt: _now());
+    // Original distance check:
+    // if (!_arrivalWithoutDestinationPin) {
+    //   final current = _locationSample;
+    //   if (current == null ||
+    //       !isWithinDeliveryArrivalRange(
+    //         task: _task,
+    //         sample: current,
+    //         now: _now(),
+    //       )) {
+    //     return;
+    //   }
+    // }
 
     setState(() {
       _isConfirmingArrival = true;

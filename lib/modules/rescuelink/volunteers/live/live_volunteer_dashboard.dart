@@ -346,6 +346,14 @@ class _LiveVolunteerDashboardState
   ) async {
     var fix = location;
     if (!fix.hasCoordinates) fix = await _currentLocation();
+    // Demo: no GPS validation. Without a GPS fix, report the destination point.
+    if (!fix.hasCoordinates && task.hasDeliveryCoordinates) {
+      fix = VolunteerPickupLocationSample(
+        latitude: task.deliveryDestinationLatitude,
+        longitude: task.deliveryDestinationLongitude,
+        recordedAt: DateTime.now(),
+      );
+    }
     if (!fix.hasCoordinates) {
       _toast('Turn on location to confirm that you have arrived.');
       return null;
