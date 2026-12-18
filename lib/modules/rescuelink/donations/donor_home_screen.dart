@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'donor_l10n.dart';
 
@@ -73,6 +75,25 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
         await DonorModeSession.loadNeeds(context);
         if (mounted) setState(() {});
       });
+      // Auto refresh every second so a newly approved need shows up right away.
+      _needsRefresh = Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => _refreshNeeds(),
+      );
+    }
+  }
+
+  Timer? _needsRefresh;
+  bool _refreshingNeeds = false;
+
+  Future<void> _refreshNeeds() async {
+    if (!mounted || _refreshingNeeds) return;
+    _refreshingNeeds = true;
+    try {
+      await DonorModeSession.loadNeeds(context);
+      if (mounted) setState(() {});
+    } finally {
+      _refreshingNeeds = false;
     }
   }
 
@@ -86,6 +107,7 @@ class _DonorHomeScreenState extends State<DonorHomeScreen> {
 
   @override
   void dispose() {
+    _needsRefresh?.cancel();
     _scrollController.dispose();
     super.dispose();
   }
