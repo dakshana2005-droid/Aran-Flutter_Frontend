@@ -1796,6 +1796,36 @@ class DonationPledge {
   final String? foodPackType;
   final String? expectedFoodReadyTime;
 
+  /// The same pledge with the server delivery (volunteer task) id filled in.
+  /// A pledge rebuilt from the server after a refresh has no delivery id, and
+  /// the donor's pickup code can only be issued for a delivery.
+  DonationPledge copyWithDelivery(
+    String deliveryId,
+    Map<String, String> itemIds,
+  ) => DonationPledge(
+    area: area,
+    reliefCentre: reliefCentre,
+    items: items,
+    fulfillmentType: fulfillmentType,
+    scheduledSlot: scheduledSlot,
+    donorName: donorName,
+    contactPhone: contactPhone,
+    pickupAddress: pickupAddress,
+    isAnonymous: isAnonymous,
+    specialNotes: specialNotes,
+    createdAt: createdAt,
+    referenceId: referenceId,
+    deliveryId: deliveryId,
+    donationId: donationId,
+    deliveryItemIds: deliveryItemIds.isEmpty ? itemIds : deliveryItemIds,
+    isSubmittedToBackend: isSubmittedToBackend,
+    submissionStatus: submissionStatus,
+    supplyReadiness: supplyReadiness,
+    expectedReadyDate: expectedReadyDate,
+    foodPackType: foodPackType,
+    expectedFoodReadyTime: expectedFoodReadyTime,
+  );
+
   DonationPledge copyWithStatus(String status) => DonationPledge(
     area: area,
     reliefCentre: reliefCentre,

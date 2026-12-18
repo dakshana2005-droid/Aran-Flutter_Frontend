@@ -185,6 +185,11 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
           .donationTask(widget.pledge.donationId!);
       if (!mounted || task == null || task.isOpen) return;
       _poll?.cancel();
+      var pledge = widget.pledge;
+      if ((pledge.deliveryId ?? '').trim().isEmpty && task.taskId.isNotEmpty) {
+        pledge = pledge.copyWithDelivery(task.taskId, task.itemIdsByName);
+        DemonstrationDonationStore.instance.upsertPledge(pledge);
+      }
       _workflow.volunteer = PickupVolunteerProfile(
         id: 'live-volunteer',
         name: (task.volunteerFirstName ?? '').isEmpty
@@ -195,7 +200,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
         isDemoAssignment: false,
         vehicleLabel: 'Volunteer pickup',
       );
-      await _simulateVolunteerAcceptance();
+      await _simulateVolunteerAcceptance(pledge);
     } catch (_) {
       // Keep waiting; the next tick retries.
     } finally {
@@ -203,8 +208,9 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
     }
   }
 
-  Future<void> _simulateVolunteerAcceptance() async {
-    final deliveryId = widget.pledge.deliveryId?.trim();
+  Future<void> _simulateVolunteerAcceptance([DonationPledge? accepted]) async {
+    final pledge = accepted ?? widget.pledge;
+    final deliveryId = pledge.deliveryId?.trim();
     if (deliveryId == null || deliveryId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -231,7 +237,7 @@ class _PickupRequestStatusScreenState extends State<PickupRequestStatusScreen> {
       });
       Navigator.of(context).pushReplacement(
         instantDonorRoute(
-          (context) => PickupVerificationScreen(pledge: widget.pledge),
+          (context) => PickupVerificationScreen(pledge: pledge),
         ),
       );
     } catch (error) {
